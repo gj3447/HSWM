@@ -1,0 +1,1381 @@
+{
+  "cohort": {
+    "panels": {
+      "primary": 24,
+      "trigger": 6
+    },
+    "selection_sha256": "0c3b19266285be33283e50abc9ed9aff5d4b1c97f81aefcbd4e495c7c28f14d5",
+    "source_lock_sha256": "091db2f3a780334d48090413d1860b23f8224af6b1191777fb28ad87cfca5a78"
+  },
+  "conditions": {
+    "arms": [
+      "always_reasoned",
+      "fixed_router"
+    ],
+    "attempt_status": "PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+    "model_id": "qwen3-4b-real",
+    "provider_fingerprints": [],
+    "sampling": {
+      "seed": 20261121,
+      "temperature": 0.7,
+      "top_p": 0.8
+    },
+    "w_mode": "FROZEN_AUDIT"
+  },
+  "contract": "hswm-routing-cost-measurement/v1",
+  "metrics": [
+    {
+      "id": "selection_input_load_ms",
+      "metric": "selection_input_load_ms",
+      "scope": "Independent client probe; load and verify the locked corpus. Not part of managed inference.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d.json",
+      "source_sha256": "e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 1101.90971
+    },
+    {
+      "arm": "fixed_router",
+      "id": "client_selector_first_pass_ms.primary.fixed_router",
+      "metric": "client_selector_first_pass_ms",
+      "panel": "primary",
+      "scope": "Client timer around rule computation only; standalone one-pass sum, no model call.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d.json",
+      "source_sha256": "e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 0.1515379999993911
+    },
+    {
+      "arm": "fixed_router",
+      "id": "client_selector_first_pass_ms.trigger.fixed_router",
+      "metric": "client_selector_first_pass_ms",
+      "panel": "trigger",
+      "scope": "Client timer around rule computation only; standalone one-pass sum, no model call.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d.json",
+      "source_sha256": "e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 0.009246999999959371
+    },
+    {
+      "id": "pre_run_device_power_w",
+      "metric": "pre_run_device_power_w",
+      "scope": "Point observation before managed run; entire DGX device. Not workload energy.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf.json",
+      "source_sha256": "05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf",
+      "status": "MEASURED",
+      "unit": "W",
+      "value": 10.41
+    },
+    {
+      "id": "pre_run_receiver_active",
+      "metric": "pre_run_receiver_active",
+      "scope": "Receiver gauge at pre-run observation.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf.json",
+      "source_sha256": "05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf",
+      "status": "MEASURED",
+      "unit": "requests",
+      "value": 0.0
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "input_tokens.primary.always_reasoned",
+      "metric": "input_tokens",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "output_tokens.primary.always_reasoned",
+      "metric": "output_tokens",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "total_tokens.primary.always_reasoned",
+      "metric": "total_tokens",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "provider_http_ms.primary.always_reasoned",
+      "metric": "provider_http_ms",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "grounded_count.primary.always_reasoned",
+      "metric": "grounded_count",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "label_correct_count.primary.always_reasoned",
+      "metric": "label_correct_count",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "invalid_count.primary.always_reasoned",
+      "metric": "invalid_count",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "completions.primary.always_reasoned",
+      "metric": "completions",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "calls"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "end_to_end_ms.primary.always_reasoned",
+      "metric": "end_to_end_ms",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured per-case decision and native operation intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "route_ms.primary.always_reasoned",
+      "metric": "route_ms",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured decision-only intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "input_tokens.primary.fixed_router",
+      "metric": "input_tokens",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "output_tokens.primary.fixed_router",
+      "metric": "output_tokens",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "total_tokens.primary.fixed_router",
+      "metric": "total_tokens",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "provider_http_ms.primary.fixed_router",
+      "metric": "provider_http_ms",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "grounded_count.primary.fixed_router",
+      "metric": "grounded_count",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "label_correct_count.primary.fixed_router",
+      "metric": "label_correct_count",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "invalid_count.primary.fixed_router",
+      "metric": "invalid_count",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "completions.primary.fixed_router",
+      "metric": "completions",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "calls"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "end_to_end_ms.primary.fixed_router",
+      "metric": "end_to_end_ms",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured per-case decision and native operation intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "route_ms.primary.fixed_router",
+      "metric": "route_ms",
+      "panel": "primary",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured decision-only intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "input_tokens.trigger.always_reasoned",
+      "metric": "input_tokens",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "output_tokens.trigger.always_reasoned",
+      "metric": "output_tokens",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "total_tokens.trigger.always_reasoned",
+      "metric": "total_tokens",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "provider_http_ms.trigger.always_reasoned",
+      "metric": "provider_http_ms",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "grounded_count.trigger.always_reasoned",
+      "metric": "grounded_count",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "label_correct_count.trigger.always_reasoned",
+      "metric": "label_correct_count",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "invalid_count.trigger.always_reasoned",
+      "metric": "invalid_count",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "completions.trigger.always_reasoned",
+      "metric": "completions",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "calls"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "end_to_end_ms.trigger.always_reasoned",
+      "metric": "end_to_end_ms",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured per-case decision and native operation intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "route_ms.trigger.always_reasoned",
+      "metric": "route_ms",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured decision-only intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "input_tokens.trigger.fixed_router",
+      "metric": "input_tokens",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "output_tokens.trigger.fixed_router",
+      "metric": "output_tokens",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "total_tokens.trigger.fixed_router",
+      "metric": "total_tokens",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "tokens"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "provider_http_ms.trigger.fixed_router",
+      "metric": "provider_http_ms",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "grounded_count.trigger.fixed_router",
+      "metric": "grounded_count",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "label_correct_count.trigger.fixed_router",
+      "metric": "label_correct_count",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "invalid_count.trigger.fixed_router",
+      "metric": "invalid_count",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "cases"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "completions.trigger.fixed_router",
+      "metric": "completions",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Per arm and panel, live native wire/evaluator.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "calls"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "end_to_end_ms.trigger.fixed_router",
+      "metric": "end_to_end_ms",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured per-case decision and native operation intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "arm": "fixed_router",
+      "id": "route_ms.trigger.fixed_router",
+      "metric": "route_ms",
+      "panel": "trigger",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sum of measured decision-only intervals.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "id": "batch_elapsed_ms",
+      "metric": "batch_elapsed_ms",
+      "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+      "scope": "Sequential paired batch excluding initialization and final checks.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "NOT_MEASURED",
+      "unit": "ms"
+    },
+    {
+      "id": "audit_test.phase_wall_ms",
+      "metric": "phase_wall_ms",
+      "scope": "Client child process; stage=audit_test",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 33292.631
+    },
+    {
+      "id": "audit_test.process_cpu_seconds",
+      "metric": "process_cpu_seconds",
+      "scope": "Client child process; stage=audit_test",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 0.730166
+    },
+    {
+      "id": "audit_test.process_peak_rss",
+      "metric": "process_peak_rss",
+      "scope": "Client child process; stage=audit_test",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "KiB",
+      "value": 67976
+    },
+    {
+      "id": "prepare.phase_wall_ms",
+      "metric": "phase_wall_ms",
+      "scope": "Client child process; stage=prepare",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 60460.091
+    },
+    {
+      "id": "prepare.process_cpu_seconds",
+      "metric": "process_cpu_seconds",
+      "scope": "Client child process; stage=prepare",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 2.1006329999999998
+    },
+    {
+      "id": "prepare.process_peak_rss",
+      "metric": "process_peak_rss",
+      "scope": "Client child process; stage=prepare",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "KiB",
+      "value": 187376
+    },
+    {
+      "id": "initialize.phase_wall_ms",
+      "metric": "phase_wall_ms",
+      "scope": "Client child process; stage=initialize",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 346570.956
+    },
+    {
+      "id": "initialize.process_cpu_seconds",
+      "metric": "process_cpu_seconds",
+      "scope": "Client child process; stage=initialize",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 34.046054
+    },
+    {
+      "id": "initialize.process_peak_rss",
+      "metric": "process_peak_rss",
+      "scope": "Client child process; stage=initialize",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "KiB",
+      "value": 192728
+    },
+    {
+      "id": "run.phase_wall_ms",
+      "metric": "phase_wall_ms",
+      "scope": "Client child process; stage=run",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 621192.866
+    },
+    {
+      "id": "run.process_cpu_seconds",
+      "metric": "process_cpu_seconds",
+      "scope": "Client child process; stage=run",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 147.55509800000002
+    },
+    {
+      "id": "run.process_peak_rss",
+      "metric": "process_peak_rss",
+      "scope": "Client child process; stage=run",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c.json",
+      "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
+      "status": "MEASURED",
+      "unit": "KiB",
+      "value": 191548
+    },
+    {
+      "id": "initialize.v1.models.completed",
+      "metric": "transport_completed",
+      "scope": "initialize client-observed /v1/models",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/8a09322bbfe814dedb9a5ad0bf89c617c4a1a006017496dd931c91cf6f0def36.json",
+      "source_sha256": "8a09322bbfe814dedb9a5ad0bf89c617c4a1a006017496dd931c91cf6f0def36",
+      "status": "MEASURED",
+      "unit": "calls",
+      "value": 1
+    },
+    {
+      "id": "run.tokenize.completed",
+      "metric": "transport_completed",
+      "scope": "run client-observed /tokenize",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4.json",
+      "source_sha256": "39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4",
+      "status": "MEASURED",
+      "unit": "calls",
+      "value": 78
+    },
+    {
+      "id": "run.v1.chat.completions.completed",
+      "metric": "transport_completed",
+      "scope": "run client-observed /v1/chat/completions",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4.json",
+      "source_sha256": "39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4",
+      "status": "MEASURED",
+      "unit": "calls",
+      "value": 78
+    },
+    {
+      "id": "pre_run_interval_board_energy_estimate",
+      "metric": "pre_run_interval_board_energy_estimate",
+      "scope": "Independent DGX board interval before measured inference. 1 Hz power samples integrated trapezoidally; neither per-workload attribution nor direct NVML counter.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/7aaa23bc16bf59c5e40c8d9ffb8d4f982a5e66b8837b6f432d891c077cf1a37c.json",
+      "source_sha256": "7aaa23bc16bf59c5e40c8d9ffb8d4f982a5e66b8837b6f432d891c077cf1a37c",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 114.55180713701527
+    },
+    {
+      "id": "pre_run_interval_duration",
+      "metric": "pre_run_interval_duration",
+      "scope": "Independent DGX board interval before measured inference. 1 Hz power samples integrated trapezoidally; neither per-workload attribution nor direct NVML counter.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/7aaa23bc16bf59c5e40c8d9ffb8d4f982a5e66b8837b6f432d891c077cf1a37c.json",
+      "source_sha256": "7aaa23bc16bf59c5e40c8d9ffb8d4f982a5e66b8837b6f432d891c077cf1a37c",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 11.00737953139469
+    },
+    {
+      "id": "first_segment_execution_board_j",
+      "metric": "first_segment_execution_board_j",
+      "scope": "Whole GB10 counter interpolated to the first run phase boundaries; includes idle/background.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 13052.771381340921
+    },
+    {
+      "id": "first_segment_execution_board_j_lower",
+      "metric": "first_segment_execution_board_j_lower",
+      "scope": "Counter bracketing lower limit, conditional on clock calibration.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 13043.28599999845
+    },
+    {
+      "id": "first_segment_execution_board_j_upper",
+      "metric": "first_segment_execution_board_j_upper",
+      "scope": "Counter bracketing upper limit, conditional on clock calibration.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 13054.29600000009
+    },
+    {
+      "id": "first_segment_execution_s",
+      "metric": "first_segment_execution_s",
+      "scope": "First run stage start to failure.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 621.1928436756134
+    },
+    {
+      "id": "segment1_exact_counter_span_j",
+      "metric": "segment1_exact_counter_span_j",
+      "scope": "Exact difference of sampled cumulative board mJ; wider interval including initialization.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 16508.93200000003
+    },
+    {
+      "id": "segment1_exact_counter_span_s",
+      "metric": "segment1_exact_counter_span_s",
+      "scope": "Counter sample span.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 954.1612193584442
+    },
+    {
+      "id": "managed_queue_gap",
+      "metric": "managed_queue_gap",
+      "scope": "First managed admission wait.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "s",
+      "value": 540.101754
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "cases.primary_paired_prefix_19.always_reasoned",
+      "metric": "cases",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "cases",
+      "value": 19
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "input_tokens.primary_paired_prefix_19.always_reasoned",
+      "metric": "input_tokens",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 112126
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "output_tokens.primary_paired_prefix_19.always_reasoned",
+      "metric": "output_tokens",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 2055
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "total_tokens.primary_paired_prefix_19.always_reasoned",
+      "metric": "total_tokens",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 114181
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "grounded_count.primary_paired_prefix_19.always_reasoned",
+      "metric": "grounded_count",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "cases",
+      "value": 16
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "label_correct_count.primary_paired_prefix_19.always_reasoned",
+      "metric": "label_correct_count",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "cases",
+      "value": 17
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "provider_http_ms.primary_paired_prefix_19.always_reasoned",
+      "metric": "provider_http_ms",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 103730.81884399988
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "segment_actual_calls.always_reasoned",
+      "metric": "segment_actual_calls",
+      "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "calls",
+      "value": 38
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "segment_actual_tokens.always_reasoned",
+      "metric": "segment_actual_tokens",
+      "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 114181
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "counter_interpolated_transport_j.always_reasoned",
+      "metric": "counter_interpolated_transport_j",
+      "scope": "All completed HTTP windows in this failed segment; 19 versus 20 operations, unequal denominators.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4712.849076919258
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "integrated_power_transport_j.always_reasoned",
+      "metric": "integrated_power_transport_j",
+      "scope": "1 Hz whole-board power integrated over equivalent transport windows.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4385.202678921454
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "transport_span_ms.segment_returned.always_reasoned",
+      "metric": "transport_span_ms",
+      "panel": "segment_returned",
+      "scope": "All observed transport spans for this arm in this segment, not the complete primary panel.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 160511.56799999985
+    },
+    {
+      "arm": "fixed_router",
+      "id": "cases.primary_paired_prefix_19.fixed_router",
+      "metric": "cases",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "cases",
+      "value": 19
+    },
+    {
+      "arm": "fixed_router",
+      "id": "input_tokens.primary_paired_prefix_19.fixed_router",
+      "metric": "input_tokens",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 112120
+    },
+    {
+      "arm": "fixed_router",
+      "id": "output_tokens.primary_paired_prefix_19.fixed_router",
+      "metric": "output_tokens",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 2047
+    },
+    {
+      "arm": "fixed_router",
+      "id": "total_tokens.primary_paired_prefix_19.fixed_router",
+      "metric": "total_tokens",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 114167
+    },
+    {
+      "arm": "fixed_router",
+      "id": "grounded_count.primary_paired_prefix_19.fixed_router",
+      "metric": "grounded_count",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "cases",
+      "value": 16
+    },
+    {
+      "arm": "fixed_router",
+      "id": "label_correct_count.primary_paired_prefix_19.fixed_router",
+      "metric": "label_correct_count",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "cases",
+      "value": 17
+    },
+    {
+      "arm": "fixed_router",
+      "id": "provider_http_ms.primary_paired_prefix_19.fixed_router",
+      "metric": "provider_http_ms",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 103327.25234499981
+    },
+    {
+      "arm": "fixed_router",
+      "id": "segment_actual_calls.fixed_router",
+      "metric": "segment_actual_calls",
+      "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "calls",
+      "value": 40
+    },
+    {
+      "arm": "fixed_router",
+      "id": "segment_actual_tokens.fixed_router",
+      "metric": "segment_actual_tokens",
+      "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "tokens",
+      "value": 117835
+    },
+    {
+      "arm": "fixed_router",
+      "id": "counter_interpolated_transport_j.fixed_router",
+      "metric": "counter_interpolated_transport_j",
+      "scope": "All completed HTTP windows in this failed segment; 19 versus 20 operations, unequal denominators.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 5010.089756011963
+    },
+    {
+      "arm": "fixed_router",
+      "id": "integrated_power_transport_j.fixed_router",
+      "metric": "integrated_power_transport_j",
+      "scope": "1 Hz whole-board power integrated over equivalent transport windows.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4641.857951931426
+    },
+    {
+      "arm": "fixed_router",
+      "id": "transport_span_ms.segment_returned.fixed_router",
+      "metric": "transport_span_ms",
+      "panel": "segment_returned",
+      "scope": "All observed transport spans for this arm in this segment, not the complete primary panel.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 174347.9970000001
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "transport_span_ms.primary_paired_prefix_19.always_reasoned",
+      "metric": "transport_span_ms",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 160511.56799999982
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "physical_energy_joules.primary_paired_prefix_19.always_reasoned",
+      "metric": "physical_energy_joules",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4712.849076919258
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "energy_lower_j.primary_paired_prefix_19.always_reasoned",
+      "metric": "energy_lower_j",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4496.245999999344
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "energy_upper_j.primary_paired_prefix_19.always_reasoned",
+      "metric": "energy_upper_j",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4878.407999999821
+    },
+    {
+      "arm": "always_reasoned",
+      "id": "watt_samples_integ_j.primary_paired_prefix_19.always_reasoned",
+      "metric": "watt_samples_integ_j",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4385.202678921454
+    },
+    {
+      "arm": "fixed_router",
+      "id": "transport_span_ms.primary_paired_prefix_19.fixed_router",
+      "metric": "transport_span_ms",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "ms",
+      "value": 165791.46700000006
+    },
+    {
+      "arm": "fixed_router",
+      "id": "physical_energy_joules.primary_paired_prefix_19.fixed_router",
+      "metric": "physical_energy_joules",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "segment_ids": [
+        "e42566151d07451b908cc95dc60c6dce"
+      ],
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4759.829113859683
+    },
+    {
+      "arm": "fixed_router",
+      "id": "energy_lower_j.primary_paired_prefix_19.fixed_router",
+      "metric": "energy_lower_j",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4555.170000001788
+    },
+    {
+      "arm": "fixed_router",
+      "id": "energy_upper_j.primary_paired_prefix_19.fixed_router",
+      "metric": "energy_upper_j",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4922.660000003874
+    },
+    {
+      "arm": "fixed_router",
+      "id": "watt_samples_integ_j.primary_paired_prefix_19.fixed_router",
+      "metric": "watt_samples_integ_j",
+      "panel": "primary_paired_prefix_19",
+      "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522.json",
+      "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
+      "status": "MEASURED",
+      "unit": "J",
+      "value": 4400.710912280568
+    },
+    {
+      "id": "physical_energy_joules",
+      "metric": "physical_energy_joules",
+      "reason": "The planned paired batch is incomplete. The device is metered; actual first-segment and available paired-window energies are recorded separately.",
+      "scope": "Whole-device benchmark interval.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf.json",
+      "source_sha256": "05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf",
+      "status": "NOT_MEASURED",
+      "unit": "J"
+    },
+    {
+      "id": "exclusive_workload_energy_joules",
+      "metric": "exclusive_workload_energy_joules",
+      "reason": "A shared GPU board meter has no per-request or whole-system exclusive workload counter.",
+      "scope": "Energy attributable solely to this inference workload.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf.json",
+      "source_sha256": "05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf",
+      "status": "NOT_MEASURED",
+      "unit": "J"
+    },
+    {
+      "id": "billing_currency_amount",
+      "metric": "billing_currency_amount",
+      "reason": "No per-run invoice, attributable site energy meter or applicable contracted settlement was supplied.",
+      "scope": "Actual billed API or site charge for the measured interval.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf.json",
+      "source_sha256": "05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf",
+      "status": "NOT_MEASURED",
+      "unit": "KRW"
+    }
+  ],
+  "observed_at": "2026-11-21T23:24:34.389011+00:00",
+  "prior_receipts": [
+    {
+      "id": "historical-raw-358",
+      "scope": "Historical direct vs reasoned runs; never current inference values.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/834da8ba5fa1726ce4f6ebb0fc77ee719c5ce4b77b5aa2fcb9eea993fbb394bf.json",
+      "source_sha256": "834da8ba5fa1726ce4f6ebb0fc77ee719c5ce4b77b5aa2fcb9eea993fbb394bf"
+    }
+  ],
+  "protocol": {
+    "source_path": "_research/completion_evidence_learning_v1/live-routing-cost-protocol.md",
+    "source_sha256": "de45af3099d891d8aeccac8a1c3b785dbca268a0d1d2b07968527792450aed34"
+  },
+  "run_id": "e42566151d07451b908cc95dc60c6dce",
+  "segments": [
+    {
+      "id": "e42566151d07451b908cc95dc60c6dce",
+      "observed_calls": 78,
+      "scope": "First managed trial; evaluator metadata failure after 38 native rows and two further raw responses.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
+      "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
+      "status": "STOPPED_AFTER_78_RESPONSES"
+    },
+    {
+      "continues": "e42566151d07451b908cc95dc60c6dce",
+      "id": "1be216cba62a4ac9b304585c991a67f0",
+      "observed_calls": 0,
+      "scope": "Thirty-minute suffix admission; no benchmark command started.",
+      "source_path": "_research/completion_evidence_learning_v1/receipts/712056d3915f029f083eab7b04af7334b1e9ba8b665224c3260393bee5e14a8e.json",
+      "source_sha256": "712056d3915f029f083eab7b04af7334b1e9ba8b665224c3260393bee5e14a8e",
+      "status": "ADMISSION_TIMEOUT"
+    }
+  ],
+  "status": "PARTIAL"
+}

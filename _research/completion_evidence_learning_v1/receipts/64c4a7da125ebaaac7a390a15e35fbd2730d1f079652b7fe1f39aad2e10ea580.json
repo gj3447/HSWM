@@ -1,0 +1,148 @@
+{
+  "failed_error_sha256": "e473065e58c39b4c43db0b5c73e8601eed0ba235371517ecc19a9f5bee767110",
+  "observation_kind": "FIRST_SEGMENT_ACTUAL_MEASUREMENT",
+  "paired_ids": [
+    "scifact-1011-9745001",
+    "scifact-1118-23351136",
+    "scifact-1254-16939583",
+    "scifact-1268-52072815",
+    "scifact-1282-23649163",
+    "scifact-1375-21993510",
+    "scifact-2-13734012",
+    "scifact-3-14717500",
+    "scifact-335-1780819",
+    "scifact-36-5152028",
+    "scifact-41-18174210",
+    "scifact-417-6309659",
+    "scifact-463-19736671",
+    "scifact-508-13980338",
+    "scifact-54-49556906",
+    "scifact-680-9315213",
+    "scifact-744-8460275",
+    "scifact-831-1897324",
+    "scifact-847-16787954"
+  ],
+  "panels": {
+    "always_reasoned": {
+      "cases": 19,
+      "grounded_count": 16,
+      "input_tokens": 112126,
+      "label_correct_count": 17,
+      "output_tokens": 2055,
+      "provider_http_ms": 103730.81884399988,
+      "total_tokens": 114181
+    },
+    "fixed_router": {
+      "cases": 19,
+      "grounded_count": 16,
+      "input_tokens": 112120,
+      "label_correct_count": 17,
+      "output_tokens": 2047,
+      "provider_http_ms": 103327.25234499981,
+      "total_tokens": 114167
+    }
+  },
+  "queue": {
+    "id": "e42566151d07451b908cc95dc60c6dce",
+    "label": "hswm-live-routing-cost",
+    "queued_at": "2026-11-21T22:22:00.365425+00:00",
+    "ram_limit_bytes": 1073741824,
+    "source_sha256": "0d4866ebf6914c8a5474dd1ca6d0ca48aa6a0769ba19808c3fbb7d2edf20550e",
+    "started_at": "2026-11-21T22:31:00.467179+00:00"
+  },
+  "sampled_power": {
+    "method": "Piecewise-linear interpolation of whole-device power at client sample arrivals. No extrapolation or interpolation over >3 s gaps. Sum only the declared disjoint client intervals. Shared background and other services included.",
+    "observed_max_w": 62.22,
+    "observed_min_w": 10.37,
+    "sample_count": 1062,
+    "sampled_seconds": 1061.472246646881,
+    "sampling_max_gap_s": 1.0325148105621338,
+    "windows": {
+      "batch": {
+        "covered": 0,
+        "expected": 1,
+        "gaps": [
+          "window not bracketed"
+        ],
+        "joules_covered": 0.0,
+        "seconds": 0.0
+      },
+      "primary.always_reasoned": {
+        "covered": 19,
+        "expected": 19,
+        "gaps": [],
+        "joules": 4385.202678921454,
+        "joules_covered": 4385.202678921454,
+        "seconds": 160.510999917984
+      },
+      "primary.fixed_router": {
+        "covered": 20,
+        "expected": 20,
+        "gaps": [],
+        "joules": 4641.857951931426,
+        "joules_covered": 4641.857951931426,
+        "seconds": 174.3500006198883
+      }
+    }
+  },
+  "source_board_counter": {
+    "client_wall_mono_drift_s": 2.7051e-05,
+    "clock_calibration_bounds_s": [
+      [
+        6.249403798,
+        6.288799469
+      ]
+    ],
+    "counter_measurement": "NVIDIA nvmlDeviceGetTotalEnergyConsumption mJ, entire physical accelerator; differences at sample instants. No per-process claim.",
+    "direct_interval_j": 16508.93200000003,
+    "direct_interval_s": 954.1612193584442,
+    "groups": {
+      "batch": {
+        "covered": 1,
+        "covered_s": 621.1928436756134,
+        "expected": 1,
+        "interpolated_j": 13052.771381340921,
+        "lower_j": 13043.28599999845,
+        "upper_j": 13054.29600000009
+      },
+      "primary.always_reasoned": {
+        "covered": 19,
+        "covered_s": 160.510999917984,
+        "expected": 19,
+        "interpolated_j": 4712.849076919258,
+        "lower_j": 4496.245999999344,
+        "upper_j": 4878.407999999821
+      },
+      "primary.fixed_router": {
+        "covered": 20,
+        "covered_s": 174.3500006198883,
+        "expected": 20,
+        "interpolated_j": 5010.089756011963,
+        "lower_j": 4782.607000000775,
+        "upper_j": 5181.053000003099
+      }
+    },
+    "max_gap_s": 0.5134902000427246,
+    "raw_series_sha256": "5c93f235aae78de606627f17751afaa74ee1c516f5f89335d2bd535030f95cc1",
+    "sample_count": 1896,
+    "time_alignment": "Run boundaries use client UTC. When clock probes are present, map the remote sample timestamp into client time using the observed clock-offset envelope. Central estimates interpolate; lower/upper bounds use monotonic readings bracketing both endpoints even at the offset extremes. Conditional on clocks remaining inside the observed envelope; not population error bars. Without probes, use client arrivals."
+  },
+  "stage_sha256": "34d85479fa0443935b2c77bd5d9b51321966297ab30ce0283fd9c65d219ad9bc",
+  "transport_sha256": "d3f5dabb212e32083057adf063e79647ce1719ace72d58a7f10e2cd8c1050775",
+  "wire_counts": {
+    "always_reasoned": {
+      "calls": 38,
+      "input_tokens": 112126,
+      "ordered_response_body_digest": "01f4bb31092cd89c391c387d4a2238979c690f5bf76a0fd8bc68848400f80a24",
+      "output_tokens": 2055,
+      "provider_http_ms": 103730.81884399988
+    },
+    "fixed_router": {
+      "calls": 40,
+      "input_tokens": 115668,
+      "ordered_response_body_digest": "1ee93328d6e2ffaeb5cb95e3426b7f39b764d31b1e90291dda05aa42148cd031",
+      "output_tokens": 2167,
+      "provider_http_ms": 109019.79790899984
+    }
+  }
+}

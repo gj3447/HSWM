@@ -1787,6 +1787,40 @@
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_world_model_2026-10-26/shapes.ttl"
       ]
+    },
+    {
+      "id": "routing-cost-measurement",
+      "title": "HSWM 판단 경로의 비용·시간·에너지 측정 상태",
+      "lane": "RESEARCH",
+      "reading": "실측 수치와 NOT_MEASURED/BLOCKED 상태를 source digest와 함께 읽는다. 이전 raw-wire 재감사와 새 24+6 실행은 범위가 다르다.",
+      "bundle": "ontology/development/HSWM_ROUTING_COST_MEASUREMENT_2026-11-21.v1.json",
+      "document": "docs/research/HSWM_ROUTING_COST_MEASUREMENT_2026-11-21.md",
+      "queries": [
+        {
+          "id": "run",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/run.rq"
+        },
+        {
+          "id": "segments",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/segments.rq"
+        },
+        {
+          "id": "metrics",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/metrics.rq"
+        },
+        {
+          "id": "savings",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/savings.rq"
+        },
+        {
+          "id": "availability",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/availability.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_routing_cost_measurement_2026-11-21/shapes.ttl"
+      ]
     }
   ],
   "workflows": [

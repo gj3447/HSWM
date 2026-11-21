@@ -1,0 +1,17 @@
+PREFIX kb: <https://hswm.invalid/kg-bundle-rdf/v1/>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# Which value was observed, in which arm/panel, and from which pinned evidence?
+SELECT ?run ?runStatus ?id ?metric ?status ?value ?unit ?arm ?panel ?scope ?reason ?sourcePath ?sourceSha WHERE {
+  ?runNode a role:RCM_RUN ; kb:uid ?run ; p:run_status ?runStatus ; r:HAS_CONCEPT ?node .
+  ?node a role:RCM_METRIC ; p:metric_id ?id ; p:metric_name ?metric ;
+        p:measurement_status ?status ; p:unit ?unit ; p:source_path ?sourcePath ; p:source_sha256 ?sourceSha .
+  OPTIONAL { ?node p:value ?value . }
+  OPTIONAL { ?node p:arm ?arm . }
+  OPTIONAL { ?node p:panel ?panel . }
+  OPTIONAL { ?node p:scope ?scope . }
+  OPTIONAL { ?node p:reason ?reason . }
+}
+ORDER BY ?run ?panel ?arm ?metric ?id

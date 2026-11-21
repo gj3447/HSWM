@@ -1,0 +1,78 @@
+{
+  "observation_kind": "CLIENT_PROCESS_STAGE_TIMING",
+  "raw_sha256": "34d85479fa0443935b2c77bd5d9b51321966297ab30ce0283fd9c65d219ad9bc",
+  "stages": [
+    {
+      "child_resource_usage": {
+        "in_blocks": 56,
+        "major_faults": 0,
+        "max_rss_kib": 67976,
+        "minor_faults": 10184,
+        "out_blocks": 2480,
+        "system_cpu_seconds": 0.268833,
+        "user_cpu_seconds": 0.461333
+      },
+      "exit_code": 0,
+      "finished_at": "2026-11-21T22:31:38Z",
+      "finished_unix_ns": 1795300298067404583,
+      "monotonic_elapsed_ms": 33292.631,
+      "name": "audit_test",
+      "started_at": "2026-11-21T22:31:04Z",
+      "started_unix_ns": 1795300264774800657
+    },
+    {
+      "child_resource_usage": {
+        "in_blocks": 24256,
+        "major_faults": 6,
+        "max_rss_kib": 187376,
+        "minor_faults": 43565,
+        "out_blocks": 12544,
+        "system_cpu_seconds": 0.35930399999999996,
+        "user_cpu_seconds": 1.741329
+      },
+      "exit_code": 0,
+      "finished_at": "2026-11-21T22:32:38Z",
+      "finished_unix_ns": 1795300358760765952,
+      "monotonic_elapsed_ms": 60460.091,
+      "name": "prepare",
+      "started_at": "2026-11-21T22:31:38Z",
+      "started_unix_ns": 1795300298300699952
+    },
+    {
+      "child_resource_usage": {
+        "in_blocks": 16688,
+        "major_faults": 4,
+        "max_rss_kib": 192728,
+        "minor_faults": 95724,
+        "out_blocks": 9944,
+        "system_cpu_seconds": 4.820193,
+        "user_cpu_seconds": 29.225861
+      },
+      "exit_code": 0,
+      "finished_at": "2026-11-21T22:38:25Z",
+      "finished_unix_ns": 1795300705421961225,
+      "monotonic_elapsed_ms": 346570.956,
+      "name": "initialize",
+      "started_at": "2026-11-21T22:32:38Z",
+      "started_unix_ns": 1795300358851032959
+    },
+    {
+      "child_resource_usage": {
+        "in_blocks": 11760,
+        "major_faults": 37,
+        "max_rss_kib": 191548,
+        "minor_faults": 241495,
+        "out_blocks": 21640,
+        "system_cpu_seconds": 27.415679,
+        "user_cpu_seconds": 120.139419
+      },
+      "exit_code": 1,
+      "finished_at": "2026-11-21T22:48:46Z",
+      "finished_unix_ns": 1795301326669535837,
+      "monotonic_elapsed_ms": 621192.866,
+      "name": "run",
+      "started_at": "2026-11-21T22:38:25Z",
+      "started_unix_ns": 1795300705476692052
+    }
+  ]
+}

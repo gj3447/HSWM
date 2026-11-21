@@ -1,0 +1,10 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?run ?segment ?status ?calls ?continues ?evidence ?hash WHERE {
+  ?study a role:RCM_RUN ; p:name ?run ; r:HAS_CONCEPT ?part .
+  ?part a role:RCM_SEGMENT ; p:segment_id ?segment ; p:segment_status ?status ;
+        p:observed_calls ?calls ; r:HAS_SOURCE ?source .
+  ?source p:source_path ?evidence ; p:source_sha256 ?hash .
+  OPTIONAL { ?part r:REFERENCES/p:segment_id ?continues . }
+} ORDER BY ?segment

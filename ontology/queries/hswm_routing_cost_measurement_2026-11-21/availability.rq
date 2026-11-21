@@ -1,0 +1,13 @@
+PREFIX kb: <https://hswm.invalid/kg-bundle-rdf/v1/>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# Keep measured zero distinct from metrics that were unavailable or blocked.
+SELECT ?id ?metric ?status ?reason ?value ?unit ?sourcePath ?sourceSha WHERE {
+  ?node a role:RCM_METRIC ; p:metric_id ?id ; p:metric_name ?metric ;
+     p:measurement_status ?status ; p:unit ?unit ; p:source_path ?sourcePath ; p:source_sha256 ?sourceSha .
+  FILTER(?status != "MEASURED")
+  OPTIONAL { ?node p:reason ?reason . }
+  OPTIONAL { ?node p:value ?value . }
+}
+ORDER BY ?status ?metric ?id

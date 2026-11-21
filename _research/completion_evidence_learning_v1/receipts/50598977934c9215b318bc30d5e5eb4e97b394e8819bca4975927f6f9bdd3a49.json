@@ -1,0 +1,18 @@
+{
+  "groups": {
+    "always_reasoned": {
+      "model_completion_roundtrip_ms": 103628.11700000003,
+      "model_completion_ttfb_ms": 103622.94300000007,
+      "tokenization_roundtrip_ms": 5013.4259999999995,
+      "tokenization_ttfb_ms": 5005.669000000001
+    },
+    "fixed_router": {
+      "model_completion_roundtrip_ms": 103232.63100000011,
+      "model_completion_ttfb_ms": 103227.37600000005,
+      "tokenization_roundtrip_ms": 4990.350999999926,
+      "tokenization_ttfb_ms": 4982.976999999879
+    }
+  },
+  "observation_kind": "PREFIX_PAIRED_PASSIVE_TRANSPORT",
+  "raw_passive_trace_sha256": "d3f5dabb212e32083057adf063e79647ce1719ace72d58a7f10e2cd8c1050775"
+}

@@ -24,7 +24,7 @@ const query = async (name: string) => {
 
 it("joins each current metric to its status and exact source while preserving unavailable non-values", async () => {
   const bundle = load()
-  const declared = JSON.parse(bytes(report).toString()) as { metrics: Array<{ status: string }> }
+  const declared = JSON.parse(bytes(report).toString()) as { metrics: Array<{ id: string; metric: string; status: string; unit: string; value?: number }> }
   expect((await validate(bundle)).conforms).toBe(true)
   expect((await Effect.runPromise(validateKgShacl(project(bundle), bytes("schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl")))).conforms).toBe(true)
   const metrics = await query("metrics")
@@ -32,10 +32,14 @@ it("joins each current metric to its status and exact source while preserving un
   const unavailable = declared.metrics.filter(metric => metric.status !== "MEASURED")
   expect(metrics).toHaveLength(declared.metrics.length)
   expect(availability).toHaveLength(unavailable.length)
-  expect(availability.every(row => row["status"] === "NOT_MEASURED" && row["value"] === null && typeof row["reason"] === "string")).toBe(true)
-  expect(metrics.filter(row => row["status"] === "MEASURED").map(row => row["metric"])).toEqual(expect.arrayContaining(
-    declared.metrics.filter(metric => metric.status === "MEASURED").map(metric => metric.id.split(".")[0]!)
-  ))
+  expect(availability.every(row => (row["status"] === "NOT_MEASURED" || row["status"] === "BLOCKED") && row["value"] === null && typeof row["reason"] === "string")).toBe(true)
+  const byId = new Map(metrics.map(row => [row["id"], row]))
+  for (const expected of declared.metrics) {
+    const actual = byId.get(expected.id)
+    expect(actual).toMatchObject({ metric: expected.metric, status: expected.status, unit: expected.unit })
+    if (expected.status === "MEASURED") expect(Number(actual?.["value"])).toBeCloseTo(expected.value!, 6)
+    else expect(actual?.["value"]).toBeNull()
+  }
   expect(metrics.every(row => typeof row["sourcePath"] === "string" && String(row["sourceSha"]).match(/^[a-f0-9]{64}$/))).toBe(true)
 }, 30000)
 

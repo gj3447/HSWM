@@ -2,12 +2,16 @@
   "schema_version": "hswm-routing-cost-measurement/v1",
   "bundle_uid": "sym:AbstractNode:hswm-routing-cost-measurement-20261121",
   "status": "MEASUREMENT_PROJECTION",
-  "nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE",
+  "nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY",
   "authority_boundary": "Values are scoped observations. Unavailable metrics remain explicit non-values.",
   "artifact_bindings": [
     {
       "path": "_research/completion_evidence_learning_v1/live-routing-cost-protocol.md",
       "sha256": "de45af3099d891d8aeccac8a1c3b785dbca268a0d1d2b07968527792450aed34"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+      "sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54"
     },
     {
       "path": "_research/completion_evidence_learning_v1/receipts/05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf.json",
@@ -20,6 +24,10 @@
     {
       "path": "_research/completion_evidence_learning_v1/receipts/39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4.json",
       "sha256": "39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+      "sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49"
     },
     {
       "path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
@@ -38,6 +46,10 @@
       "sha256": "834da8ba5fa1726ce4f6ebb0fc77ee719c5ce4b77b5aa2fcb9eea993fbb394bf"
     },
     {
+      "path": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+      "sha256": "867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66"
+    },
+    {
       "path": "_research/completion_evidence_learning_v1/receipts/8a09322bbfe814dedb9a5ad0bf89c617c4a1a006017496dd931c91cf6f0def36.json",
       "sha256": "8a09322bbfe814dedb9a5ad0bf89c617c4a1a006017496dd931c91cf6f0def36"
     },
@@ -50,17 +62,21 @@
       "sha256": "e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d"
     },
     {
+      "path": "_research/completion_evidence_learning_v1/receipts/e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2.json",
+      "sha256": "e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2"
+    },
+    {
       "path": "_research/completion_evidence_learning_v1/routing-cost-measurement-20261121.json",
-      "sha256": "f324d36b36268da012152129dc9f7d614591b3046844e6c3d33d84cdf416cf59"
+      "sha256": "b4f13825619f4d5c4dbad2bafa1e90078276b96f50778cdffc230f7f811d04ff"
     },
     {
       "path": "scripts/build_hswm_routing_cost_measurement_ontology.py",
-      "sha256": "4934f63ad65eb1400eaba33efeeeba49c598981b395ccc31f7809693f790633e"
+      "sha256": "07b40d107b9b29bee2d00d4481a2d8368e6b90f89b1873e6a06ba0e2abff1c05"
     }
   ],
   "expected_counts": {
-    "nodes": 123,
-    "relations": 258,
+    "nodes": 148,
+    "relations": 324,
     "anchors": 0
   },
   "anchors": [],
@@ -79,7 +95,7 @@
         "claim_boundary": "MEASUREMENT_SCOPE_ONLY_NOT_W_LEARNING_NOT_POPULATION_EFFECT",
         "projection_nonclaim": "NOT_CANON_NOT_LIVE_RUNTIME_STATE_NOT_BILLING_OR_ENERGY_PROOF",
         "source_path": "_research/completion_evidence_learning_v1/routing-cost-measurement-20261121.json",
-        "source_sha256": "f324d36b36268da012152129dc9f7d614591b3046844e6c3d33d84cdf416cf59"
+        "source_sha256": "b4f13825619f4d5c4dbad2bafa1e90078276b96f50778cdffc230f7f811d04ff"
       }
     },
     {
@@ -89,24 +105,24 @@
       ],
       "properties": {
         "name": "e42566151d07451b908cc95dc60c6dce",
-        "description": "One declared routing-cost measurement attempt or block observation.",
+        "description": "One logical measurement study; managed segments and their failure/success states are reported separately.",
         "standard_graph_role": "RCM_RUN",
         "authority_class": "SECONDARY_AI",
         "record_lifecycle": "ACTIVE",
         "run_status": "PARTIAL",
-        "observed_at": "2026-11-21T23:24:34.389011+00:00",
+        "observed_at": "2026-11-21T23:36:56.049994+00:00",
         "source_path": "_research/completion_evidence_learning_v1/routing-cost-measurement-20261121.json",
-        "source_sha256": "f324d36b36268da012152129dc9f7d614591b3046844e6c3d33d84cdf416cf59",
+        "source_sha256": "b4f13825619f4d5c4dbad2bafa1e90078276b96f50778cdffc230f7f811d04ff",
         "cohort_source_lock_sha256": "091db2f3a780334d48090413d1860b23f8224af6b1191777fb28ad87cfca5a78",
         "cohort_selection_sha256": "0c3b19266285be33283e50abc9ed9aff5d4b1c97f81aefcbd4e495c7c28f14d5",
         "primary_cases": 24,
         "trigger_cases": 6,
         "claim_boundary": "DECLARED_RUN_SCOPE_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
-      "uid": "sym:Concept:hswm-routing-cost-condition-1c9784a95b1c9642a2cd981633b777ae5a798e218ac4c9aca90e88cc1f0d2c4b",
+      "uid": "sym:Concept:hswm-routing-cost-condition-23399bf04b9ba4f6efc70b1401f914487174547d633098b336c1d77932cda180",
       "labels": [
         "Concept"
       ],
@@ -117,15 +133,15 @@
         "authority_class": "SECONDARY_AI",
         "record_lifecycle": "ACTIVE",
         "source_path": "_research/completion_evidence_learning_v1/routing-cost-measurement-20261121.json",
-        "source_sha256": "f324d36b36268da012152129dc9f7d614591b3046844e6c3d33d84cdf416cf59",
+        "source_sha256": "b4f13825619f4d5c4dbad2bafa1e90078276b96f50778cdffc230f7f811d04ff",
         "arms": "[\"always_reasoned\",\"fixed_router\"]",
-        "attempt_status": "PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "attempt_status": "ORIGINAL_PARTIAL_78_RESPONSES_TWO_SUFFIX_WAITS_EXPIRED",
         "model_id": "qwen3-4b-real",
         "provider_fingerprints": "[]",
         "sampling": "{\"seed\":20261121,\"temperature\":0.7,\"top_p\":0.8}",
         "w_mode": "FROZEN_AUDIT",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -143,7 +159,7 @@
         "source_sha256": "de45af3099d891d8aeccac8a1c3b785dbca268a0d1d2b07968527792450aed34",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -161,7 +177,7 @@
         "source_sha256": "834da8ba5fa1726ce4f6ebb0fc77ee719c5ce4b77b5aa2fcb9eea993fbb394bf",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -180,7 +196,7 @@
         "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
         "observed_calls": 78,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -198,7 +214,7 @@
         "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -217,7 +233,7 @@
         "source_sha256": "712056d3915f029f083eab7b04af7334b1e9ba8b665224c3260393bee5e14a8e",
         "observed_calls": 0,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -235,7 +251,44 @@
         "source_sha256": "712056d3915f029f083eab7b04af7334b1e9ba8b665224c3260393bee5e14a8e",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-segment-137ee8b150725cd3c9321ac6b62997b91c354b5c0897e822dc753dcc7c4904d0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "0469d5dcc97d4f1a90c175a4c13938a5",
+        "standard_graph_role": "RCM_SEGMENT",
+        "authority_class": "SECONDARY_AI",
+        "segment_id": "0469d5dcc97d4f1a90c175a4c13938a5",
+        "segment_status": "ADMISSION_TIMEOUT",
+        "description": "Second queue window, 25 minutes. No command started.",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2.json",
+        "source_sha256": "e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2",
+        "observed_calls": 0,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-source-f8560839ea50ec035c83606add0e9303a1c303b682d94d7bdacc7fbf3b025fb5",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/receipts/e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2.json",
+        "description": "Managed segment evidence",
+        "standard_graph_role": "RCM_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2.json",
+        "source_sha256": "e7fbae72cd30954499f55dcf76db589c6c67abcceca0c02c90c755ac7ca103d2",
+        "source_binding_role": "MEASUREMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -258,7 +311,7 @@
         "scope": "Independent client probe; load and verify the locked corpus. Not part of managed inference.",
         "value": 1101.90971,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -276,7 +329,7 @@
         "source_sha256": "e4c5fb78817b9bd88c12ae63ec6d9c1176622c1550d63dccc262ce2e50b5f81d",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -301,7 +354,7 @@
         "scope": "Client timer around rule computation only; standalone one-pass sum, no model call.",
         "value": 0.1515379999993911,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -326,7 +379,7 @@
         "scope": "Client timer around rule computation only; standalone one-pass sum, no model call.",
         "value": 0.009246999999959371,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -349,7 +402,7 @@
         "scope": "Point observation before managed run; entire DGX device. Not workload energy.",
         "value": 10.41,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -367,7 +420,7 @@
         "source_sha256": "05bc6b0e415e12e94f2fa702cc7c963e706afe2974d873f2bc29b0c574370baf",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -390,7 +443,7 @@
         "scope": "Receiver gauge at pre-run observation.",
         "value": 0.0,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -413,9 +466,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -438,9 +491,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -463,9 +516,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -488,9 +541,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -513,9 +566,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -538,9 +591,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -563,9 +616,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -588,9 +641,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -613,9 +666,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Sum of measured per-case decision and native operation intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -638,9 +691,9 @@
         "arm": "always_reasoned",
         "panel": "primary",
         "scope": "Sum of measured decision-only intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -663,9 +716,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -688,9 +741,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -713,9 +766,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -738,9 +791,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -763,9 +816,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -788,9 +841,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -813,9 +866,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -838,9 +891,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -863,9 +916,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Sum of measured per-case decision and native operation intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -888,9 +941,9 @@
         "arm": "fixed_router",
         "panel": "primary",
         "scope": "Sum of measured decision-only intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -913,9 +966,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -938,9 +991,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -963,9 +1016,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -988,9 +1041,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1013,9 +1066,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1038,9 +1091,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1063,9 +1116,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1088,9 +1141,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1113,9 +1166,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Sum of measured per-case decision and native operation intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1138,9 +1191,9 @@
         "arm": "always_reasoned",
         "panel": "trigger",
         "scope": "Sum of measured decision-only intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1163,9 +1216,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1188,9 +1241,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1213,9 +1266,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1238,9 +1291,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1263,9 +1316,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1288,9 +1341,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1313,9 +1366,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1338,9 +1391,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Per arm and panel, live native wire/evaluator.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1363,9 +1416,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Sum of measured per-case decision and native operation intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1388,9 +1441,9 @@
         "arm": "fixed_router",
         "panel": "trigger",
         "scope": "Sum of measured decision-only intervals.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1411,9 +1464,9 @@
         "source_path": "_research/completion_evidence_learning_v1/receipts/64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580.json",
         "source_sha256": "64c4a7da125ebaaac7a390a15e35fbd2730d1f079652b7fe1f39aad2e10ea580",
         "scope": "Sequential paired batch excluding initialization and final checks.",
-        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PREFIX_MEASURED_AND_REASSESSED_SUFFIX_ADMISSION_PENDING",
+        "reason": "The 24+6 managed inference has no complete verified raw wire and native audit for this run: PARTIAL_78_RESPONSES__UNSENT_SUFFIX_QUEUED",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1436,7 +1489,7 @@
         "scope": "Client child process; stage=audit_test",
         "value": 33292.631,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1454,7 +1507,7 @@
         "source_sha256": "37f989602ad1a9e66a6ebf150a6e5890fa46d8072edd0537b40d758a65ab485c",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1477,7 +1530,7 @@
         "scope": "Client child process; stage=audit_test",
         "value": 0.730166,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1500,7 +1553,7 @@
         "scope": "Client child process; stage=audit_test",
         "value": 67976,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1523,7 +1576,7 @@
         "scope": "Client child process; stage=prepare",
         "value": 60460.091,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1546,7 +1599,7 @@
         "scope": "Client child process; stage=prepare",
         "value": 2.1006329999999998,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1569,7 +1622,7 @@
         "scope": "Client child process; stage=prepare",
         "value": 187376,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1592,7 +1645,7 @@
         "scope": "Client child process; stage=initialize",
         "value": 346570.956,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1615,7 +1668,7 @@
         "scope": "Client child process; stage=initialize",
         "value": 34.046054,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1638,7 +1691,7 @@
         "scope": "Client child process; stage=initialize",
         "value": 192728,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1661,7 +1714,7 @@
         "scope": "Client child process; stage=run",
         "value": 621192.866,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1684,7 +1737,7 @@
         "scope": "Client child process; stage=run",
         "value": 147.55509800000002,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1707,7 +1760,7 @@
         "scope": "Client child process; stage=run",
         "value": 191548,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1730,7 +1783,7 @@
         "scope": "initialize client-observed /v1/models",
         "value": 1,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1748,7 +1801,7 @@
         "source_sha256": "8a09322bbfe814dedb9a5ad0bf89c617c4a1a006017496dd931c91cf6f0def36",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1771,7 +1824,7 @@
         "scope": "run client-observed /tokenize",
         "value": 78,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1789,7 +1842,7 @@
         "source_sha256": "39dcf1e0c1db5c7bb41a3790aa44ce7d3fc38a1eb64e0e10261e409daad41cf4",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1812,7 +1865,7 @@
         "scope": "run client-observed /v1/chat/completions",
         "value": 78,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1835,7 +1888,7 @@
         "scope": "Independent DGX board interval before measured inference. 1 Hz power samples integrated trapezoidally; neither per-workload attribution nor direct NVML counter.",
         "value": 114.55180713701527,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1853,7 +1906,7 @@
         "source_sha256": "7aaa23bc16bf59c5e40c8d9ffb8d4f982a5e66b8837b6f432d891c077cf1a37c",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1876,7 +1929,7 @@
         "scope": "Independent DGX board interval before measured inference. 1 Hz power samples integrated trapezoidally; neither per-workload attribution nor direct NVML counter.",
         "value": 11.00737953139469,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1899,7 +1952,7 @@
         "scope": "Whole GB10 counter interpolated to the first run phase boundaries; includes idle/background.",
         "value": 13052.771381340921,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1922,7 +1975,7 @@
         "scope": "Counter bracketing lower limit, conditional on clock calibration.",
         "value": 13043.28599999845,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1945,7 +1998,7 @@
         "scope": "Counter bracketing upper limit, conditional on clock calibration.",
         "value": 13054.29600000009,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1968,7 +2021,7 @@
         "scope": "First run stage start to failure.",
         "value": 621.1928436756134,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -1991,7 +2044,7 @@
         "scope": "Exact difference of sampled cumulative board mJ; wider interval including initialization.",
         "value": 16508.93200000003,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2014,7 +2067,7 @@
         "scope": "Counter sample span.",
         "value": 954.1612193584442,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2037,7 +2090,7 @@
         "scope": "First managed admission wait.",
         "value": 540.101754,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2062,7 +2115,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 19,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2087,7 +2140,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 112126,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2112,7 +2165,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 2055,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2137,7 +2190,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 114181,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2162,7 +2215,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 16,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2187,7 +2240,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 17,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2212,7 +2265,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 103730.81884399988,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2236,7 +2289,7 @@
         "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
         "value": 38,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2260,7 +2313,7 @@
         "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
         "value": 114181,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2284,7 +2337,7 @@
         "scope": "All completed HTTP windows in this failed segment; 19 versus 20 operations, unequal denominators.",
         "value": 4712.849076919258,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2308,7 +2361,7 @@
         "scope": "1 Hz whole-board power integrated over equivalent transport windows.",
         "value": 4385.202678921454,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2333,7 +2386,7 @@
         "scope": "All observed transport spans for this arm in this segment, not the complete primary panel.",
         "value": 160511.56799999985,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2358,7 +2411,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 19,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2383,7 +2436,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 112120,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2408,7 +2461,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 2047,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2433,7 +2486,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 114167,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2458,7 +2511,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 16,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2483,7 +2536,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 17,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2508,7 +2561,7 @@
         "scope": "First segment and first 19 fully paired primary cases only. Both sides selected reasoned. No rule-trigger pair is complete at this checkpoint.",
         "value": 103327.25234499981,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2532,7 +2585,7 @@
         "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
         "value": 40,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2556,7 +2609,7 @@
         "scope": "First actual segment only; includes delivered orphan. Not both arms on the same items.",
         "value": 117835,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2580,7 +2633,7 @@
         "scope": "All completed HTTP windows in this failed segment; 19 versus 20 operations, unequal denominators.",
         "value": 5010.089756011963,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2604,7 +2657,7 @@
         "scope": "1 Hz whole-board power integrated over equivalent transport windows.",
         "value": 4641.857951931426,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2629,7 +2682,7 @@
         "scope": "All observed transport spans for this arm in this segment, not the complete primary panel.",
         "value": 174347.9970000001,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2654,7 +2707,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 160511.56799999982,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2672,7 +2725,7 @@
         "source_sha256": "caed54d6920f64a71371d7d1691c3d563f5de12d76a3c0996153f8af81b15522",
         "source_binding_role": "MEASUREMENT_EVIDENCE",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2697,7 +2750,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4712.849076919258,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2722,7 +2775,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4496.245999999344,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2747,7 +2800,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4878.407999999821,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2772,7 +2825,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4385.202678921454,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2797,7 +2850,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 165791.46700000006,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2822,7 +2875,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4759.829113859683,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2847,7 +2900,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4555.170000001788,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2872,7 +2925,7 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4922.660000003874,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2897,7 +2950,443 @@
         "scope": "First 19 fully paired operations, all reasoned. Device energy over client interval from first tokenizer request until last response body; bounded by clock-calibrated device counter samples.",
         "value": 4400.710912280568,
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-8baf14b63daa90bf481c111726fda2710cf28aae0f07f5146f053d74e0f2612a",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "tokenization_ttfb_ms",
+        "description": "tokenization_ttfb_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "tokenization_ttfb_ms.primary_paired_prefix_19.always_reasoned",
+        "metric_name": "tokenization_ttfb_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "always_reasoned",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 5005.669,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "description": "Measurement evidence source.",
+        "standard_graph_role": "RCM_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "source_binding_role": "MEASUREMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-f6b226d3fa356b218a7168c7358eec84dcbf58a4efe8f505aa286fe7f348739d",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "tokenization_roundtrip_ms",
+        "description": "tokenization_roundtrip_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "tokenization_roundtrip_ms.primary_paired_prefix_19.always_reasoned",
+        "metric_name": "tokenization_roundtrip_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "always_reasoned",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 5013.426,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-8ed39f81ffbfaf6a2deb9d7fc688b0f335a3851adc0ee4e59829dd7db86ea60e",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "model_completion_ttfb_ms",
+        "description": "model_completion_ttfb_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "model_completion_ttfb_ms.primary_paired_prefix_19.always_reasoned",
+        "metric_name": "model_completion_ttfb_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "always_reasoned",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 103622.943,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-f85b8100184bebbf2ed2a2099fb21560356d709cc97749dcfa89a17e29dacc47",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "model_completion_roundtrip_ms",
+        "description": "model_completion_roundtrip_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "model_completion_roundtrip_ms.primary_paired_prefix_19.always_reasoned",
+        "metric_name": "model_completion_roundtrip_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "always_reasoned",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 103628.117,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-746ad6c5e0fb397b7cb4754d475b0167e672fd01597484b2c617c05954730979",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "tokenization_ttfb_ms",
+        "description": "tokenization_ttfb_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "tokenization_ttfb_ms.primary_paired_prefix_19.fixed_router",
+        "metric_name": "tokenization_ttfb_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "fixed_router",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 4982.977,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-44afd14e6cc06e22782a012d1e8782c917bdc2b15b00e1c52df5c4c6de776514",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "tokenization_roundtrip_ms",
+        "description": "tokenization_roundtrip_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "tokenization_roundtrip_ms.primary_paired_prefix_19.fixed_router",
+        "metric_name": "tokenization_roundtrip_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "fixed_router",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 4990.351,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-b32f773cc700f169485f2308abbe754d3873989313d37e9ec1a31c48ff0aed36",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "model_completion_ttfb_ms",
+        "description": "model_completion_ttfb_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "model_completion_ttfb_ms.primary_paired_prefix_19.fixed_router",
+        "metric_name": "model_completion_ttfb_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "fixed_router",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 103227.376,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-47307ccad3d82f4a0cf745686e6f94b24f83700011fe3e11d427f8a8ccbfc0ab",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "model_completion_roundtrip_ms",
+        "description": "model_completion_roundtrip_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "model_completion_roundtrip_ms.primary_paired_prefix_19.fixed_router",
+        "metric_name": "model_completion_roundtrip_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49.json",
+        "source_sha256": "50598977934c9215b318bc30d5e5eb4e97b394e8819bca4975927f6f9bdd3a49",
+        "arm": "fixed_router",
+        "panel": "primary_paired_prefix_19",
+        "scope": "19 matched primary cases, client undici event timing. Response headers do not measure time to first generated token.",
+        "value": 103232.631,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-33fdcfb67052471dc54de0a09d94631832a4be12dd133c158bd469fed1281c53",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "input_tokens",
+        "description": "input_tokens",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "input_tokens.unpaired_single_direct.fixed_router",
+        "metric_name": "input_tokens",
+        "unit": "tokens",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 3548,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "description": "Measurement evidence source.",
+        "standard_graph_role": "RCM_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "source_binding_role": "MEASUREMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-5dfa71f15adb77380e085d7e92d94d43cc7eb77eccf9023844d1da0a2475fed5",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "output_tokens",
+        "description": "output_tokens",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "output_tokens.unpaired_single_direct.fixed_router",
+        "metric_name": "output_tokens",
+        "unit": "tokens",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 120,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-13926c5397f0a1628cea0161624c986bbfd1e804372a502867828f37220db56b",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "provider_http_ms",
+        "description": "provider_http_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "provider_http_ms.unpaired_single_direct.fixed_router",
+        "metric_name": "provider_http_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 5692.545564000029,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-ec2b40656c10bc76637d72570dd6a2dfda83a4bcac0168ec940c0faa90ffb16f",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "transport_span_ms",
+        "description": "transport_span_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "transport_span_ms.unpaired_single_direct.fixed_router",
+        "metric_name": "transport_span_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 8556.530000000028,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-c896219b92a237b96ac0e2b09f4265bdf58df45b794d6d23487a06494b376ea1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "physical_energy_joules",
+        "description": "physical_energy_joules",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "physical_energy_joules.unpaired_single_direct.fixed_router",
+        "metric_name": "physical_energy_joules",
+        "unit": "J",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 250.26064215227962,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-e6f6840f1dd48719a52ad13c3754dca57477a53fa6bc27fe758f23588e1df766",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "energy_lower_j",
+        "description": "energy_lower_j",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "energy_lower_j.unpaired_single_direct.fixed_router",
+        "metric_name": "energy_lower_j",
+        "unit": "J",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 227.43699999898672,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-3b75c992f8144d6a8789feac98697d6efd0345fb169feaa2173fc428b482196f",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "energy_upper_j",
+        "description": "energy_upper_j",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "energy_upper_j.unpaired_single_direct.fixed_router",
+        "metric_name": "energy_upper_j",
+        "unit": "J",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 258.39299999922514,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-ee742647163d95f366043a95be627e9a63def4486f6185c02654d3a86c69d559",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "total_tokens",
+        "description": "total_tokens",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "total_tokens.unpaired_single_direct.fixed_router",
+        "metric_name": "total_tokens",
+        "unit": "tokens",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54.json",
+        "source_sha256": "053d6cd5b5c2db9c44cb89f9509e95e7abacc8338ab4fafee4ac63362e0d4a54",
+        "arm": "fixed_router",
+        "panel": "unpaired_single_direct",
+        "scope": "Single returned direct operation; no paired baseline; GB10 energy covers client transport window.",
+        "value": 3668,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2920,7 +3409,7 @@
         "scope": "Whole-device benchmark interval.",
         "reason": "The planned paired batch is incomplete. The device is metered; actual first-segment and available paired-window energies are recorded separately.",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2943,7 +3432,7 @@
         "scope": "Energy attributable solely to this inference workload.",
         "reason": "A shared GPU board meter has no per-request or whole-system exclusive workload counter.",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     },
     {
@@ -2966,7 +3455,117 @@
         "scope": "Actual billed API or site charge for the measured interval.",
         "reason": "No per-run invoice, attributable site energy meter or applicable contracted settlement was supplied.",
         "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
-        "projection_nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE"
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-4b745d40405fdf9cf435fccc25f15488a8b5edd94041fff929c79de5aedfbcaf",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "client_first_supervisor_elapsed_ms",
+        "description": "client_first_supervisor_elapsed_ms",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "client_first_supervisor_elapsed_ms",
+        "metric_name": "client_first_supervisor_elapsed_ms",
+        "unit": "ms",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+        "source_sha256": "867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66",
+        "scope": "All measured client phases, queue excluded.",
+        "value": 1061952.516,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-source-242f0ac7adee8d95c3e6a523cdc3f7ff3977e8467e2cbe45c82dc839709f8c03",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+        "description": "Measurement evidence source.",
+        "standard_graph_role": "RCM_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+        "source_sha256": "867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66",
+        "source_binding_role": "MEASUREMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-a05915c8313d53261eff19fb9ba457c0191b0eae135a17816d98f5f145208a33",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "client_first_supervisor_child_cpu_s",
+        "description": "client_first_supervisor_child_cpu_s",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "client_first_supervisor_child_cpu_s",
+        "metric_name": "client_first_supervisor_child_cpu_s",
+        "unit": "s",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+        "source_sha256": "867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66",
+        "scope": "All child CPU including prepare/init/run in original supervisor; client only.",
+        "value": 184.43195400000002,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-a38fe00b7dcb2caabfa7fa3126b2464d585550e93f23dddd683e6e168496b7b4",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "device_power_stream_energy_j",
+        "description": "device_power_stream_energy_j",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "device_power_stream_energy_j",
+        "metric_name": "device_power_stream_energy_j",
+        "unit": "J",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+        "source_sha256": "867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66",
+        "scope": "Integral over actual full lifetime of 1 Hz power samples (not solely model generation).",
+        "value": 17789.40411696789,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-cost-metric-f5c5d983a055e41e1d4e6ab8929b1b1ea5bbac1d1497e661cb98151edc2719ad",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "device_power_stream_duration_s",
+        "description": "device_power_stream_duration_s",
+        "standard_graph_role": "RCM_METRIC",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "metric_id": "device_power_stream_duration_s",
+        "metric_name": "device_power_stream_duration_s",
+        "unit": "s",
+        "measurement_status": "MEASURED",
+        "source_path": "_research/completion_evidence_learning_v1/receipts/867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66.json",
+        "source_sha256": "867a63c4a93d4ebcbb50acc7a376e1322aabf58653887f8800ee16c3c0e2fe66",
+        "scope": "Duration of measured independent 1 Hz NVIDIA power sample interval.",
+        "value": 1061.472246808,
+        "claim_boundary": "SCOPED_MEASUREMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY"
       }
     }
   ],
@@ -2981,7 +3580,7 @@
     },
     {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
-      "to_uid": "sym:Concept:hswm-routing-cost-condition-1c9784a95b1c9642a2cd981633b777ae5a798e218ac4c9aca90e88cc1f0d2c4b",
+      "to_uid": "sym:Concept:hswm-routing-cost-condition-23399bf04b9ba4f6efc70b1401f914487174547d633098b336c1d77932cda180",
       "type": "HAS_CONCEPT",
       "scope": "RUN_CONDITION",
       "authority_class": "SECONDARY_AI",
@@ -3037,6 +3636,30 @@
     },
     {
       "from_uid": "sym:Concept:hswm-routing-cost-segment-0098754d775989d773f1da85fdbd272a7875416144d325017cf40cb137856355",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "CONTINUES_SEGMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-137ee8b150725cd3c9321ac6b62997b91c354b5c0897e822dc753dcc7c4904d0",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_SEGMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-segment-137ee8b150725cd3c9321ac6b62997b91c354b5c0897e822dc753dcc7c4904d0",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-f8560839ea50ec035c83606add0e9303a1c303b682d94d7bdacc7fbf3b025fb5",
+      "type": "HAS_SOURCE",
+      "scope": "SEGMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-segment-137ee8b150725cd3c9321ac6b62997b91c354b5c0897e822dc753dcc7c4904d0",
       "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
       "type": "REFERENCES",
       "scope": "CONTINUES_SEGMENT",
@@ -3780,6 +4403,14 @@
       "status": "DOCUMENTED"
     },
     {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-978b784514b6aac1657d9d319007faeb8916d39a4cc3bf244b28ebabb235bb30",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-978b784514b6aac1657d9d319007faeb8916d39a4cc3bf244b28ebabb235bb30",
       "type": "HAS_CONCEPT",
@@ -3824,6 +4455,14 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-66f5a7b3b371a70527560466dad5d51f7d10185aa807c81442930c4d14f0e766",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-9d621aa2f3b8621044d39b2f7426bf3820d8ade023a3fa6883b8ef830bcd7bba",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -3876,6 +4515,14 @@
       "status": "DOCUMENTED"
     },
     {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-7db8425ffb0c8fd2973f30755e93d9a93aa970689fa19e59add738e43c63de20",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-7db8425ffb0c8fd2973f30755e93d9a93aa970689fa19e59add738e43c63de20",
       "type": "HAS_CONCEPT",
@@ -3920,6 +4567,14 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-66f5a7b3b371a70527560466dad5d51f7d10185aa807c81442930c4d14f0e766",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-642a5baf1d855c219d30ff753c2b2ddb3a2d9b869550ea65cdd979675854459a",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -4148,14 +4803,6 @@
       "status": "DOCUMENTED"
     },
     {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-604ffcbb72c77adaaba2d081ec497771d23f544fbec75f831583f096101f625a",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-604ffcbb72c77adaaba2d081ec497771d23f544fbec75f831583f096101f625a",
       "type": "HAS_CONCEPT",
@@ -4172,14 +4819,6 @@
       "status": "DOCUMENTED"
     },
     {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-5e5639379b947ffe8b1fd5d5cc3be97bbcce7ee8ab5a3fc08dafa03431392e0b",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-5e5639379b947ffe8b1fd5d5cc3be97bbcce7ee8ab5a3fc08dafa03431392e0b",
       "type": "HAS_CONCEPT",
@@ -4192,14 +4831,6 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-8d11e1aa9877977426ce3650b401edd9c39c5127e998fe04afc0297c59ad7b84",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-437a3d0e64309cefd83d0eec2319b7d94a817381e9e441520dc28b2ad7a34711",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -4436,14 +5067,6 @@
       "status": "DOCUMENTED"
     },
     {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-904b59282bb15e03f5cc03571a7ba38a9252f93ebb2926ae494d470190d176e8",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-904b59282bb15e03f5cc03571a7ba38a9252f93ebb2926ae494d470190d176e8",
       "type": "HAS_CONCEPT",
@@ -4456,14 +5079,6 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-8d11e1aa9877977426ce3650b401edd9c39c5127e998fe04afc0297c59ad7b84",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-84ed3399ce3f6797f9047b64c5a41a5fdabac97eefc543e782d3ad7263964f4e",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -4724,14 +5339,6 @@
       "status": "DOCUMENTED"
     },
     {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-04ddd4c0fd876f091165e50ba1d472166175efb3f17dc484f5dad8c388e6cf0b",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-04ddd4c0fd876f091165e50ba1d472166175efb3f17dc484f5dad8c388e6cf0b",
       "type": "HAS_CONCEPT",
@@ -4744,14 +5351,6 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-8d11e1aa9877977426ce3650b401edd9c39c5127e998fe04afc0297c59ad7b84",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
-      "authority_class": "SECONDARY_AI",
-      "status": "DOCUMENTED"
-    },
-    {
-      "from_uid": "sym:Concept:hswm-routing-cost-metric-88c4f7bd98a09a23f43d06d7c0f8d4c7ea6913808135ec1431d4ae7d04b34d40",
-      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
-      "type": "REFERENCES",
-      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -4844,6 +5443,14 @@
       "status": "DOCUMENTED"
     },
     {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-cfe56a7e7c5c79a9b61b5d42609f8830a4a1f36bc9e45cdce65e139d6a62ffee",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-cfe56a7e7c5c79a9b61b5d42609f8830a4a1f36bc9e45cdce65e139d6a62ffee",
       "type": "HAS_CONCEPT",
@@ -4860,6 +5467,14 @@
       "status": "DOCUMENTED"
     },
     {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-702c817b03e4807bba9256ddb546ba8e17f507cbf37fec70be5be872f2171445",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-702c817b03e4807bba9256ddb546ba8e17f507cbf37fec70be5be872f2171445",
       "type": "HAS_CONCEPT",
@@ -4872,6 +5487,14 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-4fdb69e6d93c32f8f1351929c24d861f46650d6e33f1efcf3d71226e034b7497",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-6e8b90f40d01f1fab60bac3dba363f27d943203e651931ec36073fe1edff2ecb",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -4940,6 +5563,14 @@
       "status": "DOCUMENTED"
     },
     {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-5ce7fe712f7af75320a0084608c9327c112ee1da1125509a15348e58830f03b7",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-5ce7fe712f7af75320a0084608c9327c112ee1da1125509a15348e58830f03b7",
       "type": "HAS_CONCEPT",
@@ -4952,6 +5583,14 @@
       "to_uid": "sym:Concept:hswm-routing-cost-source-4fdb69e6d93c32f8f1351929c24d861f46650d6e33f1efcf3d71226e034b7497",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-4093e79913b41f9b146ecd408693539c2434508b8beedd5c28a56697fc06b9a5",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
       "authority_class": "SECONDARY_AI",
       "status": "DOCUMENTED"
     },
@@ -4972,6 +5611,14 @@
       "status": "DOCUMENTED"
     },
     {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-b50e1c3395eb3a7e780349df7a9028e19d6c0c6b9b7d8dabfdfdc1b8109f016c",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
       "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
       "to_uid": "sym:Concept:hswm-routing-cost-metric-b50e1c3395eb3a7e780349df7a9028e19d6c0c6b9b7d8dabfdfdc1b8109f016c",
       "type": "HAS_CONCEPT",
@@ -4982,6 +5629,390 @@
     {
       "from_uid": "sym:Concept:hswm-routing-cost-metric-b50e1c3395eb3a7e780349df7a9028e19d6c0c6b9b7d8dabfdfdc1b8109f016c",
       "to_uid": "sym:Concept:hswm-routing-cost-source-4fdb69e6d93c32f8f1351929c24d861f46650d6e33f1efcf3d71226e034b7497",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-8baf14b63daa90bf481c111726fda2710cf28aae0f07f5146f053d74e0f2612a",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-8baf14b63daa90bf481c111726fda2710cf28aae0f07f5146f053d74e0f2612a",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-8baf14b63daa90bf481c111726fda2710cf28aae0f07f5146f053d74e0f2612a",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-f6b226d3fa356b218a7168c7358eec84dcbf58a4efe8f505aa286fe7f348739d",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-f6b226d3fa356b218a7168c7358eec84dcbf58a4efe8f505aa286fe7f348739d",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-f6b226d3fa356b218a7168c7358eec84dcbf58a4efe8f505aa286fe7f348739d",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-8ed39f81ffbfaf6a2deb9d7fc688b0f335a3851adc0ee4e59829dd7db86ea60e",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-8ed39f81ffbfaf6a2deb9d7fc688b0f335a3851adc0ee4e59829dd7db86ea60e",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-8ed39f81ffbfaf6a2deb9d7fc688b0f335a3851adc0ee4e59829dd7db86ea60e",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-f85b8100184bebbf2ed2a2099fb21560356d709cc97749dcfa89a17e29dacc47",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-f85b8100184bebbf2ed2a2099fb21560356d709cc97749dcfa89a17e29dacc47",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-f85b8100184bebbf2ed2a2099fb21560356d709cc97749dcfa89a17e29dacc47",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-746ad6c5e0fb397b7cb4754d475b0167e672fd01597484b2c617c05954730979",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-746ad6c5e0fb397b7cb4754d475b0167e672fd01597484b2c617c05954730979",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-746ad6c5e0fb397b7cb4754d475b0167e672fd01597484b2c617c05954730979",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-44afd14e6cc06e22782a012d1e8782c917bdc2b15b00e1c52df5c4c6de776514",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-44afd14e6cc06e22782a012d1e8782c917bdc2b15b00e1c52df5c4c6de776514",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-44afd14e6cc06e22782a012d1e8782c917bdc2b15b00e1c52df5c4c6de776514",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-b32f773cc700f169485f2308abbe754d3873989313d37e9ec1a31c48ff0aed36",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-b32f773cc700f169485f2308abbe754d3873989313d37e9ec1a31c48ff0aed36",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-b32f773cc700f169485f2308abbe754d3873989313d37e9ec1a31c48ff0aed36",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-47307ccad3d82f4a0cf745686e6f94b24f83700011fe3e11d427f8a8ccbfc0ab",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-47307ccad3d82f4a0cf745686e6f94b24f83700011fe3e11d427f8a8ccbfc0ab",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-47307ccad3d82f4a0cf745686e6f94b24f83700011fe3e11d427f8a8ccbfc0ab",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-cc195c5c4a88e589090d75fe1680221b2aad4cd13b977c95fca753a03cafff3d",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-33fdcfb67052471dc54de0a09d94631832a4be12dd133c158bd469fed1281c53",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-33fdcfb67052471dc54de0a09d94631832a4be12dd133c158bd469fed1281c53",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-33fdcfb67052471dc54de0a09d94631832a4be12dd133c158bd469fed1281c53",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-5dfa71f15adb77380e085d7e92d94d43cc7eb77eccf9023844d1da0a2475fed5",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-5dfa71f15adb77380e085d7e92d94d43cc7eb77eccf9023844d1da0a2475fed5",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-5dfa71f15adb77380e085d7e92d94d43cc7eb77eccf9023844d1da0a2475fed5",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-13926c5397f0a1628cea0161624c986bbfd1e804372a502867828f37220db56b",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-13926c5397f0a1628cea0161624c986bbfd1e804372a502867828f37220db56b",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-13926c5397f0a1628cea0161624c986bbfd1e804372a502867828f37220db56b",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-ec2b40656c10bc76637d72570dd6a2dfda83a4bcac0168ec940c0faa90ffb16f",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-ec2b40656c10bc76637d72570dd6a2dfda83a4bcac0168ec940c0faa90ffb16f",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-ec2b40656c10bc76637d72570dd6a2dfda83a4bcac0168ec940c0faa90ffb16f",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-c896219b92a237b96ac0e2b09f4265bdf58df45b794d6d23487a06494b376ea1",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-c896219b92a237b96ac0e2b09f4265bdf58df45b794d6d23487a06494b376ea1",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-c896219b92a237b96ac0e2b09f4265bdf58df45b794d6d23487a06494b376ea1",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-e6f6840f1dd48719a52ad13c3754dca57477a53fa6bc27fe758f23588e1df766",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-e6f6840f1dd48719a52ad13c3754dca57477a53fa6bc27fe758f23588e1df766",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-e6f6840f1dd48719a52ad13c3754dca57477a53fa6bc27fe758f23588e1df766",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-3b75c992f8144d6a8789feac98697d6efd0345fb169feaa2173fc428b482196f",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-3b75c992f8144d6a8789feac98697d6efd0345fb169feaa2173fc428b482196f",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-3b75c992f8144d6a8789feac98697d6efd0345fb169feaa2173fc428b482196f",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-ee742647163d95f366043a95be627e9a63def4486f6185c02654d3a86c69d559",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-ee742647163d95f366043a95be627e9a63def4486f6185c02654d3a86c69d559",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-ee742647163d95f366043a95be627e9a63def4486f6185c02654d3a86c69d559",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-ca0784135facda8d5dd6ee1a32ef8b71cde9986b03946732585eaa04ddb80dc9",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
       "authority_class": "SECONDARY_AI",
@@ -5030,6 +6061,102 @@
     {
       "from_uid": "sym:Concept:hswm-routing-cost-metric-6604701c1ef0c5e47d9e58ee42ef930fa2dad1192f84eecbcf5526ac34067ce4",
       "to_uid": "sym:Concept:hswm-routing-cost-source-c1b2b3045b0644c0651747fe542e22d85c4480d0143a8e165d7a1fadff59c7e0",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-4b745d40405fdf9cf435fccc25f15488a8b5edd94041fff929c79de5aedfbcaf",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-4b745d40405fdf9cf435fccc25f15488a8b5edd94041fff929c79de5aedfbcaf",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-4b745d40405fdf9cf435fccc25f15488a8b5edd94041fff929c79de5aedfbcaf",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-242f0ac7adee8d95c3e6a523cdc3f7ff3977e8467e2cbe45c82dc839709f8c03",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-a05915c8313d53261eff19fb9ba457c0191b0eae135a17816d98f5f145208a33",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-a05915c8313d53261eff19fb9ba457c0191b0eae135a17816d98f5f145208a33",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-a05915c8313d53261eff19fb9ba457c0191b0eae135a17816d98f5f145208a33",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-242f0ac7adee8d95c3e6a523cdc3f7ff3977e8467e2cbe45c82dc839709f8c03",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-a38fe00b7dcb2caabfa7fa3126b2464d585550e93f23dddd683e6e168496b7b4",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-a38fe00b7dcb2caabfa7fa3126b2464d585550e93f23dddd683e6e168496b7b4",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-a38fe00b7dcb2caabfa7fa3126b2464d585550e93f23dddd683e6e168496b7b4",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-242f0ac7adee8d95c3e6a523cdc3f7ff3977e8467e2cbe45c82dc839709f8c03",
+      "type": "HAS_SOURCE",
+      "scope": "METRIC_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-f5c5d983a055e41e1d4e6ab8929b1b1ea5bbac1d1497e661cb98151edc2719ad",
+      "to_uid": "sym:Concept:hswm-routing-cost-segment-76a92f2a9880ad689cab38fad83c1540c8ceb6d51ba4c327bfabf1f3506001e9",
+      "type": "REFERENCES",
+      "scope": "MEASURED_DURING",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-run-6b5d25d6ce15b14c3eeca4391e773bac2658ddbc38d4ccae4fd8db7ad194a6a1",
+      "to_uid": "sym:Concept:hswm-routing-cost-metric-f5c5d983a055e41e1d4e6ab8929b1b1ea5bbac1d1497e661cb98151edc2719ad",
+      "type": "HAS_CONCEPT",
+      "scope": "RUN_METRIC",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-cost-metric-f5c5d983a055e41e1d4e6ab8929b1b1ea5bbac1d1497e661cb98151edc2719ad",
+      "to_uid": "sym:Concept:hswm-routing-cost-source-242f0ac7adee8d95c3e6a523cdc3f7ff3977e8467e2cbe45c82dc839709f8c03",
       "type": "HAS_SOURCE",
       "scope": "METRIC_SOURCE",
       "authority_class": "SECONDARY_AI",

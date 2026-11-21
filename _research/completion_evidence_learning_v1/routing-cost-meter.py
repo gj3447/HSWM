@@ -4,9 +4,8 @@
 This records what this client can actually observe around a managed run.  It
 does not start inference, change DGX state, read credentials, or infer energy
 from tokens.  The DGX observation uses the already-approved ``omc-dgx once``
-CLI.  It reports whole-device GPU watts, which may include other work.  No
-per-workload GPU energy or tariff is emitted unless an owner-provided meter
-exists.
+CLI.  It reports whole-device GPU watts, which may include other work.  The companion NVML reader also obtains the device cumulative mJ counter;
+this observer does not infer per-workload, wall-outlet or billing values.
 
 Usage:
   python3 routing-cost-meter.py snapshot NEW_FILE

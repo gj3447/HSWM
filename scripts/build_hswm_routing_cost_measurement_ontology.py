@@ -92,7 +92,7 @@ def build(report: dict[str, object], report_path: str, report_sha: str) -> dict[
                   "source_sha256": report_sha}
     nodes.append({"uid": root_uid, "labels": ["AbstractNode"], "properties": root_props})
 
-    run_props = {"name": str(run_id), "description": "One declared routing-cost measurement attempt or block observation.",
+    run_props = {"name": str(run_id), "description": "One logical measurement study; managed segments and their failure/success states are reported separately.",
                  "standard_graph_role": "RCM_RUN", "authority_class": "SECONDARY_AI", "record_lifecycle": "ACTIVE",
                  "run_status": status, "observed_at": observed_at, "source_path": report_path, "source_sha256": report_sha,
                  "cohort_source_lock_sha256": cohort["source_lock_sha256"], "cohort_selection_sha256": cohort["selection_sha256"],
@@ -205,9 +205,9 @@ def build(report: dict[str, object], report_path: str, report_sha: str) -> dict[
     for node in nodes:
         properties = node["properties"]
         properties.setdefault("claim_boundary", "SCOPED_MEASUREMENT_OBSERVATION_ONLY")
-        properties.setdefault("projection_nonclaim", "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE")
+        properties.setdefault("projection_nonclaim", "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY")
     return {"schema_version": "hswm-routing-cost-measurement/v1", "bundle_uid": root_uid,
-            "status": "MEASUREMENT_PROJECTION", "nonclaim": "NOT_CANON_NOT_W_UPDATE_NOT_POPULATION_EFFICACY_NOT_BILLING_OR_ENERGY_ESTIMATE",
+            "status": "MEASUREMENT_PROJECTION", "nonclaim": "STRUCTURAL_PROJECTION_ONLY_NOT_INDEPENDENT_PROOF_OF_ENERGY_ATTRIBUTION_BILLING_OR_EFFICACY",
             "authority_boundary": "Values are scoped observations. Unavailable metrics remain explicit non-values.",
             "artifact_bindings": [], "expected_counts": {"nodes": len(nodes), "relations": len(relations), "anchors": 0},
             "anchors": [], "nodes": nodes, "relations": relations}

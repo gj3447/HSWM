@@ -30,15 +30,15 @@ export const valid = 'export const value = 1;\n';
 export const invalid = 'export const value = ;\n';
 const timeout = 5000;
 const maxBuffer = 64 * 1024;
-const owner = 'owner:workspace-forecast:fixture';
+export const owner = 'owner:workspace-forecast:fixture';
 const schemaVersion = 'hswm:workspace-forecast:fixture:v1';
-const authorizationRef = 'authorization:workspace-forecast:local-fixture';
-const scope = 'scope:workspace-forecast:local-fixture';
+export const authorizationRef = 'authorization:workspace-forecast:local-fixture';
+export const scope = 'scope:workspace-forecast:local-fixture';
 const journalId = 'journal:workspace-forecast:fixture';
-const relationUid = 'relation:workspace-forecast:syntax-check';
+export const relationUid = 'relation:workspace-forecast:syntax-check';
 export const source = 'fixture:node-syntax-check/v1';
 const outcomeStatus = 'CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED';
-const cell = { base_url: 'https://fixture.invalid/v1', model: 'workspace-scripted-fixture', max_tokens: 256 };
+export const cell = Object.freeze({ base_url: 'https://fixture.invalid/v1', model: 'workspace-scripted-fixture', max_tokens: 256 });
 const runChild = promisify(execFile);
 const encode = value => Buffer.from(JSON.stringify(value));
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -51,11 +51,12 @@ const right = value => {
 
 const schema = right(canonicalAtomV2SchemaContentBytes(createCrossLayerMapSchema(schemaVersion, owner)));
 const grants = [{ authorizationRef, scopes: [scope], schemaVersion, schemaContentSha256: hash(schema) }];
-export const usingRuntime = (directory, use) => Effect.runPromise(Effect.gen(function* () {
+export const workspaceLayer = directory => makeCanonicalAtomV2DurableRuntimeFileLayer(join(directory, 'state'), journalId, schema, grants);
+export const usingLayer = (layer, use) => Effect.runPromise(Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
   return yield* use(runtime);
-}).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(join(directory, 'state'), journalId, schema, grants)),
-  Effect.provide(NodePosixServicesLive)));
+}).pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)));
+export const usingRuntime = (directory, use) => usingLayer(workspaceLayer(directory), use);
 export const readWorkspaceRuntime = (directory, use) => readJournal(join(directory, 'state'), journalId, schema, grants, use);
 
 export async function getTool() {

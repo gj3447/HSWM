@@ -5,14 +5,14 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
-import { actualTokens } from './guards.mts'
 import { describeEfficacyDesign, arms } from './efficacy-certificate.mts'
 import { boundedJson, io, loadRuntime, save, verifyNativeStorage } from './run.mjs'
 import { pinsFor } from './judgment-run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
-import { runDocumentControls } from './scifact-document-controls.mjs'
+import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
+import { createDocumentWireLedger, inspectDocumentWire, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 
 const self = fileURLToPath(import.meta.url)
 const contract = 'hswm-scifact-document-run/v1'
@@ -21,7 +21,7 @@ const scopeContract = 'hswm-scifact-document-scope/v1'
 const pending = 'AUTHORIZATION_REQUIRED_FOR_PAST_TRAINING_RESULTS_IN_MODEL_INPUT'
 const recipient = 'designated gj3447 HSWM maintainer/operator'
 const transmitted = ['selected public claims and abstracts', 'fixed programs', 'prior TRAIN attempts and observed rewards', 'exact native content identities']
-const usage = 'prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live'
+const usage = 'prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live | inspect-live ROOT'
 const run = effect => Effect.runPromise(effect)
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 const load = async path => parse(await readFile(path))
@@ -89,38 +89,30 @@ const verifyModel = async () => {
   insist(catalog.data?.length === 1 && catalog.data[0].id === target.model, 'NOT_READY: registered model differs')
 }
 
-function measuredTransport(native, prepared) {
-  let calls = 0, used = 0, problem = null
-  const http = { postJson: request => io(async () => {
+const wireDirectory = prepared => join(prepared.root, 'live-wire')
+const wireRegistration = ({ plan, planSha256 }) => {
+  const schedule = documentWireSchedule(plan.study.plan.schedule)
+  insist(schedule.length === plan.maximumCalls, 'Completion schedule differs from the registered call limit')
+  return { planSha256, schedule, maxOutputTokens: target.max_tokens,
+    maximumTokensPerGroup: plan.design.maximumEvaluationTokensPerGroup, maximumTotalTokens: plan.maximumTotalTokens }
+}
+const readWire = prepared => inspectDocumentWire(wireDirectory(prepared), wireRegistration(prepared))
+
+function measuredTransport(native, prepared, ledger) {
+  return ({ arm, mode, item }) => ({ postJson: request => io(async () => {
+    const episode = { arm, mode, caseId: item.id }
     await access(prepared)
-    const plan = prepared.plan
-    insist(calls < plan.maximumCalls && !problem, 'Provider budget or last usage unresolved')
-    const body = parse(request.body)
+    ledger.checkEpisode(episode)
+    const rawRequest = Buffer.from(request.body), body = parse(rawRequest)
     insist(request.url === `${target.base_url}/chat/completions` && body.model === target.model &&
       body.max_tokens === target.max_tokens, 'Provider request differs from its registration')
     const response = await fetch('http://127.0.0.1:18801/tokenize', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: body.model, messages: body.messages }),
       signal: AbortSignal.timeout(8000) })
     insist(response.ok, 'Tokenizer unavailable')
-    const tokenized = await boundedJson(response)
-    const bound = tokenized.count + target.max_tokens
-    insist(positive(tokenized.count) && positive(tokenized.max_model_len) && bound <= tokenized.max_model_len &&
-      bound <= plan.design.maximumEvaluationTokensPerGroup && used + bound <= plan.maximumTotalTokens,
-    'Request exceeds the registered token limit')
-    await access(prepared)
-    calls++
-    const raw = await run(native.NativeAdaptiveHttpClient.postJson({ ...request, timeoutMs: 60000 }))
-    try {
-      const cost = actualTokens(parse(raw))
-      used += cost
-      if (cost > plan.design.maximumEvaluationTokensPerGroup || used > plan.maximumTotalTokens) problem = 'ACTUAL_TOKEN_LIMIT_EXCEEDED'
-    } catch {
-      problem = 'ACTUAL_USAGE_UNAVAILABLE'
-    }
-    // Return the original bytes so native evidence keeps the response even if usage is unresolved.
-    return raw
-  }).pipe(Effect.mapError(error => new native.AdaptiveExecutorError({ code: 'HTTP_FAILED', detail: String(error) }))) }
-  return { httpFor: () => http, state: () => ({ modelCalls: calls, meteredTokens: used, budgetProblem: problem }) }
+    return ledger.capture(episode, rawRequest, await boundedJson(response), () => access(prepared),
+      bytes => run(native.NativeAdaptiveHttpClient.postJson({ ...request, body: bytes, timeoutMs: 60000 })))
+  }).pipe(Effect.mapError(error => new native.AdaptiveExecutorError({ code: 'HTTP_FAILED', detail: String(error) }))) })
 }
 
 const scripted = ({ item }) => ({ postJson: () => Effect.sync(() => {
@@ -148,10 +140,14 @@ async function execute(input, mode) {
     await access(prepared)
     await verifyModel()
   }
-  const meter = mode === 'live' ? measuredTransport(runtime, prepared) : null
-  const result = await run(runDocumentControls(runtime, root, plan.study, target, meter?.httpFor ?? scripted))
+  const ledger = mode === 'live' ? await createDocumentWireLedger(wireDirectory(prepared), wireRegistration(prepared)) : null
+  const result = await run(runDocumentControls(runtime, root, plan.study, target,
+    ledger ? measuredTransport(runtime, prepared, ledger) : scripted))
+  const wire = ledger ? await readWire(prepared) : null
+  if (wire) insist(wire.complete, 'Completed native run is missing provider wire records')
   await run(save(join(root, 'result.json'), { planSha256: prepared.planSha256, mode, result,
-    execution: meter?.state() ?? { modelCalls: 0, meteredTokens: null, budgetProblem: null } }))
+    execution: wire ? { modelCalls: wire.observedResponses, meteredTokens: wire.observedTokens, budgetProblem: wire.budgetProblem }
+      : { modelCalls: 0, meteredTokens: null, budgetProblem: null } }))
   return check(input, mode)
 }
 
@@ -163,12 +159,18 @@ async function check(input, mode) {
   const runtime = await run(loadRuntime())
   const outcome = await run(assessDocumentControls(runtime, root, plan.study, recorded.result,
     bytesFor(plan.design), plan.designSha256, plan.externalStages))
-  if (mode === 'live') insist(recorded.execution.modelCalls === outcome.wireEvidence.length,
-    'Recorded provider calls differ from the actual wire evidence')
+  if (mode === 'live') {
+    const wire = await readWire(prepared)
+    verifyDocumentWireAudit(wire, outcome.wireEvidence)
+    insist(recorded.execution.modelCalls === wire.observedResponses && recorded.execution.meteredTokens === wire.observedTokens &&
+      recorded.execution.budgetProblem === wire.budgetProblem, 'Recorded provider spend differs from the durable wire ledger')
+  }
   const costs = outcome.wireEvidence.map(item => item.usage.tokens)
   const known = costs.every(value => value !== null)
-  const total = known ? costs.reduce((sum, value) => sum + value, 0) : null
-  const budgetProblem = mode === 'live' && known && total > plan.maximumTotalTokens ? 'ACTUAL_TOKEN_LIMIT_EXCEEDED' : recorded.execution.budgetProblem
+  const summed = known ? costs.reduce((sum, value) => sum + value, 0) : null
+  const total = Number.isSafeInteger(summed) ? summed : null
+  const budgetProblem = mode === 'live' && total !== null && total > plan.maximumTotalTokens
+    ? 'ACTUAL_TOKEN_LIMIT_EXCEEDED' : recorded.execution.budgetProblem
   return { mode, registeredDesignSha256: plan.designSha256, modelCalls: recorded.execution.modelCalls,
     verifiedWireCount: outcome.wireEvidence.length, verifiedTokens: total,
     verifiedPolicyUpdates: outcome.verifiedUpdates.length,
@@ -185,6 +187,7 @@ if (import.meta.main) {
       else if (command === 'rehearse' && args.length === 1) result = await execute(args[0], 'rehearsal')
       else if (command === 'run' && args.length === 1) result = await execute(args[0], 'live')
       else if (command === 'check' && args.length === 2) result = await check(...args)
+      else if (command === 'inspect-live' && args.length === 1) result = await readWire(await readPlan(args[0]))
       else throw new Error(usage)
       process.stdout.write(`${JSON.stringify(result)}\n`)
     }

@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { documentWireSchedule } from './scifact-document-controls.mjs'
+import { createDocumentWireLedger } from './scifact-wire-ledger.mjs'
 
 const archiveRoot = process.env.HSWM_SCIFACT_ARCHIVE_ROOT
 const cli = fileURLToPath(new URL('./scifact-document-cli.mjs', import.meta.url))
@@ -23,6 +25,11 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   const prepared = await call('prepare', root, `${archiveRoot}/judgment-scifact-v1`, archiveRoot, settings)
   assert.equal(prepared.modelCalls, 0)
   assert.equal(prepared.maximumCalls, 12)
+  const storage = await call('inspect-live', root)
+  assert.equal(storage.status, 'NO_COMPLETION_LEDGER')
+  assert.equal(storage.dispatchIntents, 0)
+  assert.equal(storage.observedResponses, 0)
+  assert.equal(storage.newCalls, 0)
   await assert.rejects(call('run', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
   await assert.rejects(access(join(root, 'live-started.json')), error => error.code === 'ENOENT')
 
@@ -35,9 +42,25 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   assert.equal(rehearsed.verdict, 'INCOMPLETE')
   assert.equal(rehearsed.registeredDesignSha256, prepared.designSha256)
   assert.deepEqual(await call('check', root, 'rehearsal'), rehearsed)
+  assert.deepEqual(await call('inspect-live', root), storage)
   await assert.rejects(call('rehearse', root), error => /EEXIST/.test(error.stderr))
 
   const registered = JSON.parse(await readFile(join(root, 'access.json'), 'utf8'))
   assert.equal(registered.revoked, true)
   assert.equal(registered.planSha256, prepared.planSha256)
+
+  const plan = JSON.parse(await readFile(join(root, 'plan.json'), 'utf8'))
+  const schedule = documentWireSchedule(plan.study.plan.schedule)
+  const wire = await createDocumentWireLedger(join(root, 'live-wire'), { planSha256: prepared.planSha256,
+    schedule, maxOutputTokens: plan.target.max_tokens, maximumTokensPerGroup: plan.design.maximumEvaluationTokensPerGroup,
+    maximumTotalTokens: plan.maximumTotalTokens })
+  await assert.rejects(wire.capture(schedule[0], Buffer.from('{}'), { count: 10, max_model_len: 4096 },
+    async () => { throw new Error('Fixture stops before the transport') }, async () => assert.fail('no provider dispatch')),
+  /Fixture stops before the transport/)
+  const interrupted = await call('inspect-live', root)
+  assert.equal(interrupted.status, 'COMPLETION_DELIVERY_UNRESOLVED')
+  assert.equal(interrupted.dispatchIntents, 1)
+  assert.equal(interrupted.observedResponses, 0)
+  assert.equal(interrupted.newCalls, 0)
+  await assert.rejects(call('run', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
 })

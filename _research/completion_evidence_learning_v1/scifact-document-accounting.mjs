@@ -22,10 +22,10 @@ const read = (runtime, descriptor, mediaType) => Effect.gen(function* () {
   return yield* io(async () => decode(bytes))
 })
 
-function reportedTokens(response) {
-  if (response.usage === undefined) return { status: 'UNAVAILABLE', tokens: null }
+export function reportedTokens(response) {
+  if (response?.usage === undefined) return { status: 'UNAVAILABLE', tokens: null }
   const { prompt_tokens, completion_tokens, total_tokens } = response.usage ?? {}
-  if (![prompt_tokens, completion_tokens, total_tokens].every(integer) ||
+  if (![prompt_tokens, completion_tokens, total_tokens].every(integer) || total_tokens === 0 ||
       total_tokens !== prompt_tokens + completion_tokens) return { status: 'INVALID', tokens: null }
   return { status: 'REPORTED', tokens: total_tokens }
 }
@@ -82,7 +82,7 @@ const verifyCase = (native, runtime, item, entry, row, observations, policyAtom)
     'Model output differs from the native trace')
   const scored = assessShort(item, trace.prediction, trace.uncertainty)
   return { correct: scored.correct, usage: reportedTokens(response), traceSha256: receipt.trace.sha256,
-    responseSha256: trace.transport.response.sha256,
+    requestSha256: trace.transport.request.sha256, responseSha256: trace.transport.response.sha256,
     learning: { policy, features, scored, executionId: trace.executionId, selectionSha256: trace.selectionSha256 },
     experience: { caseId: item.id, question: item.question, document: sourceSha, operator: selection.candidateId,
       prediction: trace.prediction, evidence: trace.uncertainty, reward: Number(scored.correct), trace: receipt.trace.sha256 } }
@@ -178,7 +178,7 @@ export const assessDocumentControls = (native, root, study, run, designBytes, re
           const measured = yield* verifyCase(native, runtime, item, entry, row,
             mode === 'AUDIT' && arm !== 'parent' ? run.observations : undefined, policyAtom)
           wireEvidence.push({ arm, mode, caseId: row.caseId, usage: measured.usage,
-            traceSha256: measured.traceSha256, responseSha256: measured.responseSha256 })
+            traceSha256: measured.traceSha256, requestSha256: measured.requestSha256, responseSha256: measured.responseSha256 })
           if (mode === 'TRAIN') {
             verifiedUpdates.push(yield* verifyUpdate(native, runtime, row, measured, policyAtom, history[training.size + 1]))
             training.set(row.caseId, measured)

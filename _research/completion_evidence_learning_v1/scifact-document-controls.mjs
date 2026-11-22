@@ -13,6 +13,14 @@ const copy = (root, from, to) => io(async () => ({ from, to, ...await cloneNativ
 const nativeStore = (r, root, arm, use) => withStore(r, root, arm,
   r.CanonicalAtomV2DurableRuntime.pipe(Effect.flatMap(use)))
 
+const rotatedArms = index => [...arms.slice(index % arms.length), ...arms.slice(0, index % arms.length)]
+
+export const documentWireSchedule = schedule => [
+  ...schedule.filter(row => row.mode === 'TRAIN').map(row => ({ arm: 'learned', mode: row.mode, caseId: row.id })),
+  ...schedule.filter(row => row.mode === 'AUDIT').flatMap((row, index) =>
+    rotatedArms(index).map(arm => ({ arm, mode: row.mode, caseId: row.id })))
+]
+
 /** No dispatch policy is added here. The caller's transport supplies authorization and metering. */
 export const runDocumentControls = (r, root, study, cell, httpFor) => Effect.gen(function* () {
   const cases = new Map(study.cases.map(item => [item.id, item]))
@@ -71,9 +79,8 @@ export const runDocumentControls = (r, root, study, cell, httpFor) => Effect.gen
 
   const rows = []
   for (const [index, entry] of audit.entries()) {
-    const rotated = [...arms.slice(index % arms.length), ...arms.slice(0, index % arms.length)]
     const item = cases.get(entry.id)
-    for (const arm of rotated) {
+    for (const arm of rotatedArms(index)) {
       const result = yield* nativeStore(r, root, arm, runtime => executeDocumentStudyCase(r, runtime, study, item,
         expectedRevision[arm], cell, httpFor({ arm, mode: 'AUDIT', item }), arm === 'parent' ? undefined : observed))
       yield* need(result.status === 'AUDITED' && result.receipt.trace && result.receipt.policyAfter === null &&

@@ -1,0 +1,161 @@
+/** Preserve exact completion evidence across process failure. The caller owns provider authorization. */
+import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
+import { link, lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { canonical, sha256 } from './domain.mts'
+import { reportedTokens } from './scifact-document-accounting.mjs'
+
+const contract = 'hswm-scifact-completion-wire/v1'
+const maximumBodyBytes = 1048576
+const maximumRecordBytes = 2 * maximumBodyBytes
+const safeInteger = value => Number.isSafeInteger(value) && value > 0
+const same = (a, b) => canonical(a) === canonical(b)
+const require = (condition, detail) => { if (!condition) throw new Error(detail) }
+const nameFor = (number, kind) => `${String(number).padStart(4, '0')}-${kind}.json`
+const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+const bodyFor = body => ({ body: body.toString('base64'), bodySha256: sha256(body) })
+const identity = (planSha256, number, episode) => ({ contract, planSha256, number, episode })
+
+async function syncDirectory(directory) {
+  const handle = await open(directory, 'r')
+  try { await handle.sync() } finally { await handle.close() }
+}
+
+async function publish(directory, name, record) {
+  const staged = join(directory, `.pending-${randomUUID()}`)
+  const handle = await open(staged, 'wx', 0o600)
+  try {
+    try {
+      await handle.writeFile(JSON.stringify(record))
+      await handle.chmod(0o400)
+      await handle.sync()
+    } finally { await handle.close() }
+    await link(staged, join(directory, name))
+    await syncDirectory(directory)
+  } finally { await unlink(staged) }
+}
+
+async function readRecord(path) {
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    const { size, mode } = await handle.stat()
+    require(size > 0 && size <= maximumRecordBytes && (mode & 0o777) === 0o400, 'Completion record has invalid size or mode')
+    return decode(await handle.readFile())
+  } finally { await handle.close() }
+}
+
+function recordedBody(record, allowEmpty = false) {
+  require(typeof record.body === 'string', 'Completion record is missing exact wire bytes')
+  const body = Buffer.from(record.body, 'base64')
+  require((allowEmpty || body.byteLength > 0) && body.byteLength <= maximumBodyBytes &&
+    body.toString('base64') === record.body && sha256(body) === record.bodySha256, 'Completion body differs from its digest or byte limit')
+  return body
+}
+
+function reserve(limits, used, promptTokens, modelLimit) {
+  const reserved = promptTokens + limits.maxOutputTokens
+  require(safeInteger(promptTokens) && safeInteger(modelLimit) && safeInteger(reserved) && reserved <= modelLimit &&
+    reserved <= limits.maximumTokensPerGroup && used + reserved <= limits.maximumTotalTokens,
+  'Request exceeds the registered token limit')
+  return reserved
+}
+
+function measure(limits, used, body) {
+  let usage
+  try { usage = reportedTokens(decode(body)) } catch { usage = { status: 'INVALID', tokens: null } }
+  const cost = usage.tokens
+  const next = used + (cost ?? 0)
+  const exact = Number.isSafeInteger(next)
+  const problem = cost === null ? 'ACTUAL_USAGE_UNAVAILABLE'
+    : !exact || cost > limits.maximumTokensPerGroup || next > limits.maximumTotalTokens ? 'ACTUAL_TOKEN_LIMIT_EXCEEDED' : null
+  return { usage, next: exact ? next : null, problem }
+}
+
+/** A newly created ledger has one writer. A recorded intent is never resent. */
+export async function createDocumentWireLedger(directory, registration) {
+  await mkdir(directory, { mode: 0o700 })
+  await syncDirectory(dirname(directory))
+  let completed = 0, used = 0, busy = false, blocked = false
+  const checkEpisode = episode => {
+    require(!busy && !blocked, 'Provider completion delivery or usage remains unresolved')
+    require(completed < registration.schedule.length && same(episode, registration.schedule[completed]),
+      'Completion differs from the registered episode order')
+  }
+  return { checkEpisode, capture: async (episode, request, tokenized, confirmScope, send) => {
+    checkEpisode(episode)
+    const body = Buffer.from(request)
+    require(body.byteLength > 0 && body.byteLength <= maximumBodyBytes, 'Completion request exceeds the wire byte limit')
+    const promptTokens = tokenized.count, modelLimit = tokenized.max_model_len
+    const reservation = reserve(registration, used, promptTokens, modelLimit)
+    const number = completed + 1
+    const bound = identity(registration.planSha256, number, episode)
+    busy = true
+    blocked = true
+    try {
+      await publish(directory, nameFor(number, 'intent'), { ...bound, promptTokens, modelLimit, reservation, ...bodyFor(body) })
+      await confirmScope()
+      const raw = Buffer.from(await send(body))
+      require(raw.byteLength <= maximumBodyBytes, 'Completion response exceeds the wire byte limit')
+      await publish(directory, nameFor(number, 'response'), { ...bound, requestSha256: sha256(body), ...bodyFor(raw) })
+      const measured = measure(registration, used, raw)
+      used = measured.next
+      completed++
+      blocked = measured.problem !== null
+      return raw
+    } finally { busy = false }
+  } }
+}
+
+export async function inspectDocumentWire(directory, registration) {
+  const root = await lstat(directory).catch(error => { if (error.code === 'ENOENT') return null; throw error })
+  require(root === null || root.isDirectory(), 'Completion ledger must be a plain directory')
+  const files = root === null ? [] : await readdir(directory, { withFileTypes: true })
+  require(files.every(entry => entry.isFile()), 'Completion ledger may only contain regular files')
+  const pendingFiles = files.filter(entry => /^\.pending-[a-f0-9-]{36}$/.test(entry.name))
+  const names = new Set(files.map(entry => entry.name).filter(name => !/^\.pending-[a-f0-9-]{36}$/.test(name)))
+  const attempts = []
+  let used = 0, budgetProblem = null, unresolved = null
+  for (const [index, episode] of registration.schedule.entries()) {
+    const number = index + 1
+    const intentName = nameFor(number, 'intent'), responseName = nameFor(number, 'response')
+    if (!names.delete(intentName)) break
+    require(budgetProblem === null, 'Completion recorded after the last observed usage became invalid')
+    const expected = identity(registration.planSha256, number, episode)
+    const intent = await readRecord(join(directory, intentName))
+    const { body: _intentBytes, bodySha256, promptTokens, modelLimit, reservation, ...bound } = intent
+    require(same(bound, expected) && reservation === reserve(registration, used, promptTokens, modelLimit),
+      'Completion intent differs from the registered episode or reservation')
+    recordedBody(intent)
+    if (!names.delete(responseName)) {
+      unresolved = { ...episode, number, requestSha256: bodySha256 }
+      break
+    }
+    const response = await readRecord(join(directory, responseName))
+    const { body: _responseBytes, bodySha256: responseSha256, requestSha256, ...linked } = response
+    require(same(linked, expected) && requestSha256 === bodySha256, 'Completion response differs from its exact request')
+    const measured = measure(registration, used, recordedBody(response, true))
+    used = measured.next
+    budgetProblem = measured.problem
+    attempts.push({ ...episode, number, requestSha256, responseSha256, usage: measured.usage })
+  }
+  require(names.size === 0, 'Completion records are out of order or unbound')
+  const complete = attempts.length === registration.schedule.length && unresolved === null
+  const status = root === null ? 'NO_COMPLETION_LEDGER' : unresolved ? 'COMPLETION_DELIVERY_UNRESOLVED' :
+    budgetProblem ?? (complete ? 'ALL_COMPLETION_RESPONSES_RECORDED' : 'COMPLETION_PREFIX_RECORDED')
+  return { status, complete, dispatchIntents: attempts.length + Number(unresolved !== null), observedResponses: attempts.length,
+    observedTokens: used, budgetProblem, unresolved, stagedArtifacts: pendingFiles.length, attempts, newCalls: 0 }
+}
+
+export function verifyDocumentWireAudit(ledger, nativeWires) {
+  const key = ({ arm, mode, caseId }) => canonical([arm, mode, caseId])
+  const native = new Map(nativeWires.map(wire => [key(wire), wire]))
+  require(ledger.complete && native.size === nativeWires.length && native.size === ledger.attempts.length,
+    'Native audit differs from the complete provider ledger')
+  for (const attempt of ledger.attempts) {
+    const wire = native.get(key(attempt))
+    require(wire && wire.requestSha256 === attempt.requestSha256 && wire.responseSha256 === attempt.responseSha256 &&
+      same(wire.usage, attempt.usage), 'Native audit does not preserve the exact request, response and usage')
+    native.delete(key(attempt))
+  }
+}

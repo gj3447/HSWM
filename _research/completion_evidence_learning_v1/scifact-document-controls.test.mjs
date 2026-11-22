@@ -7,8 +7,9 @@ import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/e
 import { inventory, loadRuntime } from './run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
-import { runDocumentControls } from './scifact-document-controls.mjs'
+import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
+import { createDocumentWireLedger, inspectDocumentWire, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 import { arms } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
 import { sha256 } from './domain.mts'
@@ -58,7 +59,16 @@ test('five journal-backed controls share only the declared experience and restor
       uncertainty: `EVIDENCE: ${certificate}` }) } }], ...usage }))
   }) })
   const root = join(directory, 'study')
-  const result = await Effect.runPromise(runDocumentControls(runtime, root, study, model, httpFor))
+  const wireRoot = join(directory, 'wire')
+  const registration = { planSha256: study.planSha256, schedule: documentWireSchedule(study.plan.schedule), maxOutputTokens: 384,
+    maximumTokensPerGroup: 1000, maximumTotalTokens: 6000 }
+  const meter = await createDocumentWireLedger(wireRoot, registration)
+  const capturedHttp = context => ({ postJson: request => Effect.tryPromise(() => meter.capture(
+    { arm: context.arm, mode: context.mode, caseId: context.item.id }, request.body,
+    { count: 17, max_model_len: 4096 }, async () => {},
+    bytes => Effect.runPromise(httpFor(context).postJson({ ...request, body: bytes }))
+  )) })
+  const result = await Effect.runPromise(runDocumentControls(runtime, root, study, model, capturedHttp))
   assert.equal(result.callsInCompletedSchedule, 12)
   assert.equal(wire.length, 12)
   assert.ok(wire.filter(call => call.mode === 'TRAIN').every(call => call.arm === 'learned' && !call.event.observedTraining))
@@ -86,6 +96,9 @@ test('five journal-backed controls share only the declared experience and restor
     designBytes, designSha256, externalStages))
   assert.equal(assessment.verdict.status, 'DEVELOPMENT_ONLY')
   assert.equal(assessment.wireEvidence.length, 12)
+  const captured = await inspectDocumentWire(wireRoot, registration)
+  assert.equal(captured.observedResponses, 12)
+  verifyDocumentWireAudit(captured, assessment.wireEvidence)
   assert.ok(assessment.wireEvidence.every(row => row.usage.status === 'REPORTED' && row.usage.tokens === 40))
   assert.deepEqual(assessment.verifiedUpdates.map(update => [update.caseId, update.before.revisionId, update.after.revisionId]),
     study.cases.slice(0, 2).map((item, index) => [item.id, index, index + 1]))

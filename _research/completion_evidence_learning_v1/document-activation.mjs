@@ -1,0 +1,69 @@
+/** Shared operator policy with a separately pinned document in each execution's event. */
+import { Effect, Schema } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
+import { executeActivationLoop } from '../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js'
+import { sha256 } from './domain.mts'
+
+const invalid = detail => new Error(`Document activation: ${detail}`)
+const sameLineage = (a, b) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
+
+const currentDocument = (native, runtime, key, digest) => Effect.gen(function* () {
+  const snapshot = yield* runtime.snapshot
+  const revisions = snapshot.canonical.atoms.filter(atom => sameLineage(atom.key, key))
+  const identity = native.canonicalAtomV2KeyId(key)
+  const atom = revisions.find(value => native.canonicalAtomV2KeyId(value.key) === identity)
+  if (!atom || atom.kind !== 'semantic_participant' || atom.lifecycle !== 'ADMITTED' ||
+      revisions.some(value => value.key.revisionId > key.revisionId) || atom.content.sha256 !== digest) {
+    return yield* Effect.fail(invalid('document pin is missing, stale or changed'))
+  }
+  if (atom.content.mediaType !== 'text/plain' || atom.content.byteLength < 1 || atom.content.byteLength > 8192) {
+    return yield* Effect.fail(invalid('expected a bounded plain-text source'))
+  }
+  return atom
+})
+
+/**
+ * The policy is scoped to its stable operator relations. Document bytes and
+ * role stay inside the exact native event/trace, with a fresh read at each
+ * outcome/write boundary. Existing native admission handles state conflicts.
+ */
+export const executeDocumentActivation = (native, runtime, operatorSpec, request, ports) => Effect.gen(function* () {
+  if ((request.mode !== 'TRAIN' && request.mode !== 'AUDIT') || typeof request.question !== 'string' || !request.question.trim() ||
+      typeof request.document?.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(request.document.sha256)) {
+    return yield* Effect.fail(invalid('explicit mode, question and document digest are required'))
+  }
+  const key = yield* Schema.decodeUnknown(native.CanonicalAtomV2KeySchema)(request.document.key, { onExcessProperty: 'error' })
+  const mode = request.mode
+  const question = request.question
+  const expectedSha256 = request.document.sha256
+  const recheck = () => currentDocument(native, runtime, key, expectedSha256)
+  const atom = yield* recheck()
+  const literal = yield* runtime.readContent(atom.content)
+  if (literal.byteLength !== atom.content.byteLength || sha256(literal) !== expectedSha256) {
+    return yield* Effect.fail(invalid('document bytes differ from the admitted descriptor'))
+  }
+  const contentUtf8 = yield* Effect.try({ try: () => new TextDecoder('utf-8', { fatal: true }).decode(literal),
+    catch: () => invalid('document is not valid UTF-8') })
+  const evidence = { role: 'evidence', key: atom.key, owner: atom.responsibilityOwner, content: atom.content }
+  const event = native.contextJson({ contract: 'hswm-document-activation-event/v1', question,
+    source: { ...evidence, contentUtf8 } })
+  const plan = yield* native.prepareSemanticContext(runtime, { ...operatorSpec, event })
+  if (plan.bindings.some(binding => binding.participants.some(participant => sameLineage(participant.key, key)))) {
+    return yield* Effect.fail(invalid('the document is part of the policy scope; this is not shared-document activation'))
+  }
+  const decision = { policyKey: request.policyKey,
+    mode: mode === 'TRAIN' ? 'EXPLORE' : 'EXPLOIT',
+    features: { encoderRevision: request.features.encoderRevision, values: request.features.values,
+      eventSha256: native.contextHash(event) } }
+  const result = yield* executeActivationLoop(runtime, plan, { decision, mode, cell: request.cell,
+    target: request.target, presentation: 'canonical_json' }, {
+    http: { postJson: call => recheck().pipe(Effect.flatMap(() => ports.http.postJson(call))) },
+    evaluate: execution => recheck().pipe(Effect.flatMap(() => ports.evaluate(execution, evidence))),
+    admit: proposal => recheck().pipe(Effect.flatMap(() => ports.admit(proposal)))
+  })
+  const receipt = { contract: 'hswm-document-activation-receipt/v1', mode, status: result.status,
+    questionSha256: native.contextHash(question), evidence, scopeSha256: native.activationScopeHash(plan),
+    policyBefore: result.execution.selection.policyKey, policyContentSha256: result.execution.selection.policyContent.sha256,
+    policyAfter: result.readback?.atom.key ?? null,
+    trace: result.execution.trace?.traceContent ?? null }
+  return { ...result, receipt }
+})

@@ -8,6 +8,7 @@
  *   recover CONTINUATION_ROOT
  *   rehearse-recovery ORIGINAL_ROOT
  *   preview-suffix ORIGINAL_ROOT
+ *   tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   verify-prefix ORIGINAL_ROOT
  *   bound-prefix ORIGINAL_ROOT
  *   compare-prefix ORIGINAL_ROOT
@@ -35,6 +36,7 @@ import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mj
 import { readArchivedAnalysis, withAnalysisReplay, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 import { buildResumeQueue, protocol as resumeProtocol } from "./live-routing-resume.mjs"
 import { checkFirstRequest, interceptFirstRequest } from "./routing-cost-remaining-preview.mjs"
+import { loadRoutingTokenizer, remainingTokenThreshold, tokenizerIdentity, verifyObservedPromptTokens } from "./routing-cost-local-tokenizer.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -262,22 +264,37 @@ const rehearseRecovery = original => Effect.gen(function* () {
     materializedRow: false, newCalls: 0 }
 })
 
-const previewRequest = (r, rt, c, operator, plan, model) => withMemoryEvidence(rt, temporary => Effect.gen(function* () {
+const previewRequest = (r, rt, c, operator, plan, model, tokenize) => withMemoryEvidence(rt, temporary => Effect.gen(function* () {
   const probe = interceptFirstRequest()
   const result = yield* Effect.either(executeQuality(r, temporary, c, operator, plan, model, probe.http))
-  return yield* io(async () => checkFirstRequest(probe.finish(result), c, operator, plan, model))
+  return yield* io(async () => {
+    const captured = probe.finish(result)
+    const checked = checkFirstRequest(captured, c, operator, plan, model)
+    return tokenize === undefined ? checked :
+      { ...checked, calibratedPromptTokens: tokenize(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(captured.body))).length }
+  })
 }))
 
-const previewSuffix = original => Effect.gen(function* () {
+const previewSuffix = (original, tokenizerDirectory) => Effect.gen(function* () {
   const r = yield* runtime(), source = yield* io(() => realpath(original))
   const plan = yield* readOriginal(source)
   const planSha256 = sha256(yield* io(() => readFile(join(source, "plan.json"))))
   yield* need(planSha256 === resumeProtocol.originalPlanSha256, "Preview requires the registered original plan")
-  const prefixes = {}, remaining = {}, rows = [], calibration = []
+  const tokenize = tokenizerDirectory === undefined ? undefined : yield* io(() => loadRoutingTokenizer(tokenizerDirectory))
+  const prefixes = {}, remaining = {}, rows = [], calibration = [], observedTokens = {}
   const prefix = { calls: 0, tokens: 0 }
+  let calibratedWires = 0, measuredContextLimit = Infinity
   let archivedPartner
   for (const arm of arms) {
     const part = yield* validatePrefix(source, arm, r)
+    if (tokenize !== undefined) {
+      for (const wire of part.raw) {
+        const remote = yield* json(join(part.child, "wire", `${wire.number}-tokens.json`))
+        const limit = yield* io(async () => verifyObservedPromptTokens(tokenize, wire.request, remote, wire.response.response.usage.prompt_tokens))
+        measuredContextLimit = Math.min(measuredContextLimit, limit)
+        calibratedWires++
+      }
+    }
     const orphan = yield* io(async () => orphanGroup(part))
     yield* need((arm === "fixed_router") === (orphan !== null), "Unexpected orphan distribution in the frozen prefix")
     const accounted = [...part.rows]
@@ -288,19 +305,28 @@ const previewSuffix = original => Effect.gen(function* () {
       const wire = orphan.wires[0]
       const body = wire.requestBody
       archivedPartner = { arm, caseId: c.id, panel: c.panel, operator: "direct",
-        requestSha256: sha256(body), requestBytes: body.byteLength }
+        requestSha256: sha256(body), requestBytes: body.byteLength,
+        ...(tokenize === undefined ? {} : { calibratedPromptTokens: wire.response.response.usage.prompt_tokens }) }
     }
     const seen = new Set(accounted.map(row => row.caseId))
     yield* need(seen.size === accounted.length && accounted.every(row =>
       plan.cases.some(c => c.id === row.caseId && expectedLabel(arm, c) === row.label)), "Observed case identity differs")
     const usage = yield* io(async () => auditWireUsage(part.raw, accounted))
     yield* io(async () => enforceCostBudget(usage, part.plan, arm))
+    if (tokenize !== undefined) {
+      const wireById = new Map(part.raw.map(wire => [wire.number, actualTokens(wire.response.response)]))
+      const caseById = new Map(plan.cases.map(c => [c.id, c]))
+      observedTokens[arm] = Object.fromEntries(["primary", "trigger"].map(panel => [panel, accounted
+        .filter(row => caseById.get(row.caseId).panel === panel)
+        .reduce((sum, row) => sum + row.wireIds.reduce((cost, id) => cost + wireById.get(id), 0), 0)]))
+    }
     prefix.calls += usage.calls
     prefix.tokens += usage.tokens
     prefixes[arm] = part
     remaining[arm] = plan.cases.filter(c => !seen.has(c.id)).map(c => c.id)
   }
   yield* need(canonical(prefix) === canonical(resumeProtocol.prefix), "Preview prefix differs from the registered usage")
+  if (tokenize !== undefined) yield* need(calibratedWires === prefix.calls, "Local tokenizer did not reproduce the full archive")
   const queue = yield* io(async () => buildResumeQueue(plan.cases, remaining))
   for (const arm of arms) {
     const part = prefixes[arm]
@@ -316,7 +342,9 @@ const previewSuffix = original => Effect.gen(function* () {
       calibration.push({ arm, matchesArchivedBytes: true })
       for (const { c, originalIndex } of queue.filter(item => item.arm === arm)) {
         const operator = arm === "always_reasoned" ? "reasoned" : route(c.question)
-        const result = yield* previewRequest(r, rt, c, operator, childPlan, part.model.id)
+        const result = yield* previewRequest(r, rt, c, operator, childPlan, part.model.id, tokenize)
+        if (tokenize !== undefined) yield* need(result.calibratedPromptTokens + plan.maxTokens <= measuredContextLimit,
+          "Calibrated first prompt and output cap exceed the historical context window")
         rows.push({ arm, caseId: c.id, panel: c.panel, operator, originalIndex, ...result })
       }
     }), true)
@@ -328,13 +356,26 @@ const previewSuffix = original => Effect.gen(function* () {
     const routed = routerByCase.get(baseline.caseId)
     return { caseId: baseline.caseId, panel: baseline.panel, operator: routed.operator,
       baselineBytes: baseline.requestBytes, routerBytes: routed.requestBytes,
-      routerFromArchive: routed === archivedPartner, sameBytes: baseline.requestSha256 === routed.requestSha256 }
+      routerFromArchive: routed === archivedPartner, sameBytes: baseline.requestSha256 === routed.requestSha256,
+      ...(tokenize === undefined ? {} : { baselinePromptTokens: baseline.calibratedPromptTokens, routerPromptTokens: routed.calibratedPromptTokens }) }
   })
+  const firstTokens = (arm, panel) => rows.filter(row => row.arm === arm && (panel === undefined || row.panel === panel))
+    .reduce((sum, row) => sum + row.calibratedPromptTokens, 0)
+  const tokenSummary = tokenize === undefined ? undefined : {
+    ...tokenizerIdentity, calibratedWires, measuredContextLimit,
+    firstPromptTokensByArm: Object.fromEntries(arms.map(arm => [arm, firstTokens(arm)])),
+    conditionalOtherTokenThresholdByPanel: Object.fromEntries(["primary", "trigger"].map(panel => [panel,
+      remainingTokenThreshold(observedTokens.always_reasoned[panel], observedTokens.fixed_router[panel],
+        firstTokens("always_reasoned", panel), firstTokens("fixed_router", panel))]))
+  }
   return { status: "SUFFIX_FIRST_REQUESTS_PREVIEWED", planSha256, calibration, rows, rowsSha256: sha256(canonical(rows)),
     pairedFirstRequests,
+    ...(tokenSummary === undefined ? {} : { tokenizer: tokenSummary }),
     remainingByArm: Object.fromEntries(arms.map(arm => [arm, remaining[arm].length])),
     remainingMaximumCalls: resumeProtocol.maximumNewCalls, remainingMaximumTokens: resumeProtocol.maximumNewTokens,
-    scope: "FIRST_REQUEST_BYTES_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION", materializedRows: 0, newCalls: 0 }
+    scope: tokenize === undefined ? "FIRST_REQUEST_BYTES_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION" :
+      "CALIBRATED_FIRST_PROMPT_TOKENS_ONLY; NO_LIVE_TOKENIZER_OR_PROVIDER_TRANSMISSION",
+    materializedRows: 0, newCalls: 0 }
 })
 
 const verifyPrefix = (original, mode = "verify") => Effect.gen(function* () {
@@ -470,6 +511,7 @@ const main = () => Effect.gen(function* () {
   if (command === "recover") return yield* recover(resolve(first ?? ""))
   if (command === "rehearse-recovery") return yield* rehearseRecovery(resolve(first ?? ""))
   if (command === "preview-suffix") return yield* previewSuffix(resolve(first ?? ""))
+  if (command === "tokenize-suffix" && second) return yield* previewSuffix(resolve(first ?? ""), resolve(second))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
   if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
   if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
@@ -478,7 +520,7 @@ const main = () => Effect.gen(function* () {
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

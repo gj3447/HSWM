@@ -6,6 +6,7 @@ import {
   CanonicalAtomV2ContentStore, makeCanonicalAtomV2ContentStoreMemoryLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content.js'
 import { canonical, sha256 } from './domain.mts'
+import { executeQuality } from './quality-native.mjs'
 
 const traceMediaType = 'application/vnd.hswm.semantic-context-trace-v1+json'
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -13,21 +14,22 @@ const need = (ok, detail) => { if (!ok) throw new Error(detail) }
 const same = (a, b) => canonical(a) === canonical(b)
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 
-export function requestedAnalysis(secondRequest) {
+export function requestedAnalysis(secondRequest, operator = 'direct') {
   const [message] = secondRequest.messages
   const lines = message.content.split('\n')
   const payload = JSON.parse(lines[1])
   const event = JSON.parse(payload.event)
-  need(secondRequest.messages.length === 1 && message.role === 'user' &&
+  const marker = operator === 'reasoned' ? 'EVENT' : 'EVENT TO COMPUTE'
+  need(['direct', 'reasoned'].includes(operator) && secondRequest.messages.length === 1 && message.role === 'user' &&
     payload.contract === 'hswm-semantic-context-predict/v1' && payload.frames.length === 1 &&
     event.phase === 'JUDGE' && digest(event.analysis?.traceSha256) && typeof event.analysis.text === 'string' &&
-    payload.event === payload.frames[0].event && lines.at(-3) === 'EVENT TO COMPUTE' && lines.at(-2) === payload.event,
+    payload.event === payload.frames[0].event && lines.at(-3) === marker && lines.at(-2) === payload.event,
   'Archived judgment does not name one exact analysis trace')
   return event.analysis
 }
 
-export const readArchivedAnalysis = (runtime, store, secondRequest) => Effect.gen(function* () {
-  const analysis = yield* Effect.try(() => requestedAnalysis(secondRequest))
+export const readArchivedAnalysis = (runtime, store, secondRequest, operator) => Effect.gen(function* () {
+  const analysis = yield* Effect.try(() => requestedAnalysis(secondRequest, operator))
   const file = join(store, 'objects', analysis.traceSha256)
   const stat = yield* Effect.tryPromise(() => lstat(file))
   need(stat.isFile() && stat.size > 0 && stat.size <= 65536, 'Archived analysis is not one bounded native object')
@@ -82,3 +84,28 @@ export const withMemoryEvidence = (frozen, use) => Effect.gen(function* () {
   }
   return yield* use(runtime)
 }).pipe(Effect.provide(makeCanonicalAtomV2ContentStoreMemoryLayer()))
+
+export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
+  if (wires.length !== 2) return yield* Effect.fail(new Error('Recorded replay requires exactly two captured responses'))
+  const original = yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), wires[1].request, operator)
+  let cursor = 0
+  let mismatch
+  const http = { postJson: request => Effect.suspend(() => {
+    const expected = wires[cursor++]
+    if (!expected || !Buffer.from(request.body).equals(Buffer.from(expected.requestBody)) ||
+      expected.response.response.model !== model || request.url !== `${plan.transport}/chat/completions`) {
+      mismatch = new Error('Rebuilt request bytes, model or destination differ from the archived wire')
+      return Effect.fail(mismatch)
+    }
+    return Effect.succeed(expected.responseBody)
+  }) }
+  const outcome = yield* Effect.either(executeQuality(withAnalysisReplay(r, rt, original), rt, c, operator, plan, model, http))
+  if (mismatch) return yield* Effect.fail(mismatch)
+  if (outcome._tag === 'Left') return yield* Effect.fail(outcome.left)
+  const result = outcome.right
+  if (cursor !== 2 || result.analysis?.traceSha256 !== original.traceContent.sha256 ||
+    result.stages.length !== 2 || !result.stages[1].result?.execution?.trace) {
+    return yield* Effect.fail(new Error('Recorded replay did not verify both native stages'))
+  }
+  return result
+})

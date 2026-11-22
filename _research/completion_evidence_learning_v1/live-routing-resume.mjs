@@ -11,7 +11,8 @@ import { runtime, inStore, executeQuality, stateHash } from "./quality-native.mj
 import { actualTokens } from "./guards.mts"
 import { sha256, canonical } from "./domain.mts"
 import { route, protocol as originalProtocol } from "./live-routing-cost.mjs"
-import { publishResumeEvent, resumeEventName, verifyResumePrefix } from "./routing-cost-resume-prefix.mjs"
+import { publishResumeRecord, resumeEventName, verifyResumePrefix } from "./routing-cost-resume-prefix.mjs"
+import { replayRecordedTreatment } from "./routing-cost-archive-replay.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const arms = ["always_reasoned", "fixed_router"]
@@ -186,8 +187,8 @@ export function buildResumeQueue(originalCases, remainingCaseIds) {
 const operatorFor = ({ arm, c }) => arm === "always_reasoned" ? "reasoned" : route(c.question).selectedOperator
 const queueFor = plan => buildResumeQueue(plan.originalCases,
   Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds])))
-const readPrefix = (root, plan, queue, allowRecordedNext = false) =>
-  io(() => verifyResumePrefix(root, queue, plan.children, operatorFor, { allowRecordedNext }))
+const readPrefix = (root, plan, queue, options) =>
+  io(() => verifyResumePrefix(root, queue, plan.children, operatorFor, options))
 
 const checkPrefixBudgets = (plan, prefix) => Effect.gen(function* () {
   const combined = { ...plan.originalPrefix }
@@ -221,7 +222,8 @@ const auditCompletedRows = (plan, r, prefix) => Effect.gen(function* () {
     const frozen = yield* readJson(join(child.storeRoot, "frozen.json"))
     const seen = new Set()
     const audited = yield* inStore(r, child.storeRoot, rt => auditRows(child.workRoot, p, r, rt, rows, model, frozen, seen), true)
-    yield* need(seen.size === prefix.byArm[arm].wires.length, `Native audit lacks a committed wire for ${arm}`)
+    const savedWires = rows.reduce((sum, row) => sum + row.wireIds.length, 0)
+    yield* need(seen.size === savedWires, `Native audit lacks a committed wire for ${arm}`)
     report[arm] = audited.reads
   }
   return report
@@ -230,25 +232,31 @@ const auditCompletedRows = (plan, r, prefix) => Effect.gen(function* () {
 const inspectRecordedRow = root => Effect.gen(function* () {
   const { plan } = yield* boundScope(root)
   const queue = yield* io(async () => queueFor(plan))
-  const prefix = yield* readPrefix(root, plan, queue, true)
+  const prefix = yield* readPrefix(root, plan, queue, { allowRecordedNext: true })
   yield* checkPrefixBudgets(plan, prefix)
   return { status: prefix.candidate === null ? "NO_UNCOMMITTED_ROW" : "ROW_AWAITS_NATIVE_AUDIT",
     candidate: prefix.candidate, completed: prefix.events.length, newCalls: 0 }
 })
 
-const recoverRecordedRow = root => Effect.gen(function* () {
+const requireManagedRecovery = root => Effect.gen(function* () {
   yield* need(!!process.env.STORAGE_ARTIFACT_DIR &&
     (yield* io(() => realpath(dirname(root)))) === (yield* io(() => realpath(process.env.STORAGE_ARTIFACT_DIR))),
   "Recorded row recovery requires its authorized managed artifact root")
+})
+
+const sameObservedWires = (before, after) => canonical(before.events) === canonical(after.events) &&
+  arms.every(arm => canonical(before.byArm[arm].wireDigests) === canonical(after.byArm[arm].wireDigests))
+
+const recoverRecordedRow = root => Effect.gen(function* () {
+  yield* requireManagedRecovery(root)
   const plan = yield* freshScope(root), r = yield* runtime()
   const queue = yield* io(async () => queueFor(plan))
-  const prefix = yield* readPrefix(root, plan, queue, true)
+  const prefix = yield* readPrefix(root, plan, queue, { allowRecordedNext: true })
   yield* need(prefix.candidate !== null, "No complete uncommitted next row")
   yield* checkPrefixBudgets(plan, prefix)
   const reads = yield* auditCompletedRows(plan, r, prefix)
-  const again = yield* readPrefix(root, plan, queue, true)
-  yield* need(canonical(again.events) === canonical(prefix.events) && canonical(again.candidate) === canonical(prefix.candidate) &&
-    arms.every(arm => canonical(again.byArm[arm].wireDigests) === canonical(prefix.byArm[arm].wireDigests)),
+  const again = yield* readPrefix(root, plan, queue, { allowRecordedNext: true })
+  yield* need(sameObservedWires(prefix, again) && canonical(again.candidate) === canonical(prefix.candidate),
   "Recorded row evidence changed during native audit")
   const candidate = prefix.candidate
   const event = { ...candidate, route: { selectedOperator: candidate.operator, elapsedMs: null },
@@ -256,11 +264,60 @@ const recoverRecordedRow = root => Effect.gen(function* () {
   const path = join(root, "resume-events", resumeEventName(event.sequence, event.arm, event.caseId))
   const active = yield* freshScope(root)
   yield* need(canonical(active) === canonical(plan), "Resume plan changed before event publication")
-  yield* io(() => publishResumeEvent(path, event))
+  yield* io(() => publishResumeRecord(path, event))
   const stored = yield* readPrefix(root, plan, queue)
   yield* need(canonical(stored.events.at(-1)) === canonical(event), "Recovered event did not become the exact next checkpoint")
   return { status: "RECOVERED_EXISTING_ROW_EVENT", originalIndex: event.originalIndex,
     nextOriginalIndex: queue[stored.events.length]?.originalIndex ?? null, timingMeasured: false, newCalls: 0 }
+})
+
+const wireMetadata = candidate => {
+  if (candidate === null) return null
+  const { wires: _ignored, ...fields } = candidate
+  return fields
+}
+
+const inspectRecordedWire = root => Effect.gen(function* () {
+  const { plan } = yield* boundScope(root)
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue, { allowWireNext: true })
+  yield* checkPrefixBudgets(plan, prefix)
+  return { status: prefix.wireCandidate === null ? "NO_UNCOMMITTED_WIRE_PAIR" : "WIRE_PAIR_AWAITS_NATIVE_REPLAY",
+    candidate: wireMetadata(prefix.wireCandidate), completed: prefix.events.length, newCalls: 0 }
+})
+
+const recoverRecordedWire = root => Effect.gen(function* () {
+  yield* requireManagedRecovery(root)
+  const plan = yield* freshScope(root), r = yield* runtime()
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue, { allowWireNext: true })
+  const candidate = prefix.wireCandidate
+  yield* need(candidate !== null, "No complete uncommitted next wire pair")
+  yield* checkPrefixBudgets(plan, prefix)
+  yield* auditCompletedRows(plan, r, prefix)
+  const { arm, operator, label, wireIds, tokens, elapsedMs, wires } = candidate
+  const c = queue[candidate.sequence].c, child = plan.children[arm]
+  const p = yield* childScope(child.workRoot)
+  const frozen = yield* readJson(join(child.storeRoot, "frozen.json"))
+  const model = (yield* readJson(join(child.workRoot, "model.json"))).id
+  const session = yield* inStore(r, child.storeRoot, rt => Effect.gen(function* () {
+    yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "Wire replay requires the exact frozen state")
+    const result = yield* replayRecordedTreatment(r, rt, child.storeRoot, c, operator, p, model, wires)
+    const row = { label, caseId: c.id, split: c.split, panel: c.panel, operator, wireIds, tokens, elapsedMs, ...result }
+    const seen = new Set()
+    yield* auditRows(child.workRoot, p, r, rt, [row], model, frozen, seen)
+    yield* need(seen.size === 2 && stateHash(r, yield* rt.snapshot) === frozen.stateSha256,
+      "Wire replay lost captured evidence or changed the canonical state")
+    return row
+  }), false)
+  yield* need(session.reads.nativeSubmissions === 0, "Wire replay submitted native writes")
+  const again = yield* readPrefix(root, plan, queue, { allowWireNext: true })
+  yield* need(sameObservedWires(prefix, again) && canonical(wireMetadata(again.wireCandidate)) === canonical(wireMetadata(candidate)),
+    "Captured wire changed during replay")
+  const active = yield* freshScope(root)
+  yield* need(canonical(active) === canonical(plan), "Resume plan changed before row publication")
+  yield* io(() => publishResumeRecord(join(child.workRoot, "rows", `${label}.json`), session.result))
+  return yield* recoverRecordedRow(root)
 })
 
 const run = root => Effect.gen(function* () {
@@ -276,7 +333,7 @@ const run = root => Effect.gen(function* () {
     const decision = item.arm === "always_reasoned" ? {selectedOperator:"reasoned", elapsedMs:null} : route(item.c.question)
     const op = decision.selectedOperator, label = labelFor(item.c,op)
     const result = yield* runOne(child.workRoot, child.storeRoot, p, r, item.c, op, label), durationMs = performance.now()-started, row = yield* readJson(join(child.workRoot, "rows", `${label}.json`))
-    yield* io(() => publishResumeEvent(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
+    yield* io(() => publishResumeRecord(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
   }
   const completed = yield* readPrefix(root, plan, queue)
   yield* checkPrefixBudgets(plan, completed)
@@ -312,8 +369,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const root = resolve(rootArg ?? "")
   const commands = { prepare: () => prepare(root, resolve(sourceArg ?? "")), initialize: () => initialize(root),
     run: () => run(root), check: () => check(root), "inspect-prefix": () => inspectPrefix(root),
-    "inspect-recorded-row": () => inspectRecordedRow(root), "recover-recorded-row": () => recoverRecordedRow(root) }
+    "inspect-recorded-row": () => inspectRecordedRow(root), "recover-recorded-row": () => recoverRecordedRow(root),
+    "inspect-recorded-wire": () => inspectRecordedWire(root), "recover-recorded-wire": () => recoverRecordedWire(root) }
   const program = Object.hasOwn(commands, command) ? commands[command]() : Effect.fail(new Error("Use --help"))
-  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
+  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT | inspect-recorded-wire CONTINUATION_ROOT | recover-recorded-wire CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
   else { const result = await Effect.runPromise(Effect.either(program)); console.log(JSON.stringify(Either.isLeft(result) ? { status: "FAILED_OR_NOT_READY", error: String(result.left), detail: result.left.detail } : result.right)); if (Either.isLeft(result)) process.exitCode = 1 }
 }

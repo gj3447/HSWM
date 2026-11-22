@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { canonical, sha256 } from './domain.mts'
 import { buildResumeQueue, protocol } from './live-routing-resume.mjs'
-import { publishResumeEvent, resumeEventName, verifyResumePrefix } from './routing-cost-resume-prefix.mjs'
+import { publishResumeRecord, resumeEventName, verifyResumePrefix } from './routing-cost-resume-prefix.mjs'
 
 const arms = ['always_reasoned', 'fixed_router']
 const cases = ['primary', 'trigger'].flatMap((panel, i) =>
@@ -54,7 +54,7 @@ async function writeCommitted(data, sequence, wireIds = [1, 2]) {
     await save(wire + '-tokens.json', { count: 5 })
     await save(wire + '-request.json', request)
     await save(wire + '-request.body', request)
-    await save(wire + '-response.json', { label, response })
+    await save(wire + '-response.json', { label, response, elapsedMs: 2 })
     await save(wire + '-response.body', response)
   }
   const event = { sequence, originalIndex, startUtcMs: 1, monotonicElapsedMs: 3, arm, caseId: c.id, label, operator,
@@ -151,8 +151,8 @@ test('only the exact next recorded row can be inspected and published without in
   await rm(join(armRoot, 'rows', 'extra.json'))
   const event = { ...observed.candidate, route: { selectedOperator: saved.row.operator, elapsedMs: null },
     startUtcMs: null, monotonicElapsedMs: null, recoveredFrom: 'VERIFIED_EXISTING_NATIVE_ROW', reads: { nativeSubmissions: 0 } }
-  await publishResumeEvent(saved.eventPath, event)
-  await assert.rejects(publishResumeEvent(saved.eventPath, event), error => error.code === 'EEXIST')
+  await publishResumeRecord(saved.eventPath, event)
+  await assert.rejects(publishResumeRecord(saved.eventPath, event), error => error.code === 'EEXIST')
   const recovered = await data.verify()
   assert.equal(recovered.events.length, 2)
   assert.deepEqual(recovered.events[1], event)
@@ -160,4 +160,38 @@ test('only the exact next recorded row can be inspected and published without in
   assert.equal(boundary.nextOriginalIndex, 41)
   await save(saved.eventPath, { ...event, startUtcMs: 123 })
   await assert.rejects(data.verify(), /Event differs/)
+})
+
+test('only two complete recorded responses for the exact next treatment can enter wire replay', async t => {
+  const data = await fixture(t)
+  await writeCommitted(data, 0)
+  const saved = await writeCommitted(data, 1, [3, 4])
+  await rm(saved.eventPath)
+  await rm(saved.rowPath)
+  const run = command => promisify(execFile)(process.execPath, [filename, command, data.root], {
+    timeout: 10000, env: { ...process.env, STORAGE_ARTIFACT_DIR: '' }
+  })
+  const inspected = JSON.parse((await run('inspect-recorded-wire')).stdout)
+  assert.deepEqual(inspected, { status: 'WIRE_PAIR_AWAITS_NATIVE_REPLAY', completed: 1, newCalls: 0,
+    candidate: { sequence: 1, originalIndex: 40, arm: 'always_reasoned', caseId: queue[1].c.id,
+      operator: 'reasoned', label: saved.row.label, wireIds: [3, 4], tokens: 14, elapsedMs: 4 } })
+  await assert.rejects(run('recover-recorded-wire'),
+    error => /authorized managed artifact root/.test(JSON.parse(error.stdout).error))
+  const recovered = await data.verify({ allowWireNext: true })
+  assert.equal(recovered.byArm.always_reasoned.tokens, 28)
+  assert.equal(recovered.events.length, 1)
+  await assert.rejects(data.verify(), /Uncommitted response/)
+  const body = join(data.children.always_reasoned.workRoot, 'wire', '4-response.body')
+  await rm(body)
+  await assert.rejects(data.verify({ allowWireNext: true }), /Uncommitted response/)
+  await save(body, { usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } })
+  const envelope = join(data.children.always_reasoned.workRoot, 'wire', '4-response.json')
+  const value = JSON.parse(await readFile(envelope))
+  await save(envelope, { ...value, label: 'not-the-next-treatment' })
+  await assert.rejects(data.verify({ allowWireNext: true }), /Raw wire does not match/)
+  await save(envelope, value)
+  await publishResumeRecord(saved.rowPath, saved.row)
+  const recorded = await data.verify({ allowRecordedNext: true })
+  assert.equal(recorded.candidate.originalIndex, inspected.candidate.originalIndex)
+  assert.equal(recorded.wireCandidate, null)
 })

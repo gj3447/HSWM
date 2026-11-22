@@ -18,13 +18,13 @@ const files = async path => {
 }
 export const resumeEventName = (sequence, arm, caseId) => `${String(sequence).padStart(3, '0')}-${arm}-${caseId}.json`
 
-export async function publishResumeEvent(path, event) {
+export async function publishResumeRecord(path, value) {
   const directory = dirname(path)
   const pending = join(dirname(directory), `.resume-event-${randomUUID()}`)
   const handle = await open(pending, 'wx', 0o600)
   try {
     try {
-      await handle.writeFile(JSON.stringify(event, null, 2) + '\n')
+      await handle.writeFile(JSON.stringify(value, null, 2) + '\n')
       await handle.sync()
     } finally {
       await handle.close()
@@ -35,6 +35,17 @@ export async function publishResumeEvent(path, event) {
   } finally {
     await unlink(pending)
   }
+}
+
+async function readWire(directory, number, label, arm) {
+  const base = join(directory, String(number))
+  const bodies = await Promise.all(parts.map(part => readFile(`${base}-${part}`)))
+  const [tokenizer, request, rawRequest, response, rawResponse] = bodies.map(body => JSON.parse(body))
+  const promptTokens = tokenizer.count ?? tokenizer.tokens?.length
+  need(count(promptTokens) && promptTokens > 0 && response.label === label &&
+    same(request, rawRequest) && same(response.response, rawResponse), `Raw wire does not match its row in ${arm}: ${number}`)
+  return { number, request, requestBody: bodies[2], response, responseBody: bodies[4],
+    tokens: actualTokens(rawResponse), digests: bodies.map(sha256) }
 }
 
 const eventTimingIsValid = event => event.recoveredFrom === 'VERIFIED_EXISTING_NATIVE_ROW'
@@ -61,7 +72,7 @@ async function addRecordedRow(workRoot, state, item, operator, expectedDigest) {
 }
 
 /** All evidence here is from an already captured prefix, not a provider probe. */
-export async function verifyResumePrefix(root, queue, children, operatorFor, { allowRecordedNext = false } = {}) {
+export async function verifyResumePrefix(root, queue, children, operatorFor, { allowRecordedNext = false, allowWireNext = false } = {}) {
   const eventRoot = join(root, 'resume-events')
   const names = await files(eventRoot)
   need(names.length <= queue.length, 'Suffix has more events than locked treatments')
@@ -94,6 +105,8 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, { a
     }
   }
 
+  let wireCandidate = null
+  const next = queue[events.length]
   for (const arm of arms) {
     const child = children[arm].workRoot
     const state = byArm[arm]
@@ -104,27 +117,39 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, { a
     const observedWires = await files(wireDir)
     if (!same(observedWires, expectedWires)) {
       const known = new Set(expectedWires)
-      const bodies = observedWires.filter(name => !known.has(name) && /^\d+-response\.body$/.test(name)).length
-      throw new Error(bodies
-        ? `Uncommitted response bodies recorded for ${arm}: ${bodies}`
-        : `Partial or uncommitted wire evidence for ${arm}. Request delivery remains unresolved`)
+      const extra = observedWires.filter(name => !known.has(name))
+      const bodies = extra.filter(name => /^\d+-response\.body$/.test(name)).length
+      const wireIds = [state.wires.length + 1, state.wires.length + 2]
+      const completePair = [...expectedWires, ...wireIds.flatMap(id => parts.map(part => `${id}-${part}`))].sort()
+      if (!allowWireNext || next?.arm !== arm || candidate !== null || !same(observedWires, completePair)) {
+        throw new Error(bodies
+          ? `Uncommitted response bodies recorded for ${arm}: ${bodies}`
+          : `Partial or uncommitted wire evidence for ${arm}. Request delivery remains unresolved`)
+      }
+      const operator = operatorFor(next), label = `${next.c.id}-${operator}`
+      const wires = await Promise.all(wireIds.map(id => readWire(wireDir, id, label, arm)))
+      need(wires.every(wire => Number.isFinite(wire.response.elapsedMs) && wire.response.elapsedMs >= 0),
+        'Recorded pair has invalid provider timing')
+      wireCandidate = { sequence: events.length, originalIndex: next.originalIndex, arm, caseId: next.c.id, operator, label,
+        wireIds, wires, tokens: wires.reduce((sum, wire) => sum + wire.tokens, 0),
+        elapsedMs: wires.reduce((sum, wire) => sum + wire.response.elapsedMs, 0) }
     }
     for (const row of state.rows) {
       let tokens = 0
       for (const id of row.wireIds) {
-        const wire = join(wireDir, String(id))
-        const bodies = await Promise.all(parts.map(part => readFile(`${wire}-${part}`)))
-        const [tokenizer, request, rawRequest, response, rawResponse] = bodies.map(body => JSON.parse(body))
-        const promptTokens = tokenizer.count ?? tokenizer.tokens?.length
-        need(count(promptTokens) && promptTokens > 0 && response.label === row.label &&
-          same(request, rawRequest) && same(response.response, rawResponse), `Raw wire does not match its row in ${arm}: ${id}`)
-        tokens += actualTokens(rawResponse)
-        state.wireDigests.push(...bodies.map(sha256))
+        const wire = await readWire(wireDir, id, row.label, arm)
+        tokens += wire.tokens
+        state.wireDigests.push(...wire.digests)
       }
       need(tokens === row.tokens, `Preserved token usage differs for ${arm}: ${row.label}`)
       state.tokens += tokens
     }
+    if (wireCandidate?.arm === arm) {
+      state.wires.push(...wireCandidate.wireIds)
+      state.wireDigests.push(...wireCandidate.wires.flatMap(wire => wire.digests))
+      state.tokens += wireCandidate.tokens
+    }
   }
   need(same(await files(eventRoot), names), 'Suffix event directory changed during verification')
-  return { events, candidate, byArm }
+  return { events, candidate, wireCandidate, byArm }
 }

@@ -9,7 +9,7 @@ import {
   createCrossLayerMapSchema, CROSS_LAYER_MAP_ROLE_REFERENCE_TYPE
 } from '../../src/hswm/effect-runtime/dist/cross-layer-map-runtime.js';
 import {
-  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer
+  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-durable-runtime.js';
 import {
   canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput
@@ -21,13 +21,13 @@ import {
   executeLlmSemanticRelation, HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, readLlmSemanticFrame, stageLlmSemanticOutcome
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js';
 import { NodePosixServicesLive } from '../../src/hswm/effect-runtime/dist/effect-posix-services.js';
-import { hash, readActionChain, withTrajectory } from './forecast-trajectory.mjs';
+import { hash, readActionChain, readJournal, withTrajectory } from './forecast-trajectory.mjs';
 
 const actions = ['keep', 'replace-invalid', 'withhold-tool'];
 const statuses = ['PASSED', 'FAILED', 'UNAVAILABLE'];
-const candidate = 'candidate.mjs';
-const valid = 'export const value = 1;\n';
-const invalid = 'export const value = ;\n';
+export const candidate = 'candidate.mjs';
+export const valid = 'export const value = 1;\n';
+export const invalid = 'export const value = ;\n';
 const timeout = 5000;
 const maxBuffer = 64 * 1024;
 const owner = 'owner:workspace-forecast:fixture';
@@ -36,7 +36,7 @@ const authorizationRef = 'authorization:workspace-forecast:local-fixture';
 const scope = 'scope:workspace-forecast:local-fixture';
 const journalId = 'journal:workspace-forecast:fixture';
 const relationUid = 'relation:workspace-forecast:syntax-check';
-const source = 'fixture:node-syntax-check/v1';
+export const source = 'fixture:node-syntax-check/v1';
 const outcomeStatus = 'CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED';
 const cell = { base_url: 'https://fixture.invalid/v1', model: 'workspace-scripted-fixture', max_tokens: 256 };
 const runChild = promisify(execFile);
@@ -51,12 +51,14 @@ const right = value => {
 
 const schema = right(canonicalAtomV2SchemaContentBytes(createCrossLayerMapSchema(schemaVersion, owner)));
 const grants = [{ authorizationRef, scopes: [scope], schemaVersion, schemaContentSha256: hash(schema) }];
-const usingRuntime = (directory, makeLayer, use) => Effect.runPromise(Effect.gen(function* () {
+export const usingRuntime = (directory, use) => Effect.runPromise(Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
   return yield* use(runtime);
-}).pipe(Effect.provide(makeLayer(join(directory, 'state'), journalId, schema, grants)), Effect.provide(NodePosixServicesLive)));
+}).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(join(directory, 'state'), journalId, schema, grants)),
+  Effect.provide(NodePosixServicesLive)));
+export const readWorkspaceRuntime = (directory, use) => readJournal(join(directory, 'state'), journalId, schema, grants, use);
 
-async function getTool() {
+export async function getTool() {
   const path = await realpath(process.execPath);
   const { dev, ino, size, mtimeMs } = await stat(path);
   return { path, version: process.version, dev, ino, size, mtimeMs };
@@ -86,13 +88,13 @@ const atom = (atomUid, kind, content, references = []) => ({
   provenance: { mode: 'BOOTSTRAP', evidenceSha256: content.sha256, sourceRef: null }
 });
 
-const seed = (runtime, action, tool) => Effect.gen(function* () {
-  const participants = yield* Effect.forEach(Object.entries(rolesFor(action, tool)), ([role, body]) => Effect.gen(function* () {
+const seed = (runtime, roles, rule) => Effect.gen(function* () {
+  const participants = yield* Effect.forEach(Object.entries(roles), ([role, body]) => Effect.gen(function* () {
     const content = yield* runtime.stageContent('application/json', encode(body));
     return [role, atom(`participant:${role}`, 'semantic_participant', content)];
   }));
   const references = participants.map(([role, participant]) => ({ referenceType: CROSS_LAYER_MAP_ROLE_REFERENCE_TYPE, role, target: participant.key }));
-  const content = yield* runtime.stageContent(HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encode(semantic));
+  const content = yield* runtime.stageContent(HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encode(rule));
   const writes = [...participants.map(([, participant]) => participant), atom(relationUid, 'semantic_relation', content, references)];
   const bindings = writes.map(value => ({ key: value.key, payload: value.content, envelope: right(describeCanonicalAtomV2Envelope(value)) }));
   yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
@@ -111,26 +113,29 @@ const scriptedPrediction = action => {
   return { prediction, uncertainty: 'Scripted point mass for the declared fixture and tool.' };
 };
 
+export const issueForecast = (runtime, event, expected, rule, predict) => Effect.gen(function* () {
+  yield* seed(runtime, expected, rule);
+  const http = { postJson: request => Effect.sync(() => {
+    const wire = decode(request.body);
+    const { frame } = JSON.parse(wire.messages[0].content);
+    const roles = frameRoles(frame);
+    check(same(roles, expected) && frame.priorEvidence === null && same(frame.relation.semantic, rule),
+      'Forecast request did not contain the sealed inputs for this fixture');
+    const content = JSON.stringify(predict(roles));
+    return encode({ choices: [{ message: { content } }] });
+  }) };
+  return yield* executeLlmSemanticRelation(runtime, relationUid, event, cell, http);
+});
+
 async function makeForecast(directory, action, tool) {
   await mkdir(directory, { mode: 0o700 });
   await writeFile(join(directory, candidate), valid, { flag: 'wx', mode: 0o600 });
-  const trace = await usingRuntime(directory, makeCanonicalAtomV2DurableRuntimeFileLayer, runtime => Effect.gen(function* () {
-    yield* seed(runtime, action, tool);
-    const http = { postJson: request => Effect.sync(() => {
-      const wire = decode(request.body);
-      const { frame } = JSON.parse(wire.messages[0].content);
-      const roles = frameRoles(frame);
-      check(same(roles, rolesFor(action, tool)) && frame.priorEvidence === null && same(frame.relation.semantic, semantic),
-        'Forecast request did not contain the sealed inputs for this fixture');
-      const content = JSON.stringify(scriptedPrediction(roles.subject.action));
-      return encode({ choices: [{ message: { content } }] });
-    }) };
-    return yield* executeLlmSemanticRelation(runtime, relationUid, eventFor(action), cell, http);
-  }));
+  const trace = await usingRuntime(directory, runtime =>
+    issueForecast(runtime, eventFor(action), rolesFor(action, tool), semantic, roles => scriptedPrediction(roles.subject.action)));
   return { action, trace };
 }
 
-const readSource = async directory => {
+export const readSource = async directory => {
   const path = join(directory, candidate);
   check((await lstat(path)).isFile(), 'Candidate must be a regular file in its branch');
   return readFile(path);
@@ -141,7 +146,7 @@ const startEvent = ({ action, trace }, tool) => ({
   inputSha256: hash(valid), command: plannedCommand(action, tool), window: subjects(action).window
 });
 
-const capture = async (command, directory) => {
+export const capture = async (command, directory) => {
   try {
     const streams = await runChild(command.tool, command.args, { cwd: directory, env: {}, timeout, maxBuffer, encoding: 'buffer' });
     return { code: 0, ...streams };
@@ -153,7 +158,7 @@ const capture = async (command, directory) => {
   }
 };
 
-const statusFor = ({ code, stdout, stderr }) => {
+export const statusFor = ({ code, stdout, stderr }) => {
   check(stdout.byteLength === 0, 'Unexpected syntax-check stdout');
   if (code === 1 && Buffer.from(stderr).includes('SyntaxError:')) return 'FAILED';
   if (code === 0 && stderr.byteLength === 0) return 'PASSED';
@@ -161,7 +166,7 @@ const statusFor = ({ code, stdout, stderr }) => {
   throw new Error('Unexpected syntax-check status or diagnostic');
 };
 
-const blockAbsentTool = async directory => {
+export const blockAbsentTool = async directory => {
   try {
     await lstat(join(directory, 'absent-node'));
   } catch (error) {
@@ -186,22 +191,52 @@ async function observe(directory, tool, forecast, append) {
   const candidateSha256 = hash(await readSource(directory));
   check(candidateSha256 === expectedSha256, 'Syntax check changed the requested source');
   const status = statusFor(result);
-  const observed = await usingRuntime(directory, makeCanonicalAtomV2DurableRuntimeFileLayer, runtime => Effect.gen(function* () {
-    const frame = yield* readLlmSemanticFrame(runtime, relationUid, trace.event);
-    const traceBytes = yield* runtime.readContent(trace.traceContent);
-    check(hash(traceBytes) === trace.traceSha256 && frame.frameSha256 === trace.frameSha256, 'Observed action lost its native forecast');
-    const stdout = yield* runtime.stageContent('application/octet-stream', result.stdout);
-    const stderr = yield* runtime.stageContent('application/octet-stream', result.stderr);
-    const outcome = yield* stageLlmSemanticOutcome(runtime, trace, status, source);
-    return { kind: 'ACTION_OBSERVED', action, startSha256, observedAtStep: 1, candidateSha256, code: result.code, stdout, stderr, outcome };
-  }));
+  const receipt = await usingRuntime(directory, runtime => stageObservation(runtime, trace, result, status));
+  const observed = { kind: 'ACTION_OBSERVED', action, startSha256, observedAtStep: 1, candidateSha256, ...receipt };
   await append(observed);
 }
+
+export const stageObservation = (runtime, trace, result, status) => Effect.gen(function* () {
+  const frame = yield* readLlmSemanticFrame(runtime, relationUid, trace.event);
+  const traceBytes = yield* runtime.readContent(trace.traceContent);
+  check(hash(traceBytes) === trace.traceSha256 && frame.frameSha256 === trace.frameSha256, 'Observed action lost its native forecast');
+  const stdout = yield* runtime.stageContent('application/octet-stream', result.stdout);
+  const stderr = yield* runtime.stageContent('application/octet-stream', result.stderr);
+  const outcome = yield* stageLlmSemanticOutcome(runtime, trace, status, source);
+  return { code: result.code, stdout, stderr, outcome };
+});
 
 const readBytes = (runtime, descriptor) => Effect.gen(function* () {
   const bytes = yield* runtime.readContent(descriptor);
   check(bytes.byteLength === descriptor.byteLength && hash(bytes) === descriptor.sha256, 'Native content differs from its descriptor');
   return bytes;
+});
+
+export const readObservedForecast = (runtime, trace, observed, { event, roles, rule, prediction, toolAvailable }) => Effect.gen(function* () {
+  const nativeTrace = decode(yield* readBytes(runtime, trace.traceContent));
+  const { contract, request, response, ...receipt } = nativeTrace;
+  const { traceSha256, traceContent, ...sealedTrace } = trace;
+  check(contract === 'hswm-llm-semantic-trace/v1' && traceSha256 === traceContent.sha256 &&
+    same(receipt, sealedTrace) && trace.event === event && trace.predictionSha256 === hash(trace.prediction),
+  'Native forecast differs from the sealed trace');
+  const nativeRequest = decode(yield* readBytes(runtime, request));
+  const nativeResponse = decode(yield* readBytes(runtime, response));
+  const frame = yield* readLlmSemanticFrame(runtime, relationUid, trace.event);
+  check(nativeRequest.contract === 'hswm-llm-semantic-predict/v1' && nativeRequest.executionId === trace.executionId &&
+    same(nativeRequest.frame, frame) && frame.frameSha256 === trace.frameSha256 && frame.priorEvidence === null &&
+    same(frame.relation.semantic, rule) && same(frameRoles(frame), roles) &&
+    same(nativeResponse, prediction) && nativeResponse.prediction === trace.prediction && nativeResponse.uncertainty === trace.uncertainty,
+  'Native request or response differs from the branch forecast');
+  const stdout = yield* readBytes(runtime, observed.stdout);
+  const stderr = yield* readBytes(runtime, observed.stderr);
+  const status = statusFor({ code: observed.code, stdout, stderr });
+  const { outcomeContent, ...record } = observed.outcome;
+  const expected = { traceSha256, predictionSha256: trace.predictionSha256, observed: status, source, status: outcomeStatus };
+  check((status === 'UNAVAILABLE') === !toolAvailable && same(record, expected),
+    'Raw process observation does not match its native outcome');
+  const nativeOutcome = decode(yield* readBytes(runtime, outcomeContent));
+  check(same(nativeOutcome, { contract: 'hswm-llm-semantic-outcome/v1', ...expected }), 'Stored native outcome differs from the observed branch');
+  return status;
 });
 
 async function audit(output) {
@@ -221,31 +256,9 @@ async function audit(output) {
     check(observed.candidateSha256 === hash(resultingSource(action)) && hash(await readSource(directory)) === observed.candidateSha256,
       'Branch source differs from its observed bytes');
     await blockAbsentTool(directory);
-    const status = await usingRuntime(directory, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer, runtime => Effect.gen(function* () {
-      const nativeTrace = decode(yield* readBytes(runtime, trace.traceContent));
-      const { contract, request, response, ...receipt } = nativeTrace;
-      const { traceSha256, traceContent, ...sealedTrace } = trace;
-      check(contract === 'hswm-llm-semantic-trace/v1' && traceSha256 === traceContent.sha256 &&
-        same(receipt, sealedTrace) && trace.event === eventFor(action) && trace.predictionSha256 === hash(trace.prediction),
-      'Native forecast differs from the sealed trace');
-      const nativeRequest = decode(yield* readBytes(runtime, request));
-      const nativeResponse = decode(yield* readBytes(runtime, response));
-      const frame = yield* readLlmSemanticFrame(runtime, relationUid, trace.event);
-      check(nativeRequest.contract === 'hswm-llm-semantic-predict/v1' && nativeRequest.executionId === trace.executionId &&
-        same(nativeRequest.frame, frame) && frame.frameSha256 === trace.frameSha256 && frame.priorEvidence === null &&
-        same(frame.relation.semantic, semantic) && same(frameRoles(frame), rolesFor(action, tool)) &&
-        same(nativeResponse, scriptedPrediction(action)) && nativeResponse.prediction === trace.prediction && nativeResponse.uncertainty === trace.uncertainty,
-      'Native request or response differs from the branch forecast');
-      const stdout = yield* readBytes(runtime, observed.stdout);
-      const stderr = yield* readBytes(runtime, observed.stderr);
-      const status = statusFor({ code: observed.code, stdout, stderr });
-      const { outcomeContent, ...record } = observed.outcome;
-      const expected = { traceSha256, predictionSha256: trace.predictionSha256, observed: status, source, status: outcomeStatus };
-      check((status !== 'UNAVAILABLE' || action === 'withhold-tool') && same(record, expected),
-        'Raw process observation does not match its native outcome');
-      const nativeOutcome = decode(yield* readBytes(runtime, outcomeContent));
-      check(same(nativeOutcome, { contract: 'hswm-llm-semantic-outcome/v1', ...expected }), 'Stored native outcome differs from the observed branch');
-      return status;
+    const status = await readWorkspaceRuntime(directory, runtime => readObservedForecast(runtime, trace, observed, {
+      event: eventFor(action), roles: rolesFor(action, tool), rule: semantic,
+      prediction: scriptedPrediction(action), toolAvailable: action !== 'withhold-tool'
     }));
     rows.push({ action, prediction: trace.prediction, status, code: observed.code });
   }

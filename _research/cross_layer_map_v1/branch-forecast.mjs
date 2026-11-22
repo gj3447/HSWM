@@ -7,10 +7,8 @@
  * state. The scripted transport exercises the execution and readback contracts.
  */
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { mkdir, open, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { Effect, Either, Layer } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js';
 import { makeToyInputPacket, transitionToyState } from '../../src/hswm/effect-runtime/dist/cross-layer-map-domain.js';
 import {
@@ -18,7 +16,7 @@ import {
   readCrossLayerMapFrame, stageCrossLayerMapInput
 } from '../../src/hswm/effect-runtime/dist/cross-layer-map-runtime.js';
 import {
-  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer
+  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-durable-runtime.js';
 import {
   canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput
@@ -31,15 +29,13 @@ import {
   GraphLoopEngineeringController, makeGraphLoopControlJournalFileLayer, makeGraphLoopEngineeringControllerLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-graph-loop-engineering.js';
 import { runCrossLayerMapRehearsal } from './run.mjs';
-import { NodePosixServicesLive } from '../../src/hswm/effect-runtime/dist/effect-posix-services.js';
-import { actionIntent, auditTrajectory, withTrajectory } from './forecast-trajectory.mjs';
+import { actionIntent, auditTrajectory, copyJournal, readJournal, withTrajectory } from './forecast-trajectory.mjs';
 
 const actions = ['pulse', 'wait'];
 const authorizationRef = 'authorization:cross-layer-map:local-rehearsal';
 const scope = 'scope:cross-layer-map:local-rehearsal';
 const decidedAt = '2026-09-27T00:00:00.000Z';
 const cell = { base_url: 'https://fixture.invalid/v1', model: 'cross-layer-branch-fixture', max_tokens: 256 };
-const copy = promisify(execFile);
 const encode = value => Buffer.from(JSON.stringify(value));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const check = (ok, message) => { if (!ok) throw new Error(message); };
@@ -139,7 +135,7 @@ async function run(output) {
   for (const action of actions) {
     const branch = join(output, action);
     await mkdir(branch, { mode: 0o700 });
-    await copy('cp', ['-a', '--', join(base, 'state'), join(branch, 'state')], { timeout: 5000 });
+    await copyJournal(join(base, 'state'), join(branch, 'state'));
     const layer = branchLayer(branch, schema, grant);
     layers.set(action, layer);
     const packet = right(makeToyInputPacket(previous.context, observation, asOf, action));
@@ -200,10 +196,8 @@ async function audit(output) {
   const schema = right(canonicalAtomV2SchemaContentBytes(createCrossLayerMapSchema(schemaVersion, plan.parentOwner)));
   const grant = { authorizationRef, scopes: [scope], schemaVersion, schemaContentSha256: sha(schema) };
   for (const { forecast, observed } of trajectory.audited) {
-    const layer = makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer(
-      join(output, forecast.action, 'state'), 'journal:cross-layer-map:rehearsal', schema, [grant]);
-    await Effect.runPromise(Effect.gen(function* () {
-      const runtime = yield* CanonicalAtomV2DurableRuntime;
+    await readJournal(join(output, forecast.action, 'state'), 'journal:cross-layer-map:rehearsal', schema, [grant],
+      runtime => Effect.gen(function* () {
       const trace = yield* runtime.readContent(forecast.trace.traceContent);
       const outcome = yield* runtime.readContent(observed.nativeOutcome.outcomeContent);
       const nativeTrace = JSON.parse(new TextDecoder().decode(trace));
@@ -224,7 +218,7 @@ async function audit(output) {
         subject.requested.action === forecast.action && subject.requested.horizon === expected.requested.horizon &&
         subject.requested.window.start === expected.requested.window.start && subject.requested.window.end === expected.requested.window.end,
       'Native request differs from the sealed action, source or horizon');
-    }).pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)));
+      }));
   }
   return { status: 'VERIFIED_ACTION_TRAJECTORY', branches: trajectory.audited.length,
     forecastSha256: trajectory.forecastSha256, trajectorySha256: trajectory.trajectorySha256,

@@ -1,19 +1,47 @@
 /** Explicit, deterministic presentation; canonical source frames remain complete. */
 import { Either, Schema } from "effect"
+import { parseJson } from "./adaptive-domain.js"
 import { contextError, contextJson } from "./semantic-context-domain.js"
 import type { ContextAssembly } from "./semantic-context-runtime.js"
 import { compileFiniteRuleTable } from "./semantic-context-finite-presentation-domain.js"
 import type { FiniteExecutionGuard } from "./semantic-context-finite-execution-domain.js"
 
-export const ContextPresentationSchema = Schema.Literal("canonical_json", "semantic_fields_v1", "execution_tail", "finite_table_tail", "source_evidence_tail")
+export const ContextPresentationSchema = Schema.Literal("canonical_json", "semantic_fields_v1", "document_training_fields_v1",
+  "execution_tail", "finite_table_tail", "source_evidence_tail")
 export type ContextPresentation = typeof ContextPresentationSchema.Type
+
+const Digest = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))
+const DocumentTrainingEpisode = Schema.Struct({
+  caseId: Schema.NonEmptyString, question: Schema.NonEmptyString, document: Digest, operator: Schema.NonEmptyString,
+  prediction: Schema.NonEmptyString, evidence: Schema.NonEmptyString, reward: Schema.Literal(0, 1), trace: Digest
+})
+const DocumentActivationEvent = Schema.Struct({
+  contract: Schema.Literal("hswm-document-activation-event/v1"), question: Schema.NonEmptyString, source: Schema.Unknown,
+  observedTraining: Schema.optional(Schema.Struct({ sha256: Digest, value: Schema.Struct({
+    contract: Schema.Literal("hswm-document-training-observations/v1"), studyPlanSha256: Digest,
+    episodes: Schema.Array(DocumentTrainingEpisode)
+  }) }))
+})
+
+const modelDocumentEvent = (event: string) => Either.gen(function* () {
+  const raw = yield* parseJson(event).pipe(Either.mapLeft(() => contextError("PRESENTATION_INVALID", "Document event is not strict JSON")))
+  const decoded = yield* Schema.decodeUnknownEither(DocumentActivationEvent)(raw, { onExcessProperty: "error" }).pipe(
+    Either.mapLeft(() => contextError("PRESENTATION_INVALID", "Document event differs from its training observation contract")))
+  if (decoded.observedTraining === undefined) return event
+  const { contract, question, source, observedTraining } = decoded
+  const episodes = observedTraining.value.episodes.map(({ trace: _trace, ...episode }) => episode)
+  return contextJson({ contract, question, source, observedTraining: {
+    contract: "hswm-model-document-training-observations/v1", episodes
+  } })
+})
+
 export const renderContextPrompt = (assembly: Pick<ContextAssembly, "payload">, raw: unknown = "canonical_json") => Either.gen(function* () {
   const mode = yield* Schema.decodeUnknownEither(ContextPresentationSchema)(raw).pipe(Either.mapLeft(() => contextError("PRESENTATION_INVALID", "Unknown context presentation")))
-  if (mode === "semantic_fields_v1") {
-    // Model input is invariant to journal revision and selection-receipt hashes.
-    // The native assembly and trace still retain those execution bindings.
+  if (mode === "semantic_fields_v1" || mode === "document_training_fields_v1") {
+    // The native assembly retains the complete event and execution bindings.
     const { event, frames, requiredOutput } = assembly.payload
-    return contextJson({ contract: "hswm-semantic-context-model-fields/v1", event, requiredOutput,
+    const visibleEvent = mode === "document_training_fields_v1" ? yield* modelDocumentEvent(event) : event
+    return contextJson({ contract: "hswm-semantic-context-model-fields/v1", event: visibleEvent, requiredOutput,
       frames: frames.map(({ relation, roles, priorEvidence }) => ({ relation, roles, priorEvidence })) })
   }
   const canonical = contextJson(assembly.payload)

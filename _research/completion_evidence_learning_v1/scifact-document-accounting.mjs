@@ -6,7 +6,8 @@ import { arms, assessEfficacy, claimSourceDigest } from './efficacy-certificate.
 import { sourceFor } from './judgment-domain.mts'
 import { assessShort, shortOptions } from './short-judgment.mts'
 import { io, need, policies, policyHash, withStore } from './run.mjs'
-import { documentReferenceSource, documentStudyFeatures, documentStudyPolicyTarget, prepareDocumentStudyContext } from './scifact-document-study.mjs'
+import { documentReferenceSource, documentStudyFeatures, documentStudyPolicyTarget, documentStudyPresentation,
+  prepareDocumentStudyContext } from './scifact-document-study.mjs'
 
 const same = (a, b) => canonical(a) === canonical(b)
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -47,34 +48,34 @@ const verifyCase = (native, runtime, item, entry, row, observations, policyAtom)
   const selection = request.assembly.selection
   yield* need(sent.messages?.length === 1 && sent.messages[0].role === 'user' && sent.messages[0].content === request.prompt &&
     trace.planSha256 === selection.planSha256 && trace.assemblySha256 === request.assembly.assemblySha256 && trace.executionId === request.executionId &&
-    request.presentation === 'semantic_fields_v1' && request.promptBytes === Buffer.byteLength(request.prompt) &&
+    request.presentation === documentStudyPresentation && request.promptBytes === Buffer.byteLength(request.prompt) &&
     same(request.predictionOptions, shortOptions) && request.uncertaintyFormat === 'sentence_indices_v1' &&
     same(sent.response_format, native.predictionResponseFormat(shortOptions, 'sentence_indices_v1')) &&
     trace.selectionSha256 === native.contextHash(selection) && same(selection.policyKey, receipt.policyBefore) &&
     same(selection.policyContent, policyAtom.content) && selection.policyContent.sha256 === receipt.policyContentSha256,
     'Wire prompt or selected policy differs from the native request')
-  const payload = yield* io(async () => JSON.parse(sent.messages[0].content))
-  const event = yield* io(async () => JSON.parse(payload.event))
-  yield* need(payload.event === request.assembly.payload.event && event.contract === 'hswm-document-activation-event/v1' &&
+  const eventBytes = request.assembly.payload.event
+  const event = yield* io(async () => JSON.parse(eventBytes))
+  yield* need(event.contract === 'hswm-document-activation-event/v1' &&
     event.question === item.question && same(event.source, { ...receipt.evidence, contentUtf8: source }),
-    'Model input does not show the exact registered document')
+    'Native event does not bind the exact registered document')
   if (observations) {
     const value = yield* read(runtime, observations, 'application/vnd.hswm.document-training-observations-v1+json')
     yield* need(receipt.observationsSha256 === observations.sha256 && event.observedTraining?.sha256 === observations.sha256 &&
       same(event.observedTraining.value, value),
-      'Model did not receive the matched training observations')
+      'Native event did not bind the matched training observations')
   } else yield* need(event.observedTraining === undefined && receipt.observationsSha256 === undefined,
     'Unexpected previous observations in the model input')
 
   const policy = yield* read(runtime, policyAtom.content, policyMedia)
-  const features = { ...documentStudyFeatures(item.question), eventSha256: native.contextHash(payload.event) }
-  const currentPlan = yield* prepareDocumentStudyContext(native, runtime, payload.event)
+  const features = { ...documentStudyFeatures(item.question), eventSha256: native.contextHash(eventBytes) }
+  const currentPlan = yield* prepareDocumentStudyContext(native, runtime, eventBytes)
   yield* need(receipt.scopeSha256 === native.activationScopeHash(currentPlan), 'Episode differs from the registered operator scope')
   const replayed = yield* native.chooseActivation(currentPlan, policy, features, entry.mode === 'TRAIN' ? 'EXPLORE' : 'EXPLOIT')
   const bound = { ...replayed, policyKey: policyAtom.key, policyContent: policyAtom.content }
   yield* need(same({ ...bound, planSha256: selection.planSha256 }, selection), 'Historical W did not select the recorded operator')
   const rebuilt = yield* native.assembleSelectedSemanticContext(runtime, currentPlan, bound)
-  const prompt = yield* renderContextPrompt(rebuilt.assembly, 'semantic_fields_v1')
+  const prompt = yield* renderContextPrompt(rebuilt.assembly, documentStudyPresentation)
   yield* need(prompt === request.prompt, 'Registered operator and exact native roles did not reproduce the model-visible prompt')
   const answer = yield* io(async () => JSON.parse(response.choices[0].message.content))
   yield* need(answer.prediction === trace.prediction && answer.uncertainty === trace.uncertainty &&

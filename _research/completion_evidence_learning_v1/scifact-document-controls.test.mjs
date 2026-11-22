@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
+import { renderContextPrompt } from '../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js'
 import { inventory, loadRuntime } from './run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
@@ -13,8 +14,25 @@ import { createDocumentWireLedger, inspectDocumentWire, verifyDocumentWireAudit 
 import { arms } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
 import { sha256 } from './domain.mts'
+import { documentStudyPresentation } from './scifact-document-study.mjs'
 
 const archiveRoot = process.env.HSWM_SCIFACT_ARCHIVE_ROOT
+
+test('the document prompt preserves observed reward and rejects an unregistered reference field', () => {
+  const episode = { caseId: 'training-case', question: 'Example claim', document: 'a'.repeat(64), operator: 'short',
+    prediction: 'S', evidence: 'EVIDENCE: 1', reward: 1, trace: 'b'.repeat(64) }
+  const render = (entry, receipt = 'c'.repeat(64)) => renderContextPrompt({ payload: {
+    frames: [], requiredOutput: { prediction: 'string', uncertainty: 'string' },
+    event: JSON.stringify({ contract: 'hswm-document-activation-event/v1', question: 'New claim', source: {},
+      observedTraining: { sha256: receipt, value: { contract: 'hswm-document-training-observations/v1',
+        studyPlanSha256: 'd'.repeat(64), episodes: [entry] } } })
+  } }, documentStudyPresentation)
+  const original = render(episode)
+  assert.equal(original._tag, 'Right')
+  assert.deepEqual(render({ ...episode, trace: 'e'.repeat(64) }, 'f'.repeat(64)), original)
+  assert.notDeepEqual(render({ ...episode, reward: 0 }), original)
+  assert.equal(render({ ...episode, expected: 'S' })._tag, 'Left')
+})
 
 test('five journal-backed controls share only the declared experience and restore the exact W', {
   skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 90000
@@ -43,7 +61,7 @@ test('five journal-backed controls share only the declared experience and restor
     assert.ok(prompt.frames.every(frame => !Object.hasOwn(frame, 'stateRevision') && !Object.hasOwn(frame, 'frameSha256')))
     assert.equal(event.source.contentUtf8, sourceFor(item))
     assert.equal(event.question, item.question)
-    wire.push({ caseId: item.id, arm, mode, event, requestSha256: sha256(request.body) })
+    wire.push({ caseId: item.id, arm, mode, event, requestSha256: sha256(request.body), request: Buffer.from(request.body) })
     // Scripted answers exercise the native paths with no external model work.
     let prediction = { SUPPORTED: 'S', REFUTED: 'R', INSUFFICIENT: 'U' }[item.expected.relation]
     let certificate = prediction === 'U' ? 'none' : item.rationales[0].join(',')
@@ -78,8 +96,10 @@ test('five journal-backed controls share only the declared experience and restor
     assert.ok(rows.every(row => JSON.stringify(row.event.source) === JSON.stringify(rows[0].event.source)))
     const observed = rows.filter(row => row.arm !== 'parent').map(row => row.event.observedTraining)
     assert.ok(observed.every(packet => JSON.stringify(packet) === JSON.stringify(observed[0])))
-    assert.equal(observed[0].sha256, result.observations.sha256)
-    assert.deepEqual(observed[0].value.episodes.map(row => row.caseId), study.cases.slice(0, 2).map(row => row.id))
+    assert.deepEqual(observed[0], { contract: 'hswm-model-document-training-observations/v1',
+      episodes: result.training.map(({ trace: _trace, ...episode }) => episode) })
+    assert.ok(!JSON.stringify(observed[0]).includes(result.observations.sha256))
+    assert.ok(result.training.every(row => !JSON.stringify(observed[0]).includes(row.trace)))
     assert.equal(rows.find(row => row.arm === 'parent').event.observedTraining, undefined)
     assert.equal(rows.find(row => row.arm === 'observations').requestSha256, rows.find(row => row.arm === 'removed').requestSha256)
     assert.equal(rows.find(row => row.arm === 'learned').requestSha256, rows.find(row => row.arm === 'restored').requestSha256)
@@ -126,8 +146,16 @@ test('five journal-backed controls share only the declared experience and restor
   assert.deepEqual(await inventory(join(root, 'stores')), beforeAudit)
 
   leaveUsageMissing = true
+  const firstRequests = wire.splice(0)
   const incompleteRoot = join(directory, 'study-missing-usage')
   const incomplete = await Effect.runPromise(runDocumentControls(runtime, incompleteRoot, study, model, httpFor))
+  assert.equal(wire.length, firstRequests.length)
+  assert.notEqual(result.observations.sha256, incomplete.observations.sha256)
+  for (const [index, row] of wire.entries()) {
+    assert.deepEqual([row.caseId, row.arm, row.mode], [firstRequests[index].caseId, firstRequests[index].arm, firstRequests[index].mode])
+    assert.ok(row.request.equals(firstRequests[index].request), 'Request bytes drifted for ' + row.arm + '/' + row.caseId)
+  }
+  assert.ok(result.trainingReceipts.every((row, index) => row.receipt.trace.sha256 !== incomplete.trainingReceipts[index].receipt.trace.sha256))
   const audited = await Effect.runPromise(assessDocumentControls(runtime, incompleteRoot, study, incomplete,
     designBytes, designSha256, externalStages))
   assert.equal(audited.verdict.status, 'INCOMPLETE')

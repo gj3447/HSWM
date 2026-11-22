@@ -10,7 +10,7 @@ import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/e
 import { canonical, sha256 } from './domain.mts'
 import { buildResumeQueue, protocol } from './live-routing-resume.mjs'
 import {
-  durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
+  dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
   resumeEventName, syncCompletedRow, verifyResumePrefix
 } from './routing-cost-resume-prefix.mjs'
 
@@ -24,7 +24,7 @@ const filename = fileURLToPath(new URL('./live-routing-resume.mjs', import.meta.
 const operatorFor = item => item.arm === 'always_reasoned' ? 'reasoned' : 'direct'
 const save = (path, value) => writeFile(path, JSON.stringify(value))
 
-async function fixture(t) {
+async function fixture(t, newPlan = false) {
   const root = await mkdtemp(join(tmpdir(), 'hswm-resume-boundary-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'resume-events'))
@@ -35,8 +35,8 @@ async function fixture(t) {
     await mkdir(join(workRoot, 'wire'))
     children[arm] = { workRoot, remainingCaseIds: remaining[arm] }
   }
-  const { providerTiming: _newTiming, ...legacyProtocol } = protocol
-  const plan = { ...legacyProtocol, root, originalCases: cases, children, originalPrefix: protocol.prefix, expiresAt: '2026-11-01T00:00:00.000Z',
+  const { providerTiming: _newTiming, dispatchIntent: _newIntent, ...legacyProtocol } = protocol
+  const plan = { ...(newPlan ? protocol : legacyProtocol), root, originalCases: cases, children, originalPrefix: protocol.prefix, expiresAt: '2026-11-01T00:00:00.000Z',
     budgetByArm: { always_reasoned: { maximumCalls: 22, maximumTokens: 125819 }, fixed_router: { maximumCalls: 20, maximumTokens: 122165 } } }
   await save(join(root, 'resume-plan.json'), plan)
   await save(join(root, 'resume-access.json'), { planSha256: sha256(await readFile(join(root, 'resume-plan.json'))),
@@ -201,7 +201,7 @@ test('only two complete recorded responses for the exact next treatment can ente
   assert.equal(recorded.wireCandidate, null)
 })
 
-test('provider dispatch waits for matching persisted intent and a current scope', async t => {
+test('provider dispatch waits for the durable request bytes and a current scope', async t => {
   const data = await fixture(t)
   const wire = join(data.children.always_reasoned.workRoot, 'wire')
   const request = { model: 'fixture', messages: [] }
@@ -235,4 +235,79 @@ test('provider dispatch waits for matching persisted intent and a current scope'
   await assert.rejects(send(), /response already exists/)
   await writeFile(join(wire, '1-response.body'), rawResponse.toString('utf8') + '\n')
   await assert.rejects(data.verify({ providerTiming: true }), /does not bind the exact request and response/)
+})
+
+test('a read-only inspection distinguishes unarmed, unresolved, and partially recorded requests', async t => {
+  const data = await fixture(t, true)
+  const [next] = queue
+  const wire = join(data.children[next.arm].workRoot, 'wire')
+  const label = `${next.c.id}-reasoned`
+  const request = { model: 'fixture', messages: [] }
+  const body = Buffer.from(JSON.stringify(request))
+  const response = { usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } }
+  const rawResponse = Buffer.from(JSON.stringify(response))
+  const marker = id => join(wire, `${id}-dispatch-intent.json`)
+  const intent = id => ({ contract: dispatchIntentContract, number: id, requestSha256: sha256(body) })
+  const pending = async id => {
+    await save(join(wire, `${id}-tokens.json`), { count: 5 })
+    await save(join(wire, `${id}-request.json`), request)
+    await writeFile(join(wire, `${id}-request.body`), body)
+  }
+  const inspect = async () => JSON.parse((await promisify(execFile)(process.execPath,
+    [filename, 'inspect-dispatch', data.root], { timeout: 10000 })).stdout)
+  const expectEvidence = async (status, wireNumber, observedCalls, observedTokens) => {
+    const observed = await inspect()
+    assert.equal(observed.newCalls, 0)
+    assert.equal(observed.completed, 0)
+    assert.equal(observed.status, status)
+    assert.deepEqual(observed.unfinished, { evidence: status, arm: next.arm, originalIndex: next.originalIndex,
+      wireNumber, observedCalls, observedTokens, ...(status === 'FIRST_RESPONSE_ONLY' ? {} : { requestSha256: sha256(body) }) })
+  }
+  assert.equal((await inspect()).status, 'VERIFIED_SUFFIX_BOUNDARY')
+  await pending(1)
+  await expectEvidence('REQUEST_STORED_NO_DISPATCH_INTENT', 1, 0, 0)
+
+  let scopeChecks = 0
+  let providerCalls = 0
+  const delegate = { postJson: () => Effect.tryPromise(async () => {
+    assert.deepEqual(JSON.parse(await readFile(marker(1))), intent(1))
+    providerCalls++
+    return rawResponse
+  }) }
+  const send = verify => Effect.runPromise(durableCompletionHttp(wire, 1, delegate, verify, true).postJson({ body }))
+  const revokedAfterIntent = () => ++scopeChecks === 2 ? Effect.fail(new Error('revoked after intent')) : Effect.void
+  await assert.rejects(send(revokedAfterIntent), /revoked after intent/)
+  assert.equal(providerCalls, 0)
+  await expectEvidence('DISPATCH_INTENT_WITHOUT_RESPONSE', 1, 0, 0)
+  await assert.rejects(send(() => Effect.void), /EEXIST/)
+  assert.equal(providerCalls, 0)
+  await assert.rejects(data.verify({ providerTiming: true, dispatchIntent: true }), /Request delivery remains unresolved/)
+
+  // This isolated fixture knows that the failing scope check stopped before the delegate.
+  await rm(marker(1))
+  scopeChecks = 0
+  const results = await Promise.allSettled([send(() => Effect.sync(() => scopeChecks++)), send(() => Effect.void)])
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+  assert.match(String(results.find(result => result.status === 'rejected').reason), /EEXIST|response already exists/)
+  assert.equal(providerCalls, 1)
+  await expectEvidence('PROVIDER_RETURN_TIMING_ONLY', 1, 1, 0)
+  await writeFile(join(wire, '1-response.body'), rawResponse)
+  await expectEvidence('RESPONSE_BODY_AWAITS_ENVELOPE', 1, 1, 7)
+  await save(join(wire, '1-response.json'), { label, elapsedMs: 2, response })
+  await expectEvidence('FIRST_RESPONSE_ONLY', 2, 1, 7)
+
+  await pending(2)
+  await expectEvidence('REQUEST_STORED_NO_DISPATCH_INTENT', 2, 1, 7)
+  await save(marker(2), { ...intent(2), requestSha256: '0'.repeat(64) })
+  await assert.rejects(inspect(), error => /Dispatch intent does not bind the exact request/.test(JSON.parse(error.stdout).error))
+  await save(marker(2), intent(2))
+  await expectEvidence('DISPATCH_INTENT_WITHOUT_RESPONSE', 2, 1, 7)
+  await save(join(wire, '2-provider-timing.json'), { contract: providerTimingContract, elapsedMs: 3,
+    requestSha256: sha256(body), responseSha256: sha256(rawResponse) })
+  await writeFile(join(wire, '2-response.body'), rawResponse)
+  await save(join(wire, '2-response.json'), { label, elapsedMs: 4, response })
+  const complete = await inspect()
+  assert.equal(complete.status, 'WIRE_PAIR_AWAITS_NATIVE_REPLAY')
+  assert.equal(complete.newCalls, 0)
+  assert.equal(complete.unfinished, null)
 })

@@ -12,7 +12,7 @@ import { actualTokens } from "./guards.mts"
 import { sha256, canonical } from "./domain.mts"
 import { route, protocol as originalProtocol } from "./live-routing-cost.mjs"
 import {
-  durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
+  dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
   resumeEventName, syncCompletedRow, verifyResumePrefix
 } from "./routing-cost-resume-prefix.mjs"
 import { replayRecordedTreatment } from "./routing-cost-archive-replay.mjs"
@@ -28,6 +28,7 @@ export const protocol = {
   contract: "hswm-live-routing-resume/v1", sourceContract: "hswm-routing-cost-joined-audit/v1",
   originalPlanSha256, prefix, caps, maximumNewCalls: 42, maximumNewTokens: 247984,
   providerTiming: providerTimingContract,
+  dispatchIntent: dispatchIntentContract,
   maximumWallMs: 7200000,
   inference: "FRESH_SCOPE_SUFFIX_ONLY; SOURCE_PREFIX_READ_ONLY; NOT_A_RETRY_OR_W_LEARNING",
 }
@@ -75,6 +76,7 @@ const boundScope = root => Effect.gen(function* () {
   yield* need(plan.root === root && plan.contract === protocol.contract && plan.originalPlanSha256 === originalPlanSha256 &&
     access.expiresAt === plan.expiresAt && access.planSha256 === sha256(bytes) &&
     (plan.providerTiming === undefined || plan.providerTiming === providerTimingContract) &&
+    (plan.dispatchIntent === undefined || plan.dispatchIntent === dispatchIntentContract && plan.providerTiming === providerTimingContract) &&
     arms.every(arm => plan.children[arm]?.workRoot === join(root, "continuation", arm)),
   "NOT_READY: resume plan does not match its bound access")
   return { plan, access }
@@ -90,7 +92,8 @@ const freshScope = root => Effect.gen(function* () {
 const childScope = workRoot => Effect.gen(function* () {
   const root = dirname(dirname(workRoot)), parent = yield* freshScope(root), plan = yield* readJson(join(workRoot, "plan.json"))
   const child = parent.children[plan.arm]
-  yield* need(plan.workRoot === workRoot && plan.resumeRoot === root && child?.workRoot === workRoot && child.resumePlanSha256 === sha256(yield* read(join(workRoot, "plan.json"))) && canonical(parent.budgetByArm[plan.arm]) === canonical({ maximumCalls: plan.maximumCalls, maximumTokens: plan.maximumTokens }) && child.sourceChildPlanSha256 === sha256(yield* read(join(plan.storeRoot, "plan.json"))) && plan.providerTiming === parent.providerTiming, "NOT_READY: child scope differs")
+  yield* need(plan.workRoot === workRoot && plan.resumeRoot === root && child?.workRoot === workRoot && child.resumePlanSha256 === sha256(yield* read(join(workRoot, "plan.json"))) && canonical(parent.budgetByArm[plan.arm]) === canonical({ maximumCalls: plan.maximumCalls, maximumTokens: plan.maximumTokens }) && child.sourceChildPlanSha256 === sha256(yield* read(join(plan.storeRoot, "plan.json"))) && plan.providerTiming === parent.providerTiming &&
+    plan.dispatchIntent === parent.dispatchIntent, "NOT_READY: child scope differs")
   return plan
 })
 
@@ -101,7 +104,7 @@ const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber) =>
   const scope = () => childScope(workRoot)
   const wire = join(workRoot, "wire")
   const transport = providerTiming ? { ...r, NativeAdaptiveHttpClient:
-    durableCompletionHttp(wire, firstWireNumber, r.NativeAdaptiveHttpClient, scope) } : r
+    durableCompletionHttp(wire, firstWireNumber, r.NativeAdaptiveHttpClient, scope, child.dispatchIntent === dispatchIntentContract) } : r
   const session = yield* inStore(r, storeRoot, rt => Effect.gen(function* () {
     yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "cloned frozen state changed")
     const result = yield* executeQuality(r, rt, c, op, child, model, client(workRoot, child, transport, model, label, ids, scope))
@@ -144,7 +147,9 @@ const prepare = (root, sourceInput) => Effect.gen(function* () {
   yield* need(remaining.always_reasoned.length === 11 && remaining.fixed_router.length === 10 && Object.values(remaining).flat().every(Boolean), "unexpected source suffix")
   yield* io(() => mkdir(root, { mode: 0o700 }))
   for (const name of ["continuation", "resume-events", "implementation"]) yield* io(() => mkdir(join(root, name), { mode: 0o700 }))
-  const pins = yield* io(() => pinsFor([self, resolve("_research/completion_evidence_learning_v1/quality-run.mjs"), resolve("_research/completion_evidence_learning_v1/quality-native.mjs"), resolve("_research/completion_evidence_learning_v1/live-routing-cost.mjs")]))
+  const pins = yield* io(() => pinsFor([self, ...["quality-run.mjs", "quality-native.mjs", "live-routing-cost.mjs",
+    "routing-cost-resume-prefix.mjs", "routing-cost-archive-replay.mjs"]
+    .map(name => fileURLToPath(new URL(name, import.meta.url)))]))
   for (const pin of pins) yield* io(async () => writeFile(join(root, "implementation", pin.sha256), await readFile(pin.path), { flag: "wx", mode: 0o600 }))
   const expiresAt = new Date(Date.now() + protocol.maximumWallMs).toISOString(), children = {}
   for (const arm of arms) {
@@ -153,7 +158,7 @@ const prepare = (root, sourceInput) => Effect.gen(function* () {
     for (const name of ["rows", "wire", "events"]) yield* io(() => mkdir(join(workRoot, name), { mode: 0o700 }))
     const frozen = yield* readJson(join(storeRoot, "frozen.json"))
     yield* need(sha256(canonical(sourcePlan.programs)) === originalPlan.programsSha256, `frozen program binding differs for ${arm}`)
-    const child = { contract: protocol.contract, arm, resumeRoot: root, workRoot, storeRoot, sourceOriginalRoot: recovery.original_root, originalPlanSha256, sourceFrozenStateSha256: recovery.children[arm].source_frozen_state_sha256, sourceCloneInventorySha256: recovery.children[arm].clone_inventory_sha256 ?? null, transport: originalPlan.transport, presentation: originalPlan.presentation, maxTokens: originalPlan.maxTokens, sampling: originalPlan.sampling, programs: sourcePlan.programs, evaluator: "SCIFACT_LABEL_AND_RATIONALE/v2", shortEvaluator: sourcePlan.shortEvaluator, cases: remaining[arm], maximumCalls: max.maximumCalls, maximumTokens: max.maximumTokens, providerTiming: protocol.providerTiming, pins, expiresAt }
+    const child = { contract: protocol.contract, arm, resumeRoot: root, workRoot, storeRoot, sourceOriginalRoot: recovery.original_root, originalPlanSha256, sourceFrozenStateSha256: recovery.children[arm].source_frozen_state_sha256, sourceCloneInventorySha256: recovery.children[arm].clone_inventory_sha256 ?? null, transport: originalPlan.transport, presentation: originalPlan.presentation, maxTokens: originalPlan.maxTokens, sampling: originalPlan.sampling, programs: sourcePlan.programs, evaluator: "SCIFACT_LABEL_AND_RATIONALE/v2", shortEvaluator: sourcePlan.shortEvaluator, cases: remaining[arm], maximumCalls: max.maximumCalls, maximumTokens: max.maximumTokens, providerTiming: protocol.providerTiming, dispatchIntent: protocol.dispatchIntent, pins, expiresAt }
     yield* save(join(workRoot, "plan.json"), child)
     yield* save(join(workRoot, "frozen.json"), frozen)
     children[arm] = { workRoot, storeRoot, remainingCaseIds: remaining[arm].map(item => item.id), sourceChildPlanSha256: sha256(yield* read(join(storeRoot, "plan.json"))), resumePlanSha256: sha256(yield* read(join(workRoot, "plan.json"))) }
@@ -205,7 +210,7 @@ const queueFor = plan => buildResumeQueue(plan.originalCases,
   Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds])))
 const readPrefix = (root, plan, queue, options) =>
   io(() => verifyResumePrefix(root, queue, plan.children, operatorFor, { ...options,
-    providerTiming: plan.providerTiming === providerTimingContract }))
+    providerTiming: plan.providerTiming === providerTimingContract, dispatchIntent: plan.dispatchIntent === dispatchIntentContract }))
 
 const checkPrefixBudgets = (plan, prefix) => Effect.gen(function* () {
   const combined = { ...plan.originalPrefix }
@@ -306,6 +311,16 @@ const inspectRecordedWire = root => Effect.gen(function* () {
     candidate: wireMetadata(prefix.wireCandidate), completed: prefix.events.length, newCalls: 0 }
 })
 
+const inspectDispatch = root => Effect.gen(function* () {
+  const { plan } = yield* boundScope(root)
+  yield* need(plan.dispatchIntent === dispatchIntentContract, "Dispatch intent is unavailable for this historical plan")
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue, { inspectDispatch: true, allowWireNext: true })
+  yield* checkPrefixBudgets(plan, prefix)
+  return { status: prefix.unfinishedDispatch?.evidence ?? (prefix.wireCandidate ? "WIRE_PAIR_AWAITS_NATIVE_REPLAY" : "VERIFIED_SUFFIX_BOUNDARY"),
+    completed: prefix.events.length, unfinished: prefix.unfinishedDispatch, newCalls: 0 }
+})
+
 const recoverRecordedWire = root => Effect.gen(function* () {
   yield* requireManagedRecovery(root)
   const plan = yield* freshScope(root), r = yield* runtime()
@@ -393,8 +408,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const commands = { prepare: () => prepare(root, resolve(sourceArg ?? "")), initialize: () => initialize(root),
     run: () => run(root), check: () => check(root), "inspect-prefix": () => inspectPrefix(root),
     "inspect-recorded-row": () => inspectRecordedRow(root), "recover-recorded-row": () => recoverRecordedRow(root),
-    "inspect-recorded-wire": () => inspectRecordedWire(root), "recover-recorded-wire": () => recoverRecordedWire(root) }
+    "inspect-recorded-wire": () => inspectRecordedWire(root), "recover-recorded-wire": () => recoverRecordedWire(root),
+    "inspect-dispatch": () => inspectDispatch(root) }
   const program = Object.hasOwn(commands, command) ? commands[command]() : Effect.fail(new Error("Use --help"))
-  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT | inspect-recorded-wire CONTINUATION_ROOT | recover-recorded-wire CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
+  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT | inspect-recorded-wire CONTINUATION_ROOT | recover-recorded-wire CONTINUATION_ROOT | inspect-dispatch CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
   else { const result = await Effect.runPromise(Effect.either(program)); console.log(JSON.stringify(Either.isLeft(result) ? { status: "FAILED_OR_NOT_READY", error: String(result.left), detail: result.left.detail } : result.right)); if (Either.isLeft(result)) process.exitCode = 1 }
 }

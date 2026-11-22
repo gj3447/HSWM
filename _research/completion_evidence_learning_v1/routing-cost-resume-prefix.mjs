@@ -8,9 +8,12 @@ import { canonical, sha256 } from './domain.mts'
 import { actualTokens } from './guards.mts'
 
 const arms = ['always_reasoned', 'fixed_router']
-const parts = ['tokens.json', 'request.json', 'request.body', 'response.json', 'response.body']
+const requestParts = ['tokens.json', 'request.json', 'request.body']
+const parts = [...requestParts, 'response.json', 'response.body']
 const timingPart = 'provider-timing.json'
 export const providerTimingContract = 'hswm-direct-provider-wall/v1'
+const dispatchPart = 'dispatch-intent.json'
+export const dispatchIntentContract = 'hswm-provider-dispatch-intent/v1'
 const need = (ok, detail) => { if (!ok) throw new Error(detail) }
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const same = (a, b) => canonical(a) === canonical(b)
@@ -48,7 +51,7 @@ const syncResponse = (directory, number, providerTiming) => Promise.all(
   syncFile(join(directory, `${number}-${part}`))))
 
 /** Keep the pinned transport and add durability only at the suffix dispatch boundary. */
-export function durableCompletionHttp(directory, firstNumber, delegate, confirmScope) {
+export function durableCompletionHttp(directory, firstNumber, delegate, confirmScope, dispatchIntent = false) {
   let number = firstNumber
   return { postJson: request => Effect.gen(function* () {
     const id = number++
@@ -58,7 +61,7 @@ export function durableCompletionHttp(directory, firstNumber, delegate, confirmS
       const names = await files(directory)
       need(!names.includes(`${id}-response.body`) && !names.includes(`${id}-response.json`) && !names.includes(`${id}-${timingPart}`),
         'A response already exists at the pending wire position')
-      const [raw, envelope, tokenRecord] = await Promise.all(['request.body', 'request.json', 'tokens.json'].map(part =>
+      const [tokenRecord, envelope, raw] = await Promise.all(requestParts.map(part =>
         syncFile(join(directory, `${id}-${part}`), true)))
       const { count: inputTokens } = JSON.parse(tokenRecord)
       need(raw.equals(Buffer.from(request.body)) && same(JSON.parse(raw), JSON.parse(envelope)) &&
@@ -66,6 +69,12 @@ export function durableCompletionHttp(directory, firstNumber, delegate, confirmS
       await syncDirectory(directory)
     }, catch: error => error instanceof Error ? error : new Error(String(error)) })
     yield* confirmScope()
+    if (dispatchIntent) {
+      yield* Effect.tryPromise(() => publishResumeRecord(join(directory, `${id}-${dispatchPart}`), {
+        contract: dispatchIntentContract, number: id, requestSha256: sha256(request.body)
+      }))
+      yield* confirmScope()
+    }
     const started = performance.now()
     const response = yield* delegate.postJson(request)
     const elapsedMs = performance.now() - started
@@ -100,10 +109,15 @@ export async function publishResumeRecord(path, value) {
   }
 }
 
-function checkedTiming(timing, request, response) {
+function checkTimingRequest(timing, request) {
   need(timing.contract === providerTimingContract && Number.isFinite(timing.elapsedMs) && timing.elapsedMs >= 0 &&
-    timing.requestSha256 === sha256(request) && timing.responseSha256 === sha256(response),
+    timing.requestSha256 === sha256(request) && /^[a-f0-9]{64}$/.test(timing.responseSha256),
   'Direct provider timing does not bind the exact request and response')
+}
+
+function checkedTiming(timing, request, response) {
+  checkTimingRequest(timing, request)
+  need(timing.responseSha256 === sha256(response), 'Direct provider timing does not bind the exact request and response')
   return timing.elapsedMs
 }
 
@@ -115,7 +129,12 @@ export async function measuredProviderElapsed(directory, number) {
   return checkedTiming(timing, request, response)
 }
 
-async function readWire(directory, number, label, arm, providerTiming) {
+function checkDispatchIntent(marker, number, bytes) {
+  need(marker.contract === dispatchIntentContract && marker.number === number && marker.requestSha256 === sha256(bytes),
+    'Dispatch intent does not bind the exact request')
+}
+
+async function readWire(directory, number, label, arm, providerTiming, dispatchIntent) {
   const base = join(directory, String(number))
   const bodies = await Promise.all(parts.map(part => readFile(`${base}-${part}`)))
   const [tokenizer, request, rawRequest, response, rawResponse] = bodies.map(body => JSON.parse(body))
@@ -128,8 +147,62 @@ async function readWire(directory, number, label, arm, providerTiming) {
     elapsedMs = checkedTiming(JSON.parse(timing), bodies[2], bodies[4])
     bodies.push(timing)
   }
+  if (dispatchIntent) {
+    const marker = await readFile(`${base}-${dispatchPart}`)
+    checkDispatchIntent(JSON.parse(marker), number, bodies[2])
+    bodies.push(marker)
+  }
   return { number, request, requestBody: bodies[2], response, responseBody: bodies[4], elapsedMs,
     tokens: actualTokens(rawResponse), digests: bodies.map(sha256) }
+}
+
+async function readUnfinishedDispatch(directory, expected, observed, wireParts, next, arm, number, operator, providerTiming) {
+  const label = `${next.c.id}-${operator}`
+  const firstNames = wireParts.map(part => `${number}-${part}`)
+  const firstComplete = firstNames.every(name => observed.includes(name))
+  const first = firstComplete ? await readWire(directory, number, label, arm, providerTiming, true) : null
+  const known = firstComplete ? [...expected, ...firstNames] : expected
+  const pendingNumber = firstComplete ? number + 1 : number
+  const pendingNames = requestParts.map(part => `${pendingNumber}-${part}`)
+  const markerName = `${pendingNumber}-${dispatchPart}`
+  const markerPresent = observed.includes(markerName)
+  const timingName = `${pendingNumber}-${timingPart}`
+  const responseName = `${pendingNumber}-response.body`
+  const timingPresent = observed.includes(timingName)
+  const rawResponsePresent = observed.includes(responseName)
+  const wires = first === null ? [] : [first]
+  if (first !== null && same(observed, [...known].sort())) {
+    return { evidence: 'FIRST_RESPONSE_ONLY', wireNumber: pendingNumber, observedCalls: 1, observedTokens: first.tokens, wires }
+  }
+  const pendingSet = [...known, ...pendingNames, ...(markerPresent ? [markerName] : []),
+    ...(timingPresent ? [timingName] : []), ...(rawResponsePresent ? [responseName] : [])].sort()
+  if (!same(observed, pendingSet) || (timingPresent && !markerPresent) || (rawResponsePresent && !timingPresent)) return null
+  const [tokenizer, envelope, body] = await Promise.all(pendingNames.map(name => readFile(join(directory, name))))
+  const promptTokens = JSON.parse(tokenizer).count
+  need(same(JSON.parse(envelope), JSON.parse(body)) && count(promptTokens) && promptTokens > 0,
+    'Pending request or tokenizer receipt differs')
+  let evidence = 'REQUEST_STORED_NO_DISPATCH_INTENT'
+  if (markerPresent) {
+    checkDispatchIntent(await readJson(join(directory, markerName)), pendingNumber, body)
+    evidence = 'DISPATCH_INTENT_WITHOUT_RESPONSE'
+  }
+  if (timingPresent) {
+    const timing = await readJson(join(directory, timingName))
+    checkTimingRequest(timing, body)
+    evidence = 'PROVIDER_RETURN_TIMING_ONLY'
+    let tokens = 0
+    if (rawResponsePresent) {
+      const rawResponse = await readFile(join(directory, responseName))
+      checkedTiming(timing, body, rawResponse)
+      tokens = actualTokens(JSON.parse(rawResponse))
+      evidence = 'RESPONSE_BODY_AWAITS_ENVELOPE'
+    }
+    wires.push({ number: pendingNumber, tokens })
+  }
+  return {
+    evidence, wireNumber: pendingNumber, observedCalls: wires.length,
+    observedTokens: wires.reduce((sum, wire) => sum + wire.tokens, 0), requestSha256: sha256(body), wires
+  }
 }
 
 const eventTimingIsValid = event => event.recoveredFrom === 'VERIFIED_EXISTING_NATIVE_ROW'
@@ -157,7 +230,7 @@ async function addRecordedRow(workRoot, state, item, operator, expectedDigest) {
 
 /** All evidence here is from an already captured prefix, not a provider probe. */
 export async function verifyResumePrefix(root, queue, children, operatorFor, {
-  allowRecordedNext = false, allowWireNext = false, providerTiming = false
+  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, inspectDispatch = false
 } = {}) {
   const eventRoot = join(root, 'resume-events')
   const names = await files(eventRoot)
@@ -192,39 +265,57 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
   }
 
   let wireCandidate = null
+  let unfinishedDispatch = null
+  const inspectedDirectories = []
   const next = queue[events.length]
   for (const arm of arms) {
     const child = children[arm].workRoot
     const state = byArm[arm]
     const expectedRows = state.rows.map(row => `${row.label}.json`).sort()
-    need(same(await files(join(child, 'rows')), expectedRows), `Unbound row or missing committed row for ${arm}`)
-    const wireParts = providerTiming ? [...parts, timingPart] : parts
+    const rowsDir = join(child, 'rows')
+    need(same(await files(rowsDir), expectedRows), `Unbound row or missing committed row for ${arm}`)
+    const wireParts = [...parts, ...(providerTiming ? [timingPart] : []), ...(dispatchIntent ? [dispatchPart] : [])]
     const expectedWires = state.wires.flatMap(id => wireParts.map(part => `${id}-${part}`)).sort()
     const wireDir = join(child, 'wire')
     const observedWires = await files(wireDir)
+    if (inspectDispatch) inspectedDirectories.push([rowsDir, expectedRows], [wireDir, observedWires])
     if (!same(observedWires, expectedWires)) {
-      const known = new Set(expectedWires)
-      const extra = observedWires.filter(name => !known.has(name))
-      const bodies = extra.filter(name => /^\d+-response\.body$/.test(name)).length
-      const wireIds = [state.wires.length + 1, state.wires.length + 2]
-      const completePair = [...expectedWires, ...wireIds.flatMap(id => wireParts.map(part => `${id}-${part}`))].sort()
-      if (!allowWireNext || next?.arm !== arm || candidate !== null || !same(observedWires, completePair)) {
-        throw new Error(bodies
-          ? `Uncommitted response bodies recorded for ${arm}: ${bodies}`
-          : `Partial or uncommitted wire evidence for ${arm}. Request delivery remains unresolved`)
+      if (inspectDispatch && dispatchIntent && next?.arm === arm && candidate === null) {
+        const decoded = await readUnfinishedDispatch(wireDir, expectedWires, observedWires,
+          wireParts, next, arm, state.wires.length + 1, operatorFor(next), providerTiming)
+        if (decoded !== null) {
+          const { wires, ...evidence } = decoded
+          unfinishedDispatch = { ...evidence, arm, originalIndex: next.originalIndex }
+          for (const wire of wires) {
+            state.tokens += wire.tokens
+            state.wires.push(wire.number)
+          }
+        }
       }
-      const operator = operatorFor(next), label = `${next.c.id}-${operator}`
-      const wires = await Promise.all(wireIds.map(id => readWire(wireDir, id, label, arm, providerTiming)))
-      need(wires.every(wire => Number.isFinite(wire.elapsedMs) && wire.elapsedMs >= 0),
-        'Recorded pair has invalid provider timing')
-      wireCandidate = { sequence: events.length, originalIndex: next.originalIndex, arm, caseId: next.c.id, operator, label,
-        wireIds, wires, tokens: wires.reduce((sum, wire) => sum + wire.tokens, 0),
-        elapsedMs: wires.reduce((sum, wire) => sum + wire.elapsedMs, 0) }
+      if (unfinishedDispatch?.arm !== arm) {
+        const known = new Set(expectedWires)
+        const extra = observedWires.filter(name => !known.has(name))
+        const bodies = extra.filter(name => /^\d+-response\.body$/.test(name)).length
+        const wireIds = [state.wires.length + 1, state.wires.length + 2]
+        const completePair = [...expectedWires, ...wireIds.flatMap(id => wireParts.map(part => `${id}-${part}`))].sort()
+        if (!allowWireNext || next?.arm !== arm || candidate !== null || !same(observedWires, completePair)) {
+          throw new Error(bodies
+            ? `Uncommitted response bodies recorded for ${arm}: ${bodies}`
+            : `Partial or uncommitted wire evidence for ${arm}. Request delivery remains unresolved`)
+        }
+        const operator = operatorFor(next), label = `${next.c.id}-${operator}`
+        const wires = await Promise.all(wireIds.map(id => readWire(wireDir, id, label, arm, providerTiming, dispatchIntent)))
+        need(wires.every(wire => Number.isFinite(wire.elapsedMs) && wire.elapsedMs >= 0),
+          'Recorded pair has invalid provider timing')
+        wireCandidate = { sequence: events.length, originalIndex: next.originalIndex, arm, caseId: next.c.id, operator, label,
+          wireIds, wires, tokens: wires.reduce((sum, wire) => sum + wire.tokens, 0),
+          elapsedMs: wires.reduce((sum, wire) => sum + wire.elapsedMs, 0) }
+      }
     }
     for (const row of state.rows) {
       let tokens = 0, elapsedMs = 0
       for (const id of row.wireIds) {
-        const wire = await readWire(wireDir, id, row.label, arm, providerTiming)
+        const wire = await readWire(wireDir, id, row.label, arm, providerTiming, dispatchIntent)
         tokens += wire.tokens
         elapsedMs += wire.elapsedMs
         state.wireDigests.push(...wire.digests)
@@ -240,6 +331,9 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
       state.tokens += wireCandidate.tokens
     }
   }
+  for (const [directory, expected] of inspectedDirectories) {
+    need(same(await files(directory), expected), 'Suffix artifacts changed during dispatch inspection')
+  }
   need(same(await files(eventRoot), names), 'Suffix event directory changed during verification')
-  return { events, candidate, wireCandidate, byArm }
+  return { events, candidate, wireCandidate, unfinishedDispatch, byArm }
 }

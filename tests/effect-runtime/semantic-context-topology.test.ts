@@ -16,11 +16,14 @@ import { prepareActivationInitialization, executeContextActivation, prepareActiv
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
 import { reviewContextRetirement, synthesizeObservationGuard } from "../../src/hswm/effect-runtime/src/semantic-context-topology-domain.js"
 import { finiteProgramAccepts } from "../../src/hswm/effect-runtime/src/semantic-context-finite-domain.js"
+import { expandCompactFiniteContext } from "../../src/hswm/effect-runtime/src/semantic-context-finite-presentation-domain.js"
 import { compileCanonicalAtomV2DurableRdfProjection, verifyCanonicalAtomV2DurableRdfProjection } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-rdf-projection.js"
 import { FiniteExecutionViolation } from "../../src/hswm/effect-runtime/src/semantic-context-finite-execution-domain.js"
 import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/semantic-context-activation-process.js"
 import { runArgvProcessMain } from "../../src/hswm/effect-runtime/src/effect-process-main.js"
 import { schema as sourceSchema, unwrap } from "./semantic-context-fixture.js"
+import { assessPairedContextCredit, interventionArms, interventionRoots, type PairedContextCreditPlan,
+  type PairedContextObservation } from "../../_research/cross_layer_map_v1/paired-context-credit.mjs"
 
 const schema: HSWMCanonicalSchemaV2 = { ...sourceSchema, kinds: [...sourceSchema.kinds, { kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
   referenceContracts: [{ referenceType: "hswm:context-policy:scope", roles: [{ role: "candidate-root", targetKinds: ["semantic_relation"], minimum: 1, maximum: 72 }] },
@@ -385,6 +388,124 @@ it("uses a recorded Node failure to retire a redundant incidence and reopens mat
       fixedRows.map(row => [row.sourceSha256, row.exit, row.relations]))
     expect(restoredRows.every(row => row.revision === 3)).toBe(true)
     expect((yield* runtime.snapshot).canonical.atoms.filter(atom => atom.kind !== "semantic_context_policy")).toEqual(originalAtoms)
+  }))), 120000)
+
+it("measures overlapping rule effects and workspace interactions on the same Node files", () =>
+  run(fixture((runtime, root) => Effect.gen(function* () {
+    const directory = join(root, "credit-cases")
+    const cohort = [
+      ["TRAIN", "training", "train-a1.cjs", "export const trainA = 23;\n"],
+      ["TRAIN", "training", "train-a2.cjs", "export default 5;\n"],
+      ["TRAIN", "training", "train-b.cjs", "import {basename} from 'node:path';\n"],
+      ["TRAIN", "training", "train-both.cjs", "import path from 'node:path';\nexport const trainBoth = 8;\n"],
+      ["AUDIT", "joint", "audit-a1.cjs", "export const candidateA = 42;\n"],
+      ["AUDIT", "joint", "audit-b.cjs", "import {strict as assert} from 'node:assert';\n"],
+      ["AUDIT", "overlap", "audit-both.cjs", "import os from 'node:os';\nexport const candidateBoth = 3;\n"],
+      ["AUDIT", "overlap", "audit-valid.mjs", "import {resolve} from 'node:path';\nexport const good = 9;\n"],
+      ["AUDIT", "single", "audit-a2.cjs", "export default function example() {}\n"],
+      ["AUDIT", "single", "audit-valid.cjs", "module.exports = { good: 11 };\n"],
+      ["AUDIT", "outside", "audit-unrelated.mjs", "const absent = ;\n"]
+    ] as const
+    const bytesSha = (source: string) => createHash("sha256").update(source).digest("hex")
+    const cases = cohort.map(([partition, group, id, source]) => {
+      const sourceSha256 = bytesSha(source)
+      const event = JSON.stringify({ sourceSha256, exportInCjs: Number(id.endsWith(".cjs") && /^\s*export\s/mu.test(source)),
+        importInCjs: Number(id.endsWith(".cjs") && /^\s*import\s/mu.test(source)) })
+      return { id, group, partition, source, sourceSha256, event, eventSha256: contextHash(event) }
+    })
+    mkdirSync(directory, { mode: 0o700 })
+    for (const item of cases) writeFileSync(join(directory, item.id), item.source, { flag: "wx", mode: 0o600 })
+    const { canonical } = yield* runtime.snapshot
+    const original = canonical.atoms.find(atom => atom.key.atomUid === "rule:mandatory")!
+    const factors = [key("rule:cjs-export-credit"), key("rule:cjs-import-credit")] as const
+    const writes = yield* Effect.forEach(factors, (factor, index) => Effect.gen(function* () {
+      const semanticText = JSON.stringify({ contract:"hswm-finite-semantic-program/v1",
+        variables: [{ id:"x", roleOrdinal:0, values:["0","1"] }, { id:"gate", roleOrdinal:index === 0 ? 3 : 1, values:["0","1"] }],
+        expressions: [{ op:"is", variable:"gate", value:"0" }, { op:"is", variable:"x", value:"0" }, { op:"or", left:0, right:1 }],
+        clauses: [{ id:"cjs-syntax", expression:2 }] })
+      const content = yield* runtime.stageContent(original.content.mediaType, Buffer.from(JSON.stringify({
+        semanticText, disposition:"predict", uncertainty:"AUTHORED_FACTOR_INTERVENTION", exceptionRefs:["shared:exception"], trace:null, outcome:null
+      })))
+      return { ...original, key: factor, content, provenance: { mode:"DERIVATION" as const, sourceRef:original.key, evidenceSha256:content.sha256 } }
+    }))
+    yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(schemaHash, { _tag:"CommitCanonicalAtomsV2", contractVersion:"hswm-canonical-transition/v2",
+      transitionId:"node-credit-factor-cohort", expectedStateRevision:canonical.revision, schemaVersion:schema.schemaVersion, actorClaim:target("x").owner,
+      authorizationRef:"loop-test", scope:"loop-test", decidedAt:target("x").decidedAt, traceRef:null,
+      readSet:[original.key, ...original.references.map(ref => ref.target)], writes, provenanceSha256:contextHash(factors) },
+    writes.map(atom => ({ key:atom.key, payload:atom.content, envelope:unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
+    const before = (yield* runtime.snapshot).canonical
+    const sealed: PairedContextCreditPlan = { stateRevision:before.revision, commonRoots:[original.key], factors,
+      cases:cases.map(({ source: _source, event: _event, ...item }) => item) }
+    const seal = contextHash(sealed)
+    const cell = { base_url:"https://fixture.invalid/v1", model:"DETERMINISTIC_FINITE_TABLE_FORECAST", max_tokens:32 }
+    const observed: PairedContextObservation[] = []
+    for (const [index, item] of cases.entries()) {
+      const checkedFile = join(directory, item.id)
+      const plan = yield* prepareSemanticContext(runtime, { ...spec, event:item.event, mandatoryRelationUids:[original.key.atomUid],
+        candidates:interventionArms.map(arm => ({ id:arm, summary:"Frozen intervention " + arm,
+          relationUids: interventionRoots(sealed, arm).map(key => key.atomUid) })) })
+      const offset = index % interventionArms.length
+      for (const arm of [...interventionArms.slice(offset), ...interventionArms.slice(0, offset)]) {
+        const verification = { contract:"hswm-finite-execution-guard/v1" as const, rules:interventionRoots(sealed, arm).map(root => {
+          const common = root.atomUid === original.key.atomUid
+          return { relationKey:root, inputs:[{ variable:common ? "e" : "gate",
+            eventField:root.atomUid === factors[1].atomUid ? "importInCjs" : "exportInCjs" }], outputVariable:"x" }
+        }) }
+        let bodyBytes = 0
+        const result = yield* executeSelectedSemanticContext(runtime, plan, { planSha256:plan.planSha256, status:"SELECTED", candidateId:arm }, cell,
+          { postJson: wire => Effect.sync(() => {
+            bodyBytes = wire.body.byteLength
+            const [{ content: prompt }] = JSON.parse(Buffer.from(wire.body).toString("utf8")).messages
+            const [, tableJson, marker, guardJson] = prompt.split("\n")
+            expect(marker).toBe("EXPLICIT INPUT/OUTPUT BINDINGS")
+            const compact: Parameters<typeof expandCompactFiniteContext>[0] = JSON.parse(tableJson)
+            const decoded = unwrap(expandCompactFiniteContext(compact))
+            const binding = JSON.parse(guardJson) as typeof verification
+            const fields: Record<string, number> = JSON.parse(decoded.event)
+            expect(decoded.event).toBe(item.event)
+            expect(binding).toEqual(verification)
+            const prediction = ["1","0"].find(output => compact.frames.every(({ table }, frame) => {
+              const rule = binding.rules[frame]!
+              const tuple = table.columns.map(({ id }) => id === rule.outputVariable ? output :
+                String(fields[rule.inputs.find(input => input.variable === id)!.eventField]))
+              return table.allowedRows.some(row => row.every((value, column) => value === tuple[column]))
+            }))
+            expect(prediction).toBeDefined()
+            return Buffer.from(JSON.stringify({ choices:[{ message:{ content:JSON.stringify({ prediction, uncertainty:"FINITE_TABLE_FIXTURE" }) } }] }))
+          }) }, "finite_table_compact", verification)
+        if (!result.trace || !result.trace.transport || !result.assembly || (result.trace.prediction !== "0" && result.trace.prediction !== "1")) {
+          return yield* Effect.fail("Missing exact finite intervention result")
+        }
+        expect((yield* runtime.readContent(result.trace.transport.request)).byteLength).toBe(bodyBytes)
+        expect(result.assembly.payload.frames.every(frame => frame.stateRevision === before.revision)).toBe(true)
+        const source = readFileSync(checkedFile, "utf8")
+        const run = spawnSync(process.execPath, ["--check", checkedFile], { env:{}, timeout:3000, encoding:"utf8" })
+        expect(run.error).toBeUndefined()
+        expect(run.signal).toBeNull()
+        if (run.status !== 0 && run.status !== 1) return yield* Effect.fail("Missing actual Node syntax observation")
+        if (run.status === 1) expect(run.stderr).toContain("SyntaxError")
+        expect(readFileSync(checkedFile, "utf8")).toBe(source)
+        expect(bytesSha(source)).toBe(item.sourceSha256)
+        observed.push({ caseId:item.id, arm, stateRevision:plan.stateRevision, sourceSha256:bytesSha(source), eventSha256:contextHash(result.assembly.payload.event),
+          roots:result.assembly.payload.frames.map(frame => frame.relation.key), traceSha256:result.trace.traceContent.sha256,
+          prediction:result.trace.prediction, exit:run.status, bodyBytes })
+      }
+    }
+    expect((yield* runtime.snapshot).canonical).toEqual(before)
+    expect(assessPairedContextCredit(sealed, seal, observed.slice(1))).toEqual({ status:"INCOMPLETE", expected:44, pending:1 })
+    expect(() => assessPairedContextCredit(sealed, seal, [...observed, observed[0]!])).toThrow("repeated case/arm")
+    const first = observed[0]!, wrong = { ...first, roots:[...first.roots, factors[0]] }
+    expect(() => assessPairedContextCredit(sealed, seal, [wrong, ...observed.slice(1)])).toThrow("frozen source or scope")
+    const reused = { ...observed[1]!, traceSha256: first.traceSha256 }
+    expect(() => assessPairedContextCredit(sealed, seal, [first, reused, ...observed.slice(2)])).toThrow("trace reused")
+    const score = assessPairedContextCredit(sealed, seal, observed)
+    if (score.status !== "PAIRED_OUTCOMES_ACCOUNTED") return yield* Effect.fail("Incomplete paired results")
+    expect(score.audit.correctFiles).toMatchObject({ values:{ base:2, a:5, b:4, both:6 },
+      isolated:{ a:3, b:2 }, interaction:-1, whole:4, allocated:{ a:2.5, b:1.5 } })
+    expect(score.audit.byGroup.find(group => group.group === "joint")).toMatchObject({ values:{ base:0, a:0, b:0, both:1 }, interaction:1 })
+    expect(score.audit.byGroup.find(group => group.group === "overlap")).toMatchObject({ values:{ base:0, a:1, b:1, both:1 }, interaction:-1 })
+    expect(score.audit.completeGroups).toMatchObject({ values:{ base:0, a:2, b:1, both:3 }, interaction:0 })
+    expect(score.oneRuleBudget).toMatchObject({ selected:"a", correctFiles:5, shuffled:"b", shuffledCorrectFiles:4, uniformExpectedCorrectFiles:4.5 })
   }))), 120000)
 
 it("restricts synthesis to the exact recorded multi-role input", () => run(fixture(runtime => Effect.gen(function* () {

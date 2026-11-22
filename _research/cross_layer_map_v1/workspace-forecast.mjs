@@ -225,31 +225,42 @@ const readBytes = (runtime, descriptor) => Effect.gen(function* () {
   return bytes;
 });
 
-export const readObservedForecast = (runtime, trace, observed, { event, roles, rule, prediction, toolAvailable }) => Effect.gen(function* () {
+export const readNativeForecast = (runtime, trace) => Effect.gen(function* () {
   const nativeTrace = decode(yield* readBytes(runtime, trace.traceContent));
   const { contract, request, response, ...receipt } = nativeTrace;
   const { traceSha256, traceContent, ...sealedTrace } = trace;
   check(contract === 'hswm-llm-semantic-trace/v1' && traceSha256 === traceContent.sha256 &&
-    same(receipt, sealedTrace) && trace.event === event && trace.predictionSha256 === hash(trace.prediction),
+    same(receipt, sealedTrace) && trace.predictionSha256 === hash(trace.prediction),
   'Native forecast differs from the sealed trace');
   const nativeRequest = decode(yield* readBytes(runtime, request));
   const nativeResponse = decode(yield* readBytes(runtime, response));
-  const frame = yield* readLlmSemanticFrame(runtime, relationUid, trace.event);
+  const frame = yield* readLlmSemanticFrame(runtime, trace.relationKey.atomUid, trace.event);
   check(nativeRequest.contract === 'hswm-llm-semantic-predict/v1' && nativeRequest.executionId === trace.executionId &&
-    same(nativeRequest.frame, frame) && frame.frameSha256 === trace.frameSha256 && frame.priorEvidence === null &&
-    same(frame.relation.semantic, rule) && same(frameRoles(frame), roles) &&
-    same(nativeResponse, prediction) && nativeResponse.prediction === trace.prediction && nativeResponse.uncertainty === trace.uncertainty,
+    same(nativeRequest.frame, frame) && frame.frameSha256 === trace.frameSha256 && same(frame.relation.key, trace.relationKey) &&
+    nativeResponse.prediction === trace.prediction && nativeResponse.uncertainty === trace.uncertainty,
   'Native request or response differs from the branch forecast');
+  return { frame, response: nativeResponse };
+});
+
+export const readNativeObservation = (runtime, trace, observed, toolAvailable) => Effect.gen(function* () {
   const stdout = yield* readBytes(runtime, observed.stdout);
   const stderr = yield* readBytes(runtime, observed.stderr);
   const status = statusFor({ code: observed.code, stdout, stderr });
   const { outcomeContent, ...record } = observed.outcome;
-  const expected = { traceSha256, predictionSha256: trace.predictionSha256, observed: status, source, status: outcomeStatus };
+  const expected = { traceSha256: trace.traceSha256, predictionSha256: trace.predictionSha256, observed: status, source, status: outcomeStatus };
   check((status === 'UNAVAILABLE') === !toolAvailable && same(record, expected),
     'Raw process observation does not match its native outcome');
   const nativeOutcome = decode(yield* readBytes(runtime, outcomeContent));
   check(same(nativeOutcome, { contract: 'hswm-llm-semantic-outcome/v1', ...expected }), 'Stored native outcome differs from the observed branch');
   return status;
+});
+
+export const readObservedForecast = (runtime, trace, observed, { event, roles, rule, prediction, toolAvailable }) => Effect.gen(function* () {
+  const native = yield* readNativeForecast(runtime, trace);
+  const { frame } = native;
+  check(trace.event === event && frame.priorEvidence === null && same(frame.relation.semantic, rule) &&
+    same(frameRoles(frame), roles) && same(native.response, prediction), 'Stored forecast differs from its declared fixture');
+  return yield* readNativeObservation(runtime, trace, observed, toolAvailable);
 });
 
 async function audit(output) {

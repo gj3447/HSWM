@@ -7,7 +7,8 @@ import {
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-schema.js';
 import {
   HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE,
-  HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE
+  HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE,
+  resolveComposedSemanticProgramMembers, resolveSemanticProgram
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-semantic-program.js';
 import { runComposedSemanticProgram } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-semantic-program-runtime.js';
 import { cell, commitWorkspaceAtoms, owner, relationUid, workspaceProfile } from './workspace-forecast.mjs';
@@ -81,4 +82,24 @@ export const bindWorkspaceProgram = runtime => Effect.gen(function* () {
 
 export const runWorkspaceProgram = (inputEvent, http) => runComposedSemanticProgram({
   programUid: rootUid, maximumDepth: 2, maximumSteps: 2, inputEvent, kernels: { 'kernel:fixture': cell }, http
+});
+
+const describe = atom => ({ key: atom.key, owner: atom.responsibilityOwner, content: atom.content });
+export const readWorkspaceProgram = runtime => Effect.gen(function* () {
+  const state = yield* runtime.snapshot;
+  const { atoms } = state.canonical;
+  const root = current(atoms, rootUid);
+  if (root === undefined) throw new Error('Workspace program root is missing from the durable state');
+  const rootChildren = yield* resolveComposedSemanticProgramMembers(atoms, root, yield* runtime.readContent(root.content));
+  const [outer] = rootChildren;
+  if (rootChildren.length !== 1 || outer.role !== 'workspace') throw new Error('Workspace program has an unexpected outer role');
+  const group = outer.program;
+  const children = yield* resolveComposedSemanticProgramMembers(atoms, group, yield* runtime.readContent(group.content));
+  const leaves = yield* Effect.forEach(children, ({ role, program }) => Effect.gen(function* () {
+    const { steps } = yield* resolveSemanticProgram(state, program.key.atomUid, yield* runtime.readContent(program.content));
+    if (steps.length !== 1 || steps[0].role !== role) throw new Error('Workspace program has an unexpected leaf role');
+    return { role, path: [outer.role, role, steps[0].role], ancestry: [root, group, program].map(describe), step: steps[0] };
+  }));
+  if (leaves.map(({ role }) => role).join(',') !== 'contract,tool') throw new Error('Workspace program has unexpected member order');
+  return { root: root.key, leaves };
 });

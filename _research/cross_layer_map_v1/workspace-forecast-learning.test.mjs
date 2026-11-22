@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -14,9 +14,11 @@ const invoke = (flag, path) => exec(process.execPath, [cli, flag, path], { timeo
 const report = async (flag, path) => JSON.parse((await invoke(flag, path)).stdout);
 const recordsOf = text => text.trimEnd().split('\n').map(line => JSON.parse(line));
 
-function rechain(records) {
+function rechain(records, linkActions = false) {
   let previous = null;
   return records.map(({ event }, index) => {
+    if (linkActions && event.kind === 'ACTION_STARTED') event.predictionRecordSha256 = previous;
+    if (linkActions && event.kind === 'ACTION_OBSERVED') event.startSha256 = previous;
     const body = { sequence: index + 1, previous, event };
     const sha256 = hash(JSON.stringify(body));
     previous = sha256;
@@ -64,7 +66,9 @@ test('actual ENOENT revises tool selection and changes fresh subprocess executio
   const observed = recordsOf(text)[3].event.outcome.outcomeContent.sha256;
   assert.equal(evaluated.trainingObservation.outcomeSha256, observed);
 
-  const dispatches = recordsOf(await readFile(join(root, 'evaluation', 'trajectory.jsonl'), 'utf8'));
+  const evaluation = join(root, 'evaluation', 'trajectory.jsonl');
+  const evidence = await readFile(evaluation, 'utf8');
+  const dispatches = recordsOf(evidence);
   const forecasts = dispatches.filter(({ event }) => event.kind === 'FORECASTS_ISSUED').map(({ event }) => event);
   const issued = forecasts.map(event => event.trace);
   assert.equal(issued.length, 4);
@@ -80,5 +84,34 @@ test('actual ENOENT revises tool selection and changes fresh subprocess executio
     assert.deepEqual(forecast.ancestry.map(node => node.key.revisionId), Array(3).fill(forecast.program.revisionId));
     assert.deepEqual(forecast.companion.ancestry[2], forecasts[0].companion.ancestry[2]);
   }
+  const contentPaths = ['learned', 'observation-only'].map(arm => join(root, arm, 'state', 'objects'));
+  const metadata = () => Promise.all(contentPaths.map(async path => {
+    const { mtimeNs, ctimeNs } = await lstat(path, { bigint: true });
+    return [mtimeNs, ctimeNs];
+  }));
+  const before = await metadata();
+  const audited = await report('--audit', root);
+  assert.equal(audited.status, 'LOCAL_TOOL_REVISION_AUDITED');
+  assert.equal(audited.nativeTracesVerified, 8);
+  assert.equal(audited.trajectorySha256, hash(evidence));
+  assert.deepEqual(audited.rows, evaluated.rows);
+  assert.deepEqual(audited.completed, evaluated.completed);
+  assert.deepEqual(await metadata(), before);
+  assert.equal(await readFile(evaluation, 'utf8'), evidence);
+
+  forecasts[0].companion.ancestry[2].key.revisionId = 1;
+  await writeFile(evaluation, rechain(dispatches, true));
+  await assert.rejects(invoke('--audit', root), /role path or ancestry differs/);
+
+  const changed = recordsOf(evidence);
+  changed.findLast(({ event }) => event.kind === 'ACTION_OBSERVED').event.code = 0;
+  await writeFile(evaluation, rechain(changed, true));
+  await assert.rejects(invoke('--audit', root), /Unexpected syntax-check status or diagnostic/);
+  await writeFile(evaluation, evidence);
+  const candidate = join(root, 'evaluation', 'learned', 'case-1', 'candidate.mjs');
+  const originalSource = await readFile(candidate);
+  await writeFile(candidate, 'export const different = 1;\n');
+  await assert.rejects(invoke('--audit', root), /Held-out source differs/);
+  await writeFile(candidate, originalSource);
   await assert.rejects(invoke('--evaluate', root), /EEXIST/);
 });

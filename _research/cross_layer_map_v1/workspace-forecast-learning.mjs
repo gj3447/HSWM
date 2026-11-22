@@ -12,11 +12,12 @@ import {
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-graph-loop-engineering.js';
 import { copyJournal, hash, readActionLedger, withActionLedger } from './forecast-trajectory.mjs';
 import {
-  authorizationRef, blockAbsentTool, candidate, capture, cell, getTool, issueForecast, owner, readObservedForecast,
+  authorizationRef, blockAbsentTool, candidate, capture, cell, getTool, issueForecast, owner,
+  readNativeForecast, readNativeObservation, readObservedForecast,
   readSource, readWorkspaceRuntime, relationUid, scope, stageObservation, statusFor, usingLayer, usingRuntime, valid, workspaceLayer
 } from './workspace-forecast.mjs';
 import {
-  bindWorkspaceProgram, composedProfile, contractText, contractUid, runWorkspaceProgram, stepEvent
+  bindWorkspaceProgram, composedProfile, contractText, contractUid, readWorkspaceProgram, runWorkspaceProgram, stepEvent
 } from './workspace-forecast-program.mjs';
 
 const priorRule = {
@@ -32,6 +33,7 @@ const heldout = [
   { id: 'case-2', bytes: 'export const followup = ;\n', expected: 'FAILED' }
 ];
 const cases = heldout.map(({ id, bytes }) => ({ id, sourceSha256: hash(bytes) }));
+const arms = ['observation-only', 'learned'];
 const encode = value => Buffer.from(JSON.stringify(value));
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -192,24 +194,39 @@ async function readTraining(output) {
 const latestFrame = (directory, event, profile) =>
   readWorkspaceRuntime(directory, runtime => readLlmSemanticFrame(runtime, relationUid, event), profile);
 
+function verifyRevision(frame, arm, data) {
+  const isLearned = arm === 'learned';
+  check(frame.relation.owner === owner && frame.relation.key.revisionId === Number(isLearned) &&
+    (!isLearned || same(frame.relation.key, data.learned) &&
+      frame.relation.semantic.outcome.sha256 === data.trainingObservation.outcomeSha256),
+  'Evaluation did not reopen the expected relation and outcome binding');
+}
+
+const episodeFor = (data, id, sourceSha256) => JSON.stringify({ phase: 'heldout', id, sourceSha256, trainingObservation: data.trainingObservation });
+
+const selectedRule = semantic => {
+  check(semantic === priorRule.semanticText || semantic === nextText, 'Unexpected tool-selection rule');
+  return semantic === nextText ? 'VERIFIED' : 'OPTIONAL';
+};
+
+const episodeMatches = (event, declared, inputEvent) => {
+  const packet = JSON.parse(event);
+  return packet.contract === 'hswm-composed-episode-event/v1' && packet.stepEvent === declared && packet.inputEvent === inputEvent;
+};
+
 async function heldoutSelection(stored, event, original, data) {
   const http = { postJson: request => Effect.sync(() => {
     const { frame } = JSON.parse(decode(request.body).messages[0].content);
     if (data.nested) {
-      const episode = JSON.parse(frame.event);
-      check(episode.contract === 'hswm-composed-episode-event/v1' && episode.inputEvent === event,
-        'Native composition lost the matched held-out input');
       if (frame.relation.key.atomUid === contractUid) {
-        check(episode.stepEvent === stepEvent('contract') && frame.relation.semantic.semanticText === contractText,
+        check(episodeMatches(frame.event, stepEvent('contract'), event) && frame.relation.semantic.semanticText === contractText,
           'The companion relation lost the declared syntax contract');
         return response({ prediction: 'SYNTAX_CHECK', uncertainty: 'Scripted action contract.' });
       }
-      check(episode.stepEvent === stepEvent('tool'), 'Native program delivered the wrong tool role');
+      check(episodeMatches(frame.event, stepEvent('tool'), event), 'Native program delivered the wrong tool role or input');
     } else check(frame.event === event, 'Held-out request lost its matched context');
     check(same(frame.relation.key, original.relation.key), 'Held-out request lost its admitted revision');
-    const semantic = frame.relation.semantic.semanticText;
-    check(semantic === priorRule.semanticText || semantic === nextText, 'Unexpected tool-selection rule');
-    return response({ prediction: semantic === nextText ? 'VERIFIED' : 'OPTIONAL', uncertainty: 'Scripted tool choice.' });
+    return response({ prediction: selectedRule(frame.relation.semantic.semanticText), uncertainty: 'Scripted tool choice.' });
   }) };
   if (!data.nested) {
     const trace = await usingRuntime(stored, runtime => executeLlmSemanticRelation(runtime, relationUid, event, cell, http));
@@ -232,19 +249,15 @@ async function evaluate(output) {
   await mkdir(evaluation, { mode: 0o700 });
   const rows = [];
   await withActionLedger(join(evaluation, 'trajectory.jsonl'), data.initialSeal, async append => {
-    for (const arm of ['observation-only', 'learned']) {
+    for (const arm of arms) {
       const stored = join(output, arm);
       const original = await latestFrame(stored, trainingEvent, data.profile);
-      const isLearned = arm === 'learned';
-      check(original.relation.key.revisionId === Number(isLearned) &&
-        (!isLearned || same(original.relation.key, data.learned) &&
-          original.relation.semantic.outcome.sha256 === data.trainingObservation.outcomeSha256),
-      'Evaluation did not reopen the expected relation and outcome binding');
+      verifyRevision(original, arm, data);
       const armPath = join(evaluation, arm);
       await mkdir(armPath, { mode: 0o700 });
       for (const { id, bytes, expected } of heldout) {
         const sourceSha256 = hash(bytes);
-        const event = JSON.stringify({ phase: 'heldout', id, sourceSha256, trainingObservation: data.trainingObservation });
+        const event = episodeFor(data, id, sourceSha256);
         const directory = join(armPath, id);
         await workspace(directory, bytes);
         const selection = await heldoutSelection(stored, event, original, data);
@@ -256,23 +269,94 @@ async function evaluate(output) {
         const receipt = await usingRuntime(stored,
           runtime => stageObservation(runtime, trace, observed.result, observed.status), data.profile);
         await append({ kind: 'ACTION_OBSERVED', startSha256, ...receipt });
-        rows.push({ arm, id, sourceSha256, expected, observed: observed.status, code: observed.result.code, selected: trace.prediction,
-          revision: trace.relationKey.revisionId, programRevision: selection.program?.revisionId ?? null,
-          traceSha256: trace.traceSha256, outcomeSha256: receipt.outcome.outcomeContent.sha256 });
+        rows.push(observationRow(arm, id, sourceSha256, expected, observed.status, selection, receipt));
       }
       check(same(original, await latestFrame(stored, trainingEvent, data.profile)), 'Held-out evaluation changed the admitted frame');
     }
   });
-  const completed = Object.fromEntries(['observation-only', 'learned'].map(arm =>
+  return summarize('LOCAL_TOOL_REVISION_COMPARED', data, rows);
+}
+
+const observationRow = (arm, id, sourceSha256, expected, observed, { trace, program }, receipt) => ({
+  arm, id, sourceSha256, expected, observed, code: receipt.code, selected: trace.prediction,
+  revision: trace.relationKey.revisionId, programRevision: program?.revisionId ?? null,
+  traceSha256: trace.traceSha256, outcomeSha256: receipt.outcome.outcomeContent.sha256
+});
+
+function summarize(status, data, rows) {
+  const completed = Object.fromEntries(arms.map(arm =>
     [arm, rows.filter(row => row.arm === arm && row.observed === row.expected).length]));
-  return { status: 'LOCAL_TOOL_REVISION_COMPARED', modelCalls: 0, trainingObservation: data.trainingObservation, completed, rows };
+  return { status, modelCalls: 0, trainingObservation: data.trainingObservation, completed, rows };
+}
+
+const auditSelection = (runtime, selection, original, program, event) => Effect.gen(function* () {
+  const { trace, companion } = selection;
+  const tool = yield* readNativeForecast(runtime, trace);
+  check(same(tool.frame.relation.key, original.relation.key) && tool.frame.relation.owner === owner &&
+    trace.prediction === selectedRule(tool.frame.relation.semantic.semanticText), 'Recorded tool choice or revision differs from native state');
+  if (program === null) {
+    check(selection.program === undefined && companion === undefined && trace.event === event,
+      'Single-relation execution has an unexpected program trace');
+    return;
+  }
+  check(same(selection.program, program.root) && companion !== undefined, 'Workspace program revision differs from the recorded binding');
+  const child = yield* readNativeForecast(runtime, companion.trace);
+  check(child.frame.relation.key.atomUid === contractUid && child.frame.relation.key.revisionId === 0 &&
+    child.frame.relation.owner === owner && child.frame.relation.semantic.semanticText === contractText &&
+    companion.trace.prediction === 'SYNTAX_CHECK', 'Recorded companion does not reproduce the declared action');
+  for (const [declaration, receipt] of [[program.leaves[0], companion], [program.leaves[1], selection]]) {
+    check(same(receipt.path, declaration.path) && same(receipt.ancestry, declaration.ancestry) &&
+      same(receipt.trace.relationKey, declaration.step.target), 'Recorded role path or ancestry differs from the durable composition');
+    check(episodeMatches(receipt.trace.event, declaration.step.event, event), 'Recorded input differs from the sealed held-out episode');
+  }
+});
+
+async function audit(output) {
+  const data = await readTraining(output);
+  const evaluation = join(output, 'evaluation');
+  const ledger = await readFile(join(evaluation, 'trajectory.jsonl'));
+  const records = readActionLedger(ledger, data.initialSeal, 1 + arms.length * heldout.length * 3);
+  const rows = [];
+  const traces = new Set();
+  let offset = 1;
+  for (const arm of arms) {
+    await readWorkspaceRuntime(join(output, arm), runtime => Effect.gen(function* () {
+      const original = yield* readLlmSemanticFrame(runtime, relationUid, trainingEvent);
+      verifyRevision(original, arm, data);
+      const program = data.nested ? yield* readWorkspaceProgram(runtime) : null;
+      if (program !== null) check(program.root.revisionId === original.relation.key.revisionId &&
+        (arm !== 'learned' || same(program.root, data.program)), 'Declared program does not pin the admitted relation revision');
+      for (const { id, bytes, expected } of heldout) {
+        const [issued, started, observed] = records.slice(offset, offset + 3);
+        offset += 3;
+        const selection = issued.event;
+        const { trace, companion } = selection;
+        const sourceSha256 = hash(bytes);
+        const event = episodeFor(data, id, sourceSha256);
+        check(selection.kind === 'FORECASTS_ISSUED' && selection.arm === arm && selection.id === id &&
+          same(started.event, action(trace, data.tool, sourceSha256, issued.sha256)) &&
+          observed.event.kind === 'ACTION_OBSERVED' && observed.event.startSha256 === started.sha256,
+        'Evaluation audit lost the action chronology');
+        for (const item of companion === undefined ? [trace] : [trace, companion.trace]) {
+          check(!traces.has(item.traceSha256), 'Evaluation ledger repeats a native trace');
+          traces.add(item.traceSha256);
+        }
+        const source = yield* Effect.promise(() => readSource(join(evaluation, arm, id)));
+        check(hash(source) === sourceSha256, 'Held-out source differs from its pre-training identity');
+        yield* auditSelection(runtime, selection, original, program, event);
+        const status = yield* readNativeObservation(runtime, trace, observed.event, trace.prediction === 'VERIFIED');
+        rows.push(observationRow(arm, id, sourceSha256, expected, status, selection, observed.event));
+      }
+    }), data.profile);
+  }
+  return { ...summarize('LOCAL_TOOL_REVISION_AUDITED', data, rows), nativeTracesVerified: traces.size, trajectorySha256: hash(ledger) };
 }
 
 if (import.meta.main) {
   const [, , flag, directory, ...extra] = process.argv;
-  const commands = { '--train': training, '--evaluate': evaluate };
+  const commands = { '--train': training, '--evaluate': evaluate, '--audit': audit };
   if (!Object.hasOwn(commands, flag) || !directory || extra.length) {
-    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-learning.mjs --train NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY\n');
+    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-learning.mjs --train NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --audit EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && directory === undefined ? 0 : 2;
   } else {
     try {

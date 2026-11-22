@@ -30,6 +30,7 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   assert.equal(rehearsed.mode, 'rehearsal')
   assert.equal(rehearsed.modelCalls, 0)
   assert.equal(rehearsed.verifiedWireCount, 12)
+  assert.equal(rehearsed.verifiedPolicyUpdates, 2)
   assert.equal(rehearsed.verifiedTokens, null)
   assert.equal(rehearsed.verdict, 'INCOMPLETE')
   assert.equal(rehearsed.registeredDesignSha256, prepared.designSha256)

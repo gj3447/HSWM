@@ -10,6 +10,7 @@ import { claimSourceDigest } from './efficacy-certificate.mts'
 const programId = 'policy:shared-scifact-documents'
 const encoderRevision = 'scifact-document-question-shape/v1'
 const presentation = 'semantic_fields_v1'
+export const documentReferenceSource = 'SCIFACT_REFERENCE_AND_SHORT_CODE/v1'
 const config = Object.freeze({ encoderRevision, featureNames: Object.freeze(['bias', 'question-length', 'number', 'compound']), alpha: 6 })
 const program = Object.freeze({ contract: 'hswm-semantic-context-spec/v1', maximumContextBytes: 65536,
   minimumConfidence: 0, minimumMargin: 0, mandatoryRelationUids: [],
@@ -28,6 +29,11 @@ const pinsFor = item => ({ id: item.id, group: item.group, documentId: item.docu
   inputSha256: claimSourceDigest(item.question, sha256(sourceFor(item))),
   referenceSha256: sha256(canonical({ expected: item.expected, rationales: item.rationales, labelSource: item.labelSource })) })
 const require = (ok, detail) => ok ? Effect.void : Effect.fail(new Error(detail))
+
+export const documentStudyFeatures = question => ({ encoderRevision,
+  values: [1, Math.min(question.length / 4096, 1), Number(/\d/u.test(question)), Number(/\b(?:and|or)\b/iu.test(question))] })
+export const prepareDocumentStudyContext = (native, runtime, event) => native.prepareSemanticContext(runtime, { ...program, event })
+export const documentStudyPolicyTarget = revision => target(programId, revision)
 
 /** Select by the audited ranking, before inspecting outcomes or using labels to rank cases. */
 export function planDocumentStudy(available, trainCount, auditCount) {
@@ -84,8 +90,8 @@ export const initializeDocumentStudy = (native, runtime) => Effect.gen(function*
       Object.keys(labels).map(role => ({ referenceType: 'hswm:semantic:role', role, target: key(`shared-scifact:${role}`) }))))
   }
   yield* commit(native, runtime, writes, 'shared-scifact-genesis')
-  const context = yield* native.prepareSemanticContext(runtime, { ...program, event: 'initialize' })
-  const first = yield* native.prepareActivationInitialization(runtime, context, config, target(programId, 0))
+  const context = yield* prepareDocumentStudyContext(native, runtime, 'initialize')
+  const first = yield* native.prepareActivationInitialization(runtime, context, config, documentStudyPolicyTarget(0))
   yield* runtime.submit(first.candidate)
   return first.policyKey
 })
@@ -119,14 +125,13 @@ export const executeDocumentStudyCase = (native, runtime, study, item, policyKey
   yield* require(trainingObservations === undefined || registered.mode === 'AUDIT', 'Training cannot consume the audit-time observation packet')
   const document = yield* stageCaseSource(native, runtime, item)
   const question = item.question
-  const values = [1, Math.min(question.length / 4096, 1), Number(/\d/u.test(question)), Number(/\b(?:and|or)\b/iu.test(question))]
   const result = yield* executeDocumentActivation(native, runtime, program, { document, question, mode: registered.mode,
-    policyKey, target: target(programId, policyKey.revisionId + 1), features: { encoderRevision, values },
+    policyKey, target: documentStudyPolicyTarget(policyKey.revisionId + 1), features: documentStudyFeatures(question),
     trainingObservations, presentation, cell: { ...cell, prediction_options: shortOptions, uncertainty_format: 'sentence_indices_v1' } }, {
     http,
     evaluate: execution => Effect.sync(() => {
       const scored = assessShort(item, execution.trace?.prediction ?? '', execution.trace?.uncertainty ?? '')
-      return { reward: Number(scored.correct), observed: canonical(scored), source: 'SCIFACT_REFERENCE_AND_SHORT_CODE/v1', continue: true }
+      return { reward: Number(scored.correct), observed: canonical(scored), source: documentReferenceSource, continue: true }
     }),
     admit: proposal => runtime.submit(proposal.candidate)
   })

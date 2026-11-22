@@ -171,6 +171,7 @@ async function check(input, mode) {
   const budgetProblem = mode === 'live' && known && total > plan.maximumTotalTokens ? 'ACTUAL_TOKEN_LIMIT_EXCEEDED' : recorded.execution.budgetProblem
   return { mode, registeredDesignSha256: plan.designSha256, modelCalls: recorded.execution.modelCalls,
     verifiedWireCount: outcome.wireEvidence.length, verifiedTokens: total,
+    verifiedPolicyUpdates: outcome.verifiedUpdates.length,
     verdict: budgetProblem ?? outcome.verdict.status }
 }
 

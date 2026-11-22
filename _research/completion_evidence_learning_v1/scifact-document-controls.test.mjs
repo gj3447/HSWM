@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
-import { loadRuntime } from './run.mjs'
+import { inventory, loadRuntime } from './run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
 import { runDocumentControls } from './scifact-document-controls.mjs'
@@ -81,17 +81,36 @@ test('five journal-backed controls share only the declared experience and restor
   assert.ok(result.audit.every(row => row.receipt.policyAfter === null && row.receipt.trace?.sha256))
   assert.ok(result.copies.every(copy => copy.hardlinks > 0))
 
+  const beforeAudit = await inventory(join(root, 'stores'))
   const assessment = await Effect.runPromise(assessDocumentControls(runtime, root, study, result,
     designBytes, designSha256, externalStages))
   assert.equal(assessment.verdict.status, 'DEVELOPMENT_ONLY')
   assert.equal(assessment.wireEvidence.length, 12)
   assert.ok(assessment.wireEvidence.every(row => row.usage.status === 'REPORTED' && row.usage.tokens === 40))
+  assert.deepEqual(assessment.verifiedUpdates.map(update => [update.caseId, update.before.revisionId, update.after.revisionId]),
+    study.cases.slice(0, 2).map((item, index) => [item.id, index, index + 1]))
+  assert.equal(assessment.verifiedUpdates.at(-1).policySha256, result.phases.learned.policySha256)
+  assert.equal(new Set(assessment.verifiedUpdates.map(update => update.feedbackSha256)).size, 2)
   assert.equal(assessment.measurements.stageTokens.parent.acquisition, 0)
   assert.ok(arms.filter(arm => arm !== 'parent').every(arm => assessment.measurements.stageTokens[arm].acquisition === 80))
   assert.ok(assessment.verdict.armTotals.every(row => row.totalTokens === (row.arm === 'parent' ? 80 : 160)))
   await assert.rejects(Effect.runPromise(assessDocumentControls(runtime, root, study,
     { ...result, phases: { ...result.phases, parent: result.phases.learned } }, designBytes, designSha256, externalStages)),
   /Reopened policy differs/)
+  await assert.rejects(Effect.runPromise(assessDocumentControls(runtime, root, study,
+    { ...result, trainingReceipts: [...result.trainingReceipts].reverse() }, designBytes, designSha256, externalStages)),
+  /Training receipts do not follow the registered update sequence/)
+  const [first, second] = result.trainingReceipts
+  const skipped = { ...first, receipt: { ...first.receipt, policyAfter: second.receipt.policyAfter } }
+  await assert.rejects(Effect.runPromise(assessDocumentControls(runtime, root, study,
+    { ...result, trainingReceipts: [skipped, second] }, designBytes, designSha256, externalStages)),
+  /Native W successor is not linked/)
+  const [episode, ...rest] = result.audit
+  const wrongScope = { ...episode, receipt: { ...episode.receipt, scopeSha256: '0'.repeat(64) } }
+  await assert.rejects(Effect.runPromise(assessDocumentControls(runtime, root, study,
+    { ...result, audit: [wrongScope, ...rest] }, designBytes, designSha256, externalStages)),
+  /Episode differs from the registered operator scope/)
+  assert.deepEqual(await inventory(join(root, 'stores')), beforeAudit)
 
   leaveUsageMissing = true
   const incompleteRoot = join(directory, 'study-missing-usage')

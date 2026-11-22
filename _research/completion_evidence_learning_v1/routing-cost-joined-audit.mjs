@@ -7,6 +7,7 @@
  *   prepare NEW_MANAGED_ROOT ORIGINAL_ROOT
  *   recover CONTINUATION_ROOT
  *   rehearse-recovery ORIGINAL_ROOT
+ *   preview-suffix ORIGINAL_ROOT
  *   verify-prefix ORIGINAL_ROOT
  *   bound-prefix ORIGINAL_ROOT
  *   compare-prefix ORIGINAL_ROOT
@@ -32,6 +33,8 @@ import { reassess } from "./routing-cost-response-assessment.mjs"
 import { boundRoutingPrefix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
 import { readArchivedAnalysis, withAnalysisReplay, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
+import { buildResumeQueue, protocol as resumeProtocol } from "./live-routing-resume.mjs"
+import { checkFirstRequest, interceptFirstRequest } from "./routing-cost-remaining-preview.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -259,6 +262,81 @@ const rehearseRecovery = original => Effect.gen(function* () {
     materializedRow: false, newCalls: 0 }
 })
 
+const previewRequest = (r, rt, c, operator, plan, model) => withMemoryEvidence(rt, temporary => Effect.gen(function* () {
+  const probe = interceptFirstRequest()
+  const result = yield* Effect.either(executeQuality(r, temporary, c, operator, plan, model, probe.http))
+  return yield* io(async () => checkFirstRequest(probe.finish(result), c, operator, plan, model))
+}))
+
+const previewSuffix = original => Effect.gen(function* () {
+  const r = yield* runtime(), source = yield* io(() => realpath(original))
+  const plan = yield* readOriginal(source)
+  const planSha256 = sha256(yield* io(() => readFile(join(source, "plan.json"))))
+  yield* need(planSha256 === resumeProtocol.originalPlanSha256, "Preview requires the registered original plan")
+  const prefixes = {}, remaining = {}, rows = [], calibration = []
+  const prefix = { calls: 0, tokens: 0 }
+  let archivedPartner
+  for (const arm of arms) {
+    const part = yield* validatePrefix(source, arm, r)
+    const orphan = yield* io(async () => orphanGroup(part))
+    yield* need((arm === "fixed_router") === (orphan !== null), "Unexpected orphan distribution in the frozen prefix")
+    const accounted = [...part.rows]
+    if (orphan !== null) {
+      const c = plan.cases.find(item => expectedLabel(arm, item) === orphan.label)
+      yield* need(c !== undefined && route(c.question) === "direct", "Unbound archived direct case")
+      accounted.push({ caseId: c.id, label: orphan.label, wireIds: orphan.wires.map(wire => wire.number) })
+      const wire = orphan.wires[0]
+      const body = wire.requestBody
+      archivedPartner = { arm, caseId: c.id, panel: c.panel, operator: "direct",
+        requestSha256: sha256(body), requestBytes: body.byteLength }
+    }
+    const seen = new Set(accounted.map(row => row.caseId))
+    yield* need(seen.size === accounted.length && accounted.every(row =>
+      plan.cases.some(c => c.id === row.caseId && expectedLabel(arm, c) === row.label)), "Observed case identity differs")
+    const usage = yield* io(async () => auditWireUsage(part.raw, accounted))
+    yield* io(async () => enforceCostBudget(usage, part.plan, arm))
+    prefix.calls += usage.calls
+    prefix.tokens += usage.tokens
+    prefixes[arm] = part
+    remaining[arm] = plan.cases.filter(c => !seen.has(c.id)).map(c => c.id)
+  }
+  yield* need(canonical(prefix) === canonical(resumeProtocol.prefix), "Preview prefix differs from the registered usage")
+  const queue = yield* io(async () => buildResumeQueue(plan.cases, remaining))
+  for (const arm of arms) {
+    const part = prefixes[arm]
+    const childPlan = { ...part.plan, transport: plan.transport, presentation: plan.presentation, maxTokens: plan.maxTokens,
+      sampling: plan.sampling, evaluator: judgmentProtocol.evaluator }
+    const session = yield* inStore(r, part.child, rt => Effect.gen(function* () {
+      yield* need(stateHash(r, yield* rt.snapshot) === part.frozen.stateSha256, "Preview source is not the exact frozen state")
+      const reference = part.rows[0]
+      const referenceCase = plan.cases.find(c => c.id === reference.caseId)
+      const referenceWire = part.raw.find(wire => wire.number === reference.wireIds[0])
+      const control = yield* previewRequest(r, rt, referenceCase, reference.operator, childPlan, part.model.id)
+      yield* need(control.requestSha256 === sha256(referenceWire.requestBody), "First-request preview fails its archived byte control")
+      calibration.push({ arm, matchesArchivedBytes: true })
+      for (const { c, originalIndex } of queue.filter(item => item.arm === arm)) {
+        const operator = arm === "always_reasoned" ? "reasoned" : route(c.question)
+        const result = yield* previewRequest(r, rt, c, operator, childPlan, part.model.id)
+        rows.push({ arm, caseId: c.id, panel: c.panel, operator, originalIndex, ...result })
+      }
+    }), true)
+    yield* need(session.reads.nativeSubmissions === 0, "Preview wrote to its frozen source")
+  }
+  rows.sort((a, b) => a.originalIndex - b.originalIndex)
+  const routerByCase = new Map([...rows.filter(row => row.arm === "fixed_router"), archivedPartner].map(row => [row.caseId, row]))
+  const pairedFirstRequests = rows.filter(row => row.arm === "always_reasoned").map(baseline => {
+    const routed = routerByCase.get(baseline.caseId)
+    return { caseId: baseline.caseId, panel: baseline.panel, operator: routed.operator,
+      baselineBytes: baseline.requestBytes, routerBytes: routed.requestBytes,
+      routerFromArchive: routed === archivedPartner, sameBytes: baseline.requestSha256 === routed.requestSha256 }
+  })
+  return { status: "SUFFIX_FIRST_REQUESTS_PREVIEWED", planSha256, calibration, rows, rowsSha256: sha256(canonical(rows)),
+    pairedFirstRequests,
+    remainingByArm: Object.fromEntries(arms.map(arm => [arm, remaining[arm].length])),
+    remainingMaximumCalls: resumeProtocol.maximumNewCalls, remainingMaximumTokens: resumeProtocol.maximumNewTokens,
+    scope: "FIRST_REQUEST_BYTES_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION", materializedRows: 0, newCalls: 0 }
+})
+
 const verifyPrefix = (original, mode = "verify") => Effect.gen(function* () {
   const bounds = mode === "bounds"
   const r = yield* runtime(), source = yield* io(() => realpath(original)), results = []
@@ -391,6 +469,7 @@ const main = () => Effect.gen(function* () {
   if (command === "prepare") return yield* prepare(resolve(first ?? ""), resolve(second ?? ""))
   if (command === "recover") return yield* recover(resolve(first ?? ""))
   if (command === "rehearse-recovery") return yield* rehearseRecovery(resolve(first ?? ""))
+  if (command === "preview-suffix") return yield* previewSuffix(resolve(first ?? ""))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
   if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
   if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
@@ -399,7 +478,7 @@ const main = () => Effect.gen(function* () {
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

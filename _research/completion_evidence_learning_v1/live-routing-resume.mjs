@@ -167,21 +167,36 @@ const assertResumePrefix = async (workRoot, arm, events) => {
   const responses = names.filter(name => /^\d+-response\.json$/.test(name)).map(name => Number(name.split("-")[0])).sort((a, b) => a - b)
   if (requests.length !== responses.length || !requests.every((id, index) => id === index + 1 && responses[index] === id) || requests.length !== ids.size || requests.some(id => !ids.has(id))) throw new Error(`unmaterialized or ambiguous continuation wire prefix for ${arm}`)
 }
+export function buildResumeQueue(originalCases, remainingCaseIds) {
+  const queue = []
+  const remaining = Object.fromEntries(arms.map(arm => [arm, new Set(remainingCaseIds[arm])]))
+  if (remainingCaseIds.always_reasoned.length !== 11 || remainingCaseIds.fixed_router.length !== 10 ||
+    remaining.always_reasoned.size !== 11 || remaining.fixed_router.size !== 10) {
+    throw new Error("suffix must contain the exact eleven baseline and ten router treatments")
+  }
+  const indexByPanel = { primary: 0, trigger: 0 }
+  let fullIndex = 0
+  for (const c of originalCases) {
+    if (!Object.hasOwn(indexByPanel, c.panel)) throw new Error("suffix contains an unknown panel")
+    const order = indexByPanel[c.panel]++ % 2 === 0 ? arms : [...arms].reverse()
+    for (const arm of order) {
+      if (remaining[arm].delete(c.id)) queue.push({ arm, c, originalIndex: fullIndex })
+      fullIndex++
+    }
+  }
+  if (queue.length !== 21 || !queue.every((item, i) => item.originalIndex === 39 + i)) {
+    throw new Error("suffix would not continue original AB/BA schedule")
+  }
+  return queue
+}
+
 const run = root => Effect.gen(function* () {
   const plan = yield* freshScope(root), r = yield* runtime(), prior = []
   for (const name of yield* io(() => eventFiles(root))) prior.push(yield* readJson(join(root, "resume-events", name)))
   for (const arm of arms) yield* io(() => assertResumePrefix(plan.children[arm].workRoot, arm, prior))
-  const done = new Set(prior.map(event => `${event.arm}\u0000${event.caseId}`)), queue = []
-  const indexByPanel = { primary: 0, trigger: 0 }
-  let fullIndex = 0
-  for (const c of plan.originalCases) {
-    const order = indexByPanel[c.panel]++ % 2 === 0 ? arms : [...arms].reverse()
-    for (const arm of order) {
-      if (plan.children[arm].remainingCaseIds.includes(c.id)) queue.push({ arm, c, originalIndex: fullIndex })
-      fullIndex++
-    }
-  }
-  yield* need(queue.length===21 && queue.every((e,i)=>e.originalIndex===39+i), "suffix would not continue original AB/BA schedule")
+  const done = new Set(prior.map(event => `${event.arm}\u0000${event.caseId}`))
+  const queue = yield* io(async () => buildResumeQueue(plan.originalCases,
+    Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds]))))
   for (const [sequence, item] of queue.entries()) {
     const key = `${item.arm}\u0000${item.c.id}`
     if (done.has(key)) continue

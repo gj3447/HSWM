@@ -11,6 +11,7 @@ import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/e
 import { renderContextPrompt } from '../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
 import { runDocumentFromWire } from './scifact-document-cli.mjs'
+import { previewDocumentAudit } from './scifact-audit-preview.mjs'
 import { loadRuntime } from './run.mjs'
 import { createDocumentWireLedger, openDocumentWireContinuation } from './scifact-wire-ledger.mjs'
 import { sha256 } from './domain.mts'
@@ -137,6 +138,7 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   assert.equal(storage.observedResponses, 0)
   assert.equal(storage.newCalls, 0)
   await assert.rejects(call('run', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
+  await assert.rejects(call('train-live', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
   await assert.rejects(call('resume-live', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
   await assert.rejects(access(join(root, 'live-started.json')), error => error.code === 'ENOENT')
 
@@ -225,8 +227,32 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
   assert.equal(trained.trainingReceipts[0].receipt.policyAfter.revisionId, 1)
   assert.deepEqual(trained.audit, [])
   await assert.rejects(access(join(duringTraining, 'stores', 'restored')), { code: 'ENOENT' })
+  await assert.rejects(call('preview-audit', root, 'unused-tokenizer', 'unused-calibration'),
+    error => /requires every recorded TRAIN response and no AUDIT intent/.test(error.stderr))
 
   await add(1)
+  const runtime = await Effect.runPromise(loadRuntime())
+  const trainWire = await call('inspect-live', root)
+  const trainSnapshot = join(directory, 'completed-training')
+  const restoredTrain = await runDocumentFromWire(runtime, { root, plan, planSha256: prepared.planSha256 }, trainSnapshot, trainWire)
+  const limits = { historicalModelLimit: 8192, maxOutputTokens: 384, maximumTokensPerGroup: 6000, maximumTotalTokens: 20000,
+    observedTrainingTokens: trainWire.observedTokens }
+  const dryRun = limit => Effect.runPromise(previewDocumentAudit(runtime, trainSnapshot, plan.study, restoredTrain.result,
+    () => [7, 8, 9], limit))
+  const budget = await dryRun(limits)
+  assert.equal(budget.status, 'AUDIT_RESERVATIONS_FIT_HISTORICAL_TOKENIZER')
+  assert.equal(budget.verifiedRequests, 10)
+  assert.equal(budget.maximumTotal, 80 + 10 * 387)
+  assert.equal(budget.newCalls, 0)
+  for (const [index, measurement] of budget.requests.entries()) {
+    const recorded = JSON.parse((await fixtureWire(index + 2)).request)
+    assert.deepEqual([measurement.arm, measurement.caseId], [schedule[index + 2].arm, schedule[index + 2].caseId])
+    assert.equal(measurement.promptSha256, sha256(recorded.messages[0].content))
+  }
+  const tooLarge = await dryRun({ ...limits, maximumTokensPerGroup: 386 })
+  assert.equal(tooLarge.status, 'AUDIT_REQUEST_LIMIT_EXCEEDED')
+  assert.equal(tooLarge.overLimit, 10)
+  assert.deepEqual(await call('inspect-live', root), trainWire)
   await add(2)
   const duringAudit = join(directory, 'audit-prefix')
   const audit = await call('replay-known', root, duringAudit)
@@ -239,7 +265,6 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
   assert.equal(partlyAudited.audit[0].arm, 'parent')
 
   const checkpoint = await call('inspect-live', root)
-  const runtime = await Effect.runPromise(loadRuntime())
   const attempt = `resume-${randomUUID()}`
   await mkdir(join(root, attempt))
   const resumedPath = join(root, attempt, 'live')

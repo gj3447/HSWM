@@ -15,6 +15,7 @@ import { planDocumentStudy } from './scifact-document-study.mjs'
 import { maximumReachabilityTraining, previewDocumentActivation, previewDocumentDesign } from './scifact-study-design.mjs'
 import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
+import { loadAuditTokenizer, previewDocumentAudit } from './scifact-audit-preview.mjs'
 import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, readRecordedDocumentResponse,
   requireContinuationBoundary, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 
@@ -25,7 +26,7 @@ const scopeContract = 'hswm-scifact-document-scope/v1'
 const pending = 'AUTHORIZATION_REQUIRED_FOR_PAST_TRAINING_RESULTS_IN_MODEL_INPUT'
 const recipient = 'designated gj3447 HSWM maintainer/operator'
 const transmitted = ['selected public claims and abstracts', 'fixed programs', 'prior TRAIN attempts and observed rewards', 'exact native content identities']
-const usage = 'preview-design|preview-activation HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live [RESUMED_ATTEMPT] | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY | resume-live ROOT'
+const usage = 'preview-design|preview-activation HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run|train-live ROOT | check ROOT rehearsal|live [RESUMED_ATTEMPT] | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY | preview-audit ROOT TOKENIZER_DIRECTORY CALIBRATION_JSON | resume-live ROOT'
 const resumeName = /^resume-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 const run = effect => Effect.runPromise(effect)
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -126,6 +127,22 @@ const wireRegistration = ({ plan, planSha256 }) => {
     maximumTokensPerGroup: plan.design.maximumEvaluationTokensPerGroup, maximumTotalTokens: plan.maximumTotalTokens }
 }
 const readWire = prepared => inspectDocumentWire(wireDirectory(prepared), wireRegistration(prepared))
+const trainingCountFor = plan => plan.study.plan.schedule.filter(row => row.mode === 'TRAIN').length
+
+function requireTrainWire(plan, wire) {
+  const count = trainingCountFor(plan)
+  insist(count > 0 && wire.observedResponses === count && wire.dispatchIntents === count && wire.unresolved === null,
+    'Audit preview requires every recorded TRAIN response and no AUDIT intent')
+  return count
+}
+
+async function auditTraining(runtime, root, plan, result, wire) {
+  const count = requireTrainWire(plan, wire)
+  const verified = await run(assessDocumentControls(runtime, root, plan.study, result, bytesFor(plan.design),
+    plan.designSha256, plan.externalStages, count))
+  verifyDocumentWireAudit(wire, verified.wireEvidence, { allowPrefix: true })
+  return verified
+}
 
 function measuredTransport(native, prepared, ledger) {
   return ({ arm, mode, item }) => ({ postJson: request => io(async () => {
@@ -150,7 +167,7 @@ const scripted = ({ item }) => ({ postJson: () => Effect.sync(() => {
   return bytesFor({ choices: [{ message: { content: JSON.stringify({ prediction, uncertainty: `EVIDENCE: ${indices}` }) } }] })
 }) })
 
-async function execute(input, mode) {
+async function execute(input, mode, trainingOnly = false) {
   const prepared = await readPlan(input), plan = prepared.plan
   let runtime
   if (mode === 'live') {
@@ -169,8 +186,16 @@ async function execute(input, mode) {
   }
   const ledger = mode === 'live' ? await createDocumentWireLedger(wireDirectory(prepared), wireRegistration(prepared)) : null
   const result = await run(runDocumentControls(runtime, root, plan.study, target,
-    ledger ? measuredTransport(runtime, prepared, ledger) : scripted))
+    ledger ? measuredTransport(runtime, prepared, ledger) : scripted, trainingOnly ? trainingCountFor(plan) : undefined))
   const wire = ledger ? await readWire(prepared) : null
+  if (trainingOnly) {
+    const verified = await auditTraining(runtime, root, plan, result, wire)
+    const report = { status: 'TRAIN_PREFIX_VERIFIED', modelCalls: wire.observedResponses, observedTokens: wire.observedTokens,
+      budgetProblem: wire.budgetProblem, verifiedPolicyUpdates: verified.verifiedUpdates.length,
+      pendingAuditRequests: plan.maximumCalls - wire.observedResponses, sourcePlanSha256: prepared.planSha256 }
+    await run(save(join(root, 'training-result.json'), { report, result }))
+    return report
+  }
   if (wire) insist(wire.complete, 'Completed native run is missing provider wire records')
   await run(save(join(root, 'result.json'), { planSha256: prepared.planSha256, mode, result,
     execution: wire ? { modelCalls: wire.observedResponses, meteredTokens: wire.observedTokens, budgetProblem: wire.budgetProblem }
@@ -257,6 +282,30 @@ async function replayKnown(input, output) {
   return report
 }
 
+async function previewAudit(input, tokenizerDirectory, calibrationPath) {
+  const prepared = await readPlan(input), { plan } = prepared
+  const wire = await readWire(prepared)
+  requireTrainWire(plan, wire)
+  const { tokenize, historicalModelLimit, ...calibration } = await loadAuditTokenizer(tokenizerDirectory, calibrationPath)
+  const runtime = await run(loadRuntime())
+  const temporary = await mkdtemp(join(tmpdir(), 'hswm-scifact-audit-preview-'))
+  try {
+    const root = join(temporary, 'train-replay')
+    const { result, replayed } = await runDocumentFromWire(runtime, prepared, root, wire)
+    const verified = await auditTraining(runtime, root, plan, result, wire)
+    const registration = wireRegistration(prepared)
+    const budget = await run(previewDocumentAudit(runtime, root, plan.study, result, tokenize, {
+      historicalModelLimit, maxOutputTokens: registration.maxOutputTokens, maximumTokensPerGroup: registration.maximumTokensPerGroup,
+      maximumTotalTokens: registration.maximumTotalTokens, observedTrainingTokens: wire.budgetProblem === null ? wire.observedTokens : null
+    }))
+    insist(canonical(await readWire(prepared)) === canonical(wire), 'Recorded TRAIN boundary changed during audit preview')
+    return { ...budget, sourcePlanSha256: prepared.planSha256, sourceWireSha256: sha256(bytesFor(wire)),
+      replayedTrainResponses: replayed, verifiedPolicyUpdates: verified.verifiedUpdates.length,
+      calibration: { ...calibration, historicalModelLimit },
+      contextLimitBasis: 'HISTORICAL_TOKENIZER_REPLAY_CURRENT_PROVIDER_NOT_PROBED' }
+  } finally { await rm(temporary, { recursive: true, force: true }) }
+}
+
 async function resumeLive(input) {
   const prepared = await readPlan(input)
   await managedAccess(prepared)
@@ -296,9 +345,11 @@ if (import.meta.main) {
       else if (command === 'preview-activation' && args.length === 3) result = await previewActivation(...args)
       else if (command === 'rehearse' && args.length === 1) result = await execute(args[0], 'rehearsal')
       else if (command === 'run' && args.length === 1) result = await execute(args[0], 'live')
+      else if (command === 'train-live' && args.length === 1) result = await execute(args[0], 'live', true)
       else if (command === 'check' && (args.length === 2 || args.length === 3)) result = await check(...args)
       else if (command === 'inspect-live' && args.length === 1) result = await readWire(await readPlan(args[0]))
       else if (command === 'replay-known' && args.length === 2) result = await replayKnown(...args)
+      else if (command === 'preview-audit' && args.length === 3) result = await previewAudit(...args)
       else if (command === 'resume-live' && args.length === 1) result = await resumeLive(args[0])
       else throw new Error(usage)
       process.stdout.write(`${JSON.stringify(result)}\n`)

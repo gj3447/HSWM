@@ -9,6 +9,9 @@ export const documentObservationMaximumBytes = 8192
 export const documentObservationPacket = (studyPlanSha256, episodes) => Buffer.from(canonical({
   contract: 'hswm-document-training-observations/v1', studyPlanSha256, episodes
 }))
+export const documentActivationEvent = (native, question, evidence, contentUtf8, observedTraining) =>
+  native.contextJson({ contract: 'hswm-document-activation-event/v1', question,
+    source: { ...evidence, contentUtf8 }, ...(observedTraining === undefined ? {} : { observedTraining }) })
 const invalid = detail => new Error(`Document activation: ${detail}`)
 const sameLineage = (a, b) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
 
@@ -67,8 +70,7 @@ export const executeDocumentActivation = (native, runtime, operatorSpec, request
     }
     observedTraining = { sha256: content.sha256, value }
   }
-  const event = native.contextJson({ contract: 'hswm-document-activation-event/v1', question,
-    source: { ...evidence, contentUtf8 }, ...(observedTraining ? { observedTraining } : {}) })
+  const event = documentActivationEvent(native, question, evidence, contentUtf8, observedTraining)
   const plan = yield* native.prepareSemanticContext(runtime, { ...operatorSpec, event })
   if (plan.bindings.some(binding => binding.participants.some(participant => sameLineage(participant.key, key)))) {
     return yield* Effect.fail(invalid('the document is part of the policy scope; this is not shared-document activation'))

@@ -55,6 +55,7 @@ export const documentStudyFeatures = question => ({ encoderRevision,
 export const prepareDocumentStudyContext = (native, runtime, event, study) =>
   native.prepareSemanticContext(runtime, { ...studyProfile(study).program, event })
 export const documentStudyPolicyTarget = revision => target(programId, revision)
+export const documentStudySourceKey = item => key('shared-scifact:document:' + item.documentId)
 
 /** Select by the audited ranking, before inspecting outcomes or using labels to rank cases. */
 export function planDocumentStudy(available, trainCount, auditCount, operatorProfile = 'STANDARD') {
@@ -140,8 +141,7 @@ export const initializeDocumentStudy = (native, runtime, study) => Effect.gen(fu
 export const stageCaseSource = (native, runtime, item) => Effect.gen(function* () {
   const source = sourceFor(item)
   const expected = sha256(source)
-  const uid = `shared-scifact:document:${item.documentId}`
-  const documentKey = key(uid)
+  const documentKey = documentStudySourceKey(item), uid = documentKey.atomUid
   const state = yield* runtime.snapshot
   const existing = state.canonical.atoms.filter(value => value.key.atomUid === uid)
   if (existing.length) {

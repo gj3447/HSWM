@@ -18,7 +18,7 @@ import {
   readCrossLayerMapFrame, stageCrossLayerMapInput
 } from '../../src/hswm/effect-runtime/dist/cross-layer-map-runtime.js';
 import {
-  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer
+  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-durable-runtime.js';
 import {
   canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput
@@ -31,6 +31,8 @@ import {
   GraphLoopEngineeringController, makeGraphLoopControlJournalFileLayer, makeGraphLoopEngineeringControllerLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-graph-loop-engineering.js';
 import { runCrossLayerMapRehearsal } from './run.mjs';
+import { NodePosixServicesLive } from '../../src/hswm/effect-runtime/dist/effect-posix-services.js';
+import { actionIntent, auditTrajectory, withTrajectory } from './forecast-trajectory.mjs';
 
 const actions = ['pulse', 'wait'];
 const authorizationRef = 'authorization:cross-layer-map:local-rehearsal';
@@ -144,33 +146,41 @@ async function run(output) {
     const trace = await forecast(layer, parent, packet, action);
     forecasts.push({ action, packet, trace });
   }
-  const sealed = await save(output, 'forecasts.json', { parentFrameSha256: parent.frameSha256, commonHistory, forecasts });
+  const sealed = await save(output, 'forecasts.json', { parentFrameSha256: parent.frameSha256, parentOwner: parent.relation.owner,
+    parentRelation: parent.relation.key, commonHistory, forecasts });
   const stored = await readFile(join(output, 'forecasts.json'));
   check(sha(stored) === sealed, 'stored forecasts differ from the pre-outcome receipt');
   const rows = [];
-  for (const { action, packet, trace } of JSON.parse(stored).forecasts) {
-    const nextState = transitionToyState(packet.subject.observation, action);
-    const outcome = await Effect.runPromise(Effect.gen(function* () {
-      const runtime = yield* CanonicalAtomV2DurableRuntime;
-      const persisted = yield* runtime.readContent(trace.traceContent);
-      check(sha(persisted) === trace.traceSha256, 'forecast trace failed durable readback');
-      const current = yield* readCrossLayerMapFrame(runtime, trace.relationKey.atomUid, trace.event);
-      check(current.frame.frameSha256 === trace.frameSha256, 'forecast frame changed before action observation');
-      return yield* stageLlmSemanticOutcome(runtime, trace, String(nextState.r), 'fixture:finite-toy-rh/v1');
-    }).pipe(Effect.provide(layers.get(action))));
-    check(outcome.traceSha256 === trace.traceContent.sha256 && outcome.predictionSha256 === trace.predictionSha256,
-      'forecast and independently executed branch were not bound');
-    rows.push({
-      action, observation: nextState, prediction: trace.prediction, relationKey: trace.relationKey,
-      frameSha256: trace.frameSha256, traceSha256: outcome.traceSha256, outcomeStatus: outcome.status,
-      outcomeSha256: outcome.outcomeContent.sha256, correct: trace.prediction === outcome.observed
-    });
-  }
+  const trajectoryPath = join(output, 'trajectory.jsonl');
+  await withTrajectory(trajectoryPath, sealed, async append => {
+    for (const forecast of JSON.parse(stored).forecasts) {
+      const { action, packet, trace } = forecast;
+      const observed = await Effect.runPromise(Effect.gen(function* () {
+        const runtime = yield* CanonicalAtomV2DurableRuntime;
+        const persisted = yield* runtime.readContent(trace.traceContent);
+        check(sha(persisted) === trace.traceSha256, 'forecast trace failed durable readback');
+        const current = yield* readCrossLayerMapFrame(runtime, trace.relationKey.atomUid, trace.event);
+        check(current.frame.frameSha256 === trace.frameSha256, 'forecast frame changed before action observation');
+        const startSha256 = yield* Effect.promise(() => append(actionIntent(forecast)));
+        const nextState = transitionToyState(packet.subject.observation, action);
+        const outcome = yield* stageLlmSemanticOutcome(runtime, trace, String(nextState.r), 'fixture:finite-toy-rh/v1');
+        return { kind: 'ACTION_OBSERVED', action, startSha256, observedAtTick: packet.subject.requested.window.end,
+          observation: nextState, nativeOutcome: outcome };
+      }).pipe(Effect.provide(layers.get(action))));
+      await append(observed);
+      const outcome = observed.nativeOutcome;
+      rows.push({ action, observation: observed.observation, prediction: trace.prediction, relationKey: trace.relationKey,
+        frameSha256: trace.frameSha256, traceSha256: outcome.traceSha256, outcomeStatus: outcome.status,
+        outcomeSha256: outcome.outcomeContent.sha256, correct: trace.prediction === outcome.observed });
+    }
+  });
+  const trajectory = auditTrajectory(stored, await readFile(trajectoryPath));
   check(rows.every(row => row.correct) && new Set(rows.map(row => row.prediction)).size === actions.length,
     'scripted control did not distinguish the two actions');
   check(new Set(rows.map(row => row.frameSha256)).size === actions.length, 'action frames are ambiguous');
   const report = {
     status: 'SCRIPTED_ACTION_BRANCHES_VERIFIED', horizon: 1, asOf, observation, forecastSha256: sealed,
+    trajectorySha256: trajectory.trajectorySha256, predictorBrier: trajectory.predictorBrier, noChangeBrier: trajectory.noChangeBrier,
     parentRelation: parent.relation.key, parentFrameSha256: parent.frameSha256,
     implementationSha256: sha(await readFile(new URL(import.meta.url))), modelCalls: 0, rows
   };
@@ -178,14 +188,58 @@ async function run(output) {
   return report;
 }
 
+async function audit(output) {
+  const forecasts = await readFile(join(output, 'forecasts.json'));
+  const plan = JSON.parse(forecasts);
+  const report = JSON.parse(await readFile(join(output, 'report.json')));
+  const trajectory = auditTrajectory(forecasts, await readFile(join(output, 'trajectory.jsonl')));
+  check(trajectory.forecastSha256 === report.forecastSha256 && trajectory.trajectorySha256 === report.trajectorySha256 &&
+    trajectory.predictorBrier === report.predictorBrier && trajectory.noChangeBrier === report.noChangeBrier &&
+    JSON.stringify(plan.forecasts.map(forecast => forecast.action)) === JSON.stringify(actions), 'Reported trajectory differs from its sealed evidence');
+  const schemaVersion = plan.parentRelation.schemaVersion;
+  const schema = right(canonicalAtomV2SchemaContentBytes(createCrossLayerMapSchema(schemaVersion, plan.parentOwner)));
+  const grant = { authorizationRef, scopes: [scope], schemaVersion, schemaContentSha256: sha(schema) };
+  for (const { forecast, observed } of trajectory.audited) {
+    const layer = makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer(
+      join(output, forecast.action, 'state'), 'journal:cross-layer-map:rehearsal', schema, [grant]);
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime;
+      const trace = yield* runtime.readContent(forecast.trace.traceContent);
+      const outcome = yield* runtime.readContent(observed.nativeOutcome.outcomeContent);
+      const nativeTrace = JSON.parse(new TextDecoder().decode(trace));
+      const decoded = JSON.parse(new TextDecoder().decode(outcome));
+      check(sha(trace) === forecast.trace.traceSha256 && sha(outcome) === observed.nativeOutcome.outcomeContent.sha256 &&
+        nativeTrace.event === forecast.trace.event && nativeTrace.frameSha256 === forecast.trace.frameSha256 &&
+        canonicalAtomV2KeyId(nativeTrace.relationKey) === canonicalAtomV2KeyId(forecast.trace.relationKey) &&
+        nativeTrace.prediction === forecast.trace.prediction && nativeTrace.predictionSha256 === forecast.trace.predictionSha256 &&
+        decoded.traceSha256 === observed.nativeOutcome.traceSha256 && decoded.predictionSha256 === observed.nativeOutcome.predictionSha256 &&
+        decoded.observed === observed.nativeOutcome.observed && decoded.source === observed.nativeOutcome.source && decoded.status === observed.nativeOutcome.status,
+      'Stored native forecast or outcome differs from the action evidence');
+      const request = yield* runtime.readContent(nativeTrace.request);
+      const frame = JSON.parse(new TextDecoder().decode(request)).frame;
+      const subject = JSON.parse(frame.roles.find(role => role.role === 'subject').contentUtf8).subject;
+      const expected = forecast.packet.subject;
+      check(sha(request) === nativeTrace.request.sha256 && frame.frameSha256 === forecast.trace.frameSha256 &&
+        subject.asOf === expected.asOf && subject.observation.r === expected.observation.r && subject.observation.h === expected.observation.h &&
+        subject.requested.action === forecast.action && subject.requested.horizon === expected.requested.horizon &&
+        subject.requested.window.start === expected.requested.window.start && subject.requested.window.end === expected.requested.window.end,
+      'Native request differs from the sealed action, source or horizon');
+    }).pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)));
+  }
+  return { status: 'VERIFIED_ACTION_TRAJECTORY', branches: trajectory.audited.length,
+    forecastSha256: trajectory.forecastSha256, trajectorySha256: trajectory.trajectorySha256,
+    predictorBrier: trajectory.predictorBrier, noChangeBrier: trajectory.noChangeBrier, modelCalls: 0 };
+}
+
 if (import.meta.main) {
   const [, , flag, directory, ...extra] = process.argv;
-  if (flag !== '--output' || !directory || extra.length !== 0) {
-    process.stderr.write('Usage: node _research/cross_layer_map_v1/branch-forecast.mjs --output NEW_PRIVATE_DIRECTORY\n');
+  if (!['--output', '--audit'].includes(flag) || !directory || extra.length !== 0) {
+    process.stderr.write('Usage: node _research/cross_layer_map_v1/branch-forecast.mjs --output NEW_PRIVATE_DIRECTORY | --audit EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && directory === undefined ? 0 : 2;
   } else {
     try {
-      process.stdout.write(`${JSON.stringify(await run(resolve(directory)))}\n`);
+      const execute = flag === '--output' ? run : audit;
+      process.stdout.write(`${JSON.stringify(await execute(resolve(directory)))}\n`);
     } catch (error) {
       process.stderr.write(`${error.message}\n`);
       process.exitCode = 1;

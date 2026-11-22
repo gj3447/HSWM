@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Prepare, rehearse, run and independently check a bounded SciFact document study. */
 import { mkdir, readFile, realpath } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
@@ -12,7 +12,7 @@ import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
 import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
-import { createDocumentWireLedger, inspectDocumentWire, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
+import { createDocumentWireLedger, inspectDocumentWire, readRecordedDocumentResponse, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 
 const self = fileURLToPath(import.meta.url)
 const contract = 'hswm-scifact-document-run/v1'
@@ -21,7 +21,7 @@ const scopeContract = 'hswm-scifact-document-scope/v1'
 const pending = 'AUTHORIZATION_REQUIRED_FOR_PAST_TRAINING_RESULTS_IN_MODEL_INPUT'
 const recipient = 'designated gj3447 HSWM maintainer/operator'
 const transmitted = ['selected public claims and abstracts', 'fixed programs', 'prior TRAIN attempts and observed rewards', 'exact native content identities']
-const usage = 'prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live | inspect-live ROOT'
+const usage = 'prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY'
 const run = effect => Effect.runPromise(effect)
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 const load = async path => parse(await readFile(path))
@@ -177,6 +177,48 @@ async function check(input, mode) {
     verdict: budgetProblem ?? outcome.verdict.status }
 }
 
+async function replayKnown(input, output) {
+  const prepared = await readPlan(input), { plan, planSha256 } = prepared
+  const wire = await readWire(prepared)
+  const nextEpisode = wireRegistration(prepared).schedule[wire.observedResponses] ?? null
+  const boundary = { nextEpisode, unresolved: wire.unresolved, budgetProblem: wire.budgetProblem, newCalls: 0 }
+  if (wire.observedResponses === 0) return { status: 'NO_RECORDED_COMPLETION_RESPONSES', replayed: 0, ...boundary }
+  const requested = resolve(output)
+  const root = join(await realpath(dirname(requested)), basename(requested))
+  const fromSource = relative(prepared.root, root)
+  insist(isAbsolute(fromSource) || fromSource === '..' || fromSource.startsWith(`..${sep}`),
+    'Replay destination must be outside the recorded study root')
+  const runtime = await run(loadRuntime())
+  const registration = wireRegistration(prepared)
+  let consumed = 0, rejection = null
+  const replay = ({ arm, mode, item }) => ({ postJson: request => io(async () => {
+    try {
+      const attempt = wire.attempts[consumed]
+      insist(attempt?.arm === arm && attempt.mode === mode && attempt.caseId === item.id,
+        'Rebuilt episode is outside the verified response prefix')
+      const response = await readRecordedDocumentResponse(wireDirectory(prepared), registration, attempt, request.body)
+      consumed++
+      return response
+    } catch (error) {
+      rejection = error
+      throw error
+    }
+  }) })
+  const result = await run(runDocumentControls(runtime, root, plan.study, target, replay, wire.observedResponses)).catch(error => {
+    throw rejection ?? error
+  })
+  insist(consumed === wire.observedResponses, 'Replay did not consume every verified response exactly once')
+  const audited = await run(assessDocumentControls(runtime, root, plan.study, result, bytesFor(plan.design),
+    plan.designSha256, plan.externalStages, wire.observedResponses))
+  verifyDocumentWireAudit(wire, audited.wireEvidence, { allowPrefix: true })
+  insist(canonical(await readWire(prepared)) === canonical(wire), 'Recorded completion boundary changed during replay')
+  const report = { status: wire.complete ? 'REPLAYED_COMPLETE_LEDGER' : 'REPLAYED_RECORDED_PREFIX', ...boundary,
+    sourcePlanSha256: planSha256, sourceWireSha256: sha256(bytesFor(wire)), replayed: consumed,
+    verifiedPolicyUpdates: audited.verifiedUpdates.length, reconstructedTraceIdentities: true }
+  await run(save(join(root, 'result.json'), { contract: 'hswm-scifact-recorded-replay/v1', report, result }))
+  return report
+}
+
 if (import.meta.main) {
   const [command, ...args] = process.argv.slice(2)
   try {
@@ -188,6 +230,7 @@ if (import.meta.main) {
       else if (command === 'run' && args.length === 1) result = await execute(args[0], 'live')
       else if (command === 'check' && args.length === 2) result = await check(...args)
       else if (command === 'inspect-live' && args.length === 1) result = await readWire(await readPlan(args[0]))
+      else if (command === 'replay-known' && args.length === 2) result = await replayKnown(...args)
       else throw new Error(usage)
       process.stdout.write(`${JSON.stringify(result)}\n`)
     }

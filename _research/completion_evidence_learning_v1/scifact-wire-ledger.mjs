@@ -147,11 +147,27 @@ export async function inspectDocumentWire(directory, registration) {
     observedTokens: used, budgetProblem, unresolved, stagedArtifacts: pendingFiles.length, attempts, newCalls: 0 }
 }
 
-export function verifyDocumentWireAudit(ledger, nativeWires) {
+export async function readRecordedDocumentResponse(directory, registration, attempt, rebuiltRequest) {
+  const { number, arm, mode, caseId } = attempt
+  const episode = { arm, mode, caseId }
+  require(safeInteger(number) && same(episode, registration.schedule[number - 1]), 'Replay episode differs from the registered sequence')
+  const expected = identity(registration.planSha256, number, episode)
+  const intent = await readRecord(join(directory, nameFor(number, 'intent')))
+  const { body: _body, bodySha256, promptTokens: _prompt, modelLimit: _limit, reservation: _reservation, ...bound } = intent
+  require(same(bound, expected) && bodySha256 === attempt.requestSha256 && recordedBody(intent).equals(Buffer.from(rebuiltRequest)),
+    'Rebuilt request differs from the exact recorded completion request')
+  const response = await readRecord(join(directory, nameFor(number, 'response')))
+  const { body: _reply, bodySha256: responseSha256, requestSha256, ...linked } = response
+  require(same(linked, expected) && requestSha256 === attempt.requestSha256 && responseSha256 === attempt.responseSha256,
+    'Recorded completion response changed during replay')
+  return recordedBody(response, true)
+}
+
+export function verifyDocumentWireAudit(ledger, nativeWires, { allowPrefix = false } = {}) {
   const key = ({ arm, mode, caseId }) => canonical([arm, mode, caseId])
   const native = new Map(nativeWires.map(wire => [key(wire), wire]))
-  require(ledger.complete && native.size === nativeWires.length && native.size === ledger.attempts.length,
-    'Native audit differs from the complete provider ledger')
+  require((ledger.complete || allowPrefix) && native.size === nativeWires.length && native.size === ledger.attempts.length,
+    'Native audit differs from the verified provider ledger')
   for (const attempt of ledger.attempts) {
     const wire = native.get(key(attempt))
     require(wire && wire.requestSha256 === attempt.requestSha256 && wire.responseSha256 === attempt.responseSha256 &&

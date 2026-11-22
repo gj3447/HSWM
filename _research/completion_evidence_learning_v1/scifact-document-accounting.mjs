@@ -8,6 +8,7 @@ import { assessShort, shortOptions } from './short-judgment.mts'
 import { io, need, policies, policyHash, withStore } from './run.mjs'
 import { documentReferenceSource, documentStudyFeatures, documentStudyPolicyTarget, documentStudyPresentation,
   prepareDocumentStudyContext } from './scifact-document-study.mjs'
+import { documentStudyPrefix } from './scifact-document-controls.mjs'
 
 const same = (a, b) => canonical(a) === canonical(b)
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -132,25 +133,32 @@ const verifyUpdate = (native, runtime, row, measured, before, after) => Effect.g
 })
 
 /** Reopen the five stores read-only. Non-native work remains explicitly caller-accounted. */
-export const assessDocumentControls = (native, root, study, run, designBytes, registeredDesignSha256, externalStages = {}) => Effect.gen(function* () {
+export const assessDocumentControls = (native, root, study, run, designBytes, registeredDesignSha256, externalStages = {}, limit) => Effect.gen(function* () {
   yield* need(sha256(designBytes) === registeredDesignSha256 &&
     sha256(canonical(study.plan)) === study.planSha256 && run.studyPlanSha256 === study.planSha256,
     'Run or assessment design differs from the registered digest')
   const design = yield* io(async () => decode(designBytes))
   const schedule = new Map(study.plan.schedule.map(entry => [entry.id, entry]))
   const items = new Map(study.cases.map(item => [item.id, item]))
-  const expectedTraining = study.plan.schedule.filter(entry => entry.mode === 'TRAIN')
+  const prefix = yield* io(async () => documentStudyPrefix(study.plan.schedule, limit))
+  const expectedTraining = prefix.training.map(episode => episode.caseId)
   const expectedGroups = study.plan.schedule.filter(entry => entry.mode === 'AUDIT')
     .map(entry => ({ id: entry.group, cases: [{ id: entry.id, inputSha256: entry.inputSha256 }] }))
   yield* need(expectedGroups.length > 0 && expectedTraining.length > 0 &&
     same(design.groups, expectedGroups), 'Paired evaluator differs from the study audit groups')
 
-  yield* need(run.audit.every(row => arms.includes(row.arm)), 'Unknown audit condition')
-  yield* need(same(run.trainingReceipts.map(row => row.caseId), expectedTraining.map(entry => entry.id)),
+  if (limit === undefined) yield* need(run.audit.every(row => arms.includes(row.arm)), 'Unknown audit condition')
+  else yield* need(same(run.audit.map(({ arm, caseId }) => ({ arm, mode: 'AUDIT', caseId })), prefix.audit),
+    'Audit receipts do not form the registered completion prefix')
+  yield* need(same(run.trainingReceipts.map(row => row.caseId), expectedTraining),
     'Training receipts do not follow the registered update sequence')
+  yield* need(run.callsInCompletedSchedule === prefix.training.length + prefix.audit.length &&
+    same(Object.keys(run.phases).sort(), [...prefix.stores].sort()) &&
+    (prefix.trainingComplete ? run.observations !== null : run.observations === null),
+    'Reopened controls do not match the recorded training boundary')
   const used = new Set(), auditRows = [], training = new Map(), wireEvidence = []
   const verifiedPolicies = {}, histories = {}, verifiedUpdates = []
-  for (const arm of arms) {
+  for (const arm of prefix.stores) {
     yield* withStore(native, root, arm, Effect.gen(function* () {
       const runtime = yield* native.CanonicalAtomV2DurableRuntime
       const hasUpdates = arm === 'learned' || arm === 'restored'
@@ -188,20 +196,24 @@ export const assessDocumentControls = (native, root, study, run, designBytes, re
         }
       }
       if (arm === 'learned') {
-        const ordered = expectedTraining.map(entry => training.get(entry.id))
-        yield* need(ordered.every(Boolean), 'Matched observations lack a native training trace')
-        const observed = yield* read(runtime, run.observations, 'application/vnd.hswm.document-training-observations-v1+json')
-        yield* need(same(run.training, observed.episodes) && same(observed, { contract: 'hswm-document-training-observations/v1', studyPlanSha256: study.planSha256,
-          episodes: ordered.map(measured => measured.experience) }), 'Matched observations differ from verified training experience')
+        const ordered = expectedTraining.map(caseId => training.get(caseId))
+        yield* need(ordered.every(Boolean) && same(run.training, ordered.map(measured => measured.experience)),
+          'Reported training lacks its exact native traces')
+        if (prefix.trainingComplete) {
+          const observed = yield* read(runtime, run.observations, 'application/vnd.hswm.document-training-observations-v1+json')
+          yield* need(same(observed, { contract: 'hswm-document-training-observations/v1', studyPlanSha256: study.planSha256,
+            episodes: run.training }), 'Matched observations differ from verified training experience')
+        }
       }
     }), true)
   }
-  yield* need(verifiedPolicies.parent.policiesSha256 === verifiedPolicies.observations.policiesSha256 &&
+  yield* need(verifiedPolicies.parent.policiesSha256 === verifiedPolicies.observations.policiesSha256 && (!prefix.trainingComplete ||
     verifiedPolicies.removed.policiesSha256 === verifiedPolicies.observations.policiesSha256 &&
-    verifiedPolicies.restored.policiesSha256 === verifiedPolicies.learned.policiesSha256 &&
+    verifiedPolicies.restored.policiesSha256 === verifiedPolicies.learned.policiesSha256) &&
     verifiedPolicies.learned.policiesSha256 !== verifiedPolicies.observations.policiesSha256,
   'Reopened controls do not isolate learned state and matched observations')
-  yield* need(arms.every(arm => same(histories[arm][0], histories.parent[0])) && same(histories.learned, histories.restored),
+  yield* need(prefix.stores.every(arm => same(histories[arm][0], histories.parent[0])) &&
+    (!prefix.trainingComplete || same(histories.learned, histories.restored)),
     'Reopened controls disagree on the initial policy or the restored learning history')
   const trainingCosts = [...training.values()].map(measured => measured.usage.tokens)
   const acquisitionTotal = trainingCosts.every(integer)
@@ -214,5 +226,6 @@ export const assessDocumentControls = (native, root, study, run, designBytes, re
     acquisition: arm === 'parent' ? 0 : acquisitionTotal, training: 0
   }]))
   const measurements = { designSha256: registeredDesignSha256, rows: auditRows, stageTokens }
-  return { measurements, wireEvidence, verifiedPolicies, verifiedUpdates, verdict: assessEfficacy(design, registeredDesignSha256, measurements) }
+  const verdict = prefix.complete ? assessEfficacy(design, registeredDesignSha256, measurements) : { status: 'INCOMPLETE', comparisons: [] }
+  return { measurements, wireEvidence, verifiedPolicies, verifiedUpdates, verdict }
 })

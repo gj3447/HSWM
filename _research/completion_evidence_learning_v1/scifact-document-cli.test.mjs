@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -8,11 +8,15 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
 import { createDocumentWireLedger } from './scifact-wire-ledger.mjs'
+import { sha256 } from './domain.mts'
 
 const archiveRoot = process.env.HSWM_SCIFACT_ARCHIVE_ROOT
 const cli = fileURLToPath(new URL('./scifact-document-cli.mjs', import.meta.url))
 const exec = promisify(execFile)
 const call = async (...args) => JSON.parse((await exec(process.execPath, [cli, ...args], { timeout: 45000 })).stdout)
+const jsonFile = async path => JSON.parse(await readFile(path, 'utf8'))
+const studySettings = { trainCount: 2, auditCount: 2, phase: 'DEVELOPMENT', familyAlpha: 0.05,
+  noninferiorityMargin: 0.05, minimumTokenReduction: 0.05, maximumTotalTokens: 20000, maximumEvaluationTokensPerGroup: 6000 }
 
 test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized live run', {
   skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 100000
@@ -20,8 +24,7 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   const directory = await mkdtemp(join(tmpdir(), 'hswm-scifact-cli-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const root = join(directory, 'study'), settings = join(directory, 'settings.json')
-  await writeFile(settings, JSON.stringify({ trainCount: 2, auditCount: 2, phase: 'DEVELOPMENT', familyAlpha: 0.05,
-    noninferiorityMargin: 0.05, minimumTokenReduction: 0.05, maximumTotalTokens: 20000, maximumEvaluationTokensPerGroup: 6000 }))
+  await writeFile(settings, JSON.stringify(studySettings))
   const prepared = await call('prepare', root, `${archiveRoot}/judgment-scifact-v1`, archiveRoot, settings)
   assert.equal(prepared.modelCalls, 0)
   assert.equal(prepared.maximumCalls, 12)
@@ -62,5 +65,95 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   assert.equal(interrupted.dispatchIntents, 1)
   assert.equal(interrupted.observedResponses, 0)
   assert.equal(interrupted.newCalls, 0)
+  const noReplay = join(directory, 'no-replay')
+  const unresolved = await call('replay-known', root, noReplay)
+  assert.equal(unresolved.status, 'NO_RECORDED_COMPLETION_RESPONSES')
+  assert.equal(unresolved.unresolved.number, 1)
+  assert.equal(unresolved.newCalls, 0)
+  await assert.rejects(access(noReplay), { code: 'ENOENT' })
   await assert.rejects(call('run', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
+})
+
+test('CLI rebuilds only the verified native prefix and reconciles a complete offline replay', {
+  skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 145000
+}, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'hswm-scifact-replay-cli-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const root = join(directory, 'source'), settings = join(directory, 'settings.json')
+  await writeFile(settings, JSON.stringify(studySettings))
+  const prepared = await call('prepare', root, `${archiveRoot}/judgment-scifact-v1`, archiveRoot, settings)
+  const original = await call('rehearse', root)
+  assert.equal(original.verifiedWireCount, 12)
+  const plan = await jsonFile(join(root, 'plan.json'))
+  const saved = (await jsonFile(join(root, 'rehearsal', 'result.json'))).result
+  const schedule = documentWireSchedule(plan.study.plan.schedule)
+  const rows = [...saved.trainingReceipts.map(row => ({ ...row, arm: 'learned' })), ...saved.audit]
+  const wireRoot = join(root, 'live-wire')
+  const wire = await createDocumentWireLedger(wireRoot, { planSha256: prepared.planSha256, schedule,
+    maxOutputTokens: plan.target.max_tokens, maximumTokensPerGroup: plan.design.maximumEvaluationTokensPerGroup,
+    maximumTotalTokens: plan.maximumTotalTokens })
+  const add = async index => {
+    const row = rows[index]
+    const objects = join(root, 'rehearsal', 'stores', row.arm, 'objects')
+    const trace = await jsonFile(join(objects, row.receipt.trace.sha256))
+    const request = await readFile(join(objects, trace.transport.request.sha256))
+    const response = await jsonFile(join(objects, trace.transport.response.sha256))
+    const fixtureReply = Buffer.from(JSON.stringify({ ...response, usage: { prompt_tokens: 17, completion_tokens: 23, total_tokens: 40 } }))
+    assert.deepEqual([row.arm, row.caseId, row.receipt.mode], [schedule[index].arm, schedule[index].caseId, schedule[index].mode])
+    await wire.capture(schedule[index], request, { count: 17, max_model_len: 4096 }, async () => {}, async () => fixtureReply)
+  }
+  await add(0)
+  await assert.rejects(call('replay-known', root, join(root, 'forbidden')), error => /outside the recorded study root/.test(error.stderr))
+  const duringTraining = join(directory, 'training-prefix')
+  const training = await call('replay-known', root, duringTraining)
+  assert.equal(training.status, 'REPLAYED_RECORDED_PREFIX')
+  assert.equal(training.replayed, 1)
+  assert.equal(training.verifiedPolicyUpdates, 1)
+  assert.equal(training.newCalls, 0)
+  assert.deepEqual(training.nextEpisode, schedule[1])
+  const trained = (await jsonFile(join(duringTraining, 'result.json'))).result
+  assert.equal(trained.observations, null)
+  assert.equal(trained.trainingReceipts[0].receipt.policyAfter.revisionId, 1)
+  assert.deepEqual(trained.audit, [])
+  await assert.rejects(access(join(duringTraining, 'stores', 'restored')), { code: 'ENOENT' })
+
+  await add(1)
+  await add(2)
+  const duringAudit = join(directory, 'audit-prefix')
+  const audit = await call('replay-known', root, duringAudit)
+  assert.equal(audit.status, 'REPLAYED_RECORDED_PREFIX')
+  assert.equal(audit.replayed, 3)
+  assert.equal(audit.verifiedPolicyUpdates, 2)
+  assert.deepEqual(audit.nextEpisode, schedule[3])
+  const partlyAudited = (await jsonFile(join(duringAudit, 'result.json'))).result
+  assert.equal(partlyAudited.audit.length, 1)
+  assert.equal(partlyAudited.audit[0].arm, 'parent')
+
+  for (let index = 3; index < schedule.length; index++) await add(index)
+  const capture = await call('inspect-live', root)
+  const completePath = join(directory, 'complete')
+  const complete = await call('replay-known', root, completePath)
+  assert.equal(complete.status, 'REPLAYED_COMPLETE_LEDGER')
+  assert.equal(complete.replayed, 12)
+  assert.equal(complete.verifiedPolicyUpdates, 2)
+  assert.equal(complete.newCalls, 0)
+  assert.equal(complete.nextEpisode, null)
+  assert.equal(complete.reconstructedTraceIdentities, true)
+  const replayed = (await jsonFile(join(completePath, 'result.json'))).result
+  assert.equal(replayed.audit.length, 10)
+  assert.notEqual(replayed.observations.sha256, saved.observations.sha256)
+  assert.deepEqual(await call('inspect-live', root), capture)
+
+  const firstIntent = join(wireRoot, '0001-intent.json'), firstReply = join(wireRoot, '0001-response.json')
+  const intent = await jsonFile(firstIntent), response = await jsonFile(firstReply)
+  const changed = Buffer.concat([Buffer.from(intent.body, 'base64'), Buffer.from('\n')])
+  for (const [file, record] of [[firstIntent, { ...intent, body: changed.toString('base64'), bodySha256: sha256(changed) }],
+    [firstReply, { ...response, requestSha256: sha256(changed) }]]) {
+    await chmod(file, 0o600)
+    await writeFile(file, JSON.stringify(record))
+    await chmod(file, 0o400)
+  }
+  const mismatch = join(directory, 'mismatch')
+  await assert.rejects(call('replay-known', root, mismatch), error => /differs from the exact recorded completion request/.test(error.stderr))
+  await assert.rejects(access(join(mismatch, 'result.json')), { code: 'ENOENT' })
 })

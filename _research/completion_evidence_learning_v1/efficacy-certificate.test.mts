@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { arms, assessEfficacy, claimSourceDigest, type EfficacyDesign, type EfficacyMeasurements } from "./efficacy-certificate.mts"
+import { arms, assessEfficacy, claimSourceDigest, describeEfficacyDesign, type EfficacyDesign, type EfficacyMeasurements } from "./efficacy-certificate.mts"
 
 const digest = "a".repeat(64)
 const design: EfficacyDesign = {
@@ -72,4 +72,21 @@ test("rejects reassigning a case, changed design identifiers, duplicate rows and
   ] }), /preregistered case/)
   assert.equal(claimSourceDigest(" same\n claim ", digest), claimSourceDigest("same claim", digest))
   assert.notEqual(claimSourceDigest("same claim", digest), claimSourceDigest("same claim", "b".repeat(64)))
+})
+
+test("paired binary planning and assessment use the declared optional method", () => {
+  const exact = { ...design, qualityMethod: "PAIRED_BINOMIAL_IID" } as const
+  const preview = describeEfficacyDesign(exact)
+  assert.equal(preview.qualityMethod, "PAIRED_BINOMIAL_IID")
+  assert.ok(Math.abs((preview.zeroDiscordanceQualityLower ?? 0) - (0.00625 ** (1 / 48) - 1)) < 1e-14)
+  const result = assessEfficacy(exact, digest, measured())
+  assert.equal(result.status, "BOUNDS_MEET_DECLARED_TARGETS")
+  const compared = result.comparisons[0]!
+  assert.ok("gainCount" in compared.quality)
+  assert.equal(compared.quality.gainCount, 48)
+  assert.deepEqual(compared.cost, assessEfficacy(design, digest, measured()).comparisons[0]!.cost)
+  const extra = { id: "extra", inputSha256: claimSourceDigest("extra", null) }
+  const first = exact.groups[0]!
+  assert.throws(() => describeEfficacyDesign({ ...exact, groups: [{ ...first, cases: [...first.cases, extra] }, ...exact.groups.slice(1)] }),
+    /one binary pair/)
 })

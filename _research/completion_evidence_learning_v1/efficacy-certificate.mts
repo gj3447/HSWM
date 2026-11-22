@@ -1,5 +1,6 @@
 /** Fixed-sample paired comparison. Hoeffding (1963), Theorem 2, DOI 10.1080/01621459.1963.10500830. */
 import { canonical, normal, sha256 } from "./domain.mts"
+import { pairedQualityBound } from "./binomial-confidence.mts"
 
 export const arms = ["parent", "observations", "learned", "removed", "restored"] as const
 export type Arm = typeof arms[number]
@@ -14,6 +15,8 @@ export interface EfficacyDesign {
   /** Digests of reviewed claim and source inputs from the caller's known exposure inventory. */
   readonly knownExposureDigests: readonly string[]
   readonly familyAlpha: number
+  /** This opt-in requires exactly one case per group and i.i.d. paired source groups. */
+  readonly qualityMethod?: "HOEFFDING" | "PAIRED_BINOMIAL_IID"
   readonly noninferiorityMargin: number
   readonly minimumTokenReduction: number
   readonly maximumEvaluationTokensPerGroup: number
@@ -61,6 +64,13 @@ function checkDesign(design: EfficacyDesign): Map<string, string> {
   if (!Array.isArray(design.knownExposureDigests) || !design.knownExposureDigests.every(digest)) {
     throw new Error("Missing or invalid known-exposure inventory")
   }
+  if (design.qualityMethod !== undefined && design.qualityMethod !== "HOEFFDING" && design.qualityMethod !== "PAIRED_BINOMIAL_IID") {
+    throw new Error("Unknown quality method")
+  }
+  if (design.qualityMethod === "PAIRED_BINOMIAL_IID" &&
+      (design.familyAlpha / (baselines.length * 4) === 0 || design.groups.some(group => group.cases.length !== 1))) {
+    throw new Error("Paired binomial quality requires one binary pair per source group and positive tail probability")
+  }
   const exposed = new Set(design.knownExposureDigests)
   const groups = new Set<string>()
   const cases = new Map<string, string>()
@@ -91,8 +101,11 @@ export function describeEfficacyDesign(design: EfficacyDesign) {
   const cases = checkDesign(design)
   const groups = design.groups.length
   const alphaPerBound = design.familyAlpha / (baselines.length * 2)
-  return { phase: design.phase, groups, cases: cases.size, alphaPerBound,
-    qualityErrorRadius: radius(2, alphaPerBound, groups),
+  const qualityMethod = design.qualityMethod ?? "HOEFFDING"
+  const quality = qualityMethod === "PAIRED_BINOMIAL_IID"
+    ? { zeroDiscordanceQualityLower: pairedQualityBound(0, 0, groups, alphaPerBound).lower }
+    : { qualityErrorRadius: radius(2, alphaPerBound, groups) }
+  return { phase: design.phase, groups, cases: cases.size, alphaPerBound, qualityMethod, ...quality,
     variableTokenErrorRadius: radius((2 - design.minimumTokenReduction) * design.maximumEvaluationTokensPerGroup, alphaPerBound, groups) }
 }
 
@@ -161,6 +174,7 @@ export function assessEfficacy(design: EfficacyDesign, pinnedDigest: string, mea
   const alpha = design.familyAlpha / (baselines.length * 2)
   const retainedFraction = 1 - design.minimumTokenReduction
   const cap = design.maximumEvaluationTokensPerGroup
+  const qualityMethod = design.qualityMethod ?? "HOEFFDING"
   const comparisons = baselines.map(baseline => {
     const qualityDifferences: number[] = []
     const savings: number[] = []
@@ -175,14 +189,19 @@ export function assessEfficacy(design: EfficacyDesign, pinnedDigest: string, mea
     const learnedOverhead = overhead.get("learned")
     if (baseOverhead === undefined || learnedOverhead === undefined) throw new Error("Missing fixed token accounting")
     const overheadPerGroup = (retainedFraction * baseOverhead - learnedOverhead) / n
-    const quality = lowerBound(qualityDifferences, -1, 1, alpha)
+    const quality = qualityMethod === "PAIRED_BINOMIAL_IID"
+      ? pairedQualityBound(qualityDifferences.filter(value => value === 1).length,
+        qualityDifferences.filter(value => value === -1).length, n, alpha)
+      : lowerBound(qualityDifferences, -1, 1, alpha)
     const variable = lowerBound(savings, -cap, retainedFraction * cap, alpha)
     const cost = { estimate: variable.estimate + overheadPerGroup, lower: variable.lower + overheadPerGroup }
     return { baseline, quality, cost, qualityMet: quality.lower > -design.noninferiorityMargin, costMet: cost.lower > 0 }
   })
   const met = comparisons.every(pair => pair.qualityMet && pair.costMet)
-  return { ...info, alphaPerBound: alpha, armTotals, comparisons,
+  return { ...info, alphaPerBound: alpha, qualityMethod, armTotals, comparisons,
     status: design.phase === "DEVELOPMENT" ? "DEVELOPMENT_ONLY" as const
       : met ? "BOUNDS_MEET_DECLARED_TARGETS" as const : "TARGETS_NOT_ESTABLISHED" as const,
-    inferenceAssumptions: "INDEPENDENT_SOURCE_GROUPS; FIXED_EXPERIENCE; CALLER_EXPOSURE_INVENTORY; TOKEN_COST_ONLY" }
+    inferenceAssumptions: qualityMethod === "PAIRED_BINOMIAL_IID"
+      ? "IID_PAIRED_SOURCE_GROUPS; FIXED_EXPERIENCE; CALLER_EXPOSURE_INVENTORY; TOKEN_COST_ONLY"
+      : "INDEPENDENT_SOURCE_GROUPS; FIXED_EXPERIENCE; CALLER_EXPOSURE_INVENTORY; TOKEN_COST_ONLY" }
 }

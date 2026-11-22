@@ -14,6 +14,7 @@ import { prepareSemanticContext, executeSelectedSemanticContext } from "../../sr
 import { contextHash, type ContextPlan, type ContextSpec } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
+import { encodePairedActivationFeatures } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
 import { reviewContextRetirement, synthesizeObservationGuard } from "../../src/hswm/effect-runtime/src/semantic-context-topology-domain.js"
 import { finiteProgramAccepts } from "../../src/hswm/effect-runtime/src/semantic-context-finite-domain.js"
@@ -391,7 +392,7 @@ it("uses a recorded Node failure to retire a redundant incidence and reopens mat
     expect((yield* runtime.snapshot).canonical.atoms.filter(atom => atom.kind !== "semantic_context_policy")).toEqual(originalAtoms)
   }))), 120000)
 
-it("admits paired rule credit before holdout and measures the next native activation", () =>
+it.each(["bias", "event-fields"] as const)("admits %s paired rule credit before holdout and measures the next native activation", featureMode =>
   run(fixture((runtime, root) => Effect.gen(function* () {
     const directory = join(root, "credit-cases")
     const cohort = [
@@ -434,14 +435,17 @@ it("admits paired rule credit before holdout and measures the next native activa
       authorizationRef:"loop-test", scope:"loop-test", decidedAt:target("x").decidedAt, traceRef:null,
       readSet:[original.key, ...original.references.map(ref => ref.target)], writes, provenanceSha256:contextHash(factors) },
     writes.map(atom => ({ key:atom.key, payload:atom.content, envelope:unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
-    const deployment = { ...spec, event: "one-rule activation", mandatoryRelationUids: [original.key.atomUid],
+    const learningConfig = featureMode === "bias" ? config : { ...config, encoderRevision: "fixture/paired-role-fields/v1",
+      featureNames: ["bias", "exportInCjs", "importInCjs"] }
+    const deployment = { ...spec, event: '{"exportInCjs":0,"importInCjs":0}', mandatoryRelationUids: [original.key.atomUid],
       candidates: [{ id:"b", summary:"Import rule", relationUids:[factors[1].atomUid] },
         { id:"a", summary:"Export rule", relationUids:[factors[0].atomUid] }] }
     let primaryPlan = yield* prepareSemanticContext(runtime, deployment)
     const basePolicy = target("policy:paired-credit")
-    yield* runtime.submit((yield* prepareActivationInitialization(runtime, primaryPlan, config, basePolicy)).candidate)
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, primaryPlan, learningConfig, basePolicy)).candidate)
     primaryPlan = yield* prepareSemanticContext(runtime, deployment)
-    const neutral = yield* selectContextActivation(runtime, primaryPlan, { ...decision(primaryPlan, 0), policyKey:basePolicy.key, mode:"EXPLOIT" })
+    const neutral = yield* selectContextActivation(runtime, primaryPlan, { policyKey:basePolicy.key, mode:"EXPLOIT",
+      features:yield* encodePairedActivationFeatures(learningConfig, primaryPlan.spec.event) })
     expect(neutral.candidateId).toBe("b")
     const before = (yield* runtime.snapshot).canonical
     const sealed: PairedContextCreditPlan = { stateRevision:before.revision, commonRoots:[original.key], factors,
@@ -531,9 +535,13 @@ it("admits paired rule credit before holdout and measures the next native activa
     const reusing = { ...training[0]!, traces:{ ...training[0]!.traces, b:training[0]!.traces.a } }
     expect(Either.isLeft(yield* Effect.either(preparePairedActivationLearning(runtime, primaryPlan, { ...trainingInput, cases:[reusing] }, learnedTarget)))).toBe(true)
     const learned = yield* preparePairedActivationLearning(runtime, primaryPlan, trainingInput, learnedTarget)
-    expect(learned.policy.arms).toEqual([
+    const expectedArms = featureMode === "bias" ? [
       { candidateId:"b", observations:4, a:[[5]], b:[2.75] }, { candidateId:"a", observations:4, a:[[5]], b:[3.25] }
-    ])
+    ] : [
+      { candidateId:"b", observations:4, a:[[5,3,2],[3,4,1],[2,1,3]], b:[2.75,1.75,1.75] },
+      { candidateId:"a", observations:4, a:[[5,3,2],[3,4,1],[2,1,3]], b:[3.25,2.75,1.25] }
+    ]
+    expect(learned.policy.arms).toEqual(expectedArms)
     const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
     const viaCli = yield* Effect.try(() => JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], {
       cwd, encoding:"utf8", timeout:30000, maxBuffer:65536, input:JSON.stringify({ contract:"hswm-context-activation-cli/v1",
@@ -549,7 +557,7 @@ it("admits paired rule credit before holdout and measures the next native activa
     const current = yield* prepareSemanticContext(runtime, deployment)
     const replay = yield* Effect.either(preparePairedActivationLearning(runtime, current,
       { ...trainingInput, policyKey:learned.policyKey }, target("policy:paired-credit", 2)))
-    expect(Either.isLeft(replay) && "detail" in replay.left && replay.left.detail).toContain("fresh bias-only activation")
+    expect(Either.isLeft(replay) && "detail" in replay.left && replay.left.detail).toContain("fresh activation policy")
 
     const script = `
 import assert from 'node:assert/strict';
@@ -562,19 +570,21 @@ import { NodePosixServicesLive } from './dist/effect-posix-services.js';
 import { prepareSemanticContext } from './dist/semantic-context-runtime.js';
 import { executeContextActivation, selectContextActivation, readActivationPolicy } from './dist/semantic-context-activation-runtime.js';
 import { expandCompactFiniteContext } from './dist/semantic-context-finite-presentation-domain.js';
-import { contextHash } from './dist/semantic-context-domain.js';
+import { encodePairedActivationFeatures } from './dist/semantic-context-activation-domain.js';
 const input = JSON.parse(process.argv[1]);
 const result = await Effect.runPromise(Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
   return yield* Effect.forEach(input.cases, item => Effect.gen(function* () {
     const plan = yield* prepareSemanticContext(runtime, { ...input.deployment, event:item.event });
     const policy = yield* readActivationPolicy(runtime, plan, input.policyKey);
-    const decision = { policyKey:input.policyKey, mode:'EXPLOIT', features:{ encoderRevision:policy.policy.config.encoderRevision, eventSha256:contextHash(item.event), values:[1] } };
+    const decision = { policyKey:input.policyKey, mode:'EXPLOIT', features:yield* encodePairedActivationFeatures(policy.policy.config,item.event) };
     const selected = yield* selectContextActivation(runtime, plan, decision);
-    assert.equal(selected.candidateId, 'a');
+    assert.ok(selected.candidateId==='a' || selected.candidateId==='b');
+    const factor = selected.candidateId==='a' ? input.factors[0] : input.factors[1];
+    const field = selected.candidateId==='a' ? 'exportInCjs' : 'importInCjs';
     const verification = { contract:'hswm-finite-execution-guard/v1', rules:[
       { relationKey:input.common, inputs:[{variable:'e',eventField:'exportInCjs'}], outputVariable:'x' },
-      { relationKey:input.factor, inputs:[{variable:'gate',eventField:'exportInCjs'}], outputVariable:'x' }
+      { relationKey:factor, inputs:[{variable:'gate',eventField:field}], outputVariable:'x' }
     ] };
     const executed = yield* executeContextActivation(runtime, plan, decision, input.cell, {postJson:wire=>Effect.sync(()=>{
       const [,data,,guardJson] = JSON.parse(Buffer.from(wire.body).toString('utf8')).messages[0].content.split('\\n');
@@ -605,11 +615,23 @@ console.log(JSON.stringify(result));`
     const nextRows: Array<{ id:string; prediction:string; exit:number; chosen:string; policyRevision:number;
       evidence:typeof learned.pairedCreditEvidence; trace:typeof training[number]["traces"]["a"] }> =
       yield* Effect.try(() => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
-      root, schema, deployment, policyKey:learned.policyKey, common:original.key, factor:factors[0], cell, cases:auditCases
+      root, schema, deployment, policyKey:learned.policyKey, common:original.key, factors, cell, cases:auditCases
     })], { cwd, encoding:"utf8", timeout:30000,maxBuffer:65536 })))
     expect(nextRows).toHaveLength(7)
-    expect(nextRows.every(row => row.policyRevision === 1 && row.chosen === "a" && row.evidence.sha256 === learned.pairedCreditEvidence.sha256)).toBe(true)
-    expect(nextRows.filter(row => (row.prediction === "1") === (row.exit === 0))).toHaveLength(5)
+    expect(nextRows.every(row => row.policyRevision === 1 && row.evidence.sha256 === learned.pairedCreditEvidence.sha256)).toBe(true)
+    expect(nextRows.filter(row => (row.prediction === "1") === (row.exit === 0))).toHaveLength(featureMode === "bias" ? 5 : 6)
+    if (featureMode === "bias") expect(nextRows.every(row => row.chosen === "a")).toBe(true)
+    else {
+      expect(nextRows.find(row => row.id === "audit-b.cjs")?.chosen).toBe("b")
+      expect(nextRows.find(row => row.id === "audit-a1.cjs")?.chosen).toBe("a")
+      const bEvent = auditCases.find(item => item.id === "audit-b.cjs")!.event
+      const bPlan = yield* prepareSemanticContext(runtime, { ...deployment, event:bEvent })
+      const correctFeatures = yield* encodePairedActivationFeatures(learningConfig, bEvent)
+      const forged = yield* Effect.either(selectContextActivation(runtime, bPlan, {
+        policyKey:learned.policyKey, mode:"EXPLOIT", features:{ ...correctFeatures, values:[1,0,0] }
+      }))
+      expect(Either.isLeft(forged) && "detail" in forged.left && forged.left.detail).toContain("features differ")
+    }
     const followup = yield* prepareSemanticContext(runtime, { ...deployment, event:auditCases[0]!.event })
     const mixed = yield* Effect.either(prepareActivationLearning(runtime, followup,
       { traceContent:nextRows[0]!.trace, reward:1, observed:"measured trial", source:"ordinary-reward-control" }, target("policy:paired-credit", 2)))

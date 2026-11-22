@@ -74,7 +74,8 @@ Both finite presentations compile complete allowed rows independently of the eve
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.
 learn-paired-credit + training {contract:"hswm-paired-activation-training/v1",policyKey,partition:TRAIN,cases} + target -> paired-credit successor proposal.
 Each case binds event, observation {contract:"hswm-finite-output-observation/v1",eventSha256,output,receipt}, and traces {base,a,b,both}.
-The receipt binds JSON {contract:"hswm-finite-output-measurement/v1",eventSha256,output}. Use compact guarded traces, two one-rule candidates and a fresh bias-only policy with shared mandatory roots.
+The receipt binds JSON {contract:"hswm-finite-output-measurement/v1",eventSha256,output}. Use compact guarded traces, two one-rule candidates and a fresh policy with shared mandatory roots.
+Feature names start with bias. Additional names are exact top-level boolean or finite [-1,1] numeric fields bound by the verified rule inputs. Paired selection checks those same values.
 The paired score maps contribution from [-1,1] to [0,1]; ordinary outcome feedback is a different objective.
 Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:[{relationKey,inputs:[{variable,eventField}],outputVariable:string|null}]}.
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.

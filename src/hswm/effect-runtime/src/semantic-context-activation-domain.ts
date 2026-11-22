@@ -1,6 +1,7 @@
 /** Disjoint LinUCB over caller-scoped, role-preserving relation bundles. No I/O. */
 import { Either, Schema } from "effect"
 import { CanonicalAtomV2ContentSchema } from "./canonical-atom-v2-schema.js"
+import { decodeGeneralJsonBytes } from "./general-json-domain.js"
 import { contextError, contextHash, type ContextPlan } from "./semantic-context-domain.js"
 import { NeuralGateConfigSchema, NeuralGateSchema, initializeNeuralGate, neuralGateForward, trainNeuralGate, validateNeuralGate } from "./semantic-context-neural-domain.js"
 
@@ -40,6 +41,28 @@ export const ActivationModeSchema = Schema.Literal("EXPLORE", "EXPLOIT")
 export type ActivationMode = typeof ActivationModeSchema.Type
 const invalid = (detail: string) => contextError("ACTIVATION_INVALID", detail)
 const decode = <A, I>(schema: Schema.Schema<A, I>, raw: unknown) => Schema.decodeUnknownEither(schema)(raw, { onExcessProperty: "error" }).pipe(Either.mapLeft(() => invalid("Invalid bounded activation contract")))
+
+/** Paired credit uses a bias and exact, named numerical fields from the event. */
+export const encodePairedActivationFeatures = (config: Pick<ActivationPolicy["config"], "encoderRevision" | "featureNames">, event: string) =>
+  Either.gen(function* () {
+    if (config.featureNames[0] !== "bias") return yield* Either.left(invalid("Paired feature encoding starts with bias"))
+    const fields = config.featureNames.slice(1)
+    const values = [1]
+    if (fields.length > 0) {
+      const input = yield* decodeGeneralJsonBytes(new TextEncoder().encode(event)).pipe(
+        Either.mapLeft(() => invalid("Paired feature fields require a strict JSON event")))
+      const record = yield* decode(Schema.Record({ key: Schema.String, value: Schema.Unknown }), input)
+      for (const name of fields) {
+        const value = record[name]
+        const number = typeof value === "boolean" ? Number(value) : value
+        if (!Object.hasOwn(record, name) || typeof number !== "number" || !Number.isFinite(number) || number < -1 || number > 1) {
+          return yield* Either.left(invalid("Paired feature must be a named boolean or bounded number in the event: " + name))
+        }
+        values.push(number)
+      }
+    }
+    return { encoderRevision: config.encoderRevision, eventSha256: contextHash(event), values }
+  })
 
 /** Event changes are allowed; source revisions, candidate incidence and preservation policy are pinned. */
 export const activationScopeHash = (plan: ContextPlan) => contextHash({

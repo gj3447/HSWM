@@ -8,7 +8,8 @@ import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2
 import { contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { assembleSelectedSemanticContext, checkSemanticContextPlan, executeSelectedSemanticContext, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, PAIRED_ACTIVATION_CREDIT_MEDIA, ActivationFeaturesSchema, ActivationModeSchema,
-  activationScopeHash, allocatePairedContrast, chooseActivation, decodeActivationPolicy, initializeActivation, updateActivation, type ActivationPolicy } from "./semantic-context-activation-domain.js"
+  activationScopeHash, allocatePairedContrast, chooseActivation, decodeActivationPolicy, encodePairedActivationFeatures, initializeActivation,
+  updateActivation, type ActivationPolicy } from "./semantic-context-activation-domain.js"
 import { renderVerifiedContextPrompt, ContextPresentationSchema, type ContextPresentation } from "./semantic-context-presentation-domain.js"
 import { FiniteExecutionGuardSchema, prepareFiniteExecutionGuard, checkFiniteExecution } from "./semantic-context-finite-execution-domain.js"
 
@@ -60,6 +61,9 @@ export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policy
 export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
   const decision = yield* decode(ActivationDecisionSchema, raw)
   const { atom, policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
+  if (policy.pairedCreditEvidence && contextHash(decision.features) !== contextHash(yield* encodePairedActivationFeatures(policy.config, plan.spec.event))) {
+    return yield* Effect.fail(invalid("Paired activation features differ from the recorded event encoder"))
+  }
   const selection = yield* chooseActivation(plan, policy, decision.features, decision.mode)
   yield* checkSemanticContextPlan(runtime, plan)
   return { ...selection, policyKey: atom.key, policyContent: atom.content }
@@ -205,17 +209,18 @@ const readPairedExecution = (runtime: Runtime, plan: ContextPlan, arm: typeof pa
   return { prediction: trace.prediction, backend: contextHash([trace.backendConfigurationSha256, parameters]), rules: finite.guard.rules }
 })
 
-/** Apply normalized counterfactual contribution in a fresh bias-only activation scope. */
+/** Apply normalized counterfactual contribution in a fresh, role-bound activation scope. */
 export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
   const training = yield* decode(PairedActivationTrainingSchema, raw)
   const { atom, policy } = yield* readActivationPolicy(runtime, plan, training.policyKey)
-  if (policy.contract !== "hswm-context-activation-policy/v1" || policy.config.featureNames.length !== 1 ||
+  if (policy.contract !== "hswm-context-activation-policy/v1" ||
       policy.config.featureNames[0] !== "bias" || policy.feedbackSha256 !== null ||
       contextHash(policy) !== contextHash(yield* initializeActivation(plan, policy.config))) {
-    return yield* Effect.fail(invalid("Paired credit requires a fresh bias-only activation policy"))
+    return yield* Effect.fail(invalid("Paired credit requires a fresh activation policy with a bias feature"))
   }
   const events = new Set<string>(), artifacts = new Set<string>(), backends = new Set<string>()
   const roles = new Map<string, string>()
+  const boundFields = new Set<string>()
   const measured = []
   for (const item of training.cases) {
     const eventSha256 = contextHash(item.event)
@@ -242,22 +247,27 @@ export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextP
         const id = canonicalAtomV2KeyId(rule.relationKey), digest = contextHash(rule)
         if (roles.has(id) && roles.get(id) !== digest) return yield* Effect.fail(invalid("Paired execution changed a role's input/output binding"))
         roles.set(id, digest)
+        for (const input of rule.inputs) boundFields.add(input.eventField)
       }
       values[arm] = Number(execution.prediction === item.observation.output)
     }
-    measured.push({ eventSha256, values, ...allocatePairedContrast(values) })
+    const features = yield* encodePairedActivationFeatures(policy.config, item.event)
+    measured.push({ eventSha256, features, values, ...allocatePairedContrast(values) })
   }
   if (backends.size !== 1) return yield* Effect.fail(invalid("Paired executions used different backend configurations"))
+  if (policy.config.featureNames.slice(1).some(field => !boundFields.has(field))) {
+    return yield* Effect.fail(invalid("Paired feature fields must be bound inputs in the verified finite executions"))
+  }
   const evidence = yield* runtime.stageContent(PAIRED_ACTIVATION_CREDIT_MEDIA, encode({
     contract: "hswm-paired-activation-credit/v1", training, scopeSha256: activationScopeHash(plan), measured,
-    objective: "EXPECTED_NORMALIZED_MATCHED_RULE_CONTRIBUTION", normalization: "(contribution + 1) / 2"
+    objective: "EXPECTED_NORMALIZED_MATCHED_RULE_CONTRIBUTION", normalization: "(contribution + 1) / 2",
+    encoder: { revision: policy.config.encoderRevision, featureNames: policy.config.featureNames }
   }))
   let learned: ActivationPolicy = policy
   const [a, b] = pairedCandidates(plan)
   for (const item of measured) {
-    const features = { encoderRevision: policy.config.encoderRevision, eventSha256: item.eventSha256, values: [1] }
-    learned = yield* updateActivation(learned, a!.id, features, (item.allocated.a + 1) / 2, evidence.sha256)
-    learned = yield* updateActivation(learned, b!.id, features, (item.allocated.b + 1) / 2, evidence.sha256)
+    learned = yield* updateActivation(learned, a!.id, item.features, (item.allocated.a + 1) / 2, evidence.sha256)
+    learned = yield* updateActivation(learned, b!.id, item.features, (item.allocated.b + 1) / 2, evidence.sha256)
   }
   const successor = yield* decodeActivationPolicy({ ...learned, pairedCreditEvidence: evidence })
   const proposal = yield* prepareWrite(runtime, plan, successor, target, atom)

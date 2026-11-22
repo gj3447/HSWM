@@ -19,17 +19,15 @@ const leafRef = HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE;
 const memberRef = HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE;
 const targetRole = (role, kind) => ({ role, targetKinds: [kind], minimum: 0, maximum: 1 });
 const supersedes = { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE };
-export const composedProfile = workspaceProfile({
-  ...base,
-  kinds: [...base.kinds, {
-    kind: HSWM_SEMANTIC_PROGRAM_KIND, form: 'RELATION', revisionPolicy: 'LINEAR', allowedOwners: [owner], minimumArity: 1,
-    referenceContracts: [
-      { referenceType: leafRef, roles: ['contract', 'tool'].map(role => targetRole(role, 'semantic_relation')) },
-      { referenceType: memberRef, roles: ['workspace', 'contract', 'tool'].map(role => targetRole(role, HSWM_SEMANTIC_PROGRAM_KIND)) },
-      { referenceType: supersedes.referenceType, roles: [targetRole(supersedes.role, HSWM_SEMANTIC_PROGRAM_KIND)] }
-    ]
-  }]
-});
+export const workspaceProgramKind = {
+  kind: HSWM_SEMANTIC_PROGRAM_KIND, form: 'RELATION', revisionPolicy: 'LINEAR', allowedOwners: [owner], minimumArity: 1,
+  referenceContracts: [
+    { referenceType: leafRef, roles: ['contract', 'tool'].map(role => targetRole(role, 'semantic_relation')) },
+    { referenceType: memberRef, roles: ['workspace', 'contract', 'tool'].map(role => targetRole(role, HSWM_SEMANTIC_PROGRAM_KIND)) },
+    { referenceType: supersedes.referenceType, roles: [targetRole(supersedes.role, HSWM_SEMANTIC_PROGRAM_KIND)] }
+  ]
+};
+export const composedProfile = workspaceProfile({ ...base, kinds: [...base.kinds, workspaceProgramKind] });
 export const contractUid = 'relation:workspace-forecast:check-contract';
 export const contractText = 'Only run the Node syntax check on the declared held-out source.';
 const rootUid = 'program:workspace-forecast:root';
@@ -44,7 +42,8 @@ export const stepEvent = role => `event:workspace-composition:${role}`;
 const stageAtom = (runtime, uid, kind, mediaType, body, references, prior) => Effect.gen(function* () {
   const content = yield* runtime.stageContent(mediaType, encode(body));
   return { _tag: 'CanonicalAtomV2', contractVersion: HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION,
-    key: { schemaVersion, lineageId: 'lineage:workspace-forecast:fixture', atomUid: uid, revisionId: prior ? prior.key.revisionId + 1 : 0 },
+    key: { schemaVersion: runtime.schema.schemaVersion, lineageId: 'lineage:workspace-forecast:fixture',
+      atomUid: uid, revisionId: prior ? prior.key.revisionId + 1 : 0 },
     kind, responsibilityOwner: owner, content, lifecycle: 'ADMITTED',
     provenance: { mode: prior ? 'DERIVATION' : 'OBSERVATION', evidenceSha256: content.sha256, sourceRef: prior?.key ?? null },
     references: prior ? [...references, { ...supersedes, target: prior.key }] : references };
@@ -84,15 +83,27 @@ export const bindWorkspaceProgram = runtime => Effect.gen(function* () {
   return root.key;
 });
 
-export const runWorkspaceProgram = (inputEvent, http) => runComposedSemanticProgram({
-  programUid: rootUid, maximumDepth: 2, maximumSteps: 2, inputEvent, kernels: { 'kernel:fixture': cell }, http
+/** Each activation candidate has a different tool leaf and shares the same check contract. */
+export const stageWorkspaceRoutes = (runtime, contract, choices) => Effect.gen(function* () {
+  const companion = yield* stageLeaf(runtime, contractProgramUid, 'contract', contract);
+  const routes = yield* Effect.forEach(choices, ({ id, relation }) => Effect.gen(function* () {
+    const tool = yield* stageLeaf(runtime, `${toolUid}:${id}`, 'tool', relation);
+    const group = yield* stageGroup(runtime, `${groupUid}:${id}`, [['contract', companion], ['tool', tool]]);
+    const root = yield* stageGroup(runtime, `${rootUid}:${id}`, [['workspace', group]]);
+    return { id, relation, root, writes: [tool, group, root] };
+  }));
+  return { companion, routes };
+});
+
+export const runWorkspaceProgram = (inputEvent, http, programUid = rootUid) => runComposedSemanticProgram({
+  programUid, maximumDepth: 2, maximumSteps: 2, inputEvent, kernels: { 'kernel:fixture': cell }, http
 });
 
 const describe = atom => ({ key: atom.key, owner: atom.responsibilityOwner, content: atom.content });
-export const readWorkspaceProgram = runtime => Effect.gen(function* () {
+export const readWorkspaceProgram = (runtime, programUid = rootUid) => Effect.gen(function* () {
   const state = yield* runtime.snapshot;
   const { atoms } = state.canonical;
-  const root = current(atoms, rootUid);
+  const root = current(atoms, programUid);
   if (root === undefined) throw new Error('Workspace program root is missing from the durable state');
   const rootChildren = yield* resolveComposedSemanticProgramMembers(atoms, root, yield* runtime.readContent(root.content));
   const [outer] = rootChildren;

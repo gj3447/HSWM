@@ -24,7 +24,7 @@ function rechain(records) {
   }).join('');
 }
 
-test('real tool loss changes native activation through an admitted W update', { timeout: 45000 }, async t => {
+test('native W selects a composed tool program and learns from its actual outcome', { timeout: 45000 }, async t => {
   const temp = await mkdtemp(join(tmpdir(), 'hswm-native-weight-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'fixture');
@@ -34,11 +34,12 @@ test('real tool loss changes native activation through an admitted W update', { 
   assert.deepEqual(trained.rows.map(row => [row.revision, row.policy.revisionId, row.selected, row.actual.code, row.reward]), [
     [0, 1, 'optional', 0, 1], [1, 2, 'optional', 'ENOENT', 0]
   ]);
+  assert.ok(trained.rows.every(row => row.programRoot.atomUid.endsWith(':optional')));
 
   const path = join(root, 'training.jsonl');
   const original = await readFile(path, 'utf8');
   const records = recordsOf(original);
-  records[6].event.forecastSha256 = records[1].sha256;
+  records[8].event.forecastSha256 = records[2].sha256;
   await writeFile(path, rechain(records));
   await assert.rejects(invoke('--evaluate', root), /lost its exact selection, action or update order/);
   await writeFile(path, original);
@@ -60,13 +61,31 @@ test('real tool loss changes native activation through an admitted W update', { 
     ['learned', 'verified', 'PASSED', 1, 'AUDITED'],
     ['learned', 'verified', 'FAILED', 1, 'AUDITED']
   ]);
+  assert.deepEqual(compared.rows.map(row => row.programRoot.atomUid.split(':').at(-1)), ['optional', 'optional', 'verified', 'verified']);
   const optionalBefore = compared.rows[0].scores[0];
   const optionalAfter = compared.rows[2].scores[0];
   assert.ok(Math.abs(optionalBefore.mean - 1 / 2) < 1e-12);
   assert.ok(Math.abs(optionalAfter.mean - 1 / 3) < 1e-12);
   assert.ok(optionalBefore.score > 1 && optionalAfter.score < 1);
-  const events = recordsOf(await readFile(join(root, 'evaluation', 'trajectory.jsonl'), 'utf8'))
-    .filter(record => record.event.kind === 'ACTIVATION_ISSUED').map(record => record.event.event);
+  const trail = recordsOf(await readFile(join(root, 'evaluation', 'trajectory.jsonl'), 'utf8'));
+  const events = trail.filter(record => record.event.kind === 'ACTIVATION_ISSUED').map(record => record.event.event);
   assert.deepEqual(events.slice(0, 2), events.slice(2));
   assert.ok(events.every(event => JSON.parse(event).trainingFeedbackSha256 === compared.feedback));
+  for (const [i, row] of compared.rows.entries()) {
+    const start = 1 + i * 4;
+    const [activation, issued, command, outcome] = trail.slice(start, start + 4);
+    assert.deepEqual([activation, issued, command, outcome].map(record => record.event.kind), [
+      'ACTIVATION_ISSUED', 'COMPOSED_ACTION_ISSUED', 'ACTION_STARTED', 'ACTION_OBSERVED'
+    ]);
+    assert.equal(issued.event.forecastSha256, activation.sha256);
+    assert.equal(command.event.forecastSha256, issued.sha256);
+    assert.equal(outcome.event.actual.startSha256, command.sha256);
+    const program = issued.event.program;
+    assert.deepEqual(program.root, row.programRoot);
+    assert.ok(program.route.atomUid.endsWith(`:${row.selected}`));
+    assert.deepEqual(program.leaves.map(leaf => leaf.path), [['workspace', 'contract', 'contract'], ['workspace', 'tool', 'tool']]);
+    assert.deepEqual(program.leaves.map(leaf => leaf.trace.prediction), ['SYNTAX_CHECK', row.selected]);
+    assert.ok(program.leaves.every(leaf => JSON.parse(leaf.trace.event).inputEvent === activation.event.event));
+    assert.deepEqual(program.leaves[0].ancestry[2], trail[2].event.program.leaves[0].ancestry[2]);
+  }
 });

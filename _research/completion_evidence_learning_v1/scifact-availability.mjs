@@ -93,7 +93,7 @@ async function knownPlans(archiveRoot) {
   return { prior, pins: pins.sort((a, b) => a.study.localeCompare(b.study) || a.sha256.localeCompare(b.sha256)) }
 }
 
-async function report(dataRoot, archiveRoot, includeManifest) {
+export async function loadAvailableSciFact(dataRoot, archiveRoot) {
   const [{ lock, candidates }, previous, archives] = await Promise.all([
     loadJudgmentPool(dataRoot), loadJudgmentData(dataRoot), knownPlans(archiveRoot)
   ])
@@ -114,15 +114,15 @@ async function report(dataRoot, archiveRoot, includeManifest) {
     .map(item => claimSourceDigest(item.question, sha256(sourceFor(item)))))].sort()
   const excluded = new Set(excludedInputDigests)
   insist(manifest.every(group => !excluded.has(group.cases[0].inputSha256)), 'Candidate manifest overlaps the excluded inputs')
-  return {
+  const report = {
     status: 'LOCAL_SCIFACT_POOL_AUDITED', sourceLockSha256: sha256(canonical(lock)), priorPlans: archives.pins,
     excludedCanonicalGroups: previous.cases.length, priorSciFactPairs: knownPairs.size, eligiblePairs: pool.eligiblePairs, eligibleGroups: pool.eligibleGroups,
     disjointCandidateGroups: manifest.length, candidateGroupsSha256: sha256(canonical(manifest)), byReferenceRelation: byRelation,
     excludedInputDigestsSha256: sha256(canonical(excludedInputDigests)),
-    ...(includeManifest ? { candidateGroups: manifest, excludedInputDigests } : {}),
     actualProviderCalls: 0, allowedPartition: 'LOCAL_TRAIN_PARTITION_ONLY',
     limits: 'KNOWN PLAN AND EXACT TEXT OVERLAP ONLY; NO CLAIM OF PRETRAINING NON-EXPOSURE OR STATISTICAL INDEPENDENCE'
   }
+  return { report, selected: pool.selected, candidateGroups: manifest, excludedInputDigests }
 }
 
 if (import.meta.main) {
@@ -132,7 +132,9 @@ if (import.meta.main) {
       process.stdout.write('Usage: node _research/completion_evidence_learning_v1/scifact-availability.mjs HYDRATED_SCIFACT_ROOT EXISTING_HSWM_ARTIFACT_ROOT [--manifest]\n')
       process.exitCode = data === '--help' ? 0 : 2
     } else {
-      process.stdout.write(`${JSON.stringify(await report(data, archive, flag === '--manifest'))}\n`)
+      const available = await loadAvailableSciFact(data, archive)
+      const { report, candidateGroups, excludedInputDigests } = available
+      process.stdout.write(`${JSON.stringify(flag === '--manifest' ? { ...report, candidateGroups, excludedInputDigests } : report)}\n`)
     }
   } catch (error) {
     process.stderr.write(`${error.message}\n`)

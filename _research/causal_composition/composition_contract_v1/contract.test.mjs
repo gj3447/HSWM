@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 
 const cli = fileURLToPath(new URL('./run.mjs', import.meta.url));
 const exec = promisify(execFile);
-const invoke = directory => exec(process.execPath, [cli, '--output', directory], { timeout: 25000 });
+const invoke = (directory, flag = '--output') => exec(process.execPath, [cli, flag, directory], { timeout: 25000 });
 const items = result => result.rows.map(({ role, value, unit, status, relation }) => [role, value, unit, status, relation]);
 
 test('joint execution preserves ordered member results, custody and withdrawal', { timeout: 50000 }, async t => {
@@ -38,9 +38,35 @@ test('joint execution preserves ordered member results, custody and withdrawal',
   assert.equal(report.composed.members[1].consentSha256, report.recomposed.members[1].consentSha256);
   assert.deepEqual(report.cut, { status: 'MEMBER_NOT_AUTHORIZED', member: 'current', dispatches: 0 });
   assert.deepEqual(report.expired, { status: 'MEMBER_NOT_AUTHORIZED', member: 'clock', dispatches: 0 });
-  assert.deepEqual((await readdir(directory)).sort(), ['clock', 'composed', 'current', 'recomposed']);
+  assert.deepEqual((await readdir(directory)).sort(), ['clock', 'composed', 'current', 'learned', 'learning-control', 'recomposed']);
   const allRows = [...report.standalone, report.composed, ...report.separated, report.recomposed].flatMap(result => result.rows);
   assert.equal(new Set(allRows.map(row => row.traceSha256)).size, 8);
   assert.equal(new Set(allRows.map(row => row.outcomeSha256)).size, 8);
+
+  assert.equal(report.training.status, 'COMMITTED');
+  assert.equal(report.training.before.decision, 'REVIEW');
+  assert.equal(report.training.before.expectedDecision, 'HOLD');
+  assert.equal(report.training.afterRelation.revisionId, 1);
+  assert.equal(report.training.duplicate, 'FRAME_STALE');
+  assert.equal(report.training.proposals, 1);
+  assert.match(report.training.proposalSha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(report.stale, { status: 'MEMBER_NOT_AUTHORIZED', member: 'current', dispatches: 0 });
+  assert.equal(report.learnedJoint.status, 'MEMBER_FAILED');
+  assert.equal(report.learnedJoint.program.revisionId, 1);
+  assert.equal(report.learnedJoint.members[1].consentKey.revisionId, 3);
+  assert.notEqual(report.learnedJoint.members[1].consentSha256, report.recomposed.members[1].consentSha256);
+  assert.equal(report.learnedJoint.members[0].closureSha256, report.recomposed.members[0].closureSha256);
+  assert.notEqual(report.learnedJoint.members[1].closureSha256, report.recomposed.members[1].closureSha256);
+  assert.equal(report.learnedStandalone[1].rows[0].decision, 'HOLD');
+  assert.equal(report.learnedJoint.rows[1].decision, 'HOLD');
+  assert.deepEqual(report.learnedJoint.rows[1].relation, report.training.afterRelation);
+
+  const replay = JSON.parse((await invoke(directory, '--replay')).stdout);
+  assert.equal(replay.status, 'E4A_LEARNED_JOINT_REVISION_REPLAYED');
+  assert.deepEqual(replay.observed.program, report.learnedJoint.program);
+  assert.deepEqual(replay.observed.members, report.learnedJoint.members);
+  assert.equal(replay.observed.rows[1].decision, 'HOLD');
+  assert.deepEqual(replay.observed.rows[1].relation, report.training.afterRelation);
+  assert.notEqual(replay.observed.rows[1].traceSha256, report.learnedJoint.rows[1].traceSha256);
   await assert.rejects(invoke(directory), /EEXIST/);
 });

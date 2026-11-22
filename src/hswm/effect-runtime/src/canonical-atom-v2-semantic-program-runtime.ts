@@ -2,10 +2,18 @@
 import { Effect, Either } from "effect"
 
 import type { AdaptiveHttpClientShape } from "./adaptive-executor.js"
-import { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
-import { executeLlmSemanticRelation, LlmSemanticRuntimeError, type LlmSemanticCell, type SemanticTrace } from "./canonical-atom-v2-llm-semantic-runtime.js"
-import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
-import { HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MAX_BYTES, HSWM_SEMANTIC_PROGRAM_MAX_STEPS, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, SemanticProgramError, resolveSemanticProgram, type ResolvedSemanticProgram } from "./canonical-atom-v2-semantic-program.js"
+import { CanonicalAtomV2DurableRuntime, type CanonicalAtomV2DurableState } from "./canonical-atom-v2-durable-runtime.js"
+import {
+  executeLlmSemanticRelation, LlmSemanticRuntimeError, readLlmSemanticFrame,
+  type LlmSemanticCell, type SemanticTrace
+} from "./canonical-atom-v2-llm-semantic-runtime.js"
+import { canonicalAtomV2KeyId, type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import {
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_KIND,
+  HSWM_SEMANTIC_PROGRAM_MAX_BYTES, HSWM_SEMANTIC_PROGRAM_MAX_STEPS, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE,
+  SemanticProgramError, resolveComposedSemanticProgramMembers, resolveCurrentSemanticAtom,
+  resolveSemanticProgram, type ResolvedSemanticProgram, type ResolvedSemanticProgramStep
+} from "./canonical-atom-v2-semantic-program.js"
 
 export interface SemanticProgramKernelRegistry {
   readonly [kernelId: string]: LlmSemanticCell | undefined
@@ -33,11 +41,7 @@ const failure = (code: SemanticProgramError["code"], detail: string) => new Sema
 
 const load = (runtime: CanonicalAtomV2DurableRuntime["Type"], programUid: string) => Effect.gen(function* () {
   const state = yield* runtime.snapshot
-  const candidates = state.canonical.atoms.filter(atom => atom.key.atomUid === programUid)
-  if (candidates.length === 0) return yield* Effect.fail(failure("PROGRAM_MISSING", `program is absent: ${programUid}`))
-  const lines = new Set(candidates.map(atom => JSON.stringify([atom.key.schemaVersion, atom.key.lineageId])))
-  if (lines.size > 1) return yield* Effect.fail(failure("AMBIGUOUS_PROGRAM", `atom UID is ambiguous: ${programUid}`))
-  const program = candidates.reduce((prior, atom) => atom.key.revisionId > prior.key.revisionId ? atom : prior)
+  const program = yield* resolveCurrentSemanticAtom(state.canonical.atoms, programUid)
   if (program.kind !== HSWM_SEMANTIC_PROGRAM_KIND || program.content.mediaType !== HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE ||
     program.content.byteLength < 1 || program.content.byteLength > HSWM_SEMANTIC_PROGRAM_MAX_BYTES || !/^[0-9a-f]{64}$/.test(program.content.sha256)) {
     return yield* Effect.fail(failure("CONTENT_INVALID", "program kind or descriptor is outside the bounded contract"))
@@ -63,6 +67,9 @@ const snapshotCell = (cell: LlmSemanticCell): LlmSemanticCell => Object.freeze({
   ...(cell.api_key_env === undefined ? {} : { api_key_env: cell.api_key_env }),
   max_tokens: cell.max_tokens
 })
+const snapshotKernels = (kernels: SemanticProgramKernelRegistry): SemanticProgramKernelRegistry => Object.freeze(
+  Object.fromEntries(Object.entries(kernels).map(([id, cell]) => [id, cell === undefined ? undefined : snapshotCell(cell)]))
+)
 
 /**
  * Executes only fixed prediction opcodes. It neither learns nor admits graph
@@ -74,7 +81,7 @@ export const runSemanticProgram = (input: RunSemanticProgramInput) => {
     programUid: input.programUid,
     maximumSteps: input.maximumSteps,
     http: input.http,
-    kernels: Object.freeze(Object.fromEntries(Object.entries(input.kernels).map(([id, cell]) => [id, cell === undefined ? undefined : snapshotCell(cell)]))) as SemanticProgramKernelRegistry
+    kernels: snapshotKernels(input.kernels)
   })
   return Effect.gen(function* () {
   if (!Number.isSafeInteger(captured.maximumSteps) || captured.maximumSteps < 1 || captured.maximumSteps > HSWM_SEMANTIC_PROGRAM_MAX_STEPS) return yield* Effect.fail(failure("CONTENT_INVALID", "host maximumSteps is outside the bounded range"))
@@ -107,4 +114,127 @@ export const runSemanticProgram = (input: RunSemanticProgramInput) => {
     completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT" as const
   }) satisfies SemanticProgramExecution
 })
+}
+
+export interface RunComposedSemanticProgramInput extends RunSemanticProgramInput {
+  /** Maximum edges from the selected program to any leaf program. A leaf is depth zero. */
+  readonly maximumDepth: number
+}
+
+export interface SemanticProgramAncestor {
+  readonly key: CanonicalAtomV2Key
+  readonly owner: string
+  readonly content: CanonicalAtomV2["content"]
+}
+
+export interface ComposedSemanticProgramTrace {
+  readonly path: ReadonlyArray<string>
+  readonly ancestry: ReadonlyArray<SemanticProgramAncestor>
+  readonly target: CanonicalAtomV2Key
+  readonly trace: SemanticTrace
+}
+
+export interface ComposedSemanticProgramExecution {
+  readonly root: SemanticProgramAncestor
+  readonly stateRevision: number
+  readonly traces: ReadonlyArray<ComposedSemanticProgramTrace>
+  readonly completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT"
+}
+
+interface ComposedSemanticStep {
+  readonly path: ReadonlyArray<string>
+  readonly ancestry: ReadonlyArray<SemanticProgramAncestor>
+  readonly step: ResolvedSemanticProgramStep
+}
+
+const ancestor = (atom: CanonicalAtomV2): SemanticProgramAncestor => Object.freeze({
+  key: Object.freeze({ ...atom.key }), owner: atom.responsibilityOwner, content: Object.freeze({ ...atom.content })
+})
+
+const planComposition = (
+  runtime: CanonicalAtomV2DurableRuntime["Type"],
+  state: CanonicalAtomV2DurableState,
+  root: CanonicalAtomV2,
+  maximumDepth: number,
+  maximumSteps: number
+) => Effect.gen(function* () {
+  const steps: Array<ComposedSemanticStep> = []
+  const active = new Set<string>()
+  const visit = (
+    program: CanonicalAtomV2, path: ReadonlyArray<string>, ancestors: ReadonlyArray<SemanticProgramAncestor>
+  ): Effect.Effect<void, SemanticProgramError | Effect.Effect.Error<ReturnType<typeof runtime.readContent>>> => Effect.gen(function* () {
+    const id = canonicalAtomV2KeyId(program.key)
+    if (active.has(id)) return yield* Effect.fail(failure("COMPOSITION_CYCLE", `cyclic program incidence at ${program.key.atomUid}`))
+    if (path.length > maximumDepth || steps.length === maximumSteps) {
+      return yield* Effect.fail(failure("COMPOSITION_LIMIT", "composition exceeds host depth or dispatch budget"))
+    }
+    const { content } = program
+    if (program.kind !== HSWM_SEMANTIC_PROGRAM_KIND || content.byteLength < 1 || content.byteLength > HSWM_SEMANTIC_PROGRAM_MAX_BYTES ||
+      (content.mediaType !== HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE && content.mediaType !== HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE)) {
+      return yield* Effect.fail(failure("CONTENT_INVALID", "program kind or descriptor is outside the bounded composition contract"))
+    }
+    const bytes = yield* runtime.readContent(content)
+    const ancestry = Object.freeze([...ancestors, ancestor(program)])
+    if (content.mediaType === HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE) {
+      const resolved = yield* resolveSemanticProgram(state, program.key.atomUid, bytes)
+      if (steps.length + resolved.steps.length > maximumSteps) {
+        return yield* Effect.fail(failure("COMPOSITION_LIMIT", "composition exceeds total host dispatch budget"))
+      }
+      for (const step of resolved.steps) steps.push(Object.freeze({ path: Object.freeze([...path, step.role]), ancestry, step }))
+      return
+    }
+    const members = yield* resolveComposedSemanticProgramMembers(state.canonical.atoms, program, bytes)
+    active.add(id)
+    for (const member of members) yield* visit(member.program, [...path, member.role], ancestry)
+    active.delete(id)
+  })
+  yield* visit(root, [], [])
+  return Object.freeze(steps)
+})
+
+/**
+ * Resolve all composed and ordinary program revisions against one canonical
+ * snapshot before dispatch. Every leaf uses the same semantic prediction
+ * primitive and host registry as an ordinary program. Role paths and exact
+ * ancestor descriptors distinguish repeated uses of one member program.
+ */
+export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInput) => {
+  const { programUid, maximumDepth, maximumSteps, http } = input
+  const kernels = snapshotKernels(input.kernels)
+  return Effect.gen(function* () {
+    if (!Number.isSafeInteger(maximumDepth) || maximumDepth < 0 || maximumDepth > HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH ||
+      !Number.isSafeInteger(maximumSteps) || maximumSteps < 1 || maximumSteps > HSWM_SEMANTIC_PROGRAM_MAX_STEPS) {
+      return yield* Effect.fail(failure("COMPOSITION_LIMIT", "invalid host depth or dispatch budget"))
+    }
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const state = yield* runtime.snapshot
+    const root = yield* resolveCurrentSemanticAtom(state.canonical.atoms, programUid)
+    const plan = yield* planComposition(runtime, state, root, maximumDepth, maximumSteps)
+    const stateRevision = state.canonical.revision
+    const bound = yield* Effect.forEach(plan, item => Effect.gen(function* () {
+      const { kernelId, target, event } = item.step
+      const cell = Object.hasOwn(kernels, kernelId) ? kernels[kernelId] : undefined
+      if (cell === undefined) return yield* Effect.fail(failure("CONTENT_INVALID", `caller registry lacks composed kernel: ${kernelId}`))
+      const frame = yield* readLlmSemanticFrame(runtime, target.atomUid, event)
+      if (!sameKey(frame.relation.key, target) || frame.stateRevision !== stateRevision) {
+        return yield* Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed while preparing composed execution"))
+      }
+      return { ...item, cell, frameSha256: frame.frameSha256 }
+    }))
+    const stableState = runtime.snapshot.pipe(Effect.flatMap(actual => actual.canonical.revision === stateRevision
+      ? Effect.void
+      : Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed during composed execution"))))
+    const traces: Array<ComposedSemanticProgramTrace> = []
+    for (const { path, ancestry, step, cell, frameSha256 } of bound) {
+      yield* stableState
+      const trace = yield* executeLlmSemanticRelation(runtime, step.target.atomUid, step.event, cell, http, frame =>
+        frame.frameSha256 === frameSha256 && sameKey(frame.relation.key, step.target) && frame.stateRevision === stateRevision
+          ? Either.right(undefined)
+          : Either.left(new LlmSemanticRuntimeError({ code: "FRAME_STALE", detail: "composed leaf changed before dispatch" })))
+      traces.push(Object.freeze({ path, ancestry, target: step.target, trace }))
+    }
+    yield* stableState
+    return Object.freeze({ root: ancestor(root), stateRevision, traces: Object.freeze(traces),
+      completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT" as const }) satisfies ComposedSemanticProgramExecution
+  })
 }

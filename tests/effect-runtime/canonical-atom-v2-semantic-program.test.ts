@@ -10,8 +10,8 @@ import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-boun
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, type LlmSemanticCell } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
-import { HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
-import { runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
+import { HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
+import { runComposedSemanticProgram, runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
 import { HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_SCHEMA_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Reference, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 
 const encoder = new TextEncoder()
@@ -20,21 +20,26 @@ const lineageId = "lineage:semantic-program:test"
 const authorizationRef = "authorization:semantic-program:test"
 const scope = "scope:semantic-program:test"
 const owner = "owner:semantic-program"
+const groupOwner = "owner:semantic-program-group"
 const semanticRole = "hswm:semantic:role"
 const key = (atomUid: string, revisionId = 0): CanonicalAtomV2Key => ({ schemaVersion, lineageId, atomUid, revisionId })
 
 const schema: HSWMCanonicalSchemaV2 = {
   _tag: "HSWMCanonicalSchemaV2", contractVersion: HSWM_CANONICAL_SCHEMA_V2_CONTRACT_VERSION, schemaVersion,
   scientificStatus: "UNJUDGED", bootstrapTrustStatement: "Bounded graph-program test fixture; no learning or efficacy claim.",
-  owners: [{ address: owner, obligation: "Owns fixture graph program and relations." }],
+  owners: [
+    { address: owner, obligation: "Owns fixture graph program and relations." },
+    { address: groupOwner, obligation: "Owns the independently scoped fixture group." }
+  ],
   kinds: [
     { kind: "semantic_participant", form: "ENTITY", revisionPolicy: "SINGLETON", allowedOwners: [owner], minimumArity: 0, referenceContracts: [] },
     { kind: "semantic_relation", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner], minimumArity: 3, referenceContracts: [
       { referenceType: semanticRole, roles: ["subject", "context", "evidence"].map(role => ({ role, targetKinds: ["semantic_participant"], minimum: 1, maximum: 1 })) },
       { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: ["semantic_relation"], minimum: 0, maximum: 1 }] }
     ] },
-    { kind: HSWM_SEMANTIC_PROGRAM_KIND, form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner], minimumArity: 1, referenceContracts: [
-      { referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, roles: ["a", "b"].map(role => ({ role, targetKinds: ["semantic_relation"], minimum: role === "a" ? 1 : 0, maximum: 1 })) },
+    { kind: HSWM_SEMANTIC_PROGRAM_KIND, form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner, groupOwner], minimumArity: 1, referenceContracts: [
+      { referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, roles: ["a", "b"].map(role => ({ role, targetKinds: ["semantic_relation"], minimum: 0, maximum: 1 })) },
+      { referenceType: HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, roles: ["group", "leaf", "copy"].map(role => ({ role, targetKinds: [HSWM_SEMANTIC_PROGRAM_KIND], minimum: 0, maximum: 1 })) },
       { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: [HSWM_SEMANTIC_PROGRAM_KIND], minimum: 0, maximum: 1 }] }
     ] }
   ]
@@ -199,3 +204,104 @@ it.effect("rejects invalid program content before a network call and stops befor
     expect(finalCalls).toBe(1)
   }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))
+
+const composition = (
+  runtime: CanonicalAtomV2DurableRuntime["Type"],
+  uid: string,
+  members: ReadonlyArray<readonly [string, CanonicalAtomV2Key]>,
+  declaredRoles = members.map(([role]) => role)
+) => Effect.gen(function* () {
+  const content = yield* runtime.stageContent(HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE,
+    encoder.encode(JSON.stringify({ contract: "hswm-composed-semantic-program/v1", members: declaredRoles })))
+  const edges = members.map(([role, target]) => ({ referenceType: HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, role, target }))
+  return atom(uid, HSWM_SEMANTIC_PROGRAM_KIND, content, edges, 0, true)
+})
+
+const seedComposition = Effect.gen(function* () {
+  const runtime = yield* CanonicalAtomV2DurableRuntime
+  const leaf = key("program:order")
+  const group = { ...(yield* composition(runtime, "program:group", [["leaf", leaf]])), responsibilityOwner: groupOwner }
+  const root = yield* composition(runtime, "program:root", [["group", group.key], ["copy", leaf]])
+  const cycle = yield* composition(runtime, "program:cycle", [["leaf", key("program:cycle")]])
+  const wrongOrder = yield* composition(runtime, "program:invalid-order", [["group", group.key], ["copy", leaf]], ["copy", "group"])
+  const original = (yield* runtime.snapshot).canonical.atoms.find(value => value.key.atomUid === "relation:a")!
+  const badRelation = atom("relation:invalid-content", "semantic_relation",
+    yield* runtime.stageContent(HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encoder.encode("{}")), original.references, 0, true)
+  const badProgram = atom("program:bad-leaf", HSWM_SEMANTIC_PROGRAM_KIND,
+    yield* runtime.stageContent(HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, encoder.encode(JSON.stringify(programContent(["a"])))),
+    [{ referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, role: "a", target: badRelation.key }], 0, true)
+  const badLast = yield* composition(runtime, "program:bad-last-member", [["group", group.key], ["copy", badProgram.key]])
+  yield* submit(runtime, [group, root, cycle, wrongOrder, badRelation, badProgram, badLast],
+    "seed:composed-programs", [leaf, ...original.references.map(ref => ref.target)])
+})
+
+const reviseLeaf = (runtime: CanonicalAtomV2DurableRuntime["Type"]) => Effect.gen(function* () {
+  const previous = key("program:order")
+  const relation = key("relation:a")
+  const content = yield* runtime.stageContent(HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, encoder.encode(JSON.stringify(programContent(["a"]))))
+  const successor = atom("program:order", HSWM_SEMANTIC_PROGRAM_KIND, content, [
+    { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: previous },
+    { referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, role: "a", target: relation }
+  ], 1)
+  yield* submit(runtime, [successor], "revise:composed-leaf", [previous, relation])
+})
+
+it.effect("executes a reopened depth-two program with ordered role paths and the exact ancestor owners", () => withRoot(root => {
+  const events: Array<string> = []
+  const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+    const wire = JSON.parse(new TextDecoder().decode(request.body)) as { messages: [{ content: string }] }
+    const prompt = JSON.parse(wire.messages[0].content) as { frame: { event: string } }
+    events.push(prompt.frame.event)
+    return response()
+  }) }
+  const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http }
+  const run = (overrides = {}) => runComposedSemanticProgram({ ...input, ...overrides })
+  return seed.pipe(Effect.andThen(seedComposition), Effect.provide(layer(root)), Effect.andThen(Effect.gen(function* () {
+    const rejected = [
+      yield* run({ maximumDepth: 1 }).pipe(Effect.either),
+      yield* run({ maximumSteps: 3 }).pipe(Effect.either),
+      yield* run({ programUid: "program:invalid-order" }).pipe(Effect.either),
+      yield* run({ programUid: "program:cycle" }).pipe(Effect.either),
+      yield* run({ programUid: "program:bad-last-member" }).pipe(Effect.either),
+      yield* run({ kernels: {} }).pipe(Effect.either)
+    ]
+    expect(rejected.map(result => Either.isLeft(result) && "code" in result.left ? result.left.code : null)).toEqual([
+      "COMPOSITION_LIMIT", "COMPOSITION_LIMIT", "REFERENCE_INVALID", "COMPOSITION_CYCLE", "CONTENT_INVALID", "CONTENT_INVALID"
+    ])
+    expect(events).toEqual([])
+    const result = yield* run()
+    expect(result.root.key).toEqual(key("program:root"))
+    expect(result.traces.map(trace => trace.path)).toEqual([["group", "leaf", "a"], ["group", "leaf", "b"], ["copy", "a"], ["copy", "b"]])
+    expect(result.traces[0]?.ancestry.map(value => [value.key.atomUid, value.owner])).toEqual([
+      ["program:root", owner], ["program:group", groupOwner], ["program:order", owner]
+    ])
+    expect(result.traces[2]?.ancestry.map(value => value.key.atomUid)).toEqual(["program:root", "program:order"])
+    expect(new Set(result.traces.map(trace => trace.trace.traceSha256)).size).toBe(4)
+    expect(events).toEqual(["event:a", "event:b", "event:a", "event:b"])
+
+    const standalone = yield* run({ programUid: "program:order", maximumDepth: 0, maximumSteps: 2 })
+    expect(standalone.traces.map(trace => trace.path)).toEqual([["a"], ["b"]])
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    yield* reviseLeaf(runtime)
+    const stale = yield* run().pipe(Effect.either)
+    expect(Either.isLeft(stale) && "code" in stale.left && stale.left.code).toBe("TARGET_NOT_CURRENT")
+    expect(events).toHaveLength(6)
+  }).pipe(Effect.provide(layer(root)))))
+}).pipe(Effect.provide(noSubprocess)))
+
+it.effect("stops composed execution when an exact member revision changes during the first dispatch", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    let calls = 0
+    const http: AdaptiveHttpClientShape = { postJson: () => Effect.gen(function* () {
+      calls += 1
+      yield* reviseLeaf(runtime).pipe(Effect.orDie)
+      return response()
+    }) }
+    const result = yield* runComposedSemanticProgram({
+      programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http
+    }).pipe(Effect.either)
+    expect(Either.isLeft(result) && "code" in result.left && result.left.code).toBe("PROGRAM_NOT_CURRENT")
+    expect(calls).toBe(1)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))

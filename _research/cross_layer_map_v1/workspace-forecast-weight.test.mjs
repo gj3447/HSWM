@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hash } from './forecast-trajectory.mjs';
+import { contextAvailabilityCounts } from './workspace-forecast-weight.mjs';
 
 const cli = fileURLToPath(new URL('./workspace-forecast-weight.mjs', import.meta.url));
 const exec = promisify(execFile);
@@ -23,6 +24,17 @@ function rechain(records) {
     return `${JSON.stringify({ ...body, sha256 })}\n`;
   }).join('');
 }
+
+test('reconstructs regime evidence and rejects statistics outside the sealed binary design', () => {
+  const arm = { observations: 5, a: [[4.32, 0.16], [0.16, 1.08]], b: [2.4, 0.2] };
+  assert.deepEqual(contextAvailabilityCounts(arm), {
+    normal: { observations: 3, successes: 2 },
+    reversed: { observations: 2, successes: 1 }
+  });
+  assert.throws(() => contextAvailabilityCounts({ ...arm, b: [2.4, 0.1] }), /do not reconstruct/);
+  assert.throws(() => contextAvailabilityCounts({ ...arm, a: [[4.32, 0.17], [0.17, 1.08]] }), /do not reconstruct/);
+  assert.throws(() => contextAvailabilityCounts({ ...arm, observations: 1 }), /valid context-specific binary counts/);
+});
 
 test('native W learns from composed execution and exposes the availability shift tradeoff', { timeout: 55000 }, async t => {
   const temp = await mkdtemp(join(tmpdir(), 'hswm-native-weight-'));
@@ -97,6 +109,7 @@ test('native W learns from composed execution and exposes the availability shift
   assert.equal(adapted.outcome.policy.revisionId, 3);
   assert.deepEqual(adapted.outcome.arms[0], compared.policies[1].arms[0]);
   assert.deepEqual(adapted.outcome.arms[1], { candidateId: 'verified', observations: 1, a: [[2]], b: [0] });
+  await assert.rejects(invoke('--shift-context-forecast', root), /requires the declared two-regime encoder/);
 
   const controlState = join(root, 'shift', 'shift-observation-only', 'state');
   const feedbackPath = join(controlState, 'objects', adapted.outcome.feedback.sha256);
@@ -207,4 +220,31 @@ test('a retained route can coexist with worse matched future availability foreca
   assert.ok(Math.abs(delta.byRegime.normal.adaptedMinusObservationOnly - 0.375) < 1e-12);
   assert.ok(Math.abs(delta.byRegime.reversed.adaptedMinusObservationOnly + 0.125) < 1e-12);
   assert.ok(Math.abs(delta.overall.adaptedMinusObservationOnly - 0.125) < 1e-12);
+
+  const contextual = await report('--shift-context-forecast', root);
+  assert.equal(contextual.status, 'LOCAL_NATIVE_W_SHIFT_CONTEXT_FORECAST_COMPARED');
+  assert.equal(contextual.modelCalls, 0);
+  assert.deepEqual(contextual.completed, compared.completed);
+  assert.deepEqual(contextual.forecastPlan.betaPrior, [1, 1]);
+  assert.deepEqual(contextual.forecastPlan.featuresByRegime, { normal: [1, 0], reversed: [0.4, 0.2] });
+  assert.equal(contextual.forecastPlan.referenceMethod, compared.forecastPlan.method);
+  assert.deepEqual(contextual.forecastPlan.policies, compared.forecastPlan.policies);
+  const usedSourceHashes = new Set(compared.forecastPlan.cases.map(value => value.sourceSha256));
+  assert.ok(contextual.forecastPlan.cases.every(value => !usedSourceHashes.has(value.sourceSha256)));
+
+  for (const row of contextual.rows) {
+    const verified = row.availabilityForecast.forecasts.find(value => value.candidateId === 'verified');
+    const supportsReversal = row.arm === 'adapted' && row.regime === 'reversed';
+    assert.deepEqual(verified, { candidateId: 'verified', observations: supportsReversal ? 1 : 0,
+      successes: 0, availableProbability: supportsReversal ? 1 / 3 : 1 / 2 });
+    const optional = row.availabilityForecast.forecasts.find(value => value.candidateId === 'optional');
+    assert.equal(optional.availableProbability, 1 / 2);
+    assert.equal(optional.observations, row.regime === 'normal' ? 2 : 0);
+    assert.equal(optional.successes, row.regime === 'normal' ? 1 : 0);
+  }
+  assert.equal(contextual.forecastScores.overall.observationsPerPolicy, 8);
+  assert.equal(contextual.forecastScores.byRegime.normal.adaptedMinusObservationOnly, 0);
+  assert.ok(Math.abs(contextual.forecastScores.byRegime.reversed.adaptedMinusObservationOnly + 5 / 72) < 1e-12);
+  assert.ok(Math.abs(contextual.forecastScores.overall.adaptedMinusObservationOnly + 5 / 144) < 1e-12);
+  assert.ok(Math.abs(contextual.referenceForecastScores.overall.adaptedMinusObservationOnly - 0.125) < 1e-12);
 });

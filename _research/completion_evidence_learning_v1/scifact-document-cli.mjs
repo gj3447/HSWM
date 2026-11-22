@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /** Prepare, rehearse, run and independently check a bounded SciFact document study. */
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, realpath } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
 import { describeEfficacyDesign, arms } from './efficacy-certificate.mts'
-import { boundedJson, io, loadRuntime, save, verifyNativeStorage } from './run.mjs'
+import { boundedJson, io, loadRuntime, save, verifyNativeStorage, withStore } from './run.mjs'
 import { pinsFor } from './judgment-run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
-import { previewDocumentDesign } from './scifact-study-design.mjs'
+import { maximumReachabilityTraining, previewDocumentActivation, previewDocumentDesign } from './scifact-study-design.mjs'
 import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
 import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, readRecordedDocumentResponse,
@@ -24,7 +25,7 @@ const scopeContract = 'hswm-scifact-document-scope/v1'
 const pending = 'AUTHORIZATION_REQUIRED_FOR_PAST_TRAINING_RESULTS_IN_MODEL_INPUT'
 const recipient = 'designated gj3447 HSWM maintainer/operator'
 const transmitted = ['selected public claims and abstracts', 'fixed programs', 'prior TRAIN attempts and observed rewards', 'exact native content identities']
-const usage = 'preview-design HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live [RESUMED_ATTEMPT] | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY | resume-live ROOT'
+const usage = 'preview-design|preview-activation HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live [RESUMED_ATTEMPT] | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY | resume-live ROOT'
 const resumeName = /^resume-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 const run = effect => Effect.runPromise(effect)
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -46,6 +47,18 @@ async function studyInputs(dataset, archive, settingsPath) {
       cases: [{ id: row.id, inputSha256: row.inputSha256 }] })), knownExposureDigests: available.excludedInputDigests }
   const preview = previewDocumentDesign(available, study, design, options.maximumTotalTokens, target.max_tokens)
   return { options, study, design, preview }
+}
+
+async function previewActivation(dataset, archive, settingsPath) {
+  const { study, design, preview } = await studyInputs(dataset, archive, settingsPath)
+  insist(preview.training <= maximumReachabilityTraining, 'Exact binary reachability is limited to eight training groups')
+  const root = await mkdtemp(join(tmpdir(), 'hswm-scifact-activation-preview-'))
+  try {
+    await mkdir(join(root, 'stores'), { mode: 0o700 })
+    const native = await run(loadRuntime())
+    return await run(withStore(native, root, 'parent', native.CanonicalAtomV2DurableRuntime.pipe(
+      Effect.flatMap(runtime => previewDocumentActivation(native, runtime, study, design, target.max_tokens)))))
+  } finally { await rm(root, { recursive: true, force: true }) }
 }
 
 async function prepare(input, dataset, archive, settingsPath) {
@@ -279,6 +292,7 @@ if (import.meta.main) {
       let result
       if (command === 'prepare' && args.length === 4) result = await prepare(...args)
       else if (command === 'preview-design' && args.length === 3) result = (await studyInputs(...args)).preview
+      else if (command === 'preview-activation' && args.length === 3) result = await previewActivation(...args)
       else if (command === 'rehearse' && args.length === 1) result = await execute(args[0], 'rehearsal')
       else if (command === 'run' && args.length === 1) result = await execute(args[0], 'live')
       else if (command === 'check' && (args.length === 2 || args.length === 3)) result = await check(...args)

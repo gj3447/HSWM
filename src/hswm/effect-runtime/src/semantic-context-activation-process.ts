@@ -16,7 +16,8 @@ import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-
 import { CanonicalAtomV2KeySchema } from "./canonical-atom-v2-schema.js"
 import { GuardSynthesisSchema, TopologyChangeSchema, proposeContextRetirements, prepareContextGuardSynthesis,
   prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
-import { ActivationDecisionSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
+import { ActivationDecisionSchema, ActivationFeedbackSchema, PairedActivationTrainingSchema, prepareActivationInitialization,
+  prepareActivationLearning, preparePairedActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
 const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
   journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown, spec: ContextSpecSchema }
@@ -25,6 +26,7 @@ const Request = Schema.Union(
   Schema.Struct({ ...base, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn"), feedback: ActivationFeedbackSchema, target: Schema.Unknown }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("learn-paired-credit"), training: PairedActivationTrainingSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationDecisionSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-propose"), basis: Schema.Unknown, maximumCandidates: Schema.Number }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-synthesize-guard"), synthesis: GuardSynthesisSchema }),
@@ -46,6 +48,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
     switch (request.action) {
       case "initialize": return yield* prepareActivationInitialization(runtime, plan, request.config, request.target)
       case "learn": return yield* prepareActivationLearning(runtime, plan, request.feedback, request.target)
+      case "learn-paired-credit": return yield* preparePairedActivationLearning(runtime, plan, request.training, request.target)
       case "select": return yield* selectContextActivation(runtime, plan, request.decision)
       case "assemble": return yield* assembleContextActivation(runtime, plan, request.decision)
       case "topology-propose": return yield* proposeContextRetirements(runtime, plan, request.basis, request.maximumCandidates)
@@ -69,6 +72,10 @@ execute + decision + cell {base_url,model,max_tokens} -> one explicit model call
 Optional presentation: canonical_json (default) | execution_tail | finite_table_tail | finite_table_compact | source_evidence_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning.
 Both finite presentations compile complete allowed rows independently of the event. finite_table_compact shares exact participants across frames and keeps ordered role occurrences. Unknown or oversized finite programs are refused.
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.
+learn-paired-credit + training {contract:"hswm-paired-activation-training/v1",policyKey,partition:TRAIN,cases} + target -> paired-credit successor proposal.
+Each case binds event, observation {contract:"hswm-finite-output-observation/v1",eventSha256,output,receipt}, and traces {base,a,b,both}.
+The receipt binds JSON {contract:"hswm-finite-output-measurement/v1",eventSha256,output}. Use compact guarded traces, two one-rule candidates and a fresh bias-only policy with shared mandatory roots.
+The paired score maps contribution from [-1,1] to [0,1]; ordinary outcome feedback is a different objective.
 Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:[{relationKey,inputs:[{variable,eventField}],outputVariable:string|null}]}.
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.
 Guarded v3 requests retain exact bindings, prompt/wire and verdict. Violations persist the original trace then exit 2 with its descriptor; no answer correction or retry. Learning rechecks the verdict; violations accept only explicit zero reward. SATISFIED is finite consistency, not independently verified task utility.

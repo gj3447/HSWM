@@ -13,6 +13,7 @@ import { readLlmSemanticFrame, type SemanticReadFrame } from "../../src/hswm/eff
 import { prepareSemanticContext, executeSelectedSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { contextHash, type ContextPlan, type ContextSpec } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
+import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
 import { reviewContextRetirement, synthesizeObservationGuard } from "../../src/hswm/effect-runtime/src/semantic-context-topology-domain.js"
 import { finiteProgramAccepts } from "../../src/hswm/effect-runtime/src/semantic-context-finite-domain.js"
@@ -390,7 +391,7 @@ it("uses a recorded Node failure to retire a redundant incidence and reopens mat
     expect((yield* runtime.snapshot).canonical.atoms.filter(atom => atom.kind !== "semantic_context_policy")).toEqual(originalAtoms)
   }))), 120000)
 
-it("measures overlapping rule effects and workspace interactions on the same Node files", () =>
+it("admits paired rule credit before holdout and measures the next native activation", () =>
   run(fixture((runtime, root) => Effect.gen(function* () {
     const directory = join(root, "credit-cases")
     const cohort = [
@@ -433,65 +434,191 @@ it("measures overlapping rule effects and workspace interactions on the same Nod
       authorizationRef:"loop-test", scope:"loop-test", decidedAt:target("x").decidedAt, traceRef:null,
       readSet:[original.key, ...original.references.map(ref => ref.target)], writes, provenanceSha256:contextHash(factors) },
     writes.map(atom => ({ key:atom.key, payload:atom.content, envelope:unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
+    const deployment = { ...spec, event: "one-rule activation", mandatoryRelationUids: [original.key.atomUid],
+      candidates: [{ id:"b", summary:"Import rule", relationUids:[factors[1].atomUid] },
+        { id:"a", summary:"Export rule", relationUids:[factors[0].atomUid] }] }
+    let primaryPlan = yield* prepareSemanticContext(runtime, deployment)
+    const basePolicy = target("policy:paired-credit")
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, primaryPlan, config, basePolicy)).candidate)
+    primaryPlan = yield* prepareSemanticContext(runtime, deployment)
+    const neutral = yield* selectContextActivation(runtime, primaryPlan, { ...decision(primaryPlan, 0), policyKey:basePolicy.key, mode:"EXPLOIT" })
+    expect(neutral.candidateId).toBe("b")
     const before = (yield* runtime.snapshot).canonical
     const sealed: PairedContextCreditPlan = { stateRevision:before.revision, commonRoots:[original.key], factors,
       cases:cases.map(({ source: _source, event: _event, ...item }) => item) }
     const seal = contextHash(sealed)
     const cell = { base_url:"https://fixture.invalid/v1", model:"DETERMINISTIC_FINITE_TABLE_FORECAST", max_tokens:32 }
     const observed: PairedContextObservation[] = []
-    for (const [index, item] of cases.entries()) {
-      const checkedFile = join(directory, item.id)
-      const plan = yield* prepareSemanticContext(runtime, { ...spec, event:item.event, mandatoryRelationUids:[original.key.atomUid],
-        candidates:interventionArms.map(arm => ({ id:arm, summary:"Frozen intervention " + arm,
-          relationUids: interventionRoots(sealed, arm).map(key => key.atomUid) })) })
-      const offset = index % interventionArms.length
-      for (const arm of [...interventionArms.slice(offset), ...interventionArms.slice(0, offset)]) {
-        const verification = { contract:"hswm-finite-execution-guard/v1" as const, rules:interventionRoots(sealed, arm).map(root => {
-          const common = root.atomUid === original.key.atomUid
-          return { relationKey:root, inputs:[{ variable:common ? "e" : "gate",
-            eventField:root.atomUid === factors[1].atomUid ? "importInCjs" : "exportInCjs" }], outputVariable:"x" }
-        }) }
-        let bodyBytes = 0
-        const result = yield* executeSelectedSemanticContext(runtime, plan, { planSha256:plan.planSha256, status:"SELECTED", candidateId:arm }, cell,
-          { postJson: wire => Effect.sync(() => {
-            bodyBytes = wire.body.byteLength
-            const [{ content: prompt }] = JSON.parse(Buffer.from(wire.body).toString("utf8")).messages
-            const [, tableJson, marker, guardJson] = prompt.split("\n")
-            expect(marker).toBe("EXPLICIT INPUT/OUTPUT BINDINGS")
-            const compact: Parameters<typeof expandCompactFiniteContext>[0] = JSON.parse(tableJson)
-            const decoded = unwrap(expandCompactFiniteContext(compact))
-            const binding = JSON.parse(guardJson) as typeof verification
-            const fields: Record<string, number> = JSON.parse(decoded.event)
-            expect(decoded.event).toBe(item.event)
-            expect(binding).toEqual(verification)
-            const prediction = ["1","0"].find(output => compact.frames.every(({ table }, frame) => {
-              const rule = binding.rules[frame]!
-              const tuple = table.columns.map(({ id }) => id === rule.outputVariable ? output :
-                String(fields[rule.inputs.find(input => input.variable === id)!.eventField]))
-              return table.allowedRows.some(row => row.every((value, column) => value === tuple[column]))
-            }))
-            expect(prediction).toBeDefined()
-            return Buffer.from(JSON.stringify({ choices:[{ message:{ content:JSON.stringify({ prediction, uncertainty:"FINITE_TABLE_FIXTURE" }) } }] }))
-          }) }, "finite_table_compact", verification)
-        if (!result.trace || !result.trace.transport || !result.assembly || (result.trace.prediction !== "0" && result.trace.prediction !== "1")) {
-          return yield* Effect.fail("Missing exact finite intervention result")
+    const training: Array<typeof PairedActivationTrainingSchema.Type.cases[number]> = []
+    const runCases = (active: typeof runtime, partition: "TRAIN" | "AUDIT") => Effect.gen(function* () {
+      for (const [index, item] of cases.entries()) {
+        if (item.partition !== partition) continue
+        const checkedFile = join(directory, item.id)
+        const plan = yield* prepareSemanticContext(active, yield* pairedAssessmentSpec(primaryPlan, item.event))
+        const offset = index % interventionArms.length
+        const caseTraces = new Map<typeof interventionArms[number], NonNullable<typeof training[number]>["traces"]["base"]>()
+        for (const arm of [...interventionArms.slice(offset), ...interventionArms.slice(0, offset)]) {
+          const verification = { contract:"hswm-finite-execution-guard/v1" as const, rules:interventionRoots(sealed, arm).map(root => {
+            const common = root.atomUid === original.key.atomUid
+            return { relationKey:root, inputs:[{ variable:common ? "e" : "gate",
+              eventField:root.atomUid === factors[1].atomUid ? "importInCjs" : "exportInCjs" }], outputVariable:"x" }
+          }) }
+          let bodyBytes = 0
+          const result = yield* executeSelectedSemanticContext(active, plan, { planSha256:plan.planSha256, status:"SELECTED", candidateId:arm }, cell,
+            { postJson: wire => Effect.sync(() => {
+              bodyBytes = wire.body.byteLength
+              const [{ content: prompt }] = JSON.parse(Buffer.from(wire.body).toString("utf8")).messages
+              const [, tableJson, marker, guardJson] = prompt.split("\n")
+              expect(marker).toBe("EXPLICIT INPUT/OUTPUT BINDINGS")
+              const compact: Parameters<typeof expandCompactFiniteContext>[0] = JSON.parse(tableJson)
+              const decoded = unwrap(expandCompactFiniteContext(compact))
+              const binding = JSON.parse(guardJson) as typeof verification
+              const fields: Record<string, number> = JSON.parse(decoded.event)
+              expect(decoded.event).toBe(item.event)
+              expect(binding).toEqual(verification)
+              const prediction = ["1","0"].find(output => compact.frames.every(({ table }, frame) => {
+                const rule = binding.rules[frame]!
+                const tuple = table.columns.map(({ id }) => id === rule.outputVariable ? output :
+                  String(fields[rule.inputs.find(input => input.variable === id)!.eventField]))
+                return table.allowedRows.some(row => row.every((value, column) => value === tuple[column]))
+              }))
+              expect(prediction).toBeDefined()
+              return Buffer.from(JSON.stringify({ choices:[{ message:{ content:JSON.stringify({ prediction, uncertainty:"FINITE_TABLE_FIXTURE" }) } }] }))
+            }) }, "finite_table_compact", verification)
+          if (!result.trace || !result.trace.transport || !result.assembly || (result.trace.prediction !== "0" && result.trace.prediction !== "1")) {
+            return yield* Effect.fail("Missing exact finite intervention result")
+          }
+          expect((yield* active.readContent(result.trace.transport.request)).byteLength).toBe(bodyBytes)
+          expect(result.assembly.payload.frames.every(frame => frame.stateRevision === before.revision)).toBe(true)
+          const source = readFileSync(checkedFile, "utf8")
+          const run = spawnSync(process.execPath, ["--check", checkedFile], { env:{}, timeout:3000, encoding:"utf8" })
+          expect(run.error).toBeUndefined()
+          expect(run.signal).toBeNull()
+          if (run.status !== 0 && run.status !== 1) return yield* Effect.fail("Missing actual Node syntax observation")
+          if (run.status === 1) expect(run.stderr).toContain("SyntaxError")
+          expect(readFileSync(checkedFile, "utf8")).toBe(source)
+          expect(bytesSha(source)).toBe(item.sourceSha256)
+          observed.push({ caseId:item.id, arm, stateRevision:plan.stateRevision, sourceSha256:bytesSha(source), eventSha256:contextHash(result.assembly.payload.event),
+            roots:result.assembly.payload.frames.map(frame => frame.relation.key), traceSha256:result.trace.traceContent.sha256,
+            prediction:result.trace.prediction, exit:run.status, bodyBytes })
+          caseTraces.set(arm, result.trace.traceContent)
         }
-        expect((yield* runtime.readContent(result.trace.transport.request)).byteLength).toBe(bodyBytes)
-        expect(result.assembly.payload.frames.every(frame => frame.stateRevision === before.revision)).toBe(true)
-        const source = readFileSync(checkedFile, "utf8")
-        const run = spawnSync(process.execPath, ["--check", checkedFile], { env:{}, timeout:3000, encoding:"utf8" })
-        expect(run.error).toBeUndefined()
-        expect(run.signal).toBeNull()
-        if (run.status !== 0 && run.status !== 1) return yield* Effect.fail("Missing actual Node syntax observation")
-        if (run.status === 1) expect(run.stderr).toContain("SyntaxError")
-        expect(readFileSync(checkedFile, "utf8")).toBe(source)
-        expect(bytesSha(source)).toBe(item.sourceSha256)
-        observed.push({ caseId:item.id, arm, stateRevision:plan.stateRevision, sourceSha256:bytesSha(source), eventSha256:contextHash(result.assembly.payload.event),
-          roots:result.assembly.payload.frames.map(frame => frame.relation.key), traceSha256:result.trace.traceContent.sha256,
-          prediction:result.trace.prediction, exit:run.status, bodyBytes })
+        if (partition === "TRAIN") {
+          const exit = observed.find(row => row.caseId === item.id)!.exit
+          expect(observed.filter(row => row.caseId === item.id).every(row => row.exit === exit)).toBe(true)
+          const output = exit === 0 ? "1" : "0"
+          const receipt = yield* active.stageContent("application/json", Buffer.from(JSON.stringify({
+            contract:"hswm-finite-output-measurement/v1", eventSha256:item.eventSha256, output, exit,
+            sourceSha256:item.sourceSha256, engine:process.version
+          })))
+          training.push({ event:item.event, observation:{ contract:"hswm-finite-output-observation/v1", eventSha256:item.eventSha256, output, receipt },
+            traces:{ base:caseTraces.get("base")!, a:caseTraces.get("a")!, b:caseTraces.get("b")!, both:caseTraces.get("both")! } })
+        }
       }
-    }
+    })
+    yield* runCases(runtime, "TRAIN")
+    expect(observed).toHaveLength(16)
     expect((yield* runtime.snapshot).canonical).toEqual(before)
+    const control = join(root, "credit-controls")
+    const entries = readdirSync(root).filter(name => name !== "credit-cases")
+    mkdirSync(control, { mode:0o700 })
+    execFileSync("cp", ["-a","--",...entries.map(name => join(root,name)),control], { timeout:5000,maxBuffer:65536 })
+    const trainingInput = { contract:"hswm-paired-activation-training/v1", policyKey:basePolicy.key, partition:"TRAIN", cases:training }
+    const learnedTarget = target("policy:paired-credit", 1)
+    const forged = { ...training[0]!, observation:{ ...training[0]!.observation, output:"1" } }
+    const changed = yield* Effect.either(preparePairedActivationLearning(runtime, primaryPlan, { ...trainingInput, cases:[forged] }, learnedTarget))
+    expect(Either.isLeft(changed) && "detail" in changed.left && changed.left.detail).toContain("disagrees with its outcome receipt")
+    const reusing = { ...training[0]!, traces:{ ...training[0]!.traces, b:training[0]!.traces.a } }
+    expect(Either.isLeft(yield* Effect.either(preparePairedActivationLearning(runtime, primaryPlan, { ...trainingInput, cases:[reusing] }, learnedTarget)))).toBe(true)
+    const learned = yield* preparePairedActivationLearning(runtime, primaryPlan, trainingInput, learnedTarget)
+    expect(learned.policy.arms).toEqual([
+      { candidateId:"b", observations:4, a:[[5]], b:[2.75] }, { candidateId:"a", observations:4, a:[[5]], b:[3.25] }
+    ])
+    const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
+    const viaCli = yield* Effect.try(() => JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], {
+      cwd, encoding:"utf8", timeout:30000, maxBuffer:65536, input:JSON.stringify({ contract:"hswm-context-activation-cli/v1",
+        action:"learn-paired-credit", durableRoot:root, journalLineageId:"loop-test", schema, spec:deployment,
+        expectedPlanSha256:primaryPlan.planSha256, training:trainingInput, target:learnedTarget })
+    })))
+    expect(viaCli).toEqual(learned)
+    expect((yield* runtime.snapshot).canonical).toEqual(before)
+    const denied = { ...learned.candidate, command:{ ...learned.candidate.command, authorizationRef:"unlisted" } }
+    expect(Either.isLeft(yield* Effect.either(runtime.submit(denied)))).toBe(true)
+    yield* runtime.submit(learned.candidate)
+    expect(Either.isLeft(yield* Effect.either(runtime.submit(learned.candidate)))).toBe(true)
+    const current = yield* prepareSemanticContext(runtime, deployment)
+    const replay = yield* Effect.either(preparePairedActivationLearning(runtime, current,
+      { ...trainingInput, policyKey:learned.policyKey }, target("policy:paired-credit", 2)))
+    expect(Either.isLeft(replay) && "detail" in replay.left && replay.left.detail).toContain("fresh bias-only activation")
+
+    const script = `
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { Effect } from 'effect';
+import { makeCanonicalAtomV2DurableRuntimeFileLayer, CanonicalAtomV2DurableRuntime } from './dist/canonical-atom-v2-durable-runtime.js';
+import { NodePosixServicesLive } from './dist/effect-posix-services.js';
+import { prepareSemanticContext } from './dist/semantic-context-runtime.js';
+import { executeContextActivation, selectContextActivation, readActivationPolicy } from './dist/semantic-context-activation-runtime.js';
+import { expandCompactFiniteContext } from './dist/semantic-context-finite-presentation-domain.js';
+import { contextHash } from './dist/semantic-context-domain.js';
+const input = JSON.parse(process.argv[1]);
+const result = await Effect.runPromise(Effect.gen(function* () {
+  const runtime = yield* CanonicalAtomV2DurableRuntime;
+  return yield* Effect.forEach(input.cases, item => Effect.gen(function* () {
+    const plan = yield* prepareSemanticContext(runtime, { ...input.deployment, event:item.event });
+    const policy = yield* readActivationPolicy(runtime, plan, input.policyKey);
+    const decision = { policyKey:input.policyKey, mode:'EXPLOIT', features:{ encoderRevision:policy.policy.config.encoderRevision, eventSha256:contextHash(item.event), values:[1] } };
+    const selected = yield* selectContextActivation(runtime, plan, decision);
+    assert.equal(selected.candidateId, 'a');
+    const verification = { contract:'hswm-finite-execution-guard/v1', rules:[
+      { relationKey:input.common, inputs:[{variable:'e',eventField:'exportInCjs'}], outputVariable:'x' },
+      { relationKey:input.factor, inputs:[{variable:'gate',eventField:'exportInCjs'}], outputVariable:'x' }
+    ] };
+    const executed = yield* executeContextActivation(runtime, plan, decision, input.cell, {postJson:wire=>Effect.sync(()=>{
+      const [,data,,guardJson] = JSON.parse(Buffer.from(wire.body).toString('utf8')).messages[0].content.split('\\n');
+      const compact = JSON.parse(data), guard = JSON.parse(guardJson);
+      const decoded = expandCompactFiniteContext(compact); assert.equal(decoded._tag,'Right');
+      const fields = JSON.parse(decoded.right.event); assert.deepEqual(guard,verification);
+      const prediction = ['1','0'].find(out => compact.frames.every(({table},i)=> {
+        const rule = guard.rules[i];
+        const tuple = table.columns.map(({id})=>id===rule.outputVariable ? out : String(fields[rule.inputs.find(binding=>binding.variable===id).eventField]));
+        return table.allowedRows.some(row=>row.every((value,col)=>value===tuple[col]));
+      }));
+      assert.notEqual(prediction,undefined);
+      return Buffer.from(JSON.stringify({choices:[{message:{content:JSON.stringify({prediction,uncertainty:'FINITE_TABLE_FIXTURE'})}}]}));
+    })}, 'finite_table_compact', verification);
+    const file = readFileSync(item.path);
+    assert.equal(createHash('sha256').update(file).digest('hex'), item.sourceSha256);
+    const check = spawnSync(process.execPath,['--check',item.path],{env:{},timeout:3000,encoding:'utf8'});
+    assert.equal(check.error,undefined); assert.equal(check.signal,null); assert.ok(check.status===0 || check.status===1);
+    assert.ok(readFileSync(item.path).equals(file));
+    return { id:item.id, prediction:executed.trace.prediction, exit:check.status, chosen:executed.selection.candidateId,
+      policyRevision:policy.atom.key.revisionId, evidence:policy.policy.pairedCreditEvidence,
+      trace:executed.trace.traceContent };
+  }));
+}).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root, 'loop-test', Buffer.from(JSON.stringify(input.schema)))),Effect.provide(NodePosixServicesLive)));
+console.log(JSON.stringify(result));`
+    const auditCases = cases.filter(item => item.partition === "AUDIT")
+      .map(({ source: _source, ...item }) => ({ ...item, path:join(directory, item.id) }))
+    const nextRows: Array<{ id:string; prediction:string; exit:number; chosen:string; policyRevision:number;
+      evidence:typeof learned.pairedCreditEvidence; trace:typeof training[number]["traces"]["a"] }> =
+      yield* Effect.try(() => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
+      root, schema, deployment, policyKey:learned.policyKey, common:original.key, factor:factors[0], cell, cases:auditCases
+    })], { cwd, encoding:"utf8", timeout:30000,maxBuffer:65536 })))
+    expect(nextRows).toHaveLength(7)
+    expect(nextRows.every(row => row.policyRevision === 1 && row.chosen === "a" && row.evidence.sha256 === learned.pairedCreditEvidence.sha256)).toBe(true)
+    expect(nextRows.filter(row => (row.prediction === "1") === (row.exit === 0))).toHaveLength(5)
+    const followup = yield* prepareSemanticContext(runtime, { ...deployment, event:auditCases[0]!.event })
+    const mixed = yield* Effect.either(prepareActivationLearning(runtime, followup,
+      { traceContent:nextRows[0]!.trace, reward:1, observed:"measured trial", source:"ordinary-reward-control" }, target("policy:paired-credit", 2)))
+    expect(Either.isLeft(mixed) && "detail" in mixed.left && mixed.left.detail).toContain("cannot update a paired-credit objective")
+    yield* Effect.gen(function* () {
+      const baseline = yield* CanonicalAtomV2DurableRuntime
+      yield* runCases(baseline, "AUDIT")
+      expect((yield* baseline.snapshot).canonical).toEqual(before)
+    }).pipe(Effect.provide(layer(control)))
     expect(assessPairedContextCredit(sealed, seal, observed.slice(1))).toEqual({ status:"INCOMPLETE", expected:44, pending:1 })
     expect(() => assessPairedContextCredit(sealed, seal, [...observed, observed[0]!])).toThrow("repeated case/arm")
     const first = observed[0]!, wrong = { ...first, roots:[...first.roots, factors[0]] }

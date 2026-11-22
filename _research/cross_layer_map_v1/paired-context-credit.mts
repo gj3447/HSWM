@@ -1,6 +1,7 @@
 /** Exact effects for a complete paired two-rule study on one frozen native snapshot. */
 import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
+import { allocatePairedContrast } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 
 export const interventionArms = ["base", "a", "b", "both"] as const
 export type InterventionArm = typeof interventionArms[number]
@@ -38,14 +39,11 @@ export function interventionRoots(plan: Pick<PairedContextCreditPlan, "commonRoo
 }
 
 function decompose(values: Values) {
-  const a = values.a - values.base
-  const b = values.b - values.base
-  const interaction = values.both - values.a - values.b + values.base
-  const whole = values.both - values.base
   // Average the two addition orders. The pair interaction is shared once.
-  const allocated = { a: a + interaction / 2, b: b + interaction / 2 }
-  need(a + b + interaction === whole && allocated.a + allocated.b === whole, "Conservation of the measured effect failed")
-  return { values, isolated: { a, b }, interaction, whole, allocated }
+  const credit = allocatePairedContrast(values)
+  need(credit.isolated.a + credit.isolated.b + credit.interaction === credit.whole &&
+    credit.allocated.a + credit.allocated.b === credit.whole, "Conservation of the measured effect failed")
+  return { values, ...credit }
 }
 
 /** Fails closed on substituted interventions and keeps missing observations unscored. */

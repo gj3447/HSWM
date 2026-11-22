@@ -57,10 +57,7 @@ const stageGroup = (runtime, uid, ordered, prior) => stageAtom(runtime, uid, HSW
   HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, { contract: 'hswm-composed-semantic-program/v1', members: ordered.map(([role]) => role) },
   ordered.map(([role, atom]) => ({ referenceType: memberRef, role, target: atom.key })), prior);
 
-export const bindWorkspaceProgram = runtime => Effect.gen(function* () {
-  const { canonical } = yield* runtime.snapshot;
-  const atoms = canonical.atoms;
-  const relation = current(atoms, relationUid);
+export const stageWorkspaceProgram = (runtime, atoms, relation) => Effect.gen(function* () {
   const priorTool = current(atoms, toolUid);
   const writes = [];
   let companion = current(atoms, contractProgramUid);
@@ -75,8 +72,15 @@ export const bindWorkspaceProgram = runtime => Effect.gen(function* () {
   const tool = yield* stageLeaf(runtime, toolUid, 'tool', relation, priorTool);
   const group = yield* stageGroup(runtime, groupUid, [['contract', companion], ['tool', tool]], current(atoms, groupUid));
   const root = yield* stageGroup(runtime, rootUid, [['workspace', group]], current(atoms, rootUid));
+  return { root, writes: [...writes, tool, group, root] };
+});
+
+export const bindWorkspaceProgram = runtime => Effect.gen(function* () {
+  const { canonical } = yield* runtime.snapshot;
+  const atoms = canonical.atoms;
+  const { root, writes } = yield* stageWorkspaceProgram(runtime, atoms, current(atoms, relationUid));
   yield* commitWorkspaceAtoms(runtime, `workspace:bind-program:${root.key.revisionId}`, canonical.revision,
-    [...writes, tool, group, root], atoms.map(atom => atom.key));
+    writes, atoms.map(atom => atom.key));
   return root.key;
 });
 

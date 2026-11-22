@@ -107,15 +107,17 @@ const seed = (runtime, roles, rule) => Effect.gen(function* () {
   return yield* commitWorkspaceAtoms(runtime, 'workspace:seed', 0, writes);
 });
 
-export const commitWorkspaceAtoms = (runtime, transitionId, expectedStateRevision, writes, readSet = []) => {
+export const workspaceCommand = (runtime, transitionId, expectedStateRevision, writes, readSet = []) => {
   const bindings = writes.map(value => ({ key: value.key, payload: value.content, envelope: right(describeCanonicalAtomV2Envelope(value)) }));
-  return runtime.submit(makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
+  return makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
     _tag: 'CommitCanonicalAtomsV2', contractVersion: HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION,
     transitionId, expectedStateRevision, schemaVersion: runtime.schema.schemaVersion, actorClaim: 'fixture:workspace-forecast',
     authorizationRef, scope, decidedAt: new Date().toISOString(), traceRef: null, readSet, writes,
     provenanceSha256: hash(encode(writes))
-  }, bindings));
+  }, bindings);
 };
+export const commitWorkspaceAtoms = (runtime, transitionId, expectedStateRevision, writes, readSet) =>
+  runtime.submit(workspaceCommand(runtime, transitionId, expectedStateRevision, writes, readSet));
 
 const frameRoles = frame => Object.fromEntries(frame.roles.map(role => [role.role, JSON.parse(role.contentUtf8)]));
 const eventFor = action => `event:workspace-forecast:${action}`;

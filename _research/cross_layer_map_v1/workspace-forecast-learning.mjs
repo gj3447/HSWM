@@ -2,23 +2,21 @@
 /** One real tool failure, one local semantic revision, and paired Node readback. */
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { Effect, Either, Layer } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js';
+import { Effect, Either } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js';
 import {
   executeLlmSemanticRelation, learnLlmSemanticRelation, readLlmSemanticFrame
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js';
 import { makeLlmSemanticGraphLoopAdmission } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-graph-loop-admission.js';
-import {
-  GraphLoopEngineeringController, makeGraphLoopControlJournalFileLayer, makeGraphLoopEngineeringControllerLayer
-} from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-graph-loop-engineering.js';
 import { copyJournal, hash, readActionLedger, withActionLedger } from './forecast-trajectory.mjs';
 import {
   authorizationRef, blockAbsentTool, candidate, capture, cell, getTool, issueForecast, owner,
   readNativeForecast, readNativeObservation, readObservedForecast,
-  readSource, readWorkspaceRuntime, relationUid, scope, stageObservation, statusFor, usingLayer, usingRuntime, valid, workspaceLayer
+  readSource, readWorkspaceRuntime, relationUid, scope, stageObservation, statusFor, usingRuntime, valid
 } from './workspace-forecast.mjs';
 import {
   bindWorkspaceProgram, composedProfile, contractText, contractUid, readWorkspaceProgram, runWorkspaceProgram, stepEvent
 } from './workspace-forecast-program.mjs';
+import { applyWorkspaceIntervention, trainingRun, withWorkspaceController } from './workspace-forecast-intervention.mjs';
 
 const priorRule = {
   semanticText: 'Select the optional executable for the syntax check.',
@@ -67,13 +65,8 @@ async function runSelected(directory, intent, tool) {
   return { result, status };
 }
 
-const trainRevision = (directory, controlPath, trace, observed, observedSha256) => {
-  const durable = workspaceLayer(directory, composedProfile);
-  const controlLayer = makeGraphLoopEngineeringControllerLayer.pipe(
-    Layer.provide([durable, makeGraphLoopControlJournalFileLayer(controlPath)])
-  );
-  return usingLayer(Layer.merge(durable, controlLayer), runtime => Effect.gen(function* () {
-    const controller = yield* GraphLoopEngineeringController;
+const trainRevision = (directory, controlPath, trace, observed, observedSha256) =>
+  withWorkspaceController(directory, controlPath, (runtime, controller) => Effect.gen(function* () {
     const original = yield* readLlmSemanticFrame(runtime, relationUid, trainingEvent);
     let proposals = 0;
     const http = { postJson: request => Effect.sync(() => {
@@ -107,9 +100,9 @@ const trainRevision = (directory, controlPath, trace, observed, observedSha256) 
       const authorization = yield* stage({ owner, authorizationRef, scope });
       const invariant = yield* stage({ oneOwnedRelation: accepted, references: originalRoles });
       return yield* makeLlmSemanticGraphLoopAdmission(controller, {
-        contract: { runId: 'workspace:learn-tool', triggerId: 'workspace:actual-enoent', actorId: owner,
+        contract: { runId: trainingRun.runId, triggerId: 'workspace:actual-enoent', actorId: owner,
           verifierId: 'fixture:workspace-revision-verifier', maximumAttempts: 1, maximumActions: 1 },
-        transactionId: 'workspace:admit-tool-revision', action: sealed,
+        transactionId: trainingRun.transactionId, action: sealed,
         verification: { decision: accepted ? 'ACCEPT' : 'REJECT', outcome: verification },
         evidence: { sealedTrajectory: sealed, outcome: verification, credit, authorization, invariant,
           authorizationStatus: 'REFERENCE_AUTHORIZATION_NOT_CANONICAL_PERMIT', conflictPolicy: 'SERIALIZABLE_COMPARE_AND_SWAP' }
@@ -128,7 +121,6 @@ const trainRevision = (directory, controlPath, trace, observed, observedSha256) 
       after.relation.semantic.outcome.sha256 === observed.outcome.outcomeContent.sha256, 'Admitted revision lost its actual outcome');
     return { disposition: committed.disposition, relation: after.relation.key, program, duplicate: duplicate.left.code, proposals };
   }));
-};
 
 function statusForTraining(observed) {
   check(observed.code === 'ENOENT' && observed.outcome.observed === 'UNAVAILABLE', 'The training run did not observe executable ENOENT');
@@ -243,6 +235,29 @@ async function heldoutSelection(stored, event, original, data) {
     companion: { trace: contract.trace, path: contract.path, ancestry: contract.ancestry } };
 }
 
+async function observeCases(stored, armPath, arm, data, original, append) {
+  await mkdir(armPath, { mode: 0o700 });
+  const rows = [];
+  for (const { id, bytes, expected } of heldout) {
+    const sourceSha256 = hash(bytes);
+    const event = episodeFor(data, id, sourceSha256);
+    const directory = join(armPath, id);
+    await workspace(directory, bytes);
+    const selection = await heldoutSelection(stored, event, original, data);
+    const { trace } = selection;
+    const predictionSha256 = await append({ kind: 'FORECASTS_ISSUED', arm, id, ...selection });
+    const intent = action(trace, data.tool, sourceSha256, predictionSha256);
+    const startSha256 = await append(intent);
+    const observed = await runSelected(directory, intent, data.tool);
+    const receipt = await usingRuntime(stored,
+      runtime => stageObservation(runtime, trace, observed.result, observed.status), data.profile);
+    await append({ kind: 'ACTION_OBSERVED', startSha256, ...receipt });
+    rows.push(observationRow(arm, id, sourceSha256, expected, observed.status, selection, receipt));
+  }
+  check(same(original, await latestFrame(stored, trainingEvent, data.profile)), 'Held-out evaluation changed the admitted frame');
+  return rows;
+}
+
 async function evaluate(output) {
   const data = await readTraining(output);
   const evaluation = join(output, 'evaluation');
@@ -253,25 +268,7 @@ async function evaluate(output) {
       const stored = join(output, arm);
       const original = await latestFrame(stored, trainingEvent, data.profile);
       verifyRevision(original, arm, data);
-      const armPath = join(evaluation, arm);
-      await mkdir(armPath, { mode: 0o700 });
-      for (const { id, bytes, expected } of heldout) {
-        const sourceSha256 = hash(bytes);
-        const event = episodeFor(data, id, sourceSha256);
-        const directory = join(armPath, id);
-        await workspace(directory, bytes);
-        const selection = await heldoutSelection(stored, event, original, data);
-        const { trace } = selection;
-        const predictionSha256 = await append({ kind: 'FORECASTS_ISSUED', arm, id, ...selection });
-        const intent = action(trace, data.tool, sourceSha256, predictionSha256);
-        const startSha256 = await append(intent);
-        const observed = await runSelected(directory, intent, data.tool);
-        const receipt = await usingRuntime(stored,
-          runtime => stageObservation(runtime, trace, observed.result, observed.status), data.profile);
-        await append({ kind: 'ACTION_OBSERVED', startSha256, ...receipt });
-        rows.push(observationRow(arm, id, sourceSha256, expected, observed.status, selection, receipt));
-      }
-      check(same(original, await latestFrame(stored, trainingEvent, data.profile)), 'Held-out evaluation changed the admitted frame');
+      rows.push(...await observeCases(stored, join(evaluation, arm), arm, data, original, append));
     }
   });
   return summarize('LOCAL_TOOL_REVISION_COMPARED', data, rows);
@@ -352,11 +349,44 @@ async function audit(output) {
   return { ...summarize('LOCAL_TOOL_REVISION_AUDITED', data, rows), nativeTracesVerified: traces.size, trajectorySha256: hash(ledger) };
 }
 
+async function intervene(output) {
+  const data = await readTraining(output);
+  check(data.nested, 'Intervention requires the nested workspace study');
+  const audited = await audit(output);
+  const directory = join(output, 'intervention');
+  await mkdir(directory, { mode: 0o700 });
+  const rows = [], changes = [];
+  return withActionLedger(join(directory, 'trajectory.jsonl'), {
+    kind: 'INTERVENTION_PLANNED', sourceEvaluationSha256: audited.trajectorySha256,
+    trainingOutcomeSha256: data.trainingObservation.outcomeSha256, arms: ['removed', 'restored']
+  }, async append => {
+    let source = join(output, 'learned');
+    let control = join(output, 'training-control');
+    for (const arm of ['removed', 'restored']) {
+      const fork = join(directory, arm);
+      const forkControl = join(fork, 'control');
+      await mkdir(fork, { mode: 0o700 });
+      await copyJournal(join(source, 'state'), join(fork, 'state'));
+      await copyJournal(control, forkControl);
+      const change = await applyWorkspaceIntervention(fork, forkControl, arm);
+      await append({ kind: 'INTERVENTION_COMMITTED', change });
+      changes.push(change);
+      const frame = await latestFrame(fork, trainingEvent, data.profile);
+      check(same(frame.relation.key, change.relation), 'Fresh intervention read lost its exact relation');
+      rows.push(...await observeCases(fork, join(fork, 'cases'), arm, { ...data, program: change.program }, frame, append));
+      source = fork;
+      control = forkControl;
+    }
+    return { status: 'LOCAL_TOOL_INTERVENTION_COMPARED', modelCalls: 0, sourceEvaluationSha256: audited.trajectorySha256,
+      changes, rows };
+  });
+}
+
 if (import.meta.main) {
   const [, , flag, directory, ...extra] = process.argv;
-  const commands = { '--train': training, '--evaluate': evaluate, '--audit': audit };
+  const commands = { '--train': training, '--evaluate': evaluate, '--audit': audit, '--intervene': intervene };
   if (!Object.hasOwn(commands, flag) || !directory || extra.length) {
-    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-learning.mjs --train NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --audit EXISTING_DIRECTORY\n');
+    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-learning.mjs --train NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --audit EXISTING_DIRECTORY | --intervene EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && directory === undefined ? 0 : 2;
   } else {
     try {

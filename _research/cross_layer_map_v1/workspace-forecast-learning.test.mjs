@@ -26,7 +26,7 @@ function rechain(records, linkActions = false) {
   }).join('');
 }
 
-test('actual ENOENT revises tool selection and changes fresh subprocess execution', { timeout: 50000 }, async t => {
+test('observed ENOENT, removal and exact restoration change fresh subprocess execution', { timeout: 50000 }, async t => {
   const temp = await mkdtemp(join(tmpdir(), 'hswm-tool-revision-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'fixture');
@@ -99,6 +99,7 @@ test('actual ENOENT revises tool selection and changes fresh subprocess executio
   assert.deepEqual(await metadata(), before);
   assert.equal(await readFile(evaluation, 'utf8'), evidence);
 
+  const originalCompanion = structuredClone(forecasts[0].companion.ancestry[2]);
   forecasts[0].companion.ancestry[2].key.revisionId = 1;
   await writeFile(evaluation, rechain(dispatches, true));
   await assert.rejects(invoke('--audit', root), /role path or ancestry differs/);
@@ -114,4 +115,37 @@ test('actual ENOENT revises tool selection and changes fresh subprocess executio
   await assert.rejects(invoke('--audit', root), /Held-out source differs/);
   await writeFile(candidate, originalSource);
   await assert.rejects(invoke('--evaluate', root), /EEXIST/);
+
+  const intervened = await report('--intervene', root);
+  assert.equal(intervened.status, 'LOCAL_TOOL_INTERVENTION_COMPARED');
+  assert.equal(intervened.sourceEvaluationSha256, audited.trajectorySha256);
+  const changes = intervened.changes;
+  assert.deepEqual(changes.map(change => [
+    change.arm, change.phase, change.sourceRevision, change.relation.revisionId, change.program.revisionId,
+    change.stateRevision - change.previousStateRevision
+  ]), [
+    ['removed', 'RESTORED', 0, 2, 2, 1], ['restored', 'COMMITTED', 1, 3, 3, 1]
+  ]);
+  assert.equal(changes[0].stateRevision, changes[1].previousStateRevision);
+  assert.notEqual(changes[0].payloadSha256, changes[1].payloadSha256);
+  for (const change of changes) {
+    const original = change.arm === 'removed' ? 'observation-only' : 'learned';
+    const archived = await readFile(join(root, original, 'state', 'objects', change.payloadSha256));
+    const stored = await readFile(join(root, 'intervention', change.arm, 'state', 'objects', change.payloadSha256));
+    assert.equal(hash(archived), change.payloadSha256);
+    assert.deepEqual(stored, archived);
+  }
+  assert.deepEqual(intervened.rows.map(row => [row.arm, row.revision, row.programRevision, row.selected, row.observed]), [
+    ['removed', 2, 2, 'OPTIONAL', 'UNAVAILABLE'],
+    ['removed', 2, 2, 'OPTIONAL', 'UNAVAILABLE'],
+    ['restored', 3, 3, 'VERIFIED', 'PASSED'],
+    ['restored', 3, 3, 'VERIFIED', 'FAILED']
+  ]);
+  assert.deepEqual(intervened.rows.map(row => row.sourceSha256), evaluated.rows.map(row => row.sourceSha256));
+  const interventionRecords = recordsOf(await readFile(join(root, 'intervention', 'trajectory.jsonl'), 'utf8'));
+  const interventionForecasts = interventionRecords.filter(({ event }) => event.kind === 'FORECASTS_ISSUED').map(({ event }) => event);
+  assert.deepEqual(interventionForecasts.map(event => event.trace.event), issued.map(trace => trace.event));
+  for (const event of interventionForecasts) assert.deepEqual(event.companion.ancestry[2], originalCompanion);
+  assert.deepEqual(await report('--audit', root), audited);
+  assert.deepEqual(await metadata(), before);
 });

@@ -5,8 +5,9 @@
  *
  * Commands:
  *   prepare NEW_MANAGED_ROOT ORIGINAL_ROOT
- *   recover NEW_MANAGED_ROOT ORIGINAL_ROOT
- *   join ORIGINAL_ROOT CONTINUATION_ROOT [--write]
+ *   recover CONTINUATION_ROOT
+ *   verify-prefix ORIGINAL_ROOT
+ *   join ORIGINAL_ROOT CONTINUATION_ROOT RESUME_ROOT [--write]
  *
  * `recover` only replays archived request/response bytes through a cloned
  * frozen store.  It rejects extra or unmatched original wire files.  It does
@@ -120,6 +121,36 @@ const orphanGroup = prefix => {
   return { label, wires: orphan }
 }
 
+export const auditWireUsage = (raw, rows) => {
+  const labelsByWire = new Map()
+  for (const row of rows) {
+    for (const id of row.wireIds) {
+      if (labelsByWire.has(id)) throw new Error(`Duplicate row attribution for wire ${id}`)
+      labelsByWire.set(id, row.label)
+    }
+  }
+  let tokens = 0
+  for (const wire of raw) {
+    if (!labelsByWire.has(wire.number) || labelsByWire.get(wire.number) !== wire.response.label) {
+      throw new Error(`Wire ${wire.number} has no matching row attribution`)
+    }
+    labelsByWire.delete(wire.number)
+    tokens += actualTokens(wire.response.response)
+  }
+  if (labelsByWire.size !== 0) throw new Error("Row attribution references missing wire")
+  return { calls: raw.length, tokens }
+}
+
+export const enforceCostBudget = (usage, limits, scope) => {
+  const { maximumCalls, maximumTokens } = limits
+  if (![maximumCalls, maximumTokens].every(n => Number.isSafeInteger(n) && n >= 0)) {
+    throw new Error(`Missing or invalid cost budget for ${scope}`)
+  }
+  if (usage.calls > maximumCalls || usage.tokens > maximumTokens) {
+    throw new Error(`Cost budget exceeded for ${scope}: ${usage.calls}/${maximumCalls} calls, ${usage.tokens}/${maximumTokens} tokens`)
+  }
+}
+
 const prepare = (root, original) => Effect.gen(function* () {
   yield* need(!!process.env.STORAGE_ARTIFACT_DIR && (yield* io(() => realpath(dirname(root)))) === (yield* io(() => realpath(process.env.STORAGE_ARTIFACT_DIR))), "continuation must be a managed artifact child")
   const source = yield* io(() => realpath(original)), plan = yield* readOriginal(source), prefixes = []
@@ -193,15 +224,37 @@ const recover = root => Effect.gen(function* () {
 })
 
 const verifyPrefix = original => Effect.gen(function* () {
-  const r = yield* runtime(), source = yield* io(() => realpath(original)), prefixes = []
-  for (const arm of arms) prefixes.push(yield* validatePrefix(source, arm, r))
-  return { status: "VERIFIED_NATIVE_PREFIX", arms: prefixes.map(prefix => ({ arm: prefix.arm, rows: prefix.rows.length, wires: prefix.raw.length, reads: prefix.reads })) }
+  const r = yield* runtime(), source = yield* io(() => realpath(original)), results = []
+  const plan = yield* readOriginal(source)
+  const total = { calls: 0, tokens: 0 }
+  for (const arm of arms) {
+    const prefix = yield* validatePrefix(source, arm, r)
+    const usage = yield* io(async () => {
+      const orphan = orphanGroup(prefix)
+      const rows = [...prefix.rows]
+      if (orphan !== null) {
+        if (arm !== "fixed_router" || !plan.cases.some(c => expectedLabel(arm, c) === orphan.label)) {
+          throw new Error(`Unexpected archived wire group for ${arm}`)
+        }
+        rows.push({ label: orphan.label, wireIds: orphan.wires.map(wire => wire.number) })
+      }
+      const accounted = auditWireUsage(prefix.raw, rows)
+      enforceCostBudget(accounted, prefix.plan, arm)
+      return accounted
+    })
+    total.calls += usage.calls
+    total.tokens += usage.tokens
+    results.push({ arm, rows: prefix.rows.length, wires: usage.calls, tokens: usage.tokens, reads: prefix.reads })
+  }
+  yield* io(async () => enforceCostBudget(total, plan, "archived study"))
+  return { status: "VERIFIED_NATIVE_PREFIX", arms: results }
 })
 
 const joinAudit = (original, joined, resume) => Effect.gen(function* () {
   const plan = yield* json(join(joined, "recovery-plan.json")), r = yield* runtime(), originalPlan = yield* readOriginal(original), all = {}
   const continuation = yield* json(join(resume, "resume-plan.json"))
   yield* need(continuation.contract === "hswm-live-routing-resume/v1" && continuation.originalPlanSha256 === plan.original_plan_sha256, "resume plan is not bound to original plan")
+  const total = { calls: 0, tokens: 0 }
   for (const arm of arms) {
     const prefix = yield* validatePrefix(original, arm, r)
     const mapping = continuation.children?.[arm]
@@ -215,6 +268,20 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
     const merged = [...prefix.rows, ...recoveredRows, ...rows]
     const expected = originalPlan.cases.map(c => expectedLabel(arm, c)).sort(), observed = merged.map(row => row.label).sort()
     yield* need(canonical(expected) === canonical(observed), `incomplete or duplicate ${arm} merged rows`)
+    const continuationWire = yield* rawWire(workRoot)
+    const usage = yield* io(async () => {
+      const originalUsage = auditWireUsage(prefix.raw, [...prefix.rows, ...recoveredRows])
+      const continuationUsage = auditWireUsage(continuationWire, rows)
+      enforceCostBudget(continuationUsage, p, `${arm} continuation`)
+      const combined = {
+        calls: originalUsage.calls + continuationUsage.calls,
+        tokens: originalUsage.tokens + continuationUsage.tokens,
+      }
+      enforceCostBudget(combined, prefix.plan, arm)
+      return combined
+    })
+    total.calls += usage.calls
+    total.tokens += usage.tokens
     const prefixSet = new Set(prefix.rows.map(row => row.label)), recoverySet = new Set(recoveredRows.map(row => row.label))
     const detailed = []
     for (const row of merged) {
@@ -223,11 +290,10 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
     }
     all[arm] = { prefix_rows: prefix.rows.length, recovered_rows: recoveredRows.length, continuation_rows: rows.length, continuation_native_reads: reads, rows: detailed }
   }
+  yield* io(async () => enforceCostBudget(total, originalPlan, "combined study"))
   const pairs = originalPlan.cases.map(c => ({ caseId: c.id, panel: c.panel, baseline: all.always_reasoned.rows.find(row => row.caseId === c.id), routed: all.fixed_router.rows.find(row => row.caseId === c.id) }))
   const summarize = rows => ({ calls: rows.reduce((sum, row) => sum + row.wireIds.length, 0), inputTokens: rows.reduce((sum, row) => sum + row.inputTokens, 0), outputTokens: rows.reduce((sum, row) => sum + row.outputTokens, 0), totalTokens: rows.reduce((sum, row) => sum + row.totalTokens, 0), grounded: rows.filter(row => row.assessment.correct).length, labelCorrect: rows.filter(row => row.assessment.labelCorrect).length, invalid: rows.filter(row => row.status !== "COMPLETE").length, providerElapsedMs: rows.reduce((sum, row) => sum + row.providerElapsedMs, 0) })
   const rowSummary = row => ({ panel: row.panel, operator: row.operator, grounded: row.assessment.correct === true, labelCorrect: row.assessment.labelCorrect === true, invalid: row.status !== "COMPLETE", totalTokens: row.totalTokens, wireCalls: row.wireIds.length, source_kind: row.source_kind })
-  const totalCalls = all.always_reasoned.rows.reduce((n, row) => n + row.wireIds.length, 0) + all.fixed_router.rows.reduce((n, row) => n + row.wireIds.length, 0)
-  const totalTokens = all.always_reasoned.rows.reduce((n, row) => n + row.totalTokens, 0) + all.fixed_router.rows.reduce((n, row) => n + row.totalTokens, 0)
   const summary = { contract, status: "VERIFIED_JOINED_ROUTING_COST", original_root: original, joined_root: joined, resume_root: resume, original_plan_sha256: plan.original_plan_sha256,
     recovered: plan.recovered, arms: Object.fromEntries(arms.map(arm => [arm, { provenance: all[arm], summary: summarize(all[arm].rows) }])),
     paired: {
@@ -240,7 +306,7 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
       baseline_only_grounded: pairs.filter(pair => pair.baseline.assessment.correct && !pair.routed.assessment.correct).map(pair => pair.caseId),
       routed_only_grounded: pairs.filter(pair => !pair.baseline.assessment.correct && pair.routed.assessment.correct).map(pair => pair.caseId),
     },
-    totalCalls, totalTokens,
+    totalCalls: total.calls, totalTokens: total.tokens,
     inference: "JOINED_PREFIX_AND_CONTINUATION_AUDIT; ARCHIVED_REPLAY_HAS_NO_NEW_PROVIDER_OR_END_TO_END_TIME" }
   return summary
 })

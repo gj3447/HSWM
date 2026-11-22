@@ -45,9 +45,13 @@ const operators = ['optional', 'verified'];
 const uid = operator => `relation:workspace-forecast:operator:${operator}`;
 const fixedConfig = { encoderRevision: 'workspace-fixed-bias/v1', featureNames: ['bias'], alpha: 1 };
 const conditionedConfig = { encoderRevision: 'workspace-availability-context/v1', featureNames: ['shared', 'reversed'], alpha: 1 };
+const expandedConfig = { encoderRevision: 'workspace-availability-context/v2', featureNames: ['shared', 'reversed', 'isolated'], alpha: 1 };
 // These authored fixture values permit the same training choices in both arms.
 // The reversed update has limited projection onto the original context.
 const conditioning = { normal: [1, 0], reversed: [0.4, 0.2] };
+const expandedConditioning = { normal: [1, 0, 0], reversed: [0.4, 0.2, 0], isolated: [0.4, 0, 0.2] };
+const codebooks = { [conditionedConfig.encoderRevision]: conditioning, [expandedConfig.encoderRevision]: expandedConditioning };
+const codebookFor = config => codebooks[config.encoderRevision];
 const encode = value => Buffer.from(JSON.stringify(value));
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -70,11 +74,17 @@ const contextForecastCases = [
   { id: 'context-forecast-1', source: 'export const readings = [2, 4, 6];\n', expected: 'PASSED' },
   { id: 'context-forecast-2', source: 'export const readings = [2, 4, ;\n', expected: 'FAILED' }
 ];
+const isolatedForecastCases = [
+  { id: 'isolated-forecast-1', source: 'export const ready = Boolean(1);\n', expected: 'PASSED' },
+  { id: 'isolated-forecast-2', source: 'export const ready = Boolean(,);\n', expected: 'FAILED' }
+];
 const forecastMethod = 'hswm-workspace-availability-clipped-mean/v1';
 const contextForecastMethod = 'hswm-workspace-availability-context-beta/v1';
 const proxyForecastStudy = { method: forecastMethod, cases: forecastCases, directory: 'forecast-evaluation' };
 const contextForecastStudy = { method: contextForecastMethod, cases: contextForecastCases, directory: 'context-forecast-evaluation' };
+const isolatedForecastStudy = { method: contextForecastMethod, cases: isolatedForecastCases, directory: 'forecast-evaluation', isolated: true };
 const shiftTraining = { id: 'reversal-training', source: 'export const reversal = 4;\n' };
+const isolationTraining = { id: 'isolation-training', source: 'export const isolated = Boolean(0);\n' };
 const regimes = ['normal', 'reversed'];
 const partition = cases => cases.map(({ id, source }) => ({ id, sourceSha256: hash(source) }));
 const observedSource = 'fixture:workspace-activation:node-syntax/v1';
@@ -83,11 +93,11 @@ const spec = event => ({ contract: 'hswm-semantic-context-spec/v1', event, manda
   candidates: operators.map(operator => ({ id: operator, summary: `Use the ${operator} executable`, relationUids: [uid(operator)] })),
   maximumContextBytes: 65536, minimumConfidence: 0, minimumMargin: 0 });
 const eventFor = ({ id, source }, trainingFeedbackSha256 = null, regime = 'normal') =>
-  JSON.stringify({ id, sourceSha256: hash(source), trainingFeedbackSha256, ...(regime === 'reversed' ? { regime } : {}) });
+  JSON.stringify({ id, sourceSha256: hash(source), trainingFeedbackSha256, ...(regime !== 'normal' ? { regime } : {}) });
 const decision = (event, revision, nested, config) => ({
   policyKey: target(revision, nested).key, mode: 'EXPLORE',
   features: { encoderRevision: config.encoderRevision, eventSha256: contextHash(event),
-    values: config.encoderRevision === conditionedConfig.encoderRevision ? conditioning[JSON.parse(event).regime ?? 'normal'] : [1] }
+    values: codebookFor(config)?.[JSON.parse(event).regime ?? 'normal'] ?? [1] }
 });
 const rule = semanticText => ({ semanticText, disposition: 'select syntax checker', uncertainty: 'Fixed local fixture.',
   exceptionRefs: ['participant:exception'], trace: null, outcome: null });
@@ -178,7 +188,7 @@ const runSelectedProgram = (runtime, execution, selected, event) => Effect.gen(f
 });
 
 const commandFor = (selected, tool, regime) => {
-  const verified = regime === 'reversed' ? './verified-node' : tool.path;
+  const verified = regime === 'normal' ? tool.path : './verified-node';
   return { tool: selected === 'optional' ? './absent-node' : verified, args: ['--check', candidate] };
 };
 
@@ -200,29 +210,33 @@ const observeCheck = (runtime, startSha256, path, testcase, command, tool, regim
     stderr: yield* runtime.stageContent('application/octet-stream', result.stderr) };
 });
 
-/** Recover Bernoulli counts from ridge statistics for the sealed two-vector feature design. */
-export function contextAvailabilityCounts(arm) {
-  const [shared, shifted] = conditioning.reversed;
-  const reversedObservations = Math.round((arm.a[1][1] - 1) / (shifted * shifted));
-  const reversedSuccesses = Math.round(arm.b[1] / shifted);
-  const normalObservations = arm.observations - reversedObservations;
-  const normalSuccesses = Math.round(arm.b[0] - shared * reversedSuccesses);
-  const counts = {
-    normal: { observations: normalObservations, successes: normalSuccesses },
-    reversed: { observations: reversedObservations, successes: reversedSuccesses }
-  };
+/** Recover counts for the declared feature designs, which have one unique coordinate per shifted context. */
+export function contextAvailabilityCounts(arm, encoder = conditionedConfig.encoderRevision) {
+  check(Object.hasOwn(codebooks, encoder), 'Availability counts require a declared contextual encoder');
+  const codebook = codebooks[encoder];
+  const entries = Object.entries(codebook);
+  check(arm.b.length === entries.length && arm.a.length === entries.length && arm.a.every(row => row.length === entries.length),
+    'Activation statistics differ from the declared feature dimension');
+  const shifted = entries.slice(1).map(([name, vector], offset) => {
+    const index = offset + 1, value = vector[index];
+    return [name, {
+      observations: Math.round((arm.a[index][index] - 1) / (value * value)),
+      successes: Math.round(arm.b[index] / value)
+    }];
+  });
+  const observations = arm.observations - shifted.reduce((sum, [, counts]) => sum + counts.observations, 0);
+  const successes = Math.round(arm.b[0] - shifted.reduce((sum, [name, counts]) =>
+    sum + codebook[name][0] * counts.successes, 0));
+  const counts = Object.fromEntries([['normal', { observations, successes }], ...shifted]);
   check(Object.values(counts).every(({ observations, successes }) =>
     Number.isSafeInteger(observations) && Number.isSafeInteger(successes) && successes >= 0 && successes <= observations),
     'Activation statistics do not give valid context-specific binary counts');
-  const cross = reversedObservations * shared * shifted;
-  const expectedMatrix = [
-    [1 + normalObservations + reversedObservations * shared * shared, cross],
-    [cross, 1 + reversedObservations * shifted * shifted]
-  ];
-  const expectedReward = [normalSuccesses + reversedSuccesses * shared, reversedSuccesses * shifted];
   const close = (actual, expected) => Math.abs(actual - expected) <= 1e-9;
-  check(expectedMatrix.every((row, i) => row.every((value, j) => close(arm.a[i][j], value))) &&
-    expectedReward.every((value, i) => close(arm.b[i], value)), 'Activation statistics do not reconstruct the declared binary observations');
+  const matrixMatches = arm.a.every((row, i) => row.every((actual, j) => close(actual,
+    entries.reduce((sum, [name, vector]) => sum + counts[name].observations * vector[i] * vector[j], Number(i === j)))));
+  const rewardMatches = arm.b.every((actual, i) => close(actual,
+    entries.reduce((sum, [name, vector]) => sum + counts[name].successes * vector[i], 0)));
+  check(matrixMatches && rewardMatches, 'Activation statistics do not reconstruct the declared binary observations');
   return counts;
 }
 
@@ -240,11 +254,12 @@ const forecastAvailability = (runtime, plan, selection, regime, method) => Effec
     return { candidateId, availableProbability, observations: arm.observations };
   });
   if (method === forecastMethod) return { policyContent: atom.content, policySha256, forecasts: referenceForecasts };
-  check(method === contextForecastMethod && policy.algorithm === 'DISJOINT_LINUCB_RIDGE_1' &&
-    same(policy.config, conditionedConfig) && Object.hasOwn(conditioning, regime) &&
-    same(selection.features.values, conditioning[regime]), 'Context forecast requires the exact declared encoder and regime');
+  const codebook = codebookFor(policy.config);
+  check(method === contextForecastMethod && policy.algorithm === 'DISJOINT_LINUCB_RIDGE_1' && codebook &&
+    [conditionedConfig, expandedConfig].some(config => same(policy.config, config)) && Object.hasOwn(codebook, regime) &&
+    same(selection.features.values, codebook[regime]), 'Context forecast requires the exact declared encoder and regime');
   const forecasts = policy.arms.map(arm => {
-    const { observations, successes } = contextAvailabilityCounts(arm)[regime];
+    const { observations, successes } = contextAvailabilityCounts(arm, policy.config.encoderRevision)[regime];
     return { candidateId: arm.candidateId, observations, successes, availableProbability: (successes + 1) / (observations + 2) };
   });
   return { policyContent: atom.content, policySha256, forecasts, referenceForecasts };
@@ -254,7 +269,6 @@ function runCase(runtime, testcase, options) {
   const { revision, mode, tool, path, append, feedback, admit, config, nested = true, regime = 'normal', method = null } = options;
   const measureForecasts = method !== null;
   return Effect.gen(function* () {
-    check(!measureForecasts || mode === 'AUDIT', 'Alternative tool observations require an audit episode');
     const event = eventFor(testcase, feedback, regime);
     const plan = yield* prepareSemanticContext(runtime, spec(event));
     let actual, program, availabilityForecast, alternate;
@@ -280,7 +294,7 @@ function runCase(runtime, testcase, options) {
         const startSha256 = yield* Effect.promise(() => append({ kind: 'ACTION_STARTED', forecastSha256: actionSha256, command }));
         actual = yield* observeCheck(runtime, startSha256, path, testcase, command, tool, regime);
         yield* Effect.promise(() => append({ kind: 'ACTION_OBSERVED', actual }));
-        if (measureForecasts) {
+        if (measureForecasts && mode === 'AUDIT') {
           const candidateId = operators.find(operator => operator !== selected);
           const command = commandFor(candidateId, tool, regime);
           const startSha256 = yield* Effect.promise(() => append({ kind: 'ALTERNATE_ACTION_STARTED', forecastSha256, candidateId, command }));
@@ -304,8 +318,9 @@ function runCase(runtime, testcase, options) {
 async function train(output, config = fixedConfig) {
   await mkdir(output, { mode: 0o700 });
   const tool = await getTool();
+  const codebook = codebookFor(config);
   const bytes = encode({ contract: 'hswm-workspace-native-w/v2', tool, train: partition(training), heldout: partition(heldout), config,
-    ...(config === conditionedConfig ? { conditioning } : {}) });
+    ...(codebook ? { conditioning: codebook } : {}) });
   const file = await open(join(output, 'cohort.json'), 'wx', 0o600);
   try { await file.writeFile(bytes); await file.sync(); } finally { await file.close(); }
   const path = join(output, 'learned');
@@ -380,10 +395,10 @@ async function readStudy(output) {
   const bytes = await readFile(join(output, 'cohort.json'));
   const cohort = decode(bytes);
   const nested = cohort.contract === 'hswm-workspace-native-w/v2';
-  const config = [fixedConfig, conditionedConfig].find(candidate => same(candidate, cohort.config));
+  const config = [fixedConfig, conditionedConfig, expandedConfig].find(candidate => same(candidate, cohort.config));
   check((nested || cohort.contract === 'hswm-workspace-native-w/v1') && same(cohort.train, partition(training)) &&
     same(cohort.heldout, partition(heldout)) && config !== undefined &&
-    (config === conditionedConfig ? nested && same(cohort.conditioning, conditioning) : cohort.conditioning === undefined),
+    same(cohort.conditioning, codebookFor(config)) && (config === fixedConfig || nested),
   'Cohort differs from the sealed fixture');
   const width = nested ? 5 : 4;
   const records = readActionLedger(await readFile(join(output, 'training.jsonl')), seal(bytes), 1 + training.length * width);
@@ -460,46 +475,58 @@ async function evaluate(output) {
 
 const shiftContract = 'hswm-workspace-availability-shift/v2';
 const legacyShiftContract = 'hswm-workspace-availability-shift/v1';
-const shiftObservationArm = 'shift-observation-only';
+const isolationContract = 'hswm-workspace-availability-isolation/v1';
+const shiftStage = { directory: 'shift', regime: 'reversed', testcase: shiftTraining, selected: 'verified', control: 'shift-observation-only' };
+const isolationStage = { directory: 'isolation', regime: 'isolated', testcase: isolationTraining, selected: 'optional',
+  control: 'isolation-observation-only', method: contextForecastMethod };
 const shiftPlan = (study, contract = shiftContract) => ({ contract, priorCohortSha256: hash(study.bytes),
   priorPolicySha256: study.loss.updated.policySha256, training: partition([shiftTraining]), heldout: partition(heldout), regimes });
+const isolationPlan = shift => ({ contract: isolationContract, priorCohortSha256: hash(shift.bytes), priorPolicySha256: shift.final.policySha256,
+  training: partition([isolationTraining]), heldout: partition(isolatedForecastCases), regimes: Object.keys(expandedConditioning),
+  trainingForecast: contextForecastMethod, featuresByRegime: expandedConditioning });
 
-async function adapt(output) {
-  const study = await readStudy(output);
-  check(study.nested, 'Availability shift requires the composed workspace study');
-  const { loss, cohort, config } = study;
-  const original = join(output, 'learned');
-  await read(original, runtime => verifyFailure(runtime, loss));
-  const root = join(output, 'shift');
+async function trainAdaptation(output, study, stage, original, source, sealedPlan) {
+  const { cohort, config } = study;
+  const { testcase, regime, selected, method } = stage;
+  const root = join(output, stage.directory);
   await mkdir(root, { mode: 0o700 });
-  const bytes = encode(shiftPlan(study));
+  const bytes = encode(sealedPlan);
   const file = await open(join(root, 'cohort.json'), 'wx', 0o600);
   try { await file.writeFile(bytes); await file.sync(); } finally { await file.close(); }
   const adapted = join(root, 'adapted');
   await mkdir(adapted, { mode: 0o700 });
   await copyJournal(join(original, 'state'), join(adapted, 'state'));
-  const feedback = loss.updated.feedback.sha256;
+  const feedback = source.feedback.sha256;
+  const revision = source.policy.revisionId;
   return withActionLedger(join(root, 'training.jsonl'), seal(bytes), append => using(adapted, runtime => Effect.gen(function* () {
-    const event = eventFor(shiftTraining, feedback, 'reversed');
+    const event = eventFor(testcase, feedback, regime);
     const plan = yield* prepareSemanticContext(runtime, spec(event));
-    const prior = yield* readActivationPolicy(runtime, plan, target(2).key);
-    check(contextHash(prior.policy) === loss.updated.policySha256, 'Adaptation did not start with the previously accepted policy');
-    const { row, run } = yield* runCase(runtime, shiftTraining, { revision: 2, mode: 'TRAIN', tool: cohort.tool, config, regime: 'reversed',
-      path: join(root, shiftTraining.id), append, feedback, admit: proposal => Effect.gen(function* () {
-        const observationOnly = join(root, shiftObservationArm);
+    const prior = yield* readActivationPolicy(runtime, plan, source.policy);
+    check(contextHash(prior.policy) === source.policySha256, 'Adaptation did not start with the previously accepted policy');
+    const { row, run } = yield* runCase(runtime, testcase, { revision, mode: 'TRAIN', tool: cohort.tool, config, regime, method,
+      path: join(root, testcase.id), append, feedback, admit: proposal => Effect.gen(function* () {
+        const observationOnly = join(root, stage.control);
         yield* Effect.promise(() => mkdir(observationOnly, { mode: 0o700 }));
         yield* Effect.promise(() => copyJournal(join(adapted, 'state'), join(observationOnly, 'state')));
         return yield* runtime.submit(proposal.candidate);
       }) });
-    check(row.selected === 'verified' && row.actual.code === 'ENOENT' && run.status === 'UPDATED', 'Did not observe and admit the reversed tool failure');
+    check(row.selected === selected && row.actual.code === 'ENOENT' && run.status === 'UPDATED', 'Did not observe and admit the declared tool failure');
     const outcome = { policy: run.readback.atom.key, policySha256: contextHash(run.readback.policy),
       feedback: run.proposal.outcomeContent, arms: run.readback.policy.arms };
     yield* Effect.promise(() => append({ kind: 'POLICY_UPDATED', outcome }));
-    return { status: 'LOCAL_NATIVE_W_SHIFT_ADMITTED', modelCalls: 0, row, outcome };
+    return { status: stage === isolationStage ? 'LOCAL_NATIVE_W_ISOLATION_ADMITTED' : 'LOCAL_NATIVE_W_SHIFT_ADMITTED', modelCalls: 0, row, outcome };
   })));
 }
 
-function scoreAvailability(rows, field = 'forecasts') {
+async function adapt(output) {
+  const study = await readStudy(output);
+  check(study.nested, 'Availability shift requires the composed workspace study');
+  const original = join(output, 'learned');
+  await read(original, runtime => verifyFailure(runtime, study.loss));
+  return trainAdaptation(output, study, shiftStage, original, study.loss.updated, shiftPlan(study));
+}
+
+function scoreAvailability(rows, controlArm, evaluationRegimes, field = 'forecasts') {
   const observations = rows.flatMap(row => {
     const outcomes = { [row.selected]: row.actual.status, [row.alternate.candidateId]: row.alternate.actual.status };
     return row.availabilityForecast[field].map(({ candidateId, availableProbability }) => {
@@ -510,7 +537,7 @@ function scoreAvailability(rows, field = 'forecasts') {
     });
   });
   const forArm = arm => observations.filter(item => item.arm === arm);
-  const control = forArm(shiftObservationArm), adapted = forArm('adapted');
+  const control = forArm(controlArm), adapted = forArm('adapted');
   const observed = items => items.map(({ regime, id, candidateId, actual }) => [regime, id, candidateId, actual]);
   check(control.length * 2 === rows.length * operators.length && same(observed(control), observed(adapted)),
     'Control and adapted policy must observe the same outcome for every executable branch');
@@ -519,54 +546,92 @@ function scoreAvailability(rows, field = 'forecasts') {
     adapted: average(after), adaptedMinusObservationOnly: average(after) - average(before) });
   return {
     overall: summarize(control, adapted),
-    byRegime: Object.fromEntries(regimes.map(regime => [regime,
+    byRegime: Object.fromEntries(evaluationRegimes.map(regime => [regime,
       summarize(control.filter(item => item.regime === regime), adapted.filter(item => item.regime === regime))]))
   };
 }
 
-async function evaluateShift(output, forecastStudy = null) {
-  const study = await readStudy(output);
-  const measureForecasts = forecastStudy !== null;
-  const contextual = forecastStudy?.method === contextForecastMethod;
-  check(study.nested, 'Availability shift requires the composed workspace study');
-  const root = join(output, 'shift');
+async function readAdaptation(output, study, stage, source, currentContract, planForContract) {
+  const { testcase, regime, selected } = stage;
+  const root = join(output, stage.directory);
   const bytes = await readFile(join(root, 'cohort.json'));
   const registered = decode(bytes);
-  const matched = registered.contract === shiftContract;
-  check((matched || registered.contract === legacyShiftContract) && same(registered, shiftPlan(study, registered.contract)),
+  const matched = registered.contract === currentContract;
+  check((matched || stage === shiftStage && registered.contract === legacyShiftContract) &&
+    same(registered, planForContract(registered.contract)),
     'Availability-shift cohort differs from the declared plan');
-  check(!measureForecasts || matched, 'Forecast comparison requires the matched reversal control');
-  check(!contextual || study.config === conditionedConfig, 'Context forecast requires the declared two-regime encoder');
   const records = readActionLedger(await readFile(join(root, 'training.jsonl')), seal(bytes), 6);
   const [, issued, composed, started, observed, updated] = records;
-  const feedback = study.loss.updated.feedback.sha256;
-  check(issued.event.kind === 'ACTIVATION_ISSUED' && issued.event.mode === 'TRAIN' && issued.event.selected === 'verified' &&
-    issued.event.event === eventFor(shiftTraining, feedback, 'reversed') && same(issued.event.policy, target(2).key) &&
+  const feedback = source.feedback.sha256;
+  const revision = source.policy.revisionId;
+  check(issued.event.kind === 'ACTIVATION_ISSUED' && issued.event.mode === 'TRAIN' && issued.event.selected === selected &&
+    issued.event.event === eventFor(testcase, feedback, regime) && same(issued.event.policy, source.policy) &&
     (issued.event.features === undefined ? study.config === fixedConfig :
-      same(issued.event.features, decision(issued.event.event, 2, true, study.config).features.values)) &&
+      same(issued.event.features, decision(issued.event.event, revision, true, study.config).features.values)) &&
     composed.event.kind === 'COMPOSED_ACTION_ISSUED' && composed.event.forecastSha256 === issued.sha256 &&
     started.event.kind === 'ACTION_STARTED' && started.event.forecastSha256 === composed.sha256 &&
-    same(started.event.command, commandFor('verified', study.cohort.tool, 'reversed')) &&
+    same(started.event.command, commandFor(selected, study.cohort.tool, regime)) &&
     observed.event.kind === 'ACTION_OBSERVED' && observed.event.actual.startSha256 === started.sha256 &&
-    updated.event.kind === 'POLICY_UPDATED' && same(updated.event.outcome.policy, target(3).key),
+    updated.event.kind === 'POLICY_UPDATED' && same(updated.event.outcome.policy, target(revision + 1).key),
   'Availability-shift chronology or policy identity differs');
   const final = updated.event.outcome;
   const adapted = join(root, 'adapted');
-  const shiftObservationOnly = join(root, shiftObservationArm);
-  const reversal = { issued, composed, actual: observed.event.actual, updated: final };
-  const verifyReversal = path => read(path, runtime => Effect.gen(function* () {
-    yield* verifyFailure(runtime, reversal);
+  const control = join(root, stage.control);
+  const failure = { issued, composed, actual: observed.event.actual, updated: final };
+  const verifyTraining = path => read(path, runtime => Effect.gen(function* () {
+    yield* verifyFailure(runtime, failure);
+    if (stage === isolationStage) {
+      const forecast = issued.event.availabilityForecast;
+      check(forecast?.policyContent && forecast.policySha256 === source.policySha256,
+        'First isolated action lacks a forecast from the prior policy');
+      const policyBytes = yield* runtime.readContent(forecast.policyContent);
+      const policy = decode(policyBytes);
+      check(hash(policyBytes) === forecast.policyContent.sha256 && contextHash(policy) === source.policySha256 &&
+        same(forecast.forecasts, operators.map(candidateId =>
+          ({ candidateId, observations: 0, successes: 0, availableProbability: 0.5 }))) &&
+        policy.arms.every(arm => contextAvailabilityCounts(arm, study.config.encoderRevision).isolated.observations === 0),
+      'First isolated action lacks an unobserved forecast from the prior policy');
+    }
     return (yield* runtime.snapshot).canonical;
   }));
-  const afterAdmission = await verifyReversal(adapted);
+  const afterAdmission = await verifyTraining(adapted);
   if (matched) {
-    const beforeAdmission = await verifyReversal(shiftObservationOnly);
+    const beforeAdmission = await verifyTraining(control);
     check(afterAdmission.atoms.length === beforeAdmission.atoms.length + 1 && same(beforeAdmission, {
       ...afterAdmission, revision: afterAdmission.revision - 1,
       atoms: afterAdmission.atoms.filter(atom => !sameKey(atom.key, final.policy)),
       acceptedTransitionIds: afterAdmission.acceptedTransitionIds.slice(0, -1)
     }), 'Reversal control differs beyond the admitted policy update');
   }
+  return { root, bytes, matched, adapted, control, final, failure, source };
+}
+
+const readShift = (output, study) => readAdaptation(output, study, shiftStage, study.loss.updated, shiftContract,
+  contract => shiftPlan(study, contract));
+
+async function isolate(output) {
+  const study = await readStudy(output);
+  check(study.config === expandedConfig, 'Isolated adaptation requires the declared three-regime encoder');
+  const shift = await readShift(output, study);
+  check(shift.matched, 'Isolated adaptation requires the matched reversal control');
+  return trainAdaptation(output, study, isolationStage, shift.adapted, shift.final, isolationPlan(shift));
+}
+
+async function evaluateShift(output, forecastStudy = null) {
+  const study = await readStudy(output);
+  const measureForecasts = forecastStudy !== null;
+  const contextual = forecastStudy?.method === contextForecastMethod;
+  const isolated = forecastStudy?.isolated === true;
+  check(study.nested, 'Availability shift requires the composed workspace study');
+  check(!isolated || study.config === expandedConfig, 'Isolated forecast requires the declared three-regime encoder');
+  check(!contextual || isolated || study.config === conditionedConfig, 'Context forecast requires the declared two-regime encoder');
+  const shift = await readShift(output, study);
+  check(!measureForecasts || shift.matched, 'Forecast comparison requires the matched reversal control');
+  const stage = isolated ? isolationStage : shiftStage;
+  const { root, bytes, matched, adapted, control, final, source } = isolated
+    ? await readAdaptation(output, study, stage, shift.final, isolationContract, () => isolationPlan(shift)) : shift;
+  const feedback = source.feedback.sha256;
+  const evaluationRegimes = isolated ? Object.keys(expandedConditioning) : regimes;
   const evaluation = join(root, forecastStudy?.directory ?? 'evaluation');
   await mkdir(evaluation, { mode: 0o700 });
   const rows = [], policies = [];
@@ -576,11 +641,11 @@ async function evaluateShift(output, forecastStudy = null) {
       { arm: 'observation-only', path: join(output, 'observation-only'), source: study.before },
       { arm: 'learned', path: join(output, 'learned'), source: study.loss.updated }
     ] : []),
-    ...(matched ? [{ arm: shiftObservationArm, path: shiftObservationOnly, source: study.loss.updated, matchedFeedback: final.feedback.sha256 }] : []),
+    ...(matched ? [{ arm: stage.control, path: control, source, matchedFeedback: final.feedback.sha256 }] : []),
     { arm: 'adapted', path: adapted, source: final, matchedFeedback: matched ? final.feedback.sha256 : null }
   ];
-  const forecastPlan = measureForecasts ? { method: forecastStudy.method, cases: partition(cases), regimes, operators,
-    ...(contextual ? { referenceMethod: forecastMethod, betaPrior: [1, 1], featuresByRegime: conditioning } : {}),
+  const forecastPlan = measureForecasts ? { method: forecastStudy.method, cases: partition(cases), regimes: evaluationRegimes, operators,
+    ...(contextual ? { referenceMethod: forecastMethod, betaPrior: [1, 1], featuresByRegime: codebookFor(study.config) } : {}),
     policies: states.map(({ arm, source }) => ({ arm, key: source.policy, sha256: source.policySha256 })) } : null;
   const trajectory = join(evaluation, 'trajectory.jsonl');
   const initial = { ...seal(bytes), trainingFeedbackSha256: feedback,
@@ -588,7 +653,10 @@ async function evaluateShift(output, forecastStudy = null) {
     ...(matched ? { matchedShiftFeedbackSha256: final.feedback.sha256 } : {}) };
   await withActionLedger(trajectory, initial, async append => {
     for (const { arm, path, source, matchedFeedback } of states) {
-      await read(path, runtime => verifyFailure(runtime, study.loss));
+      await read(path, runtime => Effect.gen(function* () {
+        yield* verifyFailure(runtime, study.loss);
+        if (isolated) yield* verifyFailure(runtime, shift.failure);
+      }));
       await using(path, runtime => Effect.gen(function* () {
         const revision = source.policy.revisionId;
         const caseFeedback = matchedFeedback ?? feedback;
@@ -598,7 +666,7 @@ async function evaluateShift(output, forecastStudy = null) {
           'Shift evaluation opened a different policy');
         policies.push({ arm, revision, policySha256: source.policySha256, arms: before.policy.arms,
           ...(matched ? { matchedShiftFeedbackSha256: matchedFeedback ?? null } : {}) });
-        for (const regime of regimes) {
+        for (const regime of evaluationRegimes) {
           const directory = join(evaluation, arm, regime);
           yield* Effect.promise(() => mkdir(directory, { recursive: true, mode: 0o700 }));
           for (const testcase of cases) {
@@ -613,19 +681,20 @@ async function evaluateShift(output, forecastStudy = null) {
       }));
     }
   });
-  const completed = states.map(({ arm }) => ({ arm, ...Object.fromEntries(regimes.map(regime =>
+  const completed = states.map(({ arm }) => ({ arm, ...Object.fromEntries(evaluationRegimes.map(regime =>
     [regime, rows.filter(row => row.arm === arm && row.regime === regime && row.actual.status === row.expected).length])) }));
-  const observationOnly = completed.find(row => row.arm === shiftObservationArm);
+  const observationOnly = completed.find(row => row.arm === stage.control);
   const matchedCompletionDelta = matched
-    ? Object.fromEntries(regimes.map(regime => [regime, completed.at(-1)[regime] - observationOnly[regime]])) : null;
+    ? Object.fromEntries(evaluationRegimes.map(regime => [regime, completed.at(-1)[regime] - observationOnly[regime]])) : null;
   let forecastEvidence = {};
   if (forecastPlan) {
     const captured = await readFile(trajectory);
     readActionLedger(captured, initial, 1 + rows.length * 6);
-    forecastEvidence = { forecastPlan, forecastScores: scoreAvailability(rows), forecastTrajectorySha256: hash(captured) };
-    if (contextual) forecastEvidence.referenceForecastScores = scoreAvailability(rows, 'referenceForecasts');
+    forecastEvidence = { forecastPlan, forecastScores: scoreAvailability(rows, stage.control, evaluationRegimes),
+      forecastTrajectorySha256: hash(captured) };
+    if (contextual) forecastEvidence.referenceForecastScores = scoreAvailability(rows, stage.control, evaluationRegimes, 'referenceForecasts');
   }
-  const status = contextual ? 'LOCAL_NATIVE_W_SHIFT_CONTEXT_FORECAST_COMPARED' :
+  const status = isolated ? 'LOCAL_NATIVE_W_ISOLATION_FORECAST_COMPARED' : contextual ? 'LOCAL_NATIVE_W_SHIFT_CONTEXT_FORECAST_COMPARED' :
     measureForecasts ? 'LOCAL_NATIVE_W_SHIFT_FORECAST_COMPARED' : 'LOCAL_NATIVE_W_SHIFT_COMPARED';
   return { status,
     modelCalls: 0, completed, policies, rows, matchedCompletionDelta, ...forecastEvidence };
@@ -634,11 +703,13 @@ async function evaluateShift(output, forecastStudy = null) {
 if (import.meta.main) {
   const [, , flag, directory, ...extra] = process.argv;
   const commands = { '--train': train, '--train-conditioned': output => train(output, conditionedConfig),
+    '--train-expanded': output => train(output, expandedConfig), '--isolate': isolate,
     '--evaluate': evaluate, '--shift': adapt, '--shift-evaluate': evaluateShift,
     '--shift-forecast': output => evaluateShift(output, proxyForecastStudy),
-    '--shift-context-forecast': output => evaluateShift(output, contextForecastStudy) };
+    '--shift-context-forecast': output => evaluateShift(output, contextForecastStudy),
+    '--isolation-forecast': output => evaluateShift(output, isolatedForecastStudy) };
   if (!Object.hasOwn(commands, flag) || !directory || extra.length) {
-    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-weight.mjs --train NEW_PRIVATE_DIRECTORY | --train-conditioned NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --shift EXISTING_DIRECTORY | --shift-evaluate EXISTING_DIRECTORY | --shift-forecast EXISTING_DIRECTORY | --shift-context-forecast EXISTING_DIRECTORY\n');
+    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-weight.mjs --train NEW_PRIVATE_DIRECTORY | --train-conditioned NEW_PRIVATE_DIRECTORY | --train-expanded NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --shift EXISTING_DIRECTORY | --shift-evaluate EXISTING_DIRECTORY | --shift-forecast EXISTING_DIRECTORY | --shift-context-forecast EXISTING_DIRECTORY | --isolate EXISTING_DIRECTORY | --isolation-forecast EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && directory === undefined ? 0 : 2;
   } else {
     try {

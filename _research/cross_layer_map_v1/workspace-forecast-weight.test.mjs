@@ -34,6 +34,11 @@ test('reconstructs regime evidence and rejects statistics outside the sealed bin
   assert.throws(() => contextAvailabilityCounts({ ...arm, b: [2.4, 0.1] }), /do not reconstruct/);
   assert.throws(() => contextAvailabilityCounts({ ...arm, a: [[4.32, 0.17], [0.17, 1.08]] }), /do not reconstruct/);
   assert.throws(() => contextAvailabilityCounts({ ...arm, observations: 1 }), /valid context-specific binary counts/);
+  const extended = { observations: 2, a: [[1.32, 0.08, 0.08], [0.08, 1.04, 0], [0.08, 0, 1.04]], b: [0, 0, 0] };
+  assert.deepEqual(contextAvailabilityCounts(extended, 'workspace-availability-context/v2'), {
+    normal: { observations: 0, successes: 0 }, reversed: { observations: 1, successes: 0 }, isolated: { observations: 1, successes: 0 }
+  });
+  assert.throws(() => contextAvailabilityCounts(extended, 'workspace-availability-context/v3'), /declared contextual encoder/);
 });
 
 test('native W learns from composed execution and exposes the availability shift tradeoff', { timeout: 55000 }, async t => {
@@ -247,4 +252,53 @@ test('a retained route can coexist with worse matched future availability foreca
   assert.ok(Math.abs(contextual.forecastScores.byRegime.reversed.adaptedMinusObservationOnly + 5 / 72) < 1e-12);
   assert.ok(Math.abs(contextual.forecastScores.overall.adaptedMinusObservationOnly + 5 / 144) < 1e-12);
   assert.ok(Math.abs(contextual.referenceForecastScores.overall.adaptedMinusObservationOnly - 0.125) < 1e-12);
+});
+
+test('an unseen regime learns exactly one observed tool failure and retains both known regimes', { timeout: 65000 }, async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'hswm-isolated-forecast-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = join(temp, 'fixture');
+  await report('--train-expanded', root);
+  const reversed = await report('--shift', root);
+  assert.equal(reversed.outcome.policy.revisionId, 3);
+  const isolated = await report('--isolate', root);
+  assert.equal(isolated.status, 'LOCAL_NATIVE_W_ISOLATION_ADMITTED');
+  assert.equal(isolated.modelCalls, 0);
+  assert.equal(isolated.row.selected, 'optional');
+  assert.equal(isolated.row.actual.code, 'ENOENT');
+  assert.equal(isolated.row.availabilityForecast.policySha256, reversed.outcome.policySha256);
+  assert.deepEqual(isolated.row.availabilityForecast.forecasts.map(value => [value.candidateId, value.observations, value.availableProbability]),
+    [['optional', 0, 0.5], ['verified', 0, 0.5]]);
+  assert.equal(isolated.outcome.policy.revisionId, 4);
+  assert.deepEqual(isolated.outcome.arms[1], reversed.outcome.arms[1]);
+  const [, issued, composed, action, observed, updated] = recordsOf(await readFile(join(root, 'isolation', 'training.jsonl'), 'utf8'));
+  assert.equal(composed.event.forecastSha256, issued.sha256);
+  assert.equal(action.event.forecastSha256, composed.sha256);
+  assert.equal(observed.event.actual.startSha256, action.sha256);
+  assert.equal(updated.event.outcome.policySha256, isolated.outcome.policySha256);
+
+  const forecast = await report('--isolation-forecast', root);
+  assert.equal(forecast.status, 'LOCAL_NATIVE_W_ISOLATION_FORECAST_COMPARED');
+  assert.equal(forecast.modelCalls, 0);
+  assert.deepEqual(forecast.completed, [
+    { arm: 'isolation-observation-only', normal: 2, reversed: 2, isolated: 0 },
+    { arm: 'adapted', normal: 2, reversed: 2, isolated: 0 }
+  ]);
+  assert.deepEqual(forecast.policies.map(policy => policy.policySha256), [reversed.outcome.policySha256, isolated.outcome.policySha256]);
+  assert.ok(forecast.policies.every(policy => policy.matchedShiftFeedbackSha256 === isolated.outcome.feedback.sha256));
+  for (const row of forecast.rows.filter(value => value.regime === 'isolated')) {
+    assert.equal(row.actual.code, 'ENOENT');
+    assert.equal(row.alternate.actual.code, 'ENOENT');
+    const [optional, verified] = row.availabilityForecast.forecasts;
+    const learned = row.arm === 'adapted';
+    assert.equal(optional.availableProbability, learned ? 1 / 3 : 1 / 2);
+    assert.equal(optional.observations, learned ? 1 : 0);
+    assert.equal(verified.availableProbability, 1 / 2);
+    assert.equal(verified.observations, 0);
+  }
+  assert.equal(forecast.forecastScores.overall.observationsPerPolicy, 12);
+  assert.equal(forecast.forecastScores.byRegime.normal.adaptedMinusObservationOnly, 0);
+  assert.equal(forecast.forecastScores.byRegime.reversed.adaptedMinusObservationOnly, 0);
+  assert.ok(Math.abs(forecast.forecastScores.byRegime.isolated.adaptedMinusObservationOnly + 5 / 72) < 1e-12);
+  assert.ok(Math.abs(forecast.forecastScores.overall.adaptedMinusObservationOnly + 5 / 216) < 1e-12);
 });

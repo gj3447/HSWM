@@ -6,6 +6,7 @@
  * Commands:
  *   prepare NEW_MANAGED_ROOT ORIGINAL_ROOT
  *   recover CONTINUATION_ROOT
+ *   rehearse-recovery ORIGINAL_ROOT
  *   verify-prefix ORIGINAL_ROOT
  *   bound-prefix ORIGINAL_ROOT
  *   compare-prefix ORIGINAL_ROOT
@@ -30,6 +31,7 @@ import { judgmentProtocol } from "./judgment-domain.mts"
 import { reassess } from "./routing-cost-response-assessment.mjs"
 import { boundRoutingPrefix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
+import { readArchivedAnalysis, withAnalysisReplay, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -208,6 +210,16 @@ const archivedHttp = (wires, expectedModel) => {
     }) }
 }
 
+const replayDirect = (r, rt, root, c, plan, model, orphan) => Effect.gen(function* () {
+  const original = yield* readArchivedAnalysis(rt, join(root, "stores", "frozen"), orphan.wires[1].request)
+  const replay = archivedHttp(orphan.wires, model)
+  const result = yield* executeQuality(withAnalysisReplay(r, rt, original), rt, c, "direct", plan, model, replay.http)
+  yield* replay.assertConsumed()
+  yield* need(result.analysis?.traceSha256 === original.traceContent.sha256 &&
+    result.stages.length === 2 && result.result?.execution?.trace, "Archived replay did not reproduce both native stages")
+  return result
+})
+
 const recover = root => Effect.gen(function* () {
   const plan = yield* json(join(root, "recovery-plan.json")), r = yield* runtime(), fixedRoot = join(root, "fixed_router")
   const originalFixed = yield* validatePrefix(plan.original_root, "fixed_router", r), orphan = orphanGroup(originalFixed)
@@ -215,9 +227,7 @@ const recover = root => Effect.gen(function* () {
   const p = yield* json(join(fixedRoot, "plan.json")), model = yield* json(join(fixedRoot, "model.json")), frozen = yield* json(join(fixedRoot, "frozen.json")), caseId = orphan.label.slice(0, -"-direct".length), c = originalFixed.plan.cases.find(value => value.id === caseId)
   yield* io(() => recoveryEvaluator(p))
   yield* need(c !== undefined && route(c.question) === "direct", "orphan case is not frozen direct route")
-  const replay = archivedHttp(orphan.wires, model.id)
-  const started = performance.now(), session = yield* inStore(r, fixedRoot, rt => executeQuality(r, rt, c, "direct", p, model.id, replay.http), false)
-  yield* replay.assertConsumed()
+  const started = performance.now(), session = yield* inStore(r, fixedRoot, rt => replayDirect(r, rt, fixedRoot, c, p, model.id, orphan), false)
   yield* need(session.reads.nativeSubmissions === 0 && session.result?.assessment !== undefined, "archived replay changed frozen state or lacked assessment")
   const result = session.result
   const wireIds = orphan.wires.map(wire => wire.number), tokens = orphan.wires.reduce((sum, wire) => sum + actualTokens(wire.response.response), 0), elapsedMs = orphan.wires.reduce((sum, wire) => sum + wire.response.elapsedMs, 0)
@@ -226,6 +236,27 @@ const recover = root => Effect.gen(function* () {
   yield* write(join(root, "recovered-row.json"), { contract: "hswm-live-routing-recovered-row/v1", original_plan_sha256: plan.original_plan_sha256, arm: "fixed_router", row })
   yield* write(join(root, "recovery-result.json"), { status: "RECOVERED_ARCHIVED_DIRECT_ROW", label: orphan.label, wireIds, tokens, providerElapsedMs: elapsedMs, recoveryElapsedMs: performance.now() - started })
   return row
+})
+
+const rehearseRecovery = original => Effect.gen(function* () {
+  const r = yield* runtime(), source = yield* io(() => realpath(original))
+  const plan = yield* readOriginal(source)
+  const prefix = yield* validatePrefix(source, "fixed_router", r)
+  const orphan = yield* io(async () => orphanGroup(prefix))
+  yield* need(orphan !== null, "No archived direct row to rehearse")
+  const c = plan.cases.find(item => expectedLabel("fixed_router", item) === orphan.label)
+  yield* need(c !== undefined && route(c.question) === "direct", "Archived orphan does not have its locked route")
+  const repaired = { ...prefix.plan, evaluator: judgmentProtocol.evaluator }
+  yield* io(async () => recoveryEvaluator(repaired))
+  const session = yield* inStore(r, prefix.child, rt => withMemoryEvidence(rt,
+    temporary => replayDirect(r, temporary, prefix.child, c, repaired, prefix.model.id, orphan)), true)
+  yield* need(session.reads.nativeSubmissions === 0, "Rehearsal unexpectedly submitted native writes")
+  const result = session.result
+  return { status: "ARCHIVE_RECOVERY_REHEARSED", matchingRequestBodies: orphan.wires.length,
+    originalAnalysisTraceSha256: result.analysis.traceSha256, nativeSubmissions: session.reads.nativeSubmissions,
+    archivedTokens: orphan.wires.reduce((sum, wire) => sum + actualTokens(wire.response.response), 0),
+    assessment: { grounded: result.assessment.correct, labelCorrect: result.assessment.labelCorrect },
+    materializedRow: false, newCalls: 0 }
 })
 
 const verifyPrefix = (original, mode = "verify") => Effect.gen(function* () {
@@ -359,6 +390,7 @@ const main = () => Effect.gen(function* () {
   const [command, first, second, third, flag] = process.argv.slice(2)
   if (command === "prepare") return yield* prepare(resolve(first ?? ""), resolve(second ?? ""))
   if (command === "recover") return yield* recover(resolve(first ?? ""))
+  if (command === "rehearse-recovery") return yield* rehearseRecovery(resolve(first ?? ""))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
   if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
   if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
@@ -367,7 +399,7 @@ const main = () => Effect.gen(function* () {
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

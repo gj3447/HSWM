@@ -5,7 +5,7 @@ import { lstat, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Effect, Either, Layer } from '../../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js';
 import {
-  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer
+  CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer
 } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-durable-runtime.js';
 import {
   canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput
@@ -18,26 +18,26 @@ import {
   executeLlmSemanticRelation, HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, LlmSemanticRuntimeError,
   readLlmSemanticFrame, stageLlmSemanticOutcome
 } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js';
-import {
-  makeVerifiedLlmSemanticGraphLoopAdmission
-} from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-graph-loop-admission.js';
+import { makeLlmSemanticGraphLoopAdmission } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-graph-loop-admission.js';
 import {
   GraphLoopEngineeringController, makeGraphLoopControlJournalFileLayer, makeGraphLoopEngineeringControllerLayer
 } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-graph-loop-engineering.js';
 import {
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE,
   HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE
 } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-semantic-program.js';
-import { runSemanticProgram } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-semantic-program-runtime.js';
+import { runComposedSemanticProgram, runSemanticProgram } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-semantic-program-runtime.js';
 import { NodePosixServicesLive } from '../../../src/hswm/effect-runtime/dist/effect-posix-services.js';
 
 const members = ['clock', 'current'];
 const owner = unit => `owner:composition-fixture:${unit}`;
-const schemaVersion = 'hswm:composition-contract:fixture:v1';
+const schemaVersion = 'hswm:composition-contract:fixture:v2';
 const joint = 'joint';
 const scope = 'scope:composition-fixture:local';
 const journalId = 'journal:composition-fixture:v1';
 const decidedAt = '2026-11-22T00:00:00.000Z';
 const target = HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE;
+const member = HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE;
 const semanticRole = 'hswm:semantic:role';
 const membershipKind = 'composition_membership';
 const kinds = [
@@ -48,7 +48,10 @@ const kinds = [
     )) }
   ] },
   { kind: HSWM_SEMANTIC_PROGRAM_KIND, form: 'RELATION', revisionPolicy: 'LINEAR', minimumArity: 1, referenceContracts: [
-    { referenceType: target, roles: members.map(role => ({ role, targetKinds: ['semantic_relation'], minimum: 0, maximum: 1 })) }
+    { referenceType: target, roles: members.map(role => ({ role, targetKinds: ['semantic_relation'], minimum: 0, maximum: 1 })) },
+    { referenceType: member, roles: [...members, 'group', 'unit'].map(role => ({
+      role, targetKinds: [HSWM_SEMANTIC_PROGRAM_KIND], minimum: 0, maximum: 1
+    })) }
   ] },
   { kind: membershipKind, form: 'ENTITY', revisionPolicy: 'LINEAR', minimumArity: 0, referenceContracts: [] }
 ];
@@ -86,7 +89,10 @@ const withLayer = (layer, use) => Effect.runPromise(Effect.gen(function* () {
   return yield* use(runtime);
 }).pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)));
 const writeStore = (path, use) => withLayer(runtimeLayer(path, makeCanonicalAtomV2DurableRuntimeFileLayer), use);
-const readStore = (path, use) => withLayer(runtimeLayer(path, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer), use);
+const readStore = async (path, use) => {
+  check((await lstat(path)).isDirectory(), 'Expected an existing member or joint journal');
+  return writeStore(path, ({ snapshot, readContent }) => use({ snapshot, readContent }));
+};
 
 const atomKey = (unit, uid, revisionId = 0) => ({
   schemaVersion, lineageId: `lineage:composition-fixture:${unit}`, atomUid: `${uid}:${unit}`, revisionId
@@ -115,9 +121,9 @@ const input = {
 const sourceFor = unit => ({ uid: `fixture:instrument-readout:${unit}`, revision: 0, input: input[unit] });
 const exceptionFor = unit => ({ aboveMaximum: 'LIMIT_EXCEEDED', appliesTo: input[unit].to });
 const contextFor = unit => ({ mode: 'divide', denominator: 1000, from: input[unit].from, to: input[unit].to });
-const membership = (unit, active, relation = atomKey(unit, 'relation')) => ({
+const membership = (unit, active, relation, program) => ({
   unit, owner: owner(unit), active, audience: owner(joint), purpose: 'predict-fixed-readout', untilStep: 5,
-  relation, permissions: ['predict']
+  relation, program, permissions: ['predict']
 });
 const steps = roles => roles.map(role => ({
   role, event: `event:composition-fixture:${role}`, kernelId: 'kernel:fixture', opcode: HSWM_SEMANTIC_PROGRAM_OPCODE
@@ -143,7 +149,7 @@ const seedMember = (runtime, unit) => Effect.gen(function* () {
   const relation = atom(unit, 'relation', 'semantic_relation', relationContent,
     participants.map(({ role, entry }) => ({ referenceType: semanticRole, role, target: entry.key })));
   const program = yield* makeProgram(runtime, unit, [{ role: unit, relation }]);
-  const consent = yield* runtime.stageContent('application/json', encode(membership(unit, true)));
+  const consent = yield* runtime.stageContent('application/json', encode(membership(unit, true, relation.key, program.key)));
   yield* commit(runtime, unit, `seed:${unit}`, [...participants.map(({ entry }) => entry), relation, program,
     atom(unit, 'membership', membershipKind, consent)]);
 });
@@ -155,16 +161,19 @@ const reviseMembership = (runtime, unit, active) => Effect.gen(function* () {
   const { canonical: { atoms } } = yield* runtime.snapshot;
   const prior = latest(atoms, unit, 'membership');
   const relation = latest(atoms, unit, 'relation');
-  const content = yield* runtime.stageContent('application/json', encode(membership(unit, active, relation.key)));
-  const next = atom(unit, 'membership', membershipKind, content, [], prior);
   const program = latest(atoms, unit, 'program');
   const pinned = program.references.find(ref => ref.referenceType === target).target;
-  const writes = [next];
+  const writes = [];
   const reads = [prior.key];
+  let authorizedProgram = program;
   if (active && canonicalAtomV2KeyId(pinned) !== canonicalAtomV2KeyId(relation.key)) {
-    writes.push(yield* makeProgram(runtime, unit, [{ role: unit, relation }], program));
+    authorizedProgram = yield* makeProgram(runtime, unit, [{ role: unit, relation }], program);
+    writes.push(authorizedProgram);
     reads.push(program.key, relation.key);
   }
+  const content = yield* runtime.stageContent('application/json', encode(membership(unit, active, relation.key, authorizedProgram.key)));
+  const next = atom(unit, 'membership', membershipKind, content, [], prior);
+  writes.push(next);
   yield* commit(runtime, unit, `membership:${unit}:${next.key.revisionId}`, writes, reads);
 });
 
@@ -203,10 +212,14 @@ const exportMember = (runtime, unit, step) => Effect.gen(function* () {
   check(consent?.responsibilityOwner === owner(unit), `Membership owner mismatch for ${unit}`);
   const payload = decode(yield* runtime.readContent(consent.content));
   const relation = latest(atoms, unit, 'relation');
-  if (!relation || !same(payload, membership(unit, true, relation.key)) || step >= payload.untilStep) {
+  const program = latest(atoms, unit, 'program');
+  if (!relation || !program || !same(payload, membership(unit, true, relation.key, program.key)) || step >= payload.untilStep) {
     return { role: unit, authorized: false };
   }
-  const closure = readClosure(atoms, relation);
+  const closure = readClosure(atoms, program);
+  const planRefs = program.references.filter(ref => ref.referenceType !== supersedes.referenceType);
+  check(planRefs.length === 1 && planRefs[0].referenceType === target && planRefs[0].role === unit &&
+    canonicalAtomV2KeyId(planRefs[0].target) === canonicalAtomV2KeyId(relation.key), 'Member program goes outside its authorized relation');
   const entries = yield* Effect.forEach(closure, value => Effect.gen(function* () {
     check(value.responsibilityOwner === owner(unit), `Exported owner mismatch for ${unit}`);
     const bytes = yield* runtime.readContent(value.content);
@@ -216,7 +229,7 @@ const exportMember = (runtime, unit, step) => Effect.gen(function* () {
   const revised = entries.filter(({ value }) => value.kind === 'semantic_relation' && value.key.revisionId > 0);
   const evidence = (yield* Effect.forEach(revised, ({ bytes }) => learnedEvidence(runtime, bytes))).flat();
   return { role: unit, authorized: true, consentKey: consent.key, consentSha256: consent.content.sha256,
-    relation, entries, evidence, closureSha256: hash(encode(closure)) };
+    relation, program, entries, evidence, closureSha256: hash(encode(closure)) };
 });
 
 const fixtureCell = { base_url: 'https://fixture.invalid/v1', model: 'composition-scripted-fixture', max_tokens: 128 };
@@ -305,14 +318,12 @@ const trainMember = (path, controlPath, unit) => {
       return response({ semanticText: `${payload.frame.relation.semantic.semanticText} ${holdRule}`, disposition, uncertainty, exceptionRefs });
     }) };
     const stage = value => runtime.stageContent('application/json', encode(value));
-    const admission = makeVerifiedLlmSemanticGraphLoopAdmission(control, runtime, {
-      contract: { runId: 'composition:learn-current', triggerId: 'trigger:instrument-decision', actorId: owner(unit),
-        verifierId: 'fixture:instrument-decision-verifier', maximumAttempts: 1, maximumActions: 1 },
-      transactionId: 'transaction:composition-learn-current', verificationTimeoutMs: 5000,
-      verify: (proposal, action, read) => Effect.gen(function* () {
+    const admission = {
+      admit: proposal => Effect.gen(function* () {
+        const action = yield* stage(proposal);
         const { command } = proposal.candidate;
         const [next] = command.writes;
-        const content = decode(yield* read.readContent(next.content));
+        const content = decode(yield* runtime.readContent(next.content));
         const scoped = command.writes.length === 1 && command.authorizationRef === authorizationRef(unit) && command.scope === scope &&
           next.responsibilityOwner === owner(unit) && canonicalAtomV2KeyId(next.key) === canonicalAtomV2KeyId(atomKey(unit, 'relation', 1));
         const exactOutcome = next.provenance.evidenceSha256 === outcome.outcomeContent.sha256 &&
@@ -329,12 +340,16 @@ const trainMember = (path, controlPath, unit) => {
         const credit = yield* stage({ trace: trace.traceSha256, relation: trace.relationKey, error: [row.decision, row.expectedDecision] });
         const authorization = yield* stage({ owner: owner(unit), reference: command.authorizationRef, scope: command.scope });
         const invariant = yield* stage({ oneOwnedRelation: scoped, fixedParticipantRoles: preservedRoles });
-        return { actionSha256: action.sha256,
+        return yield* makeLlmSemanticGraphLoopAdmission(control, {
+          contract: { runId: 'composition:learn-current', triggerId: 'trigger:instrument-decision', actorId: owner(unit),
+            verifierId: 'fixture:instrument-decision-verifier', maximumAttempts: 1, maximumActions: 1 },
+          transactionId: 'transaction:composition-learn-current', action,
           verification: { decision: scoped && exactOutcome && expectedRule && preservedRoles ? 'ACCEPT' : 'REJECT', outcome: verification },
           evidence: { sealedTrajectory: action, outcome: verification, credit, authorization, invariant,
-            authorizationStatus: 'REFERENCE_AUTHORIZATION_NOT_CANONICAL_PERMIT', conflictPolicy: 'SERIALIZABLE_COMPARE_AND_SWAP' } };
+            authorizationStatus: 'REFERENCE_AUTHORIZATION_NOT_CANONICAL_PERMIT', conflictPolicy: 'SERIALIZABLE_COMPARE_AND_SWAP' }
+        }).admit(proposal);
       })
-    });
+    };
     const learn = () => learnLlmSemanticRelation(runtime, trace, outcome, fixtureCell, http, authorizationRef(unit), scope, decidedAt, admission);
     const result = yield* learn();
     check(result.disposition === 'COMMITTED', `Outcome-bound revision was not admitted: ${result.disposition}`);
@@ -353,6 +368,32 @@ const collectMembers = async (stores, step) => {
   for (const role of members) fragments.push(await readStore(stores[role], runtime => exportMember(runtime, role, step)));
   return fragments;
 };
+
+const nestedUid = 'program:nested';
+const regroupedUid = 'program:regrouped';
+
+const bindNestedPrograms = (runtime, fragments, combined, previous = []) => Effect.gen(function* () {
+  const writes = [];
+  const bind = (uid, ordered) => Effect.gen(function* () {
+    const prior = previous.find(value => value.key.atomUid === atomKey(joint, uid).atomUid);
+    const refs = ordered.map(([role, program]) => ({ referenceType: member, role, target: program.key }));
+    if (prior && same(refs, prior.references.filter(ref => ref.referenceType === member))) return prior;
+    const content = yield* runtime.stageContent(HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, encode({
+      contract: 'hswm-composed-semantic-program/v1', members: ordered.map(([role]) => role)
+    }));
+    const program = atom(joint, uid, HSWM_SEMANTIC_PROGRAM_KIND, content, refs, prior);
+    writes.push(program);
+    return program;
+  });
+  const groups = yield* Effect.forEach(fragments, ({ role, program }) => Effect.gen(function* () {
+    return [role, yield* bind(`program:group:${role}`, [['unit', program]])];
+  }));
+  yield* bind(nestedUid, groups);
+  const group = yield* bind('program:group:combined', [['unit', combined]]);
+  yield* bind(regroupedUid, [['group', group]]);
+  return writes;
+});
+
 const jointRun = async (directory, stores, step) => {
   const fragments = await collectMembers(stores, step);
   const refused = fragments.find(fragment => !fragment.authorized);
@@ -371,26 +412,37 @@ const jointRun = async (directory, stores, step) => {
         copied.mediaType === content.mediaType, 'Imported semantic evidence differs from the member readback');
     }));
     const seed = entries.map(({ value }) => value).filter(value => value.key.revisionId === 0);
-    const originals = fragments.map(({ role }) => ({ role, relation: findAtom(seed, atomKey(role, 'relation')) }));
+    const originals = fragments.map(({ role }) => ({ role, relation: findAtom(seed, atomKey(role, 'relation')),
+      program: findAtom(seed, atomKey(role, 'program')) }));
     const program = yield* makeProgram(runtime, joint, originals);
-    yield* commit(runtime, joint, 'seed:joint', [...seed, program]);
+    const initialTopology = yield* bindNestedPrograms(runtime, originals, program);
+    yield* commit(runtime, joint, 'seed:joint', [...seed, program, ...initialTopology]);
     const revisions = entries.map(({ value }) => value).filter(value => value.key.revisionId > 0);
     if (revisions.length > 0) {
       const successor = yield* makeProgram(runtime, joint, fragments, program);
-      yield* commit(runtime, joint, 'bind:joint-to-member-successor', [...revisions, successor], [...seed, program].map(value => value.key));
+      const nextTopology = yield* bindNestedPrograms(runtime, fragments, successor, initialTopology);
+      yield* commit(runtime, joint, 'bind:joint-to-member-successor', [...revisions, successor, ...nextTopology],
+        [...seed, program, ...initialTopology].map(value => value.key));
     }
   }));
   return executeJoint(directory, fragments);
 };
+const verifyJointClosure = (runtime, fragments) => Effect.gen(function* () {
+  const { canonical: { atoms } } = yield* runtime.snapshot;
+  for (const fragment of fragments) {
+    const imported = fragment.entries.map(({ value }) => findAtom(atoms, value.key));
+    check(hash(encode(imported)) === fragment.closureSha256, 'Joint journal changed a member closure');
+    for (const [uid, expected] of [['relation', fragment.relation], ['program', fragment.program]]) {
+      const active = latest(atoms, fragment.role, uid);
+      check(canonicalAtomV2KeyId(active.key) === canonicalAtomV2KeyId(expected.key),
+        'Joint journal differs from the authorized current member revision');
+    }
+  }
+});
+
 const executeJoint = async (directory, fragments, requests = []) => {
   const run = await writeStore(directory, runtime => Effect.gen(function* () {
-    const { canonical: { atoms } } = yield* runtime.snapshot;
-    for (const fragment of fragments) {
-      const imported = fragment.entries.map(({ value }) => findAtom(atoms, value.key));
-      check(hash(encode(imported)) === fragment.closureSha256, 'Joint journal changed a member closure');
-      const active = latest(atoms, fragment.role, 'relation');
-      check(canonicalAtomV2KeyId(active.key) === canonicalAtomV2KeyId(fragment.relation.key), 'Joint relation is not the authorized current revision');
-    }
+    yield* verifyJointClosure(runtime, fragments);
     return yield* execute(runtime, joint, members, requests);
   }));
   return {
@@ -398,6 +450,31 @@ const executeJoint = async (directory, fragments, requests = []) => {
     members: fragments.map(({ role, consentKey, consentSha256, closureSha256 }) => ({ role, consentKey, consentSha256, closureSha256 }))
   };
 };
+
+const executeNested = (directory, fragments, uid = nestedUid, requests = []) => writeStore(directory, runtime => Effect.gen(function* () {
+  yield* verifyJointClosure(runtime, fragments);
+  const result = yield* runComposedSemanticProgram({
+    programUid: atomKey(joint, uid).atomUid, maximumDepth: 2, maximumSteps: members.length,
+    kernels: { 'kernel:fixture': fixtureCell }, http: fixtureTransport(members, requests)
+  });
+  const rows = yield* Effect.forEach(result.traces, ({ path, ancestry, trace }, index) => Effect.gen(function* () {
+    const { role, program } = fragments[index];
+    const expectedPath = uid === nestedUid ? [role, 'unit', role] : ['group', 'unit', role];
+    check(same(path, expectedPath) && ancestry.length === 3, 'Native composition lost its ordered role path');
+    if (uid === nestedUid) {
+      const source = ancestry[2];
+      check(canonicalAtomV2KeyId(source.key) === canonicalAtomV2KeyId(program.key) &&
+        source.owner === program.responsibilityOwner && same(source.content, program.content),
+      'Native composition did not consume the exact owner-authorized member program');
+    }
+    const { row } = yield* observe(runtime, { role, trace });
+    return { ...row, path, ancestry };
+  }));
+  return {
+    root: result.root, dispatches: requests.length, rows,
+    status: rows.every(row => row.status === 'PASS') ? 'PASS' : 'MEMBER_FAILED'
+  };
+}));
 
 const rejectOwnerChange = (runtime, unit) => Effect.gen(function* () {
   const { canonical: before } = yield* runtime.snapshot;
@@ -415,7 +492,7 @@ const rejectOwnerChange = (runtime, unit) => Effect.gen(function* () {
   return 'OWNER_CHANGE_REJECTED';
 });
 
-const shape = run => run.rows.map(({ role, value, unit, status, relation }) => ({ role, value, unit, status, relation }));
+const shape = run => run.rows.map(({ role, value, unit, status, decision, relation }) => ({ role, value, unit, status, decision, relation }));
 const runSingles = async stores => {
   const results = [];
   for (const role of members) results.push(await writeStore(stores[role], runtime => execute(runtime, role, [role], [])));
@@ -436,6 +513,7 @@ export async function run(output) {
   const separated = await runSingles(stores);
   await writeStore(stores.current, runtime => reviseMembership(runtime, 'current', true));
   const recomposed = await jointRun(join(output, 'recomposed'), stores, 2);
+  const nestedBefore = await executeNested(join(output, 'recomposed'), await collectMembers(stores, 2));
   const expired = await jointRun(join(output, 'expired'), stores, 5);
   check(expired.status === 'MEMBER_NOT_AUTHORIZED', 'Expired membership was eligible for joint execution');
   check(same(standalone.flatMap(shape), shape(composed)) && same(separated.flatMap(shape), shape(recomposed)) &&
@@ -448,13 +526,18 @@ export async function run(output) {
   await writeStore(stores.current, runtime => reviseMembership(runtime, 'current', true));
   const learnedStandalone = await runSingles(stores);
   const learnedJoint = await jointRun(join(output, 'learned'), stores, 4);
+  const nestedAfter = await executeNested(join(output, 'learned'), await collectMembers(stores, 4));
   const learnedRow = learnedJoint.rows[1];
   check(learnedRow.decision === 'HOLD' && learnedRow.expectedDecision === 'HOLD' && learnedRow.status === 'LIMIT_EXCEEDED' &&
     recomposed.rows[1].decision === 'REVIEW' && same(learnedRow.relation, training.afterRelation) &&
     learnedStandalone[1].rows[0].decision === learnedRow.decision && learnedJoint.program.revisionId === 1 &&
     learnedJoint.members[1].consentKey.revisionId === 3, 'Recomposition did not use the authorized learned decision');
+  check(same(shape(nestedBefore), shape(recomposed)) && same(shape(nestedAfter), shape(learnedJoint)) &&
+    nestedBefore.root.key.revisionId === 0 && nestedAfter.root.key.revisionId === 1 &&
+    same(nestedBefore.rows[0].ancestry.slice(1), nestedAfter.rows[0].ancestry.slice(1)),
+  'Nested recomposition did not preserve the fixed member and apply the learned member revision');
   return { status: 'E4A_FIXED_COMPOSITION_FIXTURE_VERIFIED', modelCalls: 0, ownerCheck, standalone, composed, cut, separated,
-    recomposed, expired, training, stale, learnedStandalone, learnedJoint };
+    recomposed, expired, training, stale, learnedStandalone, learnedJoint, nestedBefore, nestedAfter };
 }
 
 async function replay(output) {
@@ -462,10 +545,15 @@ async function replay(output) {
   check((await lstat(directory)).isDirectory(), 'Expected an existing learned joint journal');
   const fragments = await collectMembers(memberStores(output), 4);
   check(fragments.every(fragment => fragment.authorized), 'Member consent does not authorize the learned joint journal');
-  const observed = await executeJoint(directory, fragments);
+  const directWire = [], nestedWire = [], regroupedWire = [];
+  const observed = await executeJoint(directory, fragments, directWire);
+  const nested = await executeNested(directory, fragments, nestedUid, nestedWire);
+  const regrouped = await executeNested(directory, fragments, regroupedUid, regroupedWire);
   check(observed.program.revisionId === 1 && observed.rows[1].relation.revisionId === 1 &&
     observed.rows[1].decision === 'HOLD', 'Fresh process did not use the exact learned joint binding');
-  return { status: 'E4A_LEARNED_JOINT_REVISION_REPLAYED', modelCalls: 0, observed };
+  check(same(shape(observed), shape(nested)) && same(shape(nested), shape(regrouped)) &&
+    same(directWire, nestedWire) && same(nestedWire, regroupedWire), 'Regrouping changed the current fixture frames or execution results');
+  return { status: 'E4A_LEARNED_JOINT_REVISION_REPLAYED', modelCalls: 0, observed, nested, regrouped };
 }
 
 const flatIncidence = (directory, table, requests) => writeStore(directory, runtime => Effect.gen(function* () {
@@ -518,13 +606,11 @@ async function compare(output) {
   const arms = {
     'durable-joint': async requests => (await executeJoint(directory, fragments, requests)).rows,
     'flat-incidence': requests => flatIncidence(directory, table, requests),
-    'member-wrapper': requests => wrappedMembers(stores, requests)
+    'member-wrapper': requests => wrappedMembers(stores, requests),
+    'nested-joint': async requests => (await executeNested(directory, fragments, nestedUid, requests)).rows
   };
-  const order = [
-    ['durable-joint', 'flat-incidence', 'member-wrapper'],
-    ['flat-incidence', 'member-wrapper', 'durable-joint'],
-    ['member-wrapper', 'durable-joint', 'flat-incidence']
-  ];
+  const labels = Object.keys(arms);
+  const order = labels.map((_, i) => [...labels.slice(i), ...labels.slice(0, i)]);
   const rounds = [];
   const readRoles = table.map(({ role, semanticSha256 }) => ({ role, semanticSha256 }));
   for (const sequence of order) {
@@ -542,17 +628,19 @@ async function compare(output) {
         errors: rows.filter(row => row.decision !== row.expectedDecision).length });
     }
     const exactFrames = arm => runs.find(run => run.arm === arm).requests.map(request => request.fullFrameSha256);
-    check(same(exactFrames('durable-joint'), exactFrames('flat-incidence')), 'Joint and flat arms received different native frames');
+    check(same(exactFrames('durable-joint'), exactFrames('flat-incidence')) &&
+      same(exactFrames('nested-joint'), exactFrames('flat-incidence')), 'Joint and flat arms received different native frames');
     rounds.push(runs);
   }
   check(same(before, await snapshotHashes()), 'Comparison changed canonical state');
   const total = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
-  const summaries = Object.keys(arms).map(arm => {
+  const summaries = labels.map(arm => {
     const runs = rounds.flat().filter(row => row.arm === arm);
     const requests = runs.flatMap(run => run.requests);
+    const elapsed = runs.map(run => run.elapsedMs).sort((a, b) => a - b);
     return { arm, runs: runs.length, dispatches: requests.length, errors: total(runs, 'errors'),
       requestBytes: total(requests, 'requestBytes'), responseBytes: total(requests, 'responseBytes'),
-      outputBudget: total(requests, 'outputBudget'), medianElapsedMs: runs.map(run => run.elapsedMs).sort((a, b) => a - b)[1] };
+      outputBudget: total(requests, 'outputBudget'), medianElapsedMs: (elapsed[1] + elapsed[2]) / 2 };
   });
   return { status: 'E4B_FIXED_COMPOSITION_COMPARISON_EXECUTED', modelCalls: 0, modelTokens: null,
     commonPreparationMs, inputRoles: readRoles, rounds, summaries };

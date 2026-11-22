@@ -60,6 +60,17 @@ test('joint execution preserves ordered member results, custody and withdrawal',
   assert.equal(report.learnedStandalone[1].rows[0].decision, 'HOLD');
   assert.equal(report.learnedJoint.rows[1].decision, 'HOLD');
   assert.deepEqual(report.learnedJoint.rows[1].relation, report.training.afterRelation);
+  assert.equal(report.nestedBefore.rows[1].decision, 'REVIEW');
+  assert.equal(report.nestedAfter.rows[1].decision, 'HOLD');
+  assert.equal(report.nestedAfter.status, 'MEMBER_FAILED');
+  assert.equal(report.nestedAfter.dispatches, 2);
+  assert.equal(report.nestedBefore.root.key.revisionId, 0);
+  assert.equal(report.nestedAfter.root.key.revisionId, 1);
+  assert.deepEqual(report.nestedAfter.rows.map(row => row.path), [['clock', 'unit', 'clock'], ['current', 'unit', 'current']]);
+  assert.deepEqual(report.nestedAfter.rows[0].ancestry.slice(1), report.nestedBefore.rows[0].ancestry.slice(1));
+  assert.deepEqual(report.nestedAfter.rows[1].ancestry.map(entry => [entry.key.revisionId, entry.owner]), [
+    [1, 'owner:composition-fixture:joint'], [1, 'owner:composition-fixture:joint'], [1, 'owner:composition-fixture:current']
+  ]);
 
   const replay = JSON.parse((await invoke(directory, '--replay')).stdout);
   assert.equal(replay.status, 'E4A_LEARNED_JOINT_REVISION_REPLAYED');
@@ -68,6 +79,10 @@ test('joint execution preserves ordered member results, custody and withdrawal',
   assert.equal(replay.observed.rows[1].decision, 'HOLD');
   assert.deepEqual(replay.observed.rows[1].relation, report.training.afterRelation);
   assert.notEqual(replay.observed.rows[1].traceSha256, report.learnedJoint.rows[1].traceSha256);
+  assert.deepEqual(replay.nested.rows[1].ancestry, report.nestedAfter.rows[1].ancestry);
+  assert.deepEqual(replay.regrouped.rows.map(row => row.path), [['group', 'unit', 'clock'], ['group', 'unit', 'current']]);
+  assert.deepEqual(replay.regrouped.rows.map(row => row.frameSha256), replay.nested.rows.map(row => row.frameSha256));
+  assert.equal(replay.regrouped.rows[1].decision, 'HOLD');
 
   const comparison = JSON.parse((await invoke(directory, '--compare')).stdout);
   assert.equal(comparison.status, 'E4B_FIXED_COMPOSITION_COMPARISON_EXECUTED');
@@ -76,15 +91,17 @@ test('joint execution preserves ordered member results, custody and withdrawal',
   assert.ok(comparison.commonPreparationMs > 0);
   assert.deepEqual(comparison.summaries.map(({ arm, runs, dispatches, errors, outputBudget }) =>
     [arm, runs, dispatches, errors, outputBudget]), [
-    ['durable-joint', 3, 6, 0, 768], ['flat-incidence', 3, 6, 0, 768], ['member-wrapper', 3, 6, 0, 768]
+    ['durable-joint', 4, 8, 0, 1024], ['flat-incidence', 4, 8, 0, 1024],
+    ['member-wrapper', 4, 8, 0, 1024], ['nested-joint', 4, 8, 0, 1024]
   ]);
   assert.equal(new Set(comparison.summaries.map(({ requestBytes }) => requestBytes)).size, 1);
   assert.equal(new Set(comparison.summaries.map(({ responseBytes }) => responseBytes)).size, 1);
   assert.ok(comparison.summaries.every(row => row.medianElapsedMs > 0 && row.requestBytes > 0 && row.responseBytes > 0));
   assert.deepEqual(comparison.rounds.map(runs => runs.map(({ arm }) => arm)), [
-    ['durable-joint', 'flat-incidence', 'member-wrapper'],
-    ['flat-incidence', 'member-wrapper', 'durable-joint'],
-    ['member-wrapper', 'durable-joint', 'flat-incidence']
+    ['durable-joint', 'flat-incidence', 'member-wrapper', 'nested-joint'],
+    ['flat-incidence', 'member-wrapper', 'nested-joint', 'durable-joint'],
+    ['member-wrapper', 'nested-joint', 'durable-joint', 'flat-incidence'],
+    ['nested-joint', 'durable-joint', 'flat-incidence', 'member-wrapper']
   ]);
   for (const runs of comparison.rounds) {
     const byArm = Object.fromEntries(runs.map(run => [run.arm, run]));
@@ -94,6 +111,7 @@ test('joint execution preserves ordered member results, custody and withdrawal',
     }
     const frames = arm => byArm[arm].requests.map(({ fullFrameSha256 }) => fullFrameSha256);
     assert.deepEqual(frames('durable-joint'), frames('flat-incidence'));
+    assert.deepEqual(frames('nested-joint'), frames('flat-incidence'));
   }
   await assert.rejects(invoke(directory), /EEXIST/);
 });

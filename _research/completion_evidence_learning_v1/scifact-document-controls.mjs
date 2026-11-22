@@ -1,0 +1,86 @@
+/** Run the five document study conditions in separate native stores using caller-supplied transport. */
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
+import { canonical, sha256 } from './domain.mts'
+import { documentObservationsMedia } from './document-activation.mjs'
+import { cloneNativeStore, io, need, policies, policyHash, withStore } from './run.mjs'
+import { executeDocumentStudyCase, initializeDocumentStudy, stageCaseSource } from './scifact-document-study.mjs'
+import { arms } from './efficacy-certificate.mts'
+
+const store = (root, arm) => join(root, 'stores', arm)
+const copy = (root, from, to) => io(async () => ({ from, to, ...await cloneNativeStore(store(root, from), store(root, to)) }))
+const nativeStore = (r, root, arm, use) => withStore(r, root, arm,
+  r.CanonicalAtomV2DurableRuntime.pipe(Effect.flatMap(use)))
+
+/** No dispatch policy is added here. The caller's transport supplies authorization and metering. */
+export const runDocumentControls = (r, root, study, cell, httpFor) => Effect.gen(function* () {
+  const cases = new Map(study.cases.map(item => [item.id, item]))
+  const schedule = study.plan.schedule
+  yield* need(study.planSha256 === sha256(canonical(study.plan)) && cases.size === schedule.length &&
+    schedule.length === new Set(schedule.map(episode => episode.id)).size && schedule.every(episode => cases.has(episode.id)),
+    'Study cases differ from their registered schedule')
+  const training = schedule.filter(episode => episode.mode === 'TRAIN')
+  const audit = schedule.filter(episode => episode.mode === 'AUDIT')
+  yield* need(training.length && audit.length && training.length + audit.length === schedule.length, 'Study needs independent training and audit cases')
+  yield* io(() => mkdir(root, { mode: 0o700 }))
+  yield* io(() => mkdir(join(root, 'stores'), { mode: 0o700 }))
+  const initial = yield* nativeStore(r, root, 'parent', runtime => initializeDocumentStudy(r, runtime))
+  const copies = [yield* copy(root, 'parent', 'learned'), yield* copy(root, 'parent', 'observations')]
+
+  const learned = yield* nativeStore(r, root, 'learned', runtime => Effect.gen(function* () {
+    let policy = initial
+    const rows = []
+    for (const entry of training) {
+      const item = cases.get(entry.id)
+      const result = yield* executeDocumentStudyCase(r, runtime, study, item, policy, cell,
+        httpFor({ arm: 'learned', mode: 'TRAIN', item }))
+      yield* need(result.status === 'UPDATED' && result.readback?.atom.key && result.receipt.trace, 'Training did not admit and read its successor')
+      policy = result.readback.atom.key
+      rows.push({ caseId: entry.id, question: item.question, document: result.receipt.evidence.content.sha256,
+        operator: result.execution.selection.candidateId, prediction: result.execution.trace.prediction,
+        evidence: result.execution.trace.uncertainty, reward: result.assessment.reward, trace: result.receipt.trace.sha256 })
+    }
+    const content = Buffer.from(canonical({ contract: 'hswm-document-training-observations/v1',
+      studyPlanSha256: study.planSha256, episodes: rows }))
+    const observations = yield* runtime.stageContent(documentObservationsMedia, content)
+    return { policy, rows, observations, content }
+  }))
+  const observed = yield* nativeStore(r, root, 'observations', runtime => Effect.gen(function* () {
+    for (const entry of training) yield* stageCaseSource(r, runtime, cases.get(entry.id))
+    return yield* runtime.stageContent(documentObservationsMedia, learned.content)
+  }))
+  yield* need(canonical(observed) === canonical(learned.observations), 'Matched control did not receive the identical training observations')
+  copies.push(yield* copy(root, 'observations', 'removed'), yield* copy(root, 'learned', 'restored'))
+
+  const expectedRevision = { parent: initial, observations: initial, removed: initial,
+    learned: learned.policy, restored: learned.policy }
+  const phases = {}
+  for (const arm of arms) {
+    phases[arm] = yield* nativeStore(r, root, arm, runtime => Effect.gen(function* () {
+      const policy = yield* policies(runtime)
+      yield* need(policy.length === 1 && canonical(policy[0].key) === canonical(expectedRevision[arm]), `Policy revision differs for ${arm}`)
+      return { policySha256: policy[0].content.sha256, policiesSha256: policyHash(policy) }
+    }))
+  }
+  yield* need(phases.parent.policiesSha256 === phases.observations.policiesSha256 &&
+    phases.removed.policiesSha256 === phases.observations.policiesSha256 && phases.learned.policiesSha256 === phases.restored.policiesSha256 &&
+    phases.learned.policiesSha256 !== phases.observations.policiesSha256, 'Paired control policy hashes do not match removal and restoration')
+
+  const rows = []
+  for (const [index, entry] of audit.entries()) {
+    const rotated = [...arms.slice(index % arms.length), ...arms.slice(0, index % arms.length)]
+    const item = cases.get(entry.id)
+    for (const arm of rotated) {
+      const result = yield* nativeStore(r, root, arm, runtime => executeDocumentStudyCase(r, runtime, study, item,
+        expectedRevision[arm], cell, httpFor({ arm, mode: 'AUDIT', item }), arm === 'parent' ? undefined : observed))
+      yield* need(result.status === 'AUDITED' && result.receipt.trace && result.receipt.policyAfter === null &&
+        result.receipt.policyContentSha256 === phases[arm].policySha256 &&
+        result.receipt.observationsSha256 === (arm === 'parent' ? undefined : observed.sha256), 'AUDIT used a different policy or observation packet')
+      rows.push({ arm, caseId: entry.id, inputSha256: entry.inputSha256, receipt: result.receipt,
+        correct: result.assessment.reward === 1, modelUsage: result.execution.trace?.modelUsage ?? null })
+    }
+  }
+  return { studyPlanSha256: study.planSha256, copies, phases, training: learned.rows, observations: observed,
+    audit: rows, callsInCompletedSchedule: training.length + audit.length * arms.length }
+})

@@ -3,6 +3,7 @@ import { Effect, Schema } from '../../src/hswm/effect-runtime/node_modules/effec
 import { executeActivationLoop } from '../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js'
 import { sha256 } from './domain.mts'
 
+export const documentObservationsMedia = 'application/vnd.hswm.document-training-observations-v1+json'
 const invalid = detail => new Error(`Document activation: ${detail}`)
 const sameLineage = (a, b) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
 
@@ -44,8 +45,25 @@ export const executeDocumentActivation = (native, runtime, operatorSpec, request
   const contentUtf8 = yield* Effect.try({ try: () => new TextDecoder('utf-8', { fatal: true }).decode(literal),
     catch: () => invalid('document is not valid UTF-8') })
   const evidence = { role: 'evidence', key: atom.key, owner: atom.responsibilityOwner, content: atom.content }
+  let observedTraining
+  if (request.trainingObservations !== undefined) {
+    const content = request.trainingObservations
+    if (mode !== 'AUDIT' || content?.mediaType !== documentObservationsMedia || content.byteLength > 8192) {
+      return yield* Effect.fail(invalid('training observations are only available to bounded AUDIT input'))
+    }
+    const bytes = yield* runtime.readContent(content)
+    if (bytes.byteLength !== content.byteLength || sha256(bytes) !== content.sha256) {
+      return yield* Effect.fail(invalid('training observations differ from their immutable descriptor'))
+    }
+    const value = yield* Effect.try({ try: () => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
+      catch: () => invalid('training observations are not valid JSON') })
+    if (value?.contract !== 'hswm-document-training-observations/v1' || !Array.isArray(value.episodes)) {
+      return yield* Effect.fail(invalid('unknown training observation contract'))
+    }
+    observedTraining = { sha256: content.sha256, value }
+  }
   const event = native.contextJson({ contract: 'hswm-document-activation-event/v1', question,
-    source: { ...evidence, contentUtf8 } })
+    source: { ...evidence, contentUtf8 }, ...(observedTraining ? { observedTraining } : {}) })
   const plan = yield* native.prepareSemanticContext(runtime, { ...operatorSpec, event })
   if (plan.bindings.some(binding => binding.participants.some(participant => sameLineage(participant.key, key)))) {
     return yield* Effect.fail(invalid('the document is part of the policy scope; this is not shared-document activation'))
@@ -62,6 +80,7 @@ export const executeDocumentActivation = (native, runtime, operatorSpec, request
   })
   const receipt = { contract: 'hswm-document-activation-receipt/v1', mode, status: result.status,
     questionSha256: native.contextHash(question), evidence, scopeSha256: native.activationScopeHash(plan),
+    ...(observedTraining ? { observationsSha256: observedTraining.sha256 } : {}),
     policyBefore: result.execution.selection.policyKey, policyContentSha256: result.execution.selection.policyContent.sha256,
     policyAfter: result.readback?.atom.key ?? null,
     trace: result.execution.trace?.traceContent ?? null }

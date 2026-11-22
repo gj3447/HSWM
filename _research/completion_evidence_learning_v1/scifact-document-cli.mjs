@@ -15,6 +15,7 @@ import { documentScheduleGroups, planDocumentStudy } from './scifact-document-st
 import { maximumReachabilityTraining, previewDocumentActivation, previewDocumentDesign } from './scifact-study-design.mjs'
 import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
+import { previewAuditCost } from './scifact-audit-cost-envelope.mjs'
 import { loadAuditTokenizer, previewDocumentAudit } from './scifact-audit-preview.mjs'
 import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, readRecordedDocumentResponse,
   requireContinuationBoundary, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
@@ -299,8 +300,9 @@ async function previewAudit(input, tokenizerDirectory, calibrationPath) {
       historicalModelLimit, maxOutputTokens: registration.maxOutputTokens, maximumTokensPerGroup: registration.maximumTokensPerGroup,
       maximumTotalTokens: registration.maximumTotalTokens, observedTrainingTokens: wire.budgetProblem === null ? wire.observedTokens : null
     }))
+    const auditCost = previewAuditCost(plan.design, budget.requests, verified.measurements.stageTokens, registration.maxOutputTokens)
     insist(canonical(await readWire(prepared)) === canonical(wire), 'Recorded TRAIN boundary changed during audit preview')
-    return { ...budget, sourcePlanSha256: prepared.planSha256, sourceWireSha256: sha256(bytesFor(wire)),
+    return { ...budget, auditCost, sourcePlanSha256: prepared.planSha256, sourceWireSha256: sha256(bytesFor(wire)),
       replayedTrainResponses: replayed, verifiedPolicyUpdates: verified.verifiedUpdates.length,
       calibration: { ...calibration, historicalModelLimit },
       contextLimitBasis: 'HISTORICAL_TOKENIZER_REPLAY_CURRENT_PROVIDER_NOT_PROBED' }

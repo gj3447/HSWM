@@ -4,8 +4,8 @@ import { pairedQualityBound } from "./binomial-confidence.mts"
 
 export const arms = ["parent", "observations", "learned", "removed", "restored"] as const
 export type Arm = typeof arms[number]
-const baselines = ["parent", "observations"] as const
-const stages = ["preparation", "acquisition", "candidateSearch", "training", "validation", "recovery"] as const
+export const baselines = Object.freeze(["parent", "observations"] as const)
+export const stages = Object.freeze(["preparation", "acquisition", "candidateSearch", "training", "validation", "recovery"] as const)
 type StageCosts = Readonly<Record<typeof stages[number], number | null>>
 
 export interface EfficacyDesign {

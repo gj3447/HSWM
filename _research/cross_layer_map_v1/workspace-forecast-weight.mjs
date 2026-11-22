@@ -43,7 +43,11 @@ const target = (revision, nested = true) => ({ key: key('policy:workspace-activa
   decidedAt: '2026-11-22T00:00:00.000Z' });
 const operators = ['optional', 'verified'];
 const uid = operator => `relation:workspace-forecast:operator:${operator}`;
-const config = { encoderRevision: 'workspace-fixed-bias/v1', featureNames: ['bias'], alpha: 1 };
+const fixedConfig = { encoderRevision: 'workspace-fixed-bias/v1', featureNames: ['bias'], alpha: 1 };
+const conditionedConfig = { encoderRevision: 'workspace-availability-context/v1', featureNames: ['shared', 'reversed'], alpha: 1 };
+// These authored fixture values permit the same training choices in both arms.
+// The reversed update has limited projection onto the original context.
+const conditioning = { normal: [1, 0], reversed: [0.4, 0.2] };
 const encode = value => Buffer.from(JSON.stringify(value));
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -68,12 +72,15 @@ const spec = event => ({ contract: 'hswm-semantic-context-spec/v1', event, manda
   maximumContextBytes: 65536, minimumConfidence: 0, minimumMargin: 0 });
 const eventFor = ({ id, source }, trainingFeedbackSha256 = null, regime = 'normal') =>
   JSON.stringify({ id, sourceSha256: hash(source), trainingFeedbackSha256, ...(regime === 'reversed' ? { regime } : {}) });
-const decision = (event, revision, nested) => ({ policyKey: target(revision, nested).key, mode: 'EXPLORE',
-  features: { encoderRevision: config.encoderRevision, eventSha256: contextHash(event), values: [1] } });
+const decision = (event, revision, nested, config) => ({
+  policyKey: target(revision, nested).key, mode: 'EXPLORE',
+  features: { encoderRevision: config.encoderRevision, eventSha256: contextHash(event),
+    values: config.encoderRevision === conditionedConfig.encoderRevision ? conditioning[JSON.parse(event).regime ?? 'normal'] : [1] }
+});
 const rule = semanticText => ({ semanticText, disposition: 'select syntax checker', uncertainty: 'Fixed local fixture.',
   exceptionRefs: ['participant:exception'], trace: null, outcome: null });
 
-const initialize = runtime => Effect.gen(function* () {
+const initialize = (runtime, config) => Effect.gen(function* () {
   yield* seedWorkspaceForecast(runtime, {
     subject: { action: 'syntax-check', candidate },
     context: { allowedChoices: operators, scope: 'local fixtures' },
@@ -175,13 +182,13 @@ async function runCheck(path, testcase, command, tool, regime) {
 }
 
 function runCase(runtime, testcase, options) {
-  const { revision, mode, tool, path, append, feedback, admit, nested = true, regime = 'normal' } = options;
+  const { revision, mode, tool, path, append, feedback, admit, config, nested = true, regime = 'normal' } = options;
   return Effect.gen(function* () {
     const event = eventFor(testcase, feedback, regime);
     const plan = yield* prepareSemanticContext(runtime, spec(event));
     let actual, program;
     const run = yield* executeActivationLoop(runtime, plan, {
-      mode, decision: decision(event, revision, nested), target: target(revision + 1, nested), cell, presentation: 'canonical_json'
+      mode, decision: decision(event, revision, nested, config), target: target(revision + 1, nested), cell, presentation: 'canonical_json'
     }, {
       http: script(event),
       admit,
@@ -190,7 +197,7 @@ function runCase(runtime, testcase, options) {
         const trace = execution.trace;
         check(operators.includes(selected) && trace?.prediction === selected, 'Trace did not bind the selected executable');
         const forecastSha256 = yield* Effect.promise(() => append({ kind: 'ACTIVATION_ISSUED', mode, event,
-          selected, policy: target(revision, nested).key, trace: trace.traceContent }));
+          selected, policy: target(revision, nested).key, features: execution.selection.features.values, trace: trace.traceContent }));
         let actionSha256 = forecastSha256;
         if (nested) {
           program = yield* runSelectedProgram(runtime, execution, selected, event);
@@ -208,26 +215,28 @@ function runCase(runtime, testcase, options) {
       })
     });
     const row = { id: testcase.id, selected: run.execution.selection.candidateId, revision,
-      scores: run.execution.selection.scores, actual, reward: run.assessment.reward, status: run.status,
+      scores: run.execution.selection.scores, features: run.execution.selection.features.values,
+      actual, reward: run.assessment.reward, status: run.status,
       ...(program === undefined ? {} : { programRoot: program.root }) };
     return { row, plan, run };
   });
 }
 
-async function train(output) {
+async function train(output, config = fixedConfig) {
   await mkdir(output, { mode: 0o700 });
   const tool = await getTool();
-  const bytes = encode({ contract: 'hswm-workspace-native-w/v2', tool, train: partition(training), heldout: partition(heldout), config });
+  const bytes = encode({ contract: 'hswm-workspace-native-w/v2', tool, train: partition(training), heldout: partition(heldout), config,
+    ...(config === conditionedConfig ? { conditioning } : {}) });
   const file = await open(join(output, 'cohort.json'), 'wx', 0o600);
   try { await file.writeFile(bytes); await file.sync(); } finally { await file.close(); }
   const path = join(output, 'learned');
   const baseline = join(output, 'observation-only');
   await mkdir(path, { mode: 0o700 });
   return withActionLedger(join(output, 'training.jsonl'), seal(bytes), append => using(path, runtime => Effect.gen(function* () {
-    yield* initialize(runtime);
+    yield* initialize(runtime, config);
     const rows = [];
     for (const [revision, testcase] of training.entries()) {
-      const { row, plan, run } = yield* runCase(runtime, testcase, { revision, mode: 'TRAIN', tool,
+      const { row, plan, run } = yield* runCase(runtime, testcase, { revision, mode: 'TRAIN', tool, config,
         path: join(output, testcase.id), append,
         admit: proposal => Effect.gen(function* () {
           if (revision === 1) {
@@ -292,8 +301,11 @@ async function readStudy(output) {
   const bytes = await readFile(join(output, 'cohort.json'));
   const cohort = decode(bytes);
   const nested = cohort.contract === 'hswm-workspace-native-w/v2';
+  const config = [fixedConfig, conditionedConfig].find(candidate => same(candidate, cohort.config));
   check((nested || cohort.contract === 'hswm-workspace-native-w/v1') && same(cohort.train, partition(training)) &&
-    same(cohort.heldout, partition(heldout)) && same(cohort.config, config), 'Cohort differs from the sealed fixture');
+    same(cohort.heldout, partition(heldout)) && config !== undefined &&
+    (config === conditionedConfig ? nested && same(cohort.conditioning, conditioning) : cohort.conditioning === undefined),
+  'Cohort differs from the sealed fixture');
   const width = nested ? 5 : 4;
   const records = readActionLedger(await readFile(join(output, 'training.jsonl')), seal(bytes), 1 + training.length * width);
   for (const [i, testcase] of training.entries()) {
@@ -305,6 +317,8 @@ async function readStudy(output) {
       'Training trail lost its issued composed action');
     check(issued.event.kind === 'ACTIVATION_ISSUED' && issued.event.mode === 'TRAIN' &&
       issued.event.event === eventFor(testcase) && issued.event.selected === 'optional' && same(issued.event.policy, target(i, nested).key) &&
+      (issued.event.features === undefined ? config === fixedConfig :
+        same(issued.event.features, decision(issued.event.event, i, nested, config).features.values)) &&
       started.event.kind === 'ACTION_STARTED' && started.event.forecastSha256 === (composed ?? issued).sha256 &&
       same(started.event.command, { tool: './absent-node', args: ['--check', candidate] }) &&
       observed.event.kind === 'ACTION_OBSERVED' && observed.event.actual.startSha256 === started.sha256 &&
@@ -315,7 +329,7 @@ async function readStudy(output) {
     actual: records.at(-2).event.actual, updated: records.at(-1).event.outcome };
   check(records.at(-1).event.kind === 'POLICY_UPDATED' && records.at(-2).event.kind === 'ACTION_OBSERVED' &&
     loss.actual.code === 'ENOENT' && loss.updated.policy.revisionId === 2, 'Training lacks a completed failure update');
-  return { bytes, cohort, nested, loss, before: records[width].event.outcome };
+  return { bytes, cohort, config, nested, loss, before: records[width].event.outcome };
 }
 
 const verifyFailure = (runtime, failure) => Effect.gen(function* () {
@@ -332,7 +346,7 @@ const verifyFailure = (runtime, failure) => Effect.gen(function* () {
 });
 
 async function evaluate(output) {
-  const { bytes, cohort, nested, loss, before: frozen } = await readStudy(output);
+  const { bytes, cohort, config, nested, loss, before: frozen } = await readStudy(output);
   const final = loss.updated;
   const feedback = final.feedback.sha256;
   const evaluation = join(output, 'evaluation');
@@ -352,7 +366,7 @@ async function evaluate(output) {
           (revision !== 2 || before.policy.feedbackSha256 === feedback), 'Holdout arm did not reopen its exact admitted policy');
         policies.push({ arm, revision, policySha256, arms: before.policy.arms, observedFeedbackSha256: feedback });
         for (const testcase of heldout) {
-          const { row } = yield* runCase(runtime, testcase, { revision, mode: 'AUDIT', tool: cohort.tool, feedback, nested,
+          const { row } = yield* runCase(runtime, testcase, { revision, mode: 'AUDIT', tool: cohort.tool, feedback, nested, config,
             path: join(parent, testcase.id), append, admit: () => Effect.die('Held-out cases must not update the policy') });
           rows.push({ arm, expected: testcase.expected, ...row });
         }
@@ -370,7 +384,7 @@ const shiftPlan = study => ({ contract: 'hswm-workspace-availability-shift/v1', 
 async function adapt(output) {
   const study = await readStudy(output);
   check(study.nested, 'Availability shift requires the composed workspace study');
-  const { loss, cohort } = study;
+  const { loss, cohort, config } = study;
   const original = join(output, 'learned');
   await read(original, runtime => verifyFailure(runtime, loss));
   const root = join(output, 'shift');
@@ -387,7 +401,7 @@ async function adapt(output) {
     const plan = yield* prepareSemanticContext(runtime, spec(event));
     const prior = yield* readActivationPolicy(runtime, plan, target(2).key);
     check(contextHash(prior.policy) === loss.updated.policySha256, 'Adaptation did not start with the previously accepted policy');
-    const { row, run } = yield* runCase(runtime, shiftTraining, { revision: 2, mode: 'TRAIN', tool: cohort.tool, regime: 'reversed',
+    const { row, run } = yield* runCase(runtime, shiftTraining, { revision: 2, mode: 'TRAIN', tool: cohort.tool, config, regime: 'reversed',
       path: join(root, shiftTraining.id), append, feedback, admit: proposal => runtime.submit(proposal.candidate) });
     check(row.selected === 'verified' && row.actual.code === 'ENOENT' && run.status === 'UPDATED', 'Did not observe and admit the reversed tool failure');
     const outcome = { policy: run.readback.atom.key, policySha256: contextHash(run.readback.policy),
@@ -408,6 +422,8 @@ async function evaluateShift(output) {
   const feedback = study.loss.updated.feedback.sha256;
   check(issued.event.kind === 'ACTIVATION_ISSUED' && issued.event.mode === 'TRAIN' && issued.event.selected === 'verified' &&
     issued.event.event === eventFor(shiftTraining, feedback, 'reversed') && same(issued.event.policy, target(2).key) &&
+    (issued.event.features === undefined ? study.config === fixedConfig :
+      same(issued.event.features, decision(issued.event.event, 2, true, study.config).features.values)) &&
     composed.event.kind === 'COMPOSED_ACTION_ISSUED' && composed.event.forecastSha256 === issued.sha256 &&
     started.event.kind === 'ACTION_STARTED' && started.event.forecastSha256 === composed.sha256 &&
     same(started.event.command, commandFor('verified', study.cohort.tool, 'reversed')) &&
@@ -438,7 +454,7 @@ async function evaluateShift(output) {
           const directory = join(evaluation, arm, regime);
           yield* Effect.promise(() => mkdir(directory, { recursive: true, mode: 0o700 }));
           for (const testcase of heldout) {
-            const { row } = yield* runCase(runtime, testcase, { revision, mode: 'AUDIT', tool: study.cohort.tool,
+            const { row } = yield* runCase(runtime, testcase, { revision, mode: 'AUDIT', tool: study.cohort.tool, config: study.config,
               feedback, regime, path: join(directory, testcase.id), append,
               admit: () => Effect.die('Shift evaluation must not update the policy') });
             rows.push({ arm, regime, expected: testcase.expected, ...row });
@@ -456,9 +472,10 @@ async function evaluateShift(output) {
 
 if (import.meta.main) {
   const [, , flag, directory, ...extra] = process.argv;
-  const commands = { '--train': train, '--evaluate': evaluate, '--shift': adapt, '--shift-evaluate': evaluateShift };
+  const commands = { '--train': train, '--train-conditioned': output => train(output, conditionedConfig),
+    '--evaluate': evaluate, '--shift': adapt, '--shift-evaluate': evaluateShift };
   if (!Object.hasOwn(commands, flag) || !directory || extra.length) {
-    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-weight.mjs --train NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --shift EXISTING_DIRECTORY | --shift-evaluate EXISTING_DIRECTORY\n');
+    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-weight.mjs --train NEW_PRIVATE_DIRECTORY | --train-conditioned NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --shift EXISTING_DIRECTORY | --shift-evaluate EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && directory === undefined ? 0 : 2;
   } else {
     try {

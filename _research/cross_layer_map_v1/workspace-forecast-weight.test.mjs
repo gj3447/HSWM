@@ -118,3 +118,41 @@ test('native W learns from composed execution and exposes the availability shift
   assert.deepEqual(activationEvents.slice(0, 4), activationEvents.slice(8));
   assert.ok(activationEvents.every(event => JSON.parse(event).id !== 'reversal-training'));
 });
+
+test('predeclared context retains the original route after the same reversal experience', { timeout: 55000 }, async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'hswm-conditioned-weight-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = join(temp, 'fixture');
+  const trained = await report('--train-conditioned', root);
+  assert.deepEqual(trained.rows.map(row => [row.selected, row.actual.code, row.features]), [
+    ['optional', 0, [1, 0]], ['optional', 'ENOENT', [1, 0]]
+  ]);
+  const adapted = await report('--shift', root);
+  assert.equal(adapted.row.selected, 'verified');
+  assert.equal(adapted.row.actual.code, 'ENOENT');
+  assert.deepEqual(adapted.row.features, [0.4, 0.2]);
+  assert.equal(adapted.outcome.policy.revisionId, 3);
+  assert.deepEqual(adapted.outcome.arms[0], trained.rows[1].arms[0]);
+  const { a, b, observations } = adapted.outcome.arms[1];
+  assert.equal(observations, 1);
+  assert.deepEqual(b, [0, 0]);
+  for (const [i, row] of [[1.16, 0.08], [0.08, 1.04]].entries()) {
+    for (const [j, value] of row.entries()) assert.ok(Math.abs(a[i][j] - value) < 1e-12);
+  }
+  const compared = await report('--shift-evaluate', root);
+  assert.equal(compared.status, 'LOCAL_NATIVE_W_SHIFT_COMPARED');
+  assert.equal(compared.modelCalls, 0);
+  assert.deepEqual(compared.completed, [
+    { arm: 'observation-only', normal: 0, reversed: 2 },
+    { arm: 'learned', normal: 2, reversed: 0 },
+    { arm: 'adapted', normal: 2, reversed: 2 }
+  ]);
+  assert.equal(compared.policies[2].policySha256, adapted.outcome.policySha256);
+  assert.deepEqual(compared.rows.filter(row => row.arm === 'adapted')
+    .map(row => [row.regime, row.selected, row.actual.status, row.features]), [
+    ['normal', 'verified', 'PASSED', [1, 0]],
+    ['normal', 'verified', 'FAILED', [1, 0]],
+    ['reversed', 'optional', 'PASSED', [0.4, 0.2]],
+    ['reversed', 'optional', 'FAILED', [0.4, 0.2]]
+  ]);
+});

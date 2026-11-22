@@ -7,6 +7,7 @@
  *   prepare NEW_MANAGED_ROOT ORIGINAL_ROOT
  *   recover CONTINUATION_ROOT
  *   verify-prefix ORIGINAL_ROOT
+ *   bound-prefix ORIGINAL_ROOT
  *   join ORIGINAL_ROOT CONTINUATION_ROOT RESUME_ROOT [--write]
  *
  * `recover` only replays archived request/response bytes through a cloned
@@ -25,6 +26,8 @@ import { auditRows } from "./quality-run.mjs"
 import { sha256, canonical } from "./domain.mts"
 import { actualTokens } from "./guards.mts"
 import { judgmentProtocol } from "./judgment-domain.mts"
+import { reassess } from "./routing-cost-response-assessment.mjs"
+import { boundRoutingPrefix } from "./routing-cost-prefix-bounds.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -223,14 +226,18 @@ const recover = root => Effect.gen(function* () {
   return row
 })
 
-const verifyPrefix = original => Effect.gen(function* () {
+const verifyPrefix = (original, bounds = false) => Effect.gen(function* () {
   const r = yield* runtime(), source = yield* io(() => realpath(original)), results = []
   const plan = yield* readOriginal(source)
+  if (bounds) yield* need(plan.cases.filter(c => c.panel === "primary").length === 24 &&
+    plan.cases.filter(c => c.panel === "trigger").length === 6, "Original cohort does not match the frozen 24+6 panels")
   const total = { calls: 0, tokens: 0 }
+  const observations = {}, budgets = { combined: plan.maximumTokens }
+  const cases = new Map(plan.cases.map(c => [c.id, c]))
   for (const arm of arms) {
     const prefix = yield* validatePrefix(source, arm, r)
+    const orphan = yield* io(async () => orphanGroup(prefix))
     const usage = yield* io(async () => {
-      const orphan = orphanGroup(prefix)
       const rows = [...prefix.rows]
       if (orphan !== null) {
         if (arm !== "fixed_router" || !plan.cases.some(c => expectedLabel(arm, c) === orphan.label)) {
@@ -245,8 +252,35 @@ const verifyPrefix = original => Effect.gen(function* () {
     total.calls += usage.calls
     total.tokens += usage.tokens
     results.push({ arm, rows: prefix.rows.length, wires: usage.calls, tokens: usage.tokens, reads: prefix.reads })
+    if (bounds) {
+      const operations = prefix.rows.map(row => ({ arm, case_id: row.caseId, label: row.label, operator: row.operator,
+        wire_ids: row.wireIds, row_status: "ROW_SAVED" }))
+      if (orphan !== null) {
+        const recoveredCase = plan.cases.find(c => expectedLabel(arm, c) === orphan.label)
+        operations.push({ arm, case_id: recoveredCase.id, label: orphan.label, operator: "direct",
+          wire_ids: orphan.wires.map(item => item.number), row_status: "ARCHIVED_WIRE_SCORE_ONLY" })
+      }
+      yield* need(operations.every(item => cases.has(item.case_id) && item.label === expectedLabel(arm, cases.get(item.case_id)) &&
+        item.label.endsWith(`-${item.operator}`)), "Observed row disagrees with its locked case or operator")
+      const tokensByWire = new Map(prefix.raw.map(item => [item.number, actualTokens(item.response.response)]))
+      const byId = new Map(operations.map(item => [item.case_id, item]))
+      const scored = yield* io(() => reassess(source, { operations }))
+      observations[arm] = scored.rows.map(row => ({
+        caseId: row.caseId, grounded: row.correct, labelCorrect: row.labelCorrect,
+        tokens: byId.get(row.caseId).wire_ids.reduce((sum, id) => sum + tokensByWire.get(id), 0),
+        source: row.source === "ROW_SAVED" ? "NATIVE_ROW" : "ARCHIVED_WIRE_SCORE_ONLY"
+      }))
+      yield* need(observations[arm].reduce((sum, row) => sum + row.tokens, 0) === usage.tokens,
+        "Assessed rows do not account for the verified arm token total")
+      budgets[arm] = prefix.plan.maximumTokens
+    }
   }
   yield* io(async () => enforceCostBudget(total, plan, "archived study"))
+  if (bounds) {
+    const result = yield* io(async () => boundRoutingPrefix(plan.cases, observations, budgets))
+    return { ...result, nativeRows: results.reduce((sum, arm) => sum + arm.rows, 0), observedCalls: total.calls,
+      planSha256: sha256(yield* io(() => readFile(join(source, "plan.json")))), newCalls: 0 }
+  }
   return { status: "VERIFIED_NATIVE_PREFIX", arms: results }
 })
 
@@ -316,12 +350,13 @@ const main = () => Effect.gen(function* () {
   if (command === "prepare") return yield* prepare(resolve(first ?? ""), resolve(second ?? ""))
   if (command === "recover") return yield* recover(resolve(first ?? ""))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
+  if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), true)
   if (command === "join") {
     const summary = yield* joinAudit(resolve(first ?? ""), resolve(second ?? ""), resolve(third ?? ""))
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | verify-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

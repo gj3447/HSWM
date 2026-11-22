@@ -714,6 +714,9 @@ export {
   HSWM_SEMANTIC_PROGRAM_OPCODE,
   HSWM_SEMANTIC_PROGRAM_MAX_STEPS,
   HSWM_SEMANTIC_PROGRAM_MAX_BYTES,
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE,
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE,
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH,
   SemanticProgramError,
   decodeSemanticProgramContent,
   resolveSemanticProgram,
@@ -725,9 +728,14 @@ export {
 
 export {
   runSemanticProgram,
+  runComposedSemanticProgram,
   type SemanticProgramKernelRegistry,
   type RunSemanticProgramInput,
   type SemanticProgramExecution,
+  type RunComposedSemanticProgramInput,
+  type ComposedSemanticProgramExecution,
+  type ComposedSemanticProgramTrace,
+  type SemanticProgramAncestor,
 } from "./canonical-atom-v2-semantic-program-runtime.js"
 export {
   makeLlmSemanticGraphLoopAdmission,

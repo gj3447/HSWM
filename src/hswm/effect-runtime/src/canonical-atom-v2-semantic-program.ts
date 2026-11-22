@@ -8,7 +8,7 @@ import { Data, Either } from "effect"
 
 import { parseJson } from "./adaptive-domain.js"
 import type { CanonicalAtomV2DurableState } from "./canonical-atom-v2-durable-runtime.js"
-import { canonicalAtomV2KeyId, type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import { canonicalAtomV2KeyId, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 
 export const HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE =
   "application/vnd.hswm.semantic-program-v1+json" as const
@@ -18,6 +18,10 @@ export const HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE =
 export const HSWM_SEMANTIC_PROGRAM_OPCODE = "LLM_SEMANTIC_PREDICT_V1" as const
 export const HSWM_SEMANTIC_PROGRAM_MAX_STEPS = 16 as const
 export const HSWM_SEMANTIC_PROGRAM_MAX_BYTES = 32_768 as const
+export const HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE =
+  "application/vnd.hswm.composed-semantic-program-v1+json" as const
+export const HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE = "hswm:composed-program:member" as const
+export const HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH = 4 as const
 
 export interface SemanticProgramStep {
   readonly role: string
@@ -54,6 +58,8 @@ export class SemanticProgramError extends Data.TaggedError("SemanticProgramError
     | "TARGET_MISSING"
     | "TARGET_NOT_CURRENT"
     | "TARGET_WRONG_KIND"
+    | "COMPOSITION_CYCLE"
+    | "COMPOSITION_LIMIT"
   readonly detail: string
 }> {}
 
@@ -101,7 +107,7 @@ export const decodeSemanticProgramContent = (
   return Either.right(Object.freeze({ contract: "hswm-semantic-program/v1", steps: Object.freeze(steps) }))
 }
 
-const current = (atoms: ReadonlyArray<CanonicalAtomV2>, uid: string): Either.Either<CanonicalAtomV2, SemanticProgramError> => {
+export const resolveCurrentSemanticAtom = (atoms: ReadonlyArray<CanonicalAtomV2>, uid: string): Either.Either<CanonicalAtomV2, SemanticProgramError> => {
   const matches = atoms.filter(atom => atom.key.atomUid === uid)
   const lineages = new Set(matches.map(atom => JSON.stringify([atom.key.schemaVersion, atom.key.lineageId])))
   if (lineages.size > 1) return Either.left(fail("AMBIGUOUS_PROGRAM", `atom UID is ambiguous: ${uid}`))
@@ -119,14 +125,14 @@ export const resolveSemanticProgram = (
   programBytes: Uint8Array
 ): Either.Either<ResolvedSemanticProgram, SemanticProgramError> => {
   if (!identifier(programUid)) return Either.left(fail("PROGRAM_MISSING", "program UID is invalid"))
-  const program = current(state.canonical.atoms, programUid)
+  const program = resolveCurrentSemanticAtom(state.canonical.atoms, programUid)
   if (Either.isLeft(program)) return Either.left(program.left)
   if (program.right.kind !== HSWM_SEMANTIC_PROGRAM_KIND) return Either.left(fail("PROGRAM_WRONG_KIND", "selected atom is not a semantic program"))
   if (program.right.content.mediaType !== HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE) return Either.left(fail("CONTENT_INVALID", "program media type is invalid"))
   if (program.right.content.byteLength !== programBytes.byteLength || program.right.content.sha256 !== sha(programBytes)) return Either.left(fail("CONTENT_MISMATCH", "program content descriptor does not bind its bytes"))
   const content = decodeSemanticProgramContent(programBytes)
   if (Either.isLeft(content)) return Either.left(content.left)
-  const refs = program.right.references.filter(ref => ref.referenceType !== "hswm:reference:supersedes")
+  const refs = program.right.references.filter(ref => ref.referenceType !== HSWM_SUPERSEDES_REFERENCE_TYPE)
   if (refs.length !== content.right.steps.length || refs.some((ref, index) =>
     ref.referenceType !== HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE || ref.role !== content.right.steps[index]!.role)) {
     return Either.left(fail("REFERENCE_INVALID", "ordered target references differ from declared step roles"))
@@ -143,9 +149,64 @@ export const resolveSemanticProgram = (
     const atom = exact(state.canonical.atoms, target)
     if (atom === undefined) return Either.left(fail("TARGET_MISSING", `target is absent: ${step.role}`))
     if (atom.kind !== "semantic_relation") return Either.left(fail("TARGET_WRONG_KIND", `target is not semantic_relation: ${step.role}`))
-    const latest = current(state.canonical.atoms, target.atomUid)
+    const latest = resolveCurrentSemanticAtom(state.canonical.atoms, target.atomUid)
     if (Either.isLeft(latest) || canonicalAtomV2KeyId(latest.right.key) !== canonicalAtomV2KeyId(target)) return Either.left(fail("TARGET_NOT_CURRENT", `target revision is stale: ${step.role}`))
     steps.push(Object.freeze({ ...step, target: Object.freeze({ ...target }) }))
   }
   return Either.right(Object.freeze({ program: program.right, stateRevision: state.canonical.revision, content: content.right, steps: Object.freeze(steps) }))
+}
+
+export interface ComposedSemanticProgramMember {
+  readonly role: string
+  readonly program: CanonicalAtomV2
+}
+
+/** Decode ordered program-to-program incidences against the same frozen state as the root. */
+export const resolveComposedSemanticProgramMembers = (
+  atoms: ReadonlyArray<CanonicalAtomV2>,
+  program: CanonicalAtomV2,
+  bytes: Uint8Array
+): Either.Either<ReadonlyArray<ComposedSemanticProgramMember>, SemanticProgramError> => {
+  if (program.kind !== HSWM_SEMANTIC_PROGRAM_KIND || program.content.mediaType !== HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE ||
+    bytes.byteLength < 1 || bytes.byteLength > HSWM_SEMANTIC_PROGRAM_MAX_BYTES) {
+    return Either.left(fail("CONTENT_INVALID", "composed program kind, media type or size is invalid"))
+  }
+  if (program.content.byteLength !== bytes.byteLength || program.content.sha256 !== sha(bytes)) {
+    return Either.left(fail("CONTENT_MISMATCH", "composed program content descriptor does not bind its bytes"))
+  }
+  let raw: string
+  try {
+    raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch { return Either.left(fail("CONTENT_INVALID", "composed program must be UTF-8 JSON")) }
+  const parsed = parseJson(raw)
+  if (Either.isLeft(parsed)) return Either.left(fail("CONTENT_INVALID", "composed program JSON has duplicate or malformed keys"))
+  const value = parsed.right
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return Either.left(fail("CONTENT_INVALID", "composed program must be an object"))
+  }
+  const record = value as Record<string, unknown>
+  const roles = record["members"]
+  if (Object.keys(record).sort().join(",") !== "contract,members" || record["contract"] !== "hswm-composed-semantic-program/v1" ||
+    !Array.isArray(roles) || roles.length < 1 || roles.length > HSWM_SEMANTIC_PROGRAM_MAX_STEPS ||
+    !roles.every(identifier) || new Set(roles).size !== roles.length) {
+    return Either.left(fail("CONTENT_INVALID", "composition requires distinct, bounded ordered member roles"))
+  }
+  const refs = program.references.filter(ref => ref.referenceType !== HSWM_SUPERSEDES_REFERENCE_TYPE)
+  if (refs.length !== roles.length || refs.some((ref, idx) =>
+    ref.referenceType !== HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE || ref.role !== roles[idx])) {
+    return Either.left(fail("REFERENCE_INVALID", "ordered composition references differ from the declared members"))
+  }
+  const members: Array<ComposedSemanticProgramMember> = []
+  for (const ref of refs) {
+    const member = resolveCurrentSemanticAtom(atoms, ref.target.atomUid)
+    if (Either.isLeft(member)) return Either.left(member.left)
+    if (member.right.kind !== HSWM_SEMANTIC_PROGRAM_KIND) {
+      return Either.left(fail("TARGET_WRONG_KIND", `composition member is not a program: ${ref.role}`))
+    }
+    if (canonicalAtomV2KeyId(member.right.key) !== canonicalAtomV2KeyId(ref.target)) {
+      return Either.left(fail("TARGET_NOT_CURRENT", `composition member revision is stale: ${ref.role}`))
+    }
+    members.push(Object.freeze({ role: ref.role, program: member.right }))
+  }
+  return Either.right(Object.freeze(members))
 }

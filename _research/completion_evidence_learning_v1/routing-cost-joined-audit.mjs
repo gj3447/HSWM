@@ -46,6 +46,14 @@ const readOriginal = root => Effect.gen(function* () {
   const plan = yield* json(join(root, "plan.json")), access = yield* json(join(root, "access.json"))
   yield* need(plan.contract === "hswm-live-routing-cost/v1" && plan.root === root && access.planSha256 === sha256(yield* io(() => readFile(join(root, "plan.json")))), "original plan/access mismatch")
   yield* need(Array.isArray(plan.cases) && plan.cases.length === 30 && plan.children && arms.every(arm => plan.children[arm]?.root === physicalChild(root, arm)), "unexpected original cohort/children")
+  for (const arm of arms) {
+    const bytes = yield* io(() => readFile(join(physicalChild(root, arm), "plan.json")))
+    yield* need(sha256(bytes) === plan.children[arm].planSha256, `archived child plan differs: ${arm}`)
+  }
+  for (const pin of plan.pins) {
+    const bytes = yield* io(() => readFile(pin.path))
+    yield* need(sha256(bytes) === pin.sha256, `archived implementation no longer matches: ${pin.path}`)
+  }
   return plan
 })
 

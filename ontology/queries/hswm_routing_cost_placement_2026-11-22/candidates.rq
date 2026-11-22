@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+SELECT DISTINCT ?placement ?status ?candidate ?candidateStatus ?kind ?observation ?observationStatus ?observedAt ?detailHost ?detailTransport WHERE {
+  ?place a role:RCP_PLACEMENT ; p:name ?placement ; p:placement_status ?status ; r:HAS_CONCEPT ?candidateNode .
+  ?candidateNode a role:RCP_CANDIDATE ; p:candidate_id ?candidate ; p:candidate_status ?candidateStatus ; r:HAS_CONCEPT ?req .
+  ?req a role:RCP_REQUIREMENT ; r:REFERENCES ?ob .
+  ?ob a role:RCP_OBSERVATION ; p:observation_id ?observation ; p:observation_kind ?kind ;
+      p:observation_status ?observationStatus ; p:observed_at ?observedAt .
+  OPTIONAL { ?ob p:detail_host_id ?detailHost . }
+  OPTIONAL { ?ob p:detail_transport ?detailTransport . }
+} ORDER BY ?kind ?candidate

@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+SELECT ?placement ?intent ?status ?originalResponses ?remainingCalls ?newCalls ?observedAt ?waitReturned ?waitLimitSeconds ?sourcePath ?sourceSha WHERE {
+  ?place a role:RCP_PLACEMENT ; p:name ?placement ; r:HAS_CONCEPT ?node .
+  ?node a role:RCP_RUN_INTENT ; p:intent_id ?intent ; p:intent_status ?status ; p:observed_at ?observedAt ;
+        p:source_path ?sourcePath ; p:source_sha256 ?sourceSha .
+  OPTIONAL { ?node p:observed_new_calls ?newCalls . }
+  OPTIONAL { ?node p:wait_returned_status ?waitReturned ; p:wait_limit_seconds ?waitLimitSeconds . }
+  OPTIONAL { ?node p:original_responses ?originalResponses . }
+  OPTIONAL { ?node p:remaining_calls ?remainingCalls . }
+}

@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+"""OMC's installed HSWM suffix program. Native owner supplies the artifact directory."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+STATE = REPO / ".hswm-local/omc-routing-cost"
+PARENT_SHA = "8eebe42870c919705aa10558355c00d79eb2425fdf7a2c5ce7cba652787f5369"
+def now():
+    return datetime.now(timezone.utc).isoformat()
+def mark(path, data):
+    with path.open("x") as handle:
+        json.dump(data, handle, indent=2)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    fd = os.open(path.parent, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def main():
+    os.umask(0o077)
+    if Path.cwd().resolve()!=REPO:
+        raise ValueError("run from registered HSWM checkout")
+    locator=json.loads((STATE/"parent.json").read_bytes())
+    parent=Path(locator["original_root"]).resolve(strict=True)
+    if locator["original_plan_sha256"]!=PARENT_SHA or hashlib.sha256((parent/"plan.json").read_bytes()).hexdigest()!=PARENT_SHA:
+        raise ValueError("original plan binding changed")
+    if sys.argv[1:]==["--describe"]:
+        print(json.dumps(dict(program="hswm-routing-cost-suffix",storage_profile="hswm-native",original_plan=PARENT_SHA,maximum_new_calls=42,maximum_new_tokens=247984,request_in_flight=(STATE/"start.json").exists())))
+        return 0
+    if sys.argv[1:]:
+        raise ValueError("the registered program takes no arguments")
+    artifact=Path(os.environ["STORAGE_ARTIFACT_DIR"]).resolve(strict=True)
+    # Do not accept default bulk, another project, or the original run. Both must
+    # belong to the same registered project on the dedicated native storage tier.
+    old_artifact=parent.parent
+    if artifact.name!="artifacts" or artifact.parents[1]!=old_artifact.parents[1] or artifact==old_artifact:
+        raise ValueError("expected a new sibling run from the registered owner")
+    mark(STATE/"start.json",dict(at=now(),original_plan=PARENT_SHA,artifact=str(artifact),status="START_INTENT"))
+    result=subprocess.run(["/bin/bash",str(HERE/"routing-cost-resume-managed.sh"),str(parent)])
+    mark(STATE/"result.json",dict(at=now(),exit_code=result.returncode,artifact=str(artifact),status="SUPERVISOR_RETURNED"))
+    return result.returncode
+
+if __name__=="__main__":
+    sys.exit(main())

@@ -1,0 +1,312 @@
+#!/usr/bin/env node
+/** Bounded research consumer of the native execution/admission loop. No replacement learner. */
+import { readFile, writeFile, mkdir, readdir, realpath, lstat, unlink, copyFile, link, chmod } from "node:fs/promises"
+import { constants } from "node:fs"
+import { resolve, join, dirname, basename, sep } from "node:path"
+import { pathToFileURL, fileURLToPath } from "node:url"
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
+import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
+import { cases, protocol, canonical, sha256, features, assess, parseAction, permittedStep, summarize, allowedResources, evidenceChoices } from "./domain.mts"
+import { buildCorpus } from "./corpus.mjs"
+import { schema, grant, config, key, target, stepFor, seed } from "./bootstrap.mjs"
+import { schedule, validateEpisode, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
+
+export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(e)) })
+export const need = (ok, message) => ok ? Effect.void : Effect.fail(new Error(message))
+export const json = path => io(async () => JSON.parse(await readFile(path, "utf8")))
+export const save = (path, value) => io(() => writeFile(path, JSON.stringify(value, null, 2) + "\n", { flag: "wx", mode: 0o600 }))
+export const boundedJson = async (response, maximumBytes = 65536) => {
+  if (!response.body) throw new Error("Empty HTTP response")
+  const reader = response.body.getReader(), chunks = []; let count = 0
+  try {
+    while (true) { const next = await reader.read(); if (next.done) break; count += next.value.byteLength
+      if (count > maximumBytes) throw new Error("HTTP metadata response exceeds byte limit")
+      chunks.push(next.value)
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)))
+  } finally { await reader.cancel(); reader.releaseLock() }
+}
+export const unwrap = x => { if (Either.isLeft(x)) throw x.left; return x.right }
+const self = fileURLToPath(import.meta.url), dist = resolve("src/hswm/effect-runtime/dist")
+const runtimeNames = ["canonical-atom-v2-durable-runtime", "canonical-atom-v2-content-bound", "canonical-atom-v2-schema",
+  "semantic-context-evidence-runtime", "semantic-context-evidence-domain", "semantic-context-traversal-example",
+  "semantic-context-activation-runtime", "semantic-context-activation-domain", "semantic-context-runtime", "semantic-context-domain", "adaptive-executor", "adaptive-output-domain", "effect-posix-services"]
+export const loadRuntime = () => io(async () => Object.assign({}, ...await Promise.all(runtimeNames.map(n => import(pathToFileURL(join(dist, n + ".js")).href)))))
+const closurePins = async initial => {
+  const paths = [...initial], seen = new Set(), pins = []
+  for (let i = 0; i < paths.length; i++) {
+    const path = resolve(paths[i]); if (seen.has(path)) continue; seen.add(path)
+    const bytes = await readFile(path); pins.push({ path, sha256: sha256(bytes) })
+    for (const m of bytes.toString().matchAll(/(?:from\s*|import\s*|import\(\s*)["'](\.[^"']+\.(?:js|mjs|mts))["']/g)) paths.push(join(dirname(path), m[1]))
+  }
+  return pins.sort((a, b) => a.path.localeCompare(b.path))
+}
+export const inventory = async directory => {
+  const entries = []
+  const visit = async (dir, prefix) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name), relative = join(prefix, e.name)
+      if (e.isDirectory()) await visit(p, relative)
+      else if (e.isFile()) entries.push({ path: relative, sha256: sha256(await readFile(p)) })
+      else throw new Error("Unexpected native store entry")
+    }
+  }
+  await visit(directory, "")
+  return entries.sort((a, b) => a.path.localeCompare(b.path))
+}
+export const layer = (r, root, arm, readOnly = false) => {
+  const s = schema(r), bytes = unwrap(r.canonicalAtomV2SchemaContentBytes(s)), content = unwrap(r.decodeCanonicalAtomV2SchemaContent(bytes)).binding.content
+  return (readOnly ? r.makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer : r.makeCanonicalAtomV2DurableRuntimeFileLayer)(join(root, "stores", arm),
+    "completion-evidence-study", bytes, [{ authorizationRef: grant, schemaVersion: s.schemaVersion, schemaContentSha256: content.sha256, scopes: ["isolated-study"] }])
+}
+export const withStore = (r, root, arm, effect, readOnly = false) => effect.pipe(Effect.provide(layer(r, root, arm, readOnly)), Effect.provide(r.NodePosixServicesLive))
+export const policies = runtime => Effect.gen(function* () {
+  const state = (yield* runtime.snapshot).canonical, rows = []
+  for (const atom of state.atoms.filter(a => a.kind === "semantic_context_policy")) {
+    if (state.atoms.some(a => a.key.atomUid === atom.key.atomUid && a.key.revisionId > atom.key.revisionId)) continue
+    rows.push({ key: atom.key, content: atom.content, policy: JSON.parse(new TextDecoder().decode(yield* runtime.readContent(atom.content))) })
+  }
+  return rows.sort((a, b) => a.key.atomUid.localeCompare(b.key.atomUid))
+})
+export const policyHash = rows => sha256(canonical(rows))
+export const verifyNativeStorage = (root, fs) => Effect.gen(function* () {
+  const directory = join(root, "storage-preflight"), source = join(directory, "immutable"), published = join(directory, "published")
+  yield* io(() => mkdir(directory, { mode: 0o700 }))
+  const bytes = new TextEncoder().encode("HSWM_NATIVE_STORAGE_PREFLIGHT_NOT_DURABILITY_CERTIFICATION")
+  yield* fs.writeExclusive(source, bytes, { mode: 0o600, finalMode: 0o400, sync: true, operation: "completion-storage-preflight" })
+  yield* fs.linkNoReplace(source, published, "completion-storage-preflight")
+  yield* fs.syncDirectory(directory, "completion-storage-preflight")
+  const readback = yield* fs.readRegularBounded(published, { maximumBytes: bytes.byteLength, minimumBytes: bytes.byteLength, requiredMode: 0o400, operation: "completion-storage-preflight" })
+  yield* need(sha256(readback.bytes) === sha256(bytes), "Native storage preflight readback differs")
+}).pipe(Effect.mapError(error => new Error(`NOT_READY_NATIVE_STORAGE: ${error.code ?? error.reason ?? "FAILED"}: ${error.detail ?? error.message ?? String(error)}`)))
+const prepare = (root, uslInput, model = "UNIQUE_REGISTERED_MODEL") => Effect.gen(function* () {
+  const artifacts = process.env.STORAGE_ARTIFACT_DIR
+  yield* need(!!artifacts, "Prepare requires the managed runner's durable artifact directory")
+  const physicalArtifacts = yield* io(() => realpath(artifacts)), physicalParent = yield* io(() => realpath(dirname(root)))
+  yield* need(physicalParent === physicalArtifacts, "New study root must be an immediate child of this managed artifact directory")
+  root = join(physicalParent, root.split("/").at(-1))
+  const usl = yield* io(() => realpath(uslInput)), corpus = yield* io(() => buildCorpus(usl))
+  const pins = yield* io(() => closurePins([self, join(dirname(self), "check.mjs"), ...runtimeNames.map(n => join(dist, n + ".js")),
+    join(usl, "dist/src/language/compiler.js"), join(usl, "dist/src/language/navigation.js")]))
+  pins.push(...corpus.pins)
+  for (const path of ["src/hswm/effect-runtime/package-lock.json", join(usl, "package-lock.json")]) pins.push({ path: resolve(path), sha256: sha256(yield* io(() => readFile(path))) })
+  const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now() + protocol.durationMs).toISOString()
+  yield* io(() => mkdir(root, { mode: 0o700 }))
+  for (const dir of ["stores", "rows", "wire", "attempts"]) yield* io(() => mkdir(join(root, dir), { mode: 0o700 }))
+  yield* verifyNativeStorage(root, (yield* loadRuntime()).NodePosixFileSystem)
+  yield* save(join(root, "plan.json"), { ...protocol, root, createdAt, expiresAt, model, uslRoot: usl, cases, schedule: schedule(), ...corpus, pins,
+    nodeVersion: process.version, checkpoint: "NOT_ATTESTED", programLearning: false })
+  yield* save(join(root, "access.json"), { planSha256: sha256(yield* io(() => readFile(join(root, "plan.json")))),
+    approvalBasis: "CURRENT_USER_REQUEST", recipient: "designated gj3447 HSWM maintainer (current task)", visibility: "LOCAL_ONLY", revoked: false, expiresAt,
+    purpose: "Bounded source-verdict consumer, native W update and fresh-process comparison",
+    mappings: [{ resource: "urn:hswm:completion-evidence-study", workspace: "selected-hswm-project", representation: root, capability: "ISOLATED_NATIVE_STATE" },
+      { resource: "urn:usl:context-sdk", workspace: "selected-usl-checkout", representation: usl, capability: "PINNED_OFFLINE_CONTEXT_FUNCTIONS" },
+      { resource: "urn:hswm:existing-model", workspace: "existing-loopback", representation: protocol.transport, capability: "ONE_MODELS_GET_AND_AT_MOST_108_TOKENIZE_AND_COMPLETIONS" }],
+    transmitted: ["public pinned source excerpts", "local source directory and USL role map", "authored operators", "current question", "native content identities"],
+    excluded: ["gold labels", "split names", "reference phrases", "private paths", "previous scores", "credentials"],
+    revocation: "Set revoked:true. Every call rechecks expiry, pins, plan and this record. Refusal never renews automatically." })
+  return { status: "PREPARED", root, maximumCalls: protocol.maximumCalls, expiresAt }
+})
+export const scope = root => Effect.gen(function* () {
+  const p = yield* json(join(root, "plan.json")), a = yield* json(join(root, "access.json"))
+  yield* io(async () => validateProtocol(p))
+  yield* need(p.root === root && a.revoked === false && Date.now() < Date.parse(a.expiresAt) && a.expiresAt === p.expiresAt &&
+    a.planSha256 === sha256(yield* io(() => readFile(join(root, "plan.json")))), "NOT_READY: scope changed, expired or revoked")
+  yield* need(Array.isArray(p.pins) && p.pins.length > 0 && new Set(p.pins.map(pin => pin.path)).size === p.pins.length, "Missing/duplicate implementation pins")
+  for (const pin of p.pins) yield* need(sha256(yield* io(() => readFile(pin.path))) === pin.sha256, `NOT_READY: pinned bytes changed: ${pin.path}`)
+  return p
+})
+export const ledger = root => Effect.gen(function* () {
+  const names = yield* io(() => readdir(join(root, "wire"))), requests = names.filter(n => /^\d+-request.json$/.test(n)), responses = names.filter(n => /^\d+-response.json$/.test(n))
+  yield* need(requests.length === responses.length && requests.map(n => Number(n.split("-")[0])).sort((a,b) => a-b).every((n,i) => n === i+1) &&
+    requests.every(n => responses.includes(n.replace("request", "response"))), "Unresolved/misaligned previous provider call; no automatic retry")
+  let tokens = 0
+  for (const name of responses) { const reply = yield* json(join(root, "wire", name)); tokens += yield* io(async () => actualTokens(reply.response)) }
+  return { calls: requests.length, tokens }
+})
+export const claimEpisode = (root, episode) => Effect.gen(function* () {
+  yield* io(async () => validateEpisode(episode))
+  // An exclusive claim precedes all model calls and canonical writes. Failures retain it.
+  yield* save(join(root, "worker.lock"), { ...episode, pid: process.pid })
+  const names = yield* io(() => readdir(join(root, "rows"))), order = schedule()
+  yield* need(names.every(n => n.endsWith(".json")) && names.length < order.length &&
+    order.slice(0, names.length).every(e => names.includes(`${e.label}.json`)) && order[names.length]?.label === episode.label,
+    "Duplicate/out-of-order episode; partial studies cannot be resumed")
+  yield* save(join(root, "attempts", `${episode.label}.json`), { ...episode, pid: process.pid })
+})
+export const releaseEpisode = (root, label) => Effect.gen(function* () {
+  const held = yield* json(join(root, "worker.lock"))
+  yield* need(held.label === label && held.pid === process.pid, "Worker lock owner mismatch")
+  yield* io(() => unlink(join(root, "worker.lock")))
+})
+export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
+  const { arm, caseId, label } = episode
+  return { postJson: request => Effect.gen(function* () {
+      yield* scope(root)
+      const used = yield* ledger(root), number = used.calls + 1
+      yield* need(number <= p.maximumCalls && used.tokens < p.maximumTotalTokens, "Provider budget exhausted")
+      const wire = JSON.parse(new TextDecoder().decode(request.body))
+      yield* need(request.url === p.transport + "/chat/completions" && wire.model === selectedModel.id && wire.max_tokens === p.maxTokens, "Provider cell/transport differs from frozen registration")
+      const tokenized = yield* io(async () => {
+        const response = await fetch("http://127.0.0.1:18801/tokenize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: wire.model, messages: wire.messages }), signal: AbortSignal.timeout(10000) })
+        if (!response.ok) throw new Error(`Tokenizer ${response.status}`)
+        return boundedJson(response)
+      })
+      yield* save(join(root, "wire", `${number}-tokens.json`), tokenized)
+      yield* io(async () => validateTokenBudget(tokenized, used.tokens, wire.max_tokens))
+      // Tokenization is an external wait: expiry/revocation can change while it is in flight.
+      yield* scope(root)
+      yield* save(join(root, "wire", `${number}-request.json`), wire)
+      yield* io(() => writeFile(join(root, "wire", `${number}-request.body`), request.body, { flag: "wx", mode: 0o600 }))
+      const start = performance.now(), response = yield* r.NativeAdaptiveHttpClient.postJson({ ...request, timeoutMs: 60000 })
+      yield* io(() => writeFile(join(root, "wire", `${number}-response.body`), response, { flag: "wx", mode: 0o600 }))
+      const reply = JSON.parse(new TextDecoder().decode(response))
+      yield* save(join(root, "wire", `${number}-response.json`), { arm, caseId, label, elapsedMs: performance.now() - start, response: reply })
+      wireIds.push(number)
+      const cost = yield* io(async () => actualTokens(reply))
+      yield* need(used.tokens + cost <= p.maximumTotalTokens, "Exceeded actual provider cost; stop")
+      return response
+    }).pipe(Effect.tapError(error => save(join(root, `failure-transport-${label}.json`), {
+      at: new Date().toISOString(), arm, caseId, label, phase: "TOKENIZER_OR_MEASURED_TRANSPORT",
+      detail: String(error.detail ?? error.message ?? error).slice(0, 2048)
+    }).pipe(Effect.catchAll(() => Effect.void))),
+      Effect.mapError(e => new r.AdaptiveExecutorError({ code: "HTTP_FAILED", detail: String(e) }))) }
+}
+const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
+  const p = yield* scope(root), episode = { arm, caseId, label, mode }
+  yield* claimEpisode(root, episode)
+  const r = yield* loadRuntime(), c = p.cases.find(c => c.id === caseId), selectedModel = yield* json(join(root, "model.json"))
+  const sources = Object.fromEntries(p.nodes.map(n => [n.id, n.source])), wireIds = []
+  const row = yield* withStore(r, root, arm, Effect.gen(function* () {
+    const runtime = yield* r.CanonicalAtomV2DurableRuntime, before = yield* policies(runtime), beforeRevision = (yield* runtime.snapshot).canonical.revision
+    const http = measuredHttp(root, p, r, selectedModel, episode, wireIds)
+    const result = yield* r.executeEvidenceTraversal(runtime, { entry: key("step:root"), question: c.question, mode,
+      allowedResources: allowedResources(c),
+      maximumHops: p.maximumHops, maximumEvidenceBytes: p.maximumEvidenceBytes, maximumWireBytes: p.maximumWireBytes,
+      cell: { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens } }, {
+      http, admit: proposal => runtime.submit(proposal.candidate), target: k => target(k.atomUid, k.revisionId + 1),
+      predictionOptions: (_plan, step) => io(async () => evidenceChoices(step, sources, allowedResources(c))),
+      features: (plan, step) => Effect.gen(function* () {
+        yield* need(permittedStep(c, step.resource), "HOLDOUT_SOURCE_LEAK: refused before provider input and W feedback")
+        return { encoderRevision: config.encoderRevision, eventSha256: r.contextHash(plan.spec.event), values: features(c.question, JSON.parse(plan.spec.event).hop, step.edges.length) }
+      }),
+      evaluate: execution => Effect.sync(() => {
+        const judged = assess(c, execution.selection.policyKey.atomUid.slice("policy:".length), parseAction(execution.trace?.prediction ?? ""), sources)
+        return { reward: Number(judged.correct), observed: JSON.stringify({ caseId, ...judged }), source: p.evaluator, continue: true }
+      })
+    })
+    const after = yield* policies(runtime), afterRevision = (yield* runtime.snapshot).canonical.revision
+    yield* need(mode !== "AUDIT" || policyHash(before) === policyHash(after) && beforeRevision === afterRevision, "AUDIT changed canonical state")
+    const last = result.hops.at(-1), judged = assess(c, last?.stepKey.atomUid.slice("step:".length) ?? "root", last?.decision ?? null, sources)
+    const correct = (result.status === "ANSWERED" || result.status === "ABSTAINED") && judged.correct
+    let tokens = 0
+    for (const id of wireIds) tokens += (yield* json(join(root, "wire", `${id}-response.json`))).response.usage.total_tokens
+    return { caseId, arm, label, mode, pid: process.pid, freshProcess: true, correct, status: result.status, result, wireIds, calls: wireIds.length, tokens,
+      policyBefore: policyHash(before), policyAfter: policyHash(after), before, after, beforeRevision, afterRevision }
+  }))
+  yield* save(join(root, "rows", `${label}.json`), row)
+  yield* releaseEpisode(root, label)
+  return { caseId, arm, label, correct: row.correct, status: row.status, withheld: row.result.withheld ?? null, calls: row.calls, tokens: row.tokens, policyBefore: row.policyBefore, policyAfter: row.policyAfter }
+})
+const worker = (root, arm, c, label, mode) => io(async () => {
+  const child = await promisify(execFile)(process.execPath, [self, "worker", root, arm, c.id, label, mode], { cwd: process.cwd(), timeout: 240000, maxBuffer: 2097152 })
+  return JSON.parse(child.stdout)
+})
+/** Clone bytes independently while preserving hard-link identity *inside* the new store. */
+export const cloneNativeStore = async (input, output) => {
+  const source = await realpath(input), dest = join(await realpath(dirname(output)), basename(output))
+  if (dest === source || dest.startsWith(source + sep)) throw new Error("Snapshot destination overlaps source")
+  const before = await inventory(source), identities = new Map(); let hardlinks = 0
+  const copy = async (from, to) => {
+    const identity = await lstat(from)
+    if (identity.isDirectory()) {
+      if ((identity.mode & 0o777) !== 0o700) throw new Error("Native store directory must remain private")
+      await mkdir(to, { mode: 0o700 })
+      for (const name of await readdir(from)) await copy(join(from, name), join(to, name))
+    } else if (identity.isFile()) {
+      const group = `${identity.dev}:${identity.ino}`, first = identities.get(group)
+      if (first) { await link(first, to); hardlinks++ }
+      else { await copyFile(from, to, constants.COPYFILE_EXCL); await chmod(to, identity.mode & 0o777); identities.set(group, to) }
+      const copied = await lstat(to)
+      if (copied.dev === identity.dev && copied.ino === identity.ino) throw new Error("Clone shares source inode")
+    } else throw new Error("Native clone refuses nonregular entries")
+  }
+  await copy(source, dest)
+  if (canonical(before) !== canonical(await inventory(source)) || canonical(before) !== canonical(await inventory(dest))) throw new Error("Snapshot changed during copy")
+  return { inventorySha256: sha256(canonical(before)), hardlinks }
+}
+const copyStore = (root, from, to) => io(async () => ({ from, to,
+  ...await cloneNativeStore(join(root, "stores", from), join(root, "stores", to)) }))
+const run = (root, developmentOnly = false) => Effect.gen(function* () {
+  const p = yield* scope(root), r = yield* loadRuntime()
+  yield* save(join(root, "started.json"), { at: new Date().toISOString(), pid: process.pid, stage: developmentOnly ? "DEVELOPMENT_ONLY" : "FULL" })
+  const models = yield* io(async () => { const res = await fetch(p.transport + "/models", { signal: AbortSignal.timeout(10000) }); if (!res.ok) throw new Error(`Models ${res.status}`); return boundedJson(res) })
+  const selected = p.model === "UNIQUE_REGISTERED_MODEL" && models.data?.length === 1 ? models.data[0] : models.data?.find(m => m.id === p.model)
+  yield* need(typeof selected?.id === "string", "NOT_READY: no unambiguous registered model")
+  yield* save(join(root, "model.json"), { id: selected.id, checkpoint: "SERVER_MODEL_NAME_ONLY_NOT_CHECKPOINT_ATTESTATION", at: new Date().toISOString() })
+  yield* withStore(r, root, "frozen", Effect.gen(function* () { yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, p.nodes) }))
+  const copies = []
+  copies.push(yield* copyStore(root, "frozen", "development"))
+  const rows = []
+  for (const c of p.cases.filter(c => c.split === "dev")) {
+    const row = yield* worker(root, "development", c, c.id, "AUDIT"); rows.push(row)
+  }
+  if (developmentOnly) {
+    const usage = yield* ledger(root)
+    yield* need(usage.calls <= 4 && rows.every(row => row.policyBefore === row.policyAfter), "Development-only scope exceeded")
+    return { status: "DEVELOPMENT_ONLY_NOT_EFFICACY", rows, calls: usage.calls, tokens: usage.tokens, wUpdates: 0 }
+  }
+  for (const arm of ["learned", "observations", "removed"]) copies.push(yield* copyStore(root, "frozen", arm))
+  for (let round = 0; round < p.rounds; round++) for (const c of p.cases.filter(c => c.split === "train")) rows.push(yield* worker(root, "learned", c, `${c.id}-round-${round}`, "TRAIN"))
+  // Observation control receives the same facts/outcomes in native CAS, without learned policies.
+  const observations = []
+  for (const row of rows.filter(row => row.arm === "learned")) {
+    const saved = yield* json(join(root, "rows", `${row.label}.json`))
+    observations.push({ caseId: saved.caseId, question: p.cases.find(c => c.id === saved.caseId).question,
+      hops: saved.result.hops.map(h => ({ step: h.stepKey, action: h.decision, assessment: h.result.assessment,
+        prediction: h.result.execution.trace?.prediction ?? null, selectedOperator: h.result.execution.selection.candidateId })) })
+  }
+  const observationContent = yield* withStore(r, root, "observations", Effect.gen(function* () {
+    const runtime = yield* r.CanonicalAtomV2DurableRuntime, before = yield* policies(runtime)
+    const content = yield* runtime.stageContent("application/vnd.hswm.completion-observations-v1+json", new TextEncoder().encode(canonical(observations)))
+    yield* need(policyHash(before) === policyHash(yield* policies(runtime)), "Observation staging changed W")
+    return content
+  }))
+  copies.push(yield* copyStore(root, "learned", "restored"))
+  const snapshots = {}
+  for (const arm of p.arms) snapshots[arm] = yield* withStore(r, root, arm, Effect.gen(function* () { return yield* policies(yield* r.CanonicalAtomV2DurableRuntime) }), true)
+  yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots })
+  const tests = p.cases.filter(c => c.split === "test")
+  for (let index = 0; index < tests.length; index++) {
+    const order = [...p.arms.slice(index % p.arms.length), ...p.arms.slice(0, index % p.arms.length)]
+    for (const arm of order) rows.push(yield* worker(root, arm, tests[index], `${arm}-${tests[index].id}`, "AUDIT"))
+  }
+  const report = summarize(rows.filter(row => p.arms.includes(row.arm) && row.caseId.startsWith("test-")))
+  yield* save(join(root, "summary.json"), { rows, report, completedAt: new Date().toISOString(), checkpoint: "NOT_ATTESTED", programLearning: false })
+  return { status: "EXECUTED_CHECK_PENDING", ...report }
+})
+const main = () => Effect.gen(function* () {
+  const [command, input, ...args] = process.argv.slice(2)
+  if (!input || !["prepare", "run", "develop", "worker", "check"].includes(command)) return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | run ROOT | develop ROOT (two AUDIT cases, at most four calls) | check ROOT (managed runner); worker is internal" }
+  const root = resolve(input)
+  if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
+  yield* need(!(yield* io(() => lstat(root))).isSymbolicLink(), "Use the physical study directory for the native store")
+  if (command === "run") return yield* run(root)
+  if (command === "develop") return yield* run(root, true)
+  if (command === "worker") return yield* one(root, ...args)
+  const { check } = yield* io(() => import("./check.mjs"))
+  return yield* check(root)
+})
+if (process.argv[1] && resolve(process.argv[1]) === self) {
+  Effect.runPromise(Effect.either(main())).then(result => {
+    if (Either.isLeft(result)) throw result.left
+    process.stdout.write(JSON.stringify(result.right) + "\n")
+  }).catch(async error => {
+    const message = String(error)
+    const root = process.argv[3] ? resolve(process.argv[3]) : null
+    if (root) { try { await writeFile(join(root, `failure-${process.pid}.json`), JSON.stringify({ at: new Date().toISOString(), command: process.argv[2], error: message,
+      failure: { tag: error?._tag, operation: error?.operation, reason: error?.reason, code: error?.code, detail: error?.detail } }, null, 2), { flag: "wx", mode: 0o600 }) } catch {} }
+    process.stderr.write(message + "\n"); process.exitCode = 1
+  })
+}

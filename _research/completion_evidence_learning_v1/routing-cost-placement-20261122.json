@@ -1,0 +1,262 @@
+{
+  "contract": "hswm-routing-cost-placement/v1",
+  "observed_at": "2026-11-22T11:02:19Z",
+  "placement_status": "NOT_ELIGIBLE",
+  "continuation": {
+    "original_run_id": "e42566151d07451b908cc95dc60c6dce",
+    "remaining_calls": 42,
+    "maximum_new_tokens": 247984,
+    "model_id": "qwen3-4b-real",
+    "transport": "http://127.0.0.1:18801/v1",
+    "storage_profile": "hswm-native"
+  },
+  "observations": [
+    {
+      "id": "dev01-admission-20261122",
+      "kind": "ADMISSION",
+      "subject_id": "host:dev-01",
+      "observed_at": "2026-11-22T10:58:18Z",
+      "status": "BLOCKED",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+      "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+      "details": {
+        "host_id": "host:dev-01",
+        "storage_profile": "hswm-native",
+        "load1": 28.5146484375,
+        "maximum_load1": 12,
+        "available_memory_bytes": 12409239268,
+        "minimum_available_memory_bytes": 12884901888,
+        "maximum_request_bytes": 0,
+        "requested_ram_bytes": 1073741824,
+        "can_attempt_admission": false
+      }
+    },
+    {
+      "id": "dev01-model-path-20261122",
+      "kind": "CLIENT",
+      "subject_id": "host:dev-01",
+      "observed_at": "2026-11-22T10:58:18Z",
+      "status": "MEASURED",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+      "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+      "details": {
+        "host_id": "host:dev-01",
+        "transport": "http://127.0.0.1:18801/v1",
+        "model_id": "qwen3-4b-real"
+      }
+    },
+    {
+      "id": "dev01-storage-profile-20261122",
+      "kind": "STORAGE",
+      "subject_id": "host:dev-01",
+      "observed_at": "2026-11-22T10:58:18Z",
+      "status": "MEASURED",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+      "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+      "details": {
+        "host_id": "host:dev-01",
+        "storage_profile": "hswm-native",
+        "bulk_storage_available": true
+      }
+    },
+    {
+      "id": "dgx-receiver-20261122",
+      "kind": "GPU_SERVER",
+      "subject_id": "host:dgx",
+      "observed_at": "2026-11-22T10:42:14Z",
+      "status": "STALE",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+      "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+      "details": {
+        "host_id": "host:dgx",
+        "model_alias": "qwen3-4b-real",
+        "receiver_status": "READY_AT_OBSERVATION",
+        "ttl_seconds": 90,
+        "registered_native_continuation_profile": "UNAVAILABLE"
+      }
+    },
+    {
+      "id": "fresh-scope-20261122",
+      "kind": "SCOPE",
+      "subject_id": "routing-cost-continuation",
+      "observed_at": "2026-11-22T10:58:18Z",
+      "status": "UNAVAILABLE",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-continuation-20261121.md",
+      "source_sha256": "b85cea55e054874f07df2565d017c0d95af1278a8caa3f35d8443bb7d989ad72",
+      "details": {
+        "scope_requires": "fresh admission after current placement is eligible",
+        "existing_execution_scope_reusable": false
+      }
+    },
+    {
+      "id": "dev01-omc-suffix-program-20261122",
+      "kind": "SCOPE",
+      "subject_id": "host:dev-01",
+      "observed_at": "2026-11-22T10:58:18Z",
+      "status": "MEASURED",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+      "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+      "details": {
+        "host_id": "host:dev-01",
+        "program_id": "hswm-routing-cost-suffix",
+        "plan_status": "WAITING",
+        "registered_memory_bytes": 1073741824,
+        "registered_disk_bytes": 1073741824,
+        "registered_timeout_seconds": 3500
+      }
+    },
+    {
+      "id": "dev01-omc-attempt-20261122",
+      "kind": "ADMISSION",
+      "subject_id": "host:dev-01",
+      "observed_at": "2026-11-22T11:02:19Z",
+      "status": "BLOCKED",
+      "source_path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+      "source_sha256": "6d8c2f006034d2f99e3461e141eac46fa386f43dcbe55e925c9ee597f73ca0e9",
+      "details": {
+        "host_id": "host:dev-01",
+        "program_id": "hswm-routing-cost-suffix",
+        "run_id": "hswm-resume-e4256",
+        "omc_status": "WAITING",
+        "observed_new_calls": 0,
+        "load1": 31.02294921875,
+        "maximum_load1": 12,
+        "available_memory_bytes": 13528333052,
+        "minimum_available_memory_bytes": 12884901888,
+        "maximum_request_bytes": 643431164,
+        "requested_ram_bytes": 1073741824,
+        "storage_profile": "hswm-native"
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "id": "dev01-hswm-native",
+      "role": "CLIENT_AND_NATIVE_RUNNER",
+      "status": "NOT_ELIGIBLE",
+      "reason": "The exact registered HSWM client/storage path and OMC suffix program exist, but the live admission observation has CPU and protected-memory blockers."
+    },
+    {
+      "id": "dgx-qwen-receiver",
+      "role": "GPU_MODEL_SERVICE",
+      "status": "NOT_ELIGIBLE",
+      "reason": "The source-cut records a Qwen receiver, while this continuation has no registered native execution profile, compatible storage contract or fresh scope on DGX."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "dev01-cpu",
+      "candidate_id": "dev01-hswm-native",
+      "kind": "CPU",
+      "status": "UNMET",
+      "reason": "load1 31.02 exceeds the admission limit 12.",
+      "observation_ids": [
+        "dev01-omc-attempt-20261122"
+      ]
+    },
+    {
+      "id": "dev01-ram",
+      "candidate_id": "dev01-hswm-native",
+      "kind": "RAM",
+      "status": "UNMET",
+      "reason": "The owner admission maximum request is 643,431,164 bytes, below the required 1 GiB reservation.",
+      "observation_ids": [
+        "dev01-omc-attempt-20261122"
+      ]
+    },
+    {
+      "id": "dev01-storage",
+      "candidate_id": "dev01-hswm-native",
+      "kind": "STORAGE",
+      "status": "MET",
+      "reason": "The required managed hswm-native storage profile is the registered source path.",
+      "observation_ids": [
+        "dev01-storage-profile-20261122"
+      ]
+    },
+    {
+      "id": "dev01-model",
+      "candidate_id": "dev01-hswm-native",
+      "kind": "MODEL",
+      "status": "MET",
+      "reason": "The current continuation is pinned to the local qwen3-4b-real loopback path.",
+      "observation_ids": [
+        "dev01-model-path-20261122"
+      ]
+    },
+    {
+      "id": "dev01-scope",
+      "candidate_id": "dev01-hswm-native",
+      "kind": "SCOPE",
+      "status": "MET",
+      "reason": "The source-pinned OMC suffix program is registered and the current run intent is WAITING. Its plan does not bypass admission.",
+      "observation_ids": [
+        "dev01-omc-suffix-program-20261122",
+        "dev01-omc-attempt-20261122"
+      ]
+    },
+    {
+      "id": "dgx-cpu",
+      "candidate_id": "dgx-qwen-receiver",
+      "kind": "CPU",
+      "status": "UNKNOWN",
+      "reason": "The model-receiver observation is not an owner admission for this batch.",
+      "observation_ids": [
+        "dgx-receiver-20261122"
+      ]
+    },
+    {
+      "id": "dgx-ram",
+      "candidate_id": "dgx-qwen-receiver",
+      "kind": "RAM",
+      "status": "UNKNOWN",
+      "reason": "Host memory observation is not a reservation for the continuation.",
+      "observation_ids": [
+        "dgx-receiver-20261122"
+      ]
+    },
+    {
+      "id": "dgx-storage",
+      "candidate_id": "dgx-qwen-receiver",
+      "kind": "STORAGE",
+      "status": "UNMET",
+      "reason": "No registered source-pinned HSWM continuation storage profile exists on DGX.",
+      "observation_ids": [
+        "dgx-receiver-20261122"
+      ]
+    },
+    {
+      "id": "dgx-model",
+      "candidate_id": "dgx-qwen-receiver",
+      "kind": "MODEL",
+      "status": "UNKNOWN",
+      "reason": "The receiver observation exceeded its 90-second freshness window before this placement source-cut.",
+      "observation_ids": [
+        "dgx-receiver-20261122"
+      ]
+    },
+    {
+      "id": "dgx-scope",
+      "candidate_id": "dgx-qwen-receiver",
+      "kind": "SCOPE",
+      "status": "UNMET",
+      "reason": "No native continuation program registration or fresh least-privilege execution scope exists for DGX.",
+      "observation_ids": [
+        "dgx-receiver-20261122",
+        "fresh-scope-20261122"
+      ]
+    }
+  ],
+  "decision": {
+    "reason": "OMC can observe and plan resource placement, but it must retain the existing native admission boundary. Neither candidate satisfies all five requirements at this source-cut.",
+    "eligible_placement_ids": [],
+    "candidate_placement_ids": [
+      "dev01-hswm-native",
+      "dgx-qwen-receiver"
+    ]
+  },
+  "run_intent": {
+    "source_path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+    "source_sha256": "07c29ea12bb3b387feb9f95b88006f274c627dfda974fd120ba43eb8cb6e1222"
+  }
+}

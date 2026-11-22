@@ -1,0 +1,15 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+SELECT DISTINCT ?run ?placement ?status ?candidate ?candidateStatus ?requirement ?kind ?requirementStatus ?reason ?observation ?observationStatus ?sourcePath ?sourceSha WHERE {
+  ?root a role:RCP_ROOT ; r:HAS_CONCEPT ?place .
+  ?place a role:RCP_PLACEMENT ; p:name ?placement ; p:placement_status ?status ; r:HAS_CONCEPT ?candidateNode .
+  ?candidateNode a role:RCP_CANDIDATE ; p:candidate_id ?candidate ; p:candidate_status ?candidateStatus ; r:HAS_CONCEPT ?req .
+  ?req a role:RCP_REQUIREMENT ; p:requirement_id ?requirement ; p:requirement_kind ?kind ;
+       p:requirement_status ?requirementStatus ; p:description ?reason ;
+       r:REFERENCES ?ob .
+  ?ob a role:RCP_OBSERVATION ; p:observation_id ?observation ; p:observation_status ?observationStatus ;
+      p:source_path ?sourcePath ; p:source_sha256 ?sourceSha .
+  BIND(?placement AS ?run)
+} ORDER BY ?kind ?requirement ?observation

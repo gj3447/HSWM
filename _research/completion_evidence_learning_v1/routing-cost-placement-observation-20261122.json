@@ -1,0 +1,49 @@
+{
+  "contract": "hswm-routing-cost-placement-observation/v1",
+  "observed_at": "2026-11-22T10:58:18Z",
+  "authority": "SECONDARY_AI",
+  "source_cut": "A current dev-01 admission observation plus OMC source-cut observations. It does not establish standing availability after this time.",
+  "raw_source_digests": {
+    "omc_catalog": "2dfb0ce708defeb918c9baf8cdf418cde925a1c2813193254979bf852de9a5e7",
+    "omc_dgx_observation": "0e8e79995d2f9939130aa2879b48b42dfceacd989d92e16a33adbb0d98cf4624",
+    "omc_registered_programs": "1c566712315f86a01d1fc5a32e9b8c25c10ddc856443db228ed907bf3af1d380",
+    "omc_dev01_memory_observation": "6319c741e3413dc28696aaa43606291040e3ce91d4cb0399557a545706c033ca",
+    "omc_registered_plan": "077bd0da3869552b0bd0feb0341de0dd42b027c21a740a686e8667dac7d0ca38",
+    "omc_registered_program_list": "3ac6cf268fe3dfa10a70aab17ff7912a1020ab82b1fbb18cac8f4646948dc665",
+    "omc_fresh_plan": "8908f283631bc42a85cfec328bbb1cc7710fa0ccacb44d04917d9475acde824b",
+    "omc_fresh_compare_plan": "f9e8fdbdaa1c60263abc763f44e62c429af410036203995d3b1a581555b902ee",
+    "loopback_models": "d31f5697d4e3c0256f8b260ac2f5c519df6c30de176d130c6eb5ae0656ee1db5"
+  },
+  "dev01_admission": {
+    "host_id": "host:dev-01",
+    "storage_profile": "hswm-native",
+    "requested_ram_bytes": 1073741824,
+    "available_memory_bytes": 12409239268,
+    "minimum_available_memory_bytes": 12884901888,
+    "load1": 28.5146484375,
+    "maximum_load1": 12,
+    "maximum_request_bytes": 0,
+    "can_attempt_admission": false,
+    "blockers": ["memory-reserve", "cpu-load", "ram-reserve"],
+    "scope": "The same project and managed storage profile required by the source-pinned continuation. An observation does not reserve resources."
+  },
+  "dgx_source_cut": {
+    "host_id": "host:dgx",
+    "receiver_status": "READY_AT_OBSERVATION",
+    "model_alias": "qwen3-4b-real",
+    "receiver_observed_at": "2026-11-22T10:42:14.544995Z",
+    "receiver_ttl_seconds": 90,
+    "registered_native_continuation_profile": "UNAVAILABLE",
+    "scope": "The GPU receiver observation shows a running model service. It does not grant a source-pinned HSWM native continuation on DGX."
+  },
+  "program_registry_source_cut": {
+    "registered_program_names": ["chu-ci-check", "hswm-routing-cost-suffix"],
+    "hswm_routing_continuation_registered": true,
+    "registered_nodes": ["dev-01"],
+    "planned_memory_bytes": 1073741824,
+    "planned_disk_bytes": 1073741824,
+    "planned_timeout_seconds": 3500,
+    "plan_status": "WAITING",
+    "scope": "The OMC program list and source-pinned local scratch profile register exactly the HSWM suffix on dev-01. The plan itself reported no admitted candidate at this source-cut."
+  }
+}

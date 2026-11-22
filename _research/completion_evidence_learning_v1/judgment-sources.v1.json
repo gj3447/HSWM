@@ -1,0 +1,17 @@
+{
+  "contract": "hswm-judgment-sources/v1",
+  "upstream": "https://github.com/allenai/scifact",
+  "documentation": "https://github.com/allenai/scifact/blob/master/doc/data.md",
+  "paper": "https://aclanthology.org/2020.emnlp-main.609/",
+  "archive": {
+    "url": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz",
+    "sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+    "bytes": 3115079
+  },
+  "files": [
+    {"path": "corpus.jsonl", "sha256": "b8d6c89624cb2ed74dee8938effc4f5d8bd2086887880af8110d64be4ceade62", "bytes": 8307875},
+    {"path": "claims_train.jsonl", "sha256": "f4c8fa82d8bd0653a9cc8d61a6ea48c25eacea64e90af5dbf390ebb1b74372f0", "bytes": 175616},
+    {"path": "claims_dev.jsonl", "sha256": "86f0435d08fdb65d1aa41d1472684f57e6e71930626497bdf4d7a9ec1a632217", "bytes": 65007}
+  ],
+  "scope": "Local expert-labelled claim/abstract classification; not the official hidden test or open retrieval benchmark. Original abstracts remain private hydrated bytes; do not redistribute them through this lock."
+}

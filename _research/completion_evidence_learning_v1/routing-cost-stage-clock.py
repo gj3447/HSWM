@@ -66,10 +66,10 @@ def main() -> int:
     node = ["node"]
     stages = [
         ("audit_test", node + ["--test", str(study / "live-routing-cost-audit.test.mjs")]),
-        ("prepare", node + [str(study / "live-routing-cost.mjs"), "prepare", str(live_root), str(data_root), str(parent_root)]),
-        ("initialize", node + [str(study / "live-routing-cost.mjs"), "initialize", str(live_root)]),
-        ("run", node + [str(study / "live-routing-cost.mjs"), "run", str(live_root)]),
-        ("native_check", node + [str(study / "live-routing-cost.mjs"), "check", str(live_root)]),
+        ("prepare", node + [str(study / "live-routing-cost-v2.mjs"), "prepare", str(live_root), str(data_root), str(parent_root)]),
+        ("initialize", node + [str(study / "live-routing-cost-v2.mjs"), "initialize", str(live_root)]),
+        ("run", node + [str(study / "live-routing-cost-v2.mjs"), "run", str(live_root)]),
+        ("native_check", node + [str(study / "live-routing-cost-v2.mjs"), "check", str(live_root)]),
         ("independent_audit", node + [str(study / "live-routing-cost-audit.mjs"), str(live_root), "--write"]),
     ]
     previous = os.environ.get("HSWM_CONTINUATION_PARENT")

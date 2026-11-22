@@ -166,7 +166,8 @@ export const capture = async (command, directory) => {
     const streams = await runChild(command.tool, command.args, { cwd: directory, env: {}, timeout, maxBuffer, encoding: 'buffer' });
     return { code: 0, ...streams };
   } catch (error) {
-    if (!error.killed && error.signal == null && (error.code === 1 || (command.tool === './absent-node' && error.code === 'ENOENT'))) {
+    const expectedMissing = ['./absent-node', './verified-node'].includes(command.tool) && error.code === 'ENOENT';
+    if (!error.killed && error.signal == null && (error.code === 1 || expectedMissing)) {
       return { code: error.code, stdout: error.stdout, stderr: error.stderr };
     }
     throw new Error(`Syntax check produced no usable observation (${error.code ?? error.signal ?? error.name})`, { cause: error });

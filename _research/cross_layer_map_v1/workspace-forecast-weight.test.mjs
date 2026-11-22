@@ -10,7 +10,7 @@ import { hash } from './forecast-trajectory.mjs';
 
 const cli = fileURLToPath(new URL('./workspace-forecast-weight.mjs', import.meta.url));
 const exec = promisify(execFile);
-const invoke = (flag, path) => exec(process.execPath, [cli, flag, path], { timeout: 20000 });
+const invoke = (flag, path) => exec(process.execPath, [cli, flag, path], { timeout: 30000 });
 const report = async (flag, path) => JSON.parse((await invoke(flag, path)).stdout);
 const recordsOf = text => text.trimEnd().split('\n').map(line => JSON.parse(line));
 
@@ -24,7 +24,7 @@ function rechain(records) {
   }).join('');
 }
 
-test('native W selects a composed tool program and learns from its actual outcome', { timeout: 45000 }, async t => {
+test('native W learns from composed execution and exposes the availability shift tradeoff', { timeout: 55000 }, async t => {
   const temp = await mkdtemp(join(tmpdir(), 'hswm-native-weight-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'fixture');
@@ -88,4 +88,33 @@ test('native W selects a composed tool program and learns from its actual outcom
     assert.ok(program.leaves.every(leaf => JSON.parse(leaf.trace.event).inputEvent === activation.event.event));
     assert.deepEqual(program.leaves[0].ancestry[2], trail[2].event.program.leaves[0].ancestry[2]);
   }
+
+  const adapted = await report('--shift', root);
+  assert.equal(adapted.status, 'LOCAL_NATIVE_W_SHIFT_ADMITTED');
+  assert.equal(adapted.row.selected, 'verified');
+  assert.equal(adapted.row.actual.code, 'ENOENT');
+  assert.equal(adapted.row.reward, 0);
+  assert.equal(adapted.outcome.policy.revisionId, 3);
+  assert.deepEqual(adapted.outcome.arms[0], compared.policies[1].arms[0]);
+  assert.deepEqual(adapted.outcome.arms[1], { candidateId: 'verified', observations: 1, a: [[2]], b: [0] });
+  const shifted = await report('--shift-evaluate', root);
+  assert.equal(shifted.status, 'LOCAL_NATIVE_W_SHIFT_COMPARED');
+  assert.equal(shifted.modelCalls, 0);
+  assert.deepEqual(shifted.completed, [
+    { arm: 'observation-only', normal: 0, reversed: 2 },
+    { arm: 'learned', normal: 2, reversed: 0 },
+    { arm: 'adapted', normal: 0, reversed: 2 }
+  ]);
+  assert.deepEqual(shifted.policies.map(policy => policy.revision), [1, 2, 3]);
+  assert.equal(shifted.policies[1].policySha256, compared.policies[1].policySha256);
+  assert.equal(shifted.policies[2].policySha256, adapted.outcome.policySha256);
+  assert.deepEqual(shifted.rows.filter(row => row.arm === 'adapted').map(row => row.actual.status),
+    ['UNAVAILABLE', 'UNAVAILABLE', 'PASSED', 'FAILED']);
+  const shiftPath = join(root, 'shift', 'evaluation', 'trajectory.jsonl');
+  const activationEvents = recordsOf(await readFile(shiftPath, 'utf8'))
+    .filter(record => record.event.kind === 'ACTIVATION_ISSUED').map(record => record.event.event);
+  assert.equal(activationEvents.length, 12);
+  assert.deepEqual(activationEvents.slice(0, 4), activationEvents.slice(4, 8));
+  assert.deepEqual(activationEvents.slice(0, 4), activationEvents.slice(8));
+  assert.ok(activationEvents.every(event => JSON.parse(event).id !== 'reversal-training'));
 });

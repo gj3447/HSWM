@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -97,25 +97,40 @@ test('native W learns from composed execution and exposes the availability shift
   assert.equal(adapted.outcome.policy.revisionId, 3);
   assert.deepEqual(adapted.outcome.arms[0], compared.policies[1].arms[0]);
   assert.deepEqual(adapted.outcome.arms[1], { candidateId: 'verified', observations: 1, a: [[2]], b: [0] });
+
+  const controlState = join(root, 'shift', 'shift-observation-only', 'state');
+  const feedbackPath = join(controlState, 'objects', adapted.outcome.feedback.sha256);
+  assert.equal(hash(await readFile(feedbackPath)), adapted.outcome.feedback.sha256);
+  await rename(feedbackPath, `${feedbackPath}.held`);
+  await assert.rejects(invoke('--shift-evaluate', root), error =>
+    error.code === 1 && /^CanonicalAtomV2ContentStoreError:/.test(error.stderr));
+  await rename(`${feedbackPath}.held`, feedbackPath);
+
   const shifted = await report('--shift-evaluate', root);
   assert.equal(shifted.status, 'LOCAL_NATIVE_W_SHIFT_COMPARED');
   assert.equal(shifted.modelCalls, 0);
   assert.deepEqual(shifted.completed, [
     { arm: 'observation-only', normal: 0, reversed: 2 },
     { arm: 'learned', normal: 2, reversed: 0 },
+    { arm: 'shift-observation-only', normal: 2, reversed: 0 },
     { arm: 'adapted', normal: 0, reversed: 2 }
   ]);
-  assert.deepEqual(shifted.policies.map(policy => policy.revision), [1, 2, 3]);
+  assert.deepEqual(shifted.matchedCompletionDelta, { normal: -2, reversed: 2 });
+  assert.deepEqual(shifted.policies.map(policy => policy.revision), [1, 2, 2, 3]);
   assert.equal(shifted.policies[1].policySha256, compared.policies[1].policySha256);
-  assert.equal(shifted.policies[2].policySha256, adapted.outcome.policySha256);
+  assert.equal(shifted.policies[2].policySha256, compared.policies[1].policySha256);
+  assert.equal(shifted.policies[3].policySha256, adapted.outcome.policySha256);
+  assert.deepEqual(shifted.policies.map(policy => policy.matchedShiftFeedbackSha256),
+    [null, null, adapted.outcome.feedback.sha256, adapted.outcome.feedback.sha256]);
   assert.deepEqual(shifted.rows.filter(row => row.arm === 'adapted').map(row => row.actual.status),
     ['UNAVAILABLE', 'UNAVAILABLE', 'PASSED', 'FAILED']);
   const shiftPath = join(root, 'shift', 'evaluation', 'trajectory.jsonl');
   const activationEvents = recordsOf(await readFile(shiftPath, 'utf8'))
     .filter(record => record.event.kind === 'ACTIVATION_ISSUED').map(record => record.event.event);
-  assert.equal(activationEvents.length, 12);
+  assert.equal(activationEvents.length, 16);
   assert.deepEqual(activationEvents.slice(0, 4), activationEvents.slice(4, 8));
-  assert.deepEqual(activationEvents.slice(0, 4), activationEvents.slice(8));
+  assert.deepEqual(activationEvents.slice(8, 12), activationEvents.slice(12));
+  assert.ok(activationEvents.slice(8).every(event => JSON.parse(event).trainingFeedbackSha256 === adapted.outcome.feedback.sha256));
   assert.ok(activationEvents.every(event => JSON.parse(event).id !== 'reversal-training'));
 });
 
@@ -145,9 +160,12 @@ test('predeclared context retains the original route after the same reversal exp
   assert.deepEqual(compared.completed, [
     { arm: 'observation-only', normal: 0, reversed: 2 },
     { arm: 'learned', normal: 2, reversed: 0 },
+    { arm: 'shift-observation-only', normal: 2, reversed: 0 },
     { arm: 'adapted', normal: 2, reversed: 2 }
   ]);
-  assert.equal(compared.policies[2].policySha256, adapted.outcome.policySha256);
+  assert.deepEqual(compared.matchedCompletionDelta, { normal: 0, reversed: 2 });
+  assert.equal(compared.policies[2].policySha256, trained.rows[1].policySha256);
+  assert.equal(compared.policies[3].policySha256, adapted.outcome.policySha256);
   assert.deepEqual(compared.rows.filter(row => row.arm === 'adapted')
     .map(row => [row.regime, row.selected, row.actual.status, row.features]), [
     ['normal', 'verified', 'PASSED', [1, 0]],

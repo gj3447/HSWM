@@ -339,7 +339,8 @@ const verifyFailure = (runtime, failure) => Effect.gen(function* () {
   const observed = JSON.parse(record.observed);
   const stdout = yield* runtime.readContent(observed.stdout);
   const stderr = yield* runtime.readContent(observed.stderr);
-  check(hash(bytes) === updated.feedback.sha256 && record.reward === 0 && record.source === observedSource &&
+  check(hash(bytes) === updated.feedback.sha256 && record.contract === 'hswm-context-activation-feedback/v1' &&
+    record.reward === 0 && record.source === observedSource && sameKey(record.policyKey, issued.event.policy) &&
     record.candidateId === issued.event.selected && same(record.traceContent, issued.event.trace) && same(observed, actual) &&
     statusFor({ code: observed.code, stdout, stderr }) === 'UNAVAILABLE', 'Holdout arm lost the common actual training feedback');
   if (composed !== null) yield* verifyObservedProgram(runtime, issued, composed);
@@ -378,7 +379,10 @@ async function evaluate(output) {
   return { status: 'LOCAL_NATIVE_W_COMPARED', modelCalls: 0, feedback, policies, rows };
 }
 
-const shiftPlan = study => ({ contract: 'hswm-workspace-availability-shift/v1', priorCohortSha256: hash(study.bytes),
+const shiftContract = 'hswm-workspace-availability-shift/v2';
+const legacyShiftContract = 'hswm-workspace-availability-shift/v1';
+const shiftObservationArm = 'shift-observation-only';
+const shiftPlan = (study, contract = shiftContract) => ({ contract, priorCohortSha256: hash(study.bytes),
   priorPolicySha256: study.loss.updated.policySha256, training: partition([shiftTraining]), heldout: partition(heldout), regimes });
 
 async function adapt(output) {
@@ -402,7 +406,12 @@ async function adapt(output) {
     const prior = yield* readActivationPolicy(runtime, plan, target(2).key);
     check(contextHash(prior.policy) === loss.updated.policySha256, 'Adaptation did not start with the previously accepted policy');
     const { row, run } = yield* runCase(runtime, shiftTraining, { revision: 2, mode: 'TRAIN', tool: cohort.tool, config, regime: 'reversed',
-      path: join(root, shiftTraining.id), append, feedback, admit: proposal => runtime.submit(proposal.candidate) });
+      path: join(root, shiftTraining.id), append, feedback, admit: proposal => Effect.gen(function* () {
+        const observationOnly = join(root, shiftObservationArm);
+        yield* Effect.promise(() => mkdir(observationOnly, { mode: 0o700 }));
+        yield* Effect.promise(() => copyJournal(join(adapted, 'state'), join(observationOnly, 'state')));
+        return yield* runtime.submit(proposal.candidate);
+      }) });
     check(row.selected === 'verified' && row.actual.code === 'ENOENT' && run.status === 'UPDATED', 'Did not observe and admit the reversed tool failure');
     const outcome = { policy: run.readback.atom.key, policySha256: contextHash(run.readback.policy),
       feedback: run.proposal.outcomeContent, arms: run.readback.policy.arms };
@@ -416,7 +425,10 @@ async function evaluateShift(output) {
   check(study.nested, 'Availability shift requires the composed workspace study');
   const root = join(output, 'shift');
   const bytes = await readFile(join(root, 'cohort.json'));
-  check(same(decode(bytes), shiftPlan(study)), 'Availability-shift cohort differs from the declared plan');
+  const registered = decode(bytes);
+  const matched = registered.contract === shiftContract;
+  check((matched || registered.contract === legacyShiftContract) && same(registered, shiftPlan(study, registered.contract)),
+    'Availability-shift cohort differs from the declared plan');
   const records = readActionLedger(await readFile(join(root, 'training.jsonl')), seal(bytes), 6);
   const [, issued, composed, started, observed, updated] = records;
   const feedback = study.loss.updated.feedback.sha256;
@@ -432,30 +444,49 @@ async function evaluateShift(output) {
   'Availability-shift chronology or policy identity differs');
   const final = updated.event.outcome;
   const adapted = join(root, 'adapted');
-  await read(adapted, runtime => verifyFailure(runtime, { issued, composed, actual: observed.event.actual, updated: final }));
+  const shiftObservationOnly = join(root, shiftObservationArm);
+  const reversal = { issued, composed, actual: observed.event.actual, updated: final };
+  const verifyReversal = path => read(path, runtime => Effect.gen(function* () {
+    yield* verifyFailure(runtime, reversal);
+    return (yield* runtime.snapshot).canonical;
+  }));
+  const afterAdmission = await verifyReversal(adapted);
+  if (matched) {
+    const beforeAdmission = await verifyReversal(shiftObservationOnly);
+    check(afterAdmission.atoms.length === beforeAdmission.atoms.length + 1 && same(beforeAdmission, {
+      ...afterAdmission, revision: afterAdmission.revision - 1,
+      atoms: afterAdmission.atoms.filter(atom => !sameKey(atom.key, final.policy)),
+      acceptedTransitionIds: afterAdmission.acceptedTransitionIds.slice(0, -1)
+    }), 'Reversal control differs beyond the admitted policy update');
+  }
   const evaluation = join(root, 'evaluation');
   await mkdir(evaluation, { mode: 0o700 });
   const rows = [], policies = [];
   const states = [
     { arm: 'observation-only', path: join(output, 'observation-only'), source: study.before },
     { arm: 'learned', path: join(output, 'learned'), source: study.loss.updated },
-    { arm: 'adapted', path: adapted, source: final }
+    ...(matched ? [{ arm: shiftObservationArm, path: shiftObservationOnly, source: study.loss.updated, matchedFeedback: final.feedback.sha256 }] : []),
+    { arm: 'adapted', path: adapted, source: final, matchedFeedback: matched ? final.feedback.sha256 : null }
   ];
-  await withActionLedger(join(evaluation, 'trajectory.jsonl'), { ...seal(bytes), trainingFeedbackSha256: feedback }, async append => {
-    for (const { arm, path, source } of states) {
+  await withActionLedger(join(evaluation, 'trajectory.jsonl'), { ...seal(bytes), trainingFeedbackSha256: feedback,
+    ...(matched ? { matchedShiftFeedbackSha256: final.feedback.sha256 } : {}) }, async append => {
+    for (const { arm, path, source, matchedFeedback } of states) {
       await read(path, runtime => verifyFailure(runtime, study.loss));
       await using(path, runtime => Effect.gen(function* () {
         const revision = source.policy.revisionId;
-        const plan = yield* prepareSemanticContext(runtime, spec(eventFor(heldout[0], feedback)));
+        const caseFeedback = matchedFeedback ?? feedback;
+        const plan = yield* prepareSemanticContext(runtime, spec(eventFor(heldout[0], caseFeedback)));
         const before = yield* readActivationPolicy(runtime, plan, source.policy);
-        check(contextHash(before.policy) === source.policySha256, 'Shift evaluation opened a different policy');
-        policies.push({ arm, revision, policySha256: source.policySha256, arms: before.policy.arms });
+        check(contextHash(before.policy) === source.policySha256 && before.policy.feedbackSha256 === source.feedback.sha256,
+          'Shift evaluation opened a different policy');
+        policies.push({ arm, revision, policySha256: source.policySha256, arms: before.policy.arms,
+          ...(matched ? { matchedShiftFeedbackSha256: matchedFeedback ?? null } : {}) });
         for (const regime of regimes) {
           const directory = join(evaluation, arm, regime);
           yield* Effect.promise(() => mkdir(directory, { recursive: true, mode: 0o700 }));
           for (const testcase of heldout) {
             const { row } = yield* runCase(runtime, testcase, { revision, mode: 'AUDIT', tool: study.cohort.tool, config: study.config,
-              feedback, regime, path: join(directory, testcase.id), append,
+              feedback: caseFeedback, regime, path: join(directory, testcase.id), append,
               admit: () => Effect.die('Shift evaluation must not update the policy') });
             rows.push({ arm, regime, expected: testcase.expected, ...row });
           }
@@ -467,7 +498,10 @@ async function evaluateShift(output) {
   });
   const completed = states.map(({ arm }) => ({ arm, ...Object.fromEntries(regimes.map(regime =>
     [regime, rows.filter(row => row.arm === arm && row.regime === regime && row.actual.status === row.expected).length])) }));
-  return { status: 'LOCAL_NATIVE_W_SHIFT_COMPARED', modelCalls: 0, completed, policies, rows };
+  const observationOnly = completed.find(row => row.arm === shiftObservationArm);
+  const matchedCompletionDelta = matched
+    ? Object.fromEntries(regimes.map(regime => [regime, completed.at(-1)[regime] - observationOnly[regime]])) : null;
+  return { status: 'LOCAL_NATIVE_W_SHIFT_COMPARED', modelCalls: 0, completed, policies, rows, matchedCompletionDelta };
 }
 
 if (import.meta.main) {

@@ -3,7 +3,9 @@ import { Either } from "effect"
 import { expect, it } from "vitest"
 import type { SemanticReadFrame } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import type { FiniteProgram } from "../../src/hswm/effect-runtime/src/semantic-context-finite-domain.js"
-import { compileFiniteRuleTable } from "../../src/hswm/effect-runtime/src/semantic-context-finite-presentation-domain.js"
+import { compileCompactFiniteContext, compileFiniteRuleTable, expandCompactFiniteContext } from "../../src/hswm/effect-runtime/src/semantic-context-finite-presentation-domain.js"
+import { renderContextPrompt } from "../../src/hswm/effect-runtime/src/semantic-context-presentation-domain.js"
+import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { unwrap } from "./semantic-context-fixture.js"
 
 const hash = (x: string) => createHash("sha256").update(x).digest("hex")
@@ -73,4 +75,34 @@ it("refuses an oversized complete table instead of cutting off permitted rows", 
   const source = frame(program)
   const result = compileFiniteRuleTable({ ...source, roles: [...source.roles, ...source.roles] })
   expect(Either.isLeft(result) && result.left.code).toBe("FINITE_PRESENTATION_LIMIT")
+})
+
+it("shares participants across relations while preserving repeat roles, revisions and exact finite rows", () => {
+  const first = frame(unless)
+  const repeated = { ...first.roles[2]!, referenceType: "hswm:semantic:secondary", role: "evidence" }
+  const otherRevision = { ...first.roles[3]!, key: { ...first.roles[3]!.key, revisionId: 1 } }
+  const second = { ...first, relation: { ...first.relation, key: key("rule:other") },
+    roles: [...first.roles, repeated, otherRevision] }
+  const payload = { contract: "hswm-semantic-context-predict/v1" as const, event: first.event, selectionSha256: "selection",
+    frames: [first, second], requiredOutput: { prediction: "string", uncertainty: "string" } }
+  const compact = unwrap(compileCompactFiniteContext(payload))
+  expect(compact.participants).toHaveLength(5)
+  expect(compact.frames[1]?.roles).toEqual([
+    ["hswm:semantic:role", "subject", 0], ["hswm:semantic:role", "context", 1],
+    ["hswm:semantic:role", "evidence", 2], ["hswm:semantic:role", "exception", 3],
+    ["hswm:semantic:secondary", "evidence", 2], ["hswm:semantic:role", "exception", 4]
+  ])
+  expect(compact.sourcePayloadSha256).toBe(contextHash(payload))
+  const prompt = unwrap(renderContextPrompt({ payload }, "finite_table_compact"))
+  const onWire: typeof compact = JSON.parse(prompt.split("\n")[1]!)
+  expect(unwrap(expandCompactFiniteContext(onWire))).toEqual(payload)
+  expect(onWire.frames[0]?.table.allowedRows).toEqual(unwrap(compileFiniteRuleTable(first)).allowedRows)
+  const bad = (change: Partial<typeof onWire.frames[number]>) =>
+    expandCompactFiniteContext({ ...onWire, frames: [{ ...onWire.frames[0]!, ...change }, onWire.frames[1]!] })
+  expect(Either.isLeft(bad({ roles: [["hswm:semantic:role", "subject", 999], ...onWire.frames[0]!.roles.slice(1)] }))).toBe(true)
+  expect(Either.isLeft(bad({ roles: [...onWire.frames[0]!.roles].reverse() }))).toBe(true)
+  expect(Either.isLeft(bad({ table: { ...onWire.frames[0]!.table, allowedRows: [] } }))).toBe(true)
+  const conflict = { ...second, roles: [{ ...second.roles[0]!, owner: "owner:another" }, ...second.roles.slice(1)] }
+  expect(Either.isLeft(compileCompactFiniteContext({ ...payload, frames: [first, conflict] }))).toBe(true)
+  expect(Either.isLeft(compileCompactFiniteContext({ ...payload, frames: [first, { ...second, event: "another event" }] }))).toBe(true)
 })

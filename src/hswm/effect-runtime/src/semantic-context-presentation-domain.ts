@@ -2,13 +2,18 @@
 import { Either, Schema } from "effect"
 import { contextError, contextJson } from "./semantic-context-domain.js"
 import type { ContextAssembly } from "./semantic-context-runtime.js"
-import { compileFiniteRuleTable } from "./semantic-context-finite-presentation-domain.js"
+import { compileCompactFiniteContext, compileFiniteRuleTable } from "./semantic-context-finite-presentation-domain.js"
 import type { FiniteExecutionGuard } from "./semantic-context-finite-execution-domain.js"
 
-export const ContextPresentationSchema = Schema.Literal("canonical_json", "execution_tail", "finite_table_tail", "source_evidence_tail")
+export const ContextPresentationSchema = Schema.Literal("canonical_json", "execution_tail", "finite_table_tail", "source_evidence_tail", "finite_table_compact")
 export type ContextPresentation = typeof ContextPresentationSchema.Type
 export const renderContextPrompt = (assembly: Pick<ContextAssembly, "payload">, raw: unknown = "canonical_json") => Either.gen(function* () {
   const mode = yield* Schema.decodeUnknownEither(ContextPresentationSchema)(raw).pipe(Either.mapLeft(() => contextError("PRESENTATION_INVALID", "Unknown context presentation")))
+  if (mode === "finite_table_compact") {
+    const compact = yield* compileCompactFiniteContext(assembly.payload)
+    return ["Execute the complete finite context below. Read EVENT from context.event. For each frame, roles are ordered triples [reference type, role name, zero-based participants index]. Each table column points to its zero-based role occurrence. Match the declared inputs and satisfy the allowed rows of every table. An empty table allows no result. Return only JSON with prediction and uncertainty strings.",
+      contextJson(compact)].join("\n")
+  }
   const canonical = contextJson(assembly.payload)
   if (mode === "canonical_json") return canonical
   if (mode === "source_evidence_tail") {

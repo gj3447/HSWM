@@ -64,7 +64,7 @@ const run = <A, E>(e: Effect.Effect<A, E, import("../../src/hswm/effect-runtime/
 const afterSpec = { ...spec, candidates: spec.candidates.map(c => c.id === "a" ? { ...c, relationUids: ["rule:a", "rule:mandatory"] } : c) }
 const frames = (runtime: CanonicalAtomV2DurableRuntime["Type"]) => Effect.forEach(["rule:mandatory", "rule:a", "rule:duplicate", "rule:b"], uid => readLlmSemanticFrame(runtime, uid, spec.event))
 
-it.each(["canonical_json", "execution_tail", "finite_table_tail"] as const)("guards %s, preserves failed evidence, rejects positive credit and reopens zero-reward learning", presentation => run(fixture((runtime, root) => Effect.gen(function* () {
+it.each(["canonical_json", "execution_tail", "finite_table_tail", "finite_table_compact"] as const)("guards %s, preserves failed evidence, rejects positive credit and reopens zero-reward learning", presentation => run(fixture((runtime, root) => Effect.gen(function* () {
   const guardedSpec = { ...spec, event: '{"exception":0}' }
   let plan = yield* prepareSemanticContext(runtime, guardedSpec)
   yield* runtime.submit((yield* prepareActivationInitialization(runtime, plan, config, target("policy:w"))).candidate)
@@ -156,7 +156,7 @@ it.each(mutations)("refuses %s instead of treating unknown semantics as preserva
   expect(Either.isLeft(reviewContextRetirement(spec, afterSpec, change(yield* frames(runtime))))).toBe(true)
 }))))
 
-it.each(["execution_tail", "finite_table_tail"] as const)("binds %s execution to learning, atomic retirement, reopen and restore", presentation => run(fixture((runtime, root) => Effect.gen(function* () {
+it.each(["execution_tail", "finite_table_tail", "finite_table_compact"] as const)("binds %s execution to learning, atomic retirement, reopen and restore", presentation => run(fixture((runtime, root) => Effect.gen(function* () {
   const original = (yield* runtime.snapshot).canonical.atoms
   let plan = yield* prepareSemanticContext(runtime, spec)
   yield* runtime.submit((yield* prepareActivationInitialization(runtime, plan, config, target("policy:w"))).candidate)
@@ -168,10 +168,13 @@ it.each(["execution_tail", "finite_table_tail"] as const)("binds %s execution to
     return new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction: "1", uncertainty: "SCRIPTED_TEST_NOT_REAL_MODEL" }) } }] }))
   }) }
   const execution = yield* executeContextActivation(runtime, plan, decision(plan, 0), { base_url: "https://fixture.invalid/v1", model: "SCRIPTED", max_tokens: 32 }, http, presentation)
-  if (!execution.trace) return yield* Effect.fail("missing trace")
+  if (!execution.trace || !execution.assembly) return yield* Effect.fail("missing trace or assembly")
   expect(calls).toHaveLength(1)
-  expect(calls[0]).toContain(presentation === "execution_tail" ? "EXECUTE NOW" : "BEGIN ALLOWED ROWS")
-  expect(calls[0]).toContain(presentation === "execution_tail" ? program("a") : 'Columns, in order: ["x","e"]')
+  const marker = { execution_tail: "EXECUTE NOW", finite_table_tail: "BEGIN ALLOWED ROWS",
+    finite_table_compact: "hswm-finite-context-incidences/v1" }[presentation]
+  expect(calls[0]).toContain(marker)
+  if (presentation === "finite_table_compact") expect(calls[0]).toContain('"columns":[{"id":"x","roleOrdinal":0')
+  else expect(calls[0]).toContain(presentation === "execution_tail" ? program("a") : 'Columns, in order: ["x","e"]')
   const feedback = { traceContent: execution.trace.traceContent, reward: Number(execution.trace.prediction === "1"), observed: "exact observed fixture result", source: "SCRIPTED_FIXTURE_EVALUATOR" }
   const trace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(execution.trace.traceContent)))
   const presented = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent)))
@@ -181,7 +184,9 @@ it.each(["execution_tail", "finite_table_tail"] as const)("binds %s execution to
   const changedWire = yield* runtime.stageContent(trace.transport.request.mediaType, new TextEncoder().encode(JSON.stringify({ messages: [{ role: "user", content: "Changed wire" }] })))
   const forgedWireTrace = yield* runtime.stageContent(execution.trace.traceContent.mediaType, new TextEncoder().encode(JSON.stringify({ ...trace, transport: { ...trace.transport, request: changedWire } })))
   expect(Either.isLeft(yield* Effect.either(prepareActivationLearning(runtime, plan, { ...feedback, traceContent: forgedWireTrace }, target("policy:w", 1))))).toBe(true)
-  const bounded = yield* prepareSemanticContext(runtime, { ...spec, maximumContextBytes: execution.assembly?.contextBytes })
+  const maximumContextBytes = presentation === "finite_table_compact"
+    ? Math.min(execution.assembly.contextBytes, presented.promptBytes - 1) : execution.assembly.contextBytes
+  const bounded = yield* prepareSemanticContext(runtime, { ...spec, maximumContextBytes })
   expect(Either.isLeft(yield* Effect.either(executeSelectedSemanticContext(runtime, bounded, { planSha256: bounded.planSha256, status: "SELECTED", candidateId: "a" },
     { base_url: "https://fixture.invalid/v1", model: "SCRIPTED", max_tokens: 32 }, http, presentation)))).toBe(true)
   expect(calls).toHaveLength(1)
@@ -516,6 +521,7 @@ import { readLlmSemanticFrame } from './dist/canonical-atom-v2-llm-semantic-runt
 import { prepareSemanticContext } from './dist/semantic-context-runtime.js';
 import { selectContextActivation, executeContextActivation } from './dist/semantic-context-activation-runtime.js';
 import { prepareFiniteExecutionGuard, checkFiniteExecution } from './dist/semantic-context-finite-execution-domain.js';
+import { expandCompactFiniteContext } from './dist/semantic-context-finite-presentation-domain.js';
 import { readContextTopology } from './dist/semantic-context-topology-runtime.js';
 import { contextHash } from './dist/semantic-context-domain.js';
 
@@ -539,14 +545,35 @@ const rows = await Effect.runPromise(Effect.gen(function* () {
       relationKey: f.relation.key, inputs: [{ variable: 'e', eventField: 'exception' }], outputVariable: 'x'
     })) };
     const bound = yield* prepareFiniteExecutionGuard({ event, frames }, verification);
+    const options = ['1', '0'];
     let bodyBytes = 0;
     const executed = yield* executeContextActivation(runtime, opened.plan, decision, input.model,
       { postJson: wire => Effect.sync(() => {
         bodyBytes = wire.body.byteLength;
-        const prediction = ['1', '0'].find(value => checkFiniteExecution(bound, value).status === 'SATISFIED');
+        const expected = options.find(value => checkFiniteExecution(bound, value).status === 'SATISFIED');
+        let prediction = expected;
+        if (input.presentation === 'finite_table_compact') {
+          const [header, json, bindingMarker, bindings] = JSON.parse(Buffer.from(wire.body).toString('utf8')).messages[0].content.split('\\n');
+          assert.match(header, /complete finite context/);
+          assert.equal(bindingMarker, 'EXPLICIT INPUT/OUTPUT BINDINGS');
+          const compact = JSON.parse(json), guard = JSON.parse(bindings);
+          const expanded = expandCompactFiniteContext(compact);
+          assert.equal(expanded._tag, 'Right');
+          assert.equal(expanded.right.event, event);
+          assert.deepEqual(expanded.right.frames, frames);
+          assert.deepEqual(guard, verification);
+          const inputs = JSON.parse(expanded.right.event);
+          prediction = options.find(output => compact.frames.every(({ table }, index) => {
+            const rule = guard.rules[index];
+            const tuple = table.columns.map(column => column.id === rule.outputVariable ? output :
+              String(inputs[rule.inputs.find(binding => binding.variable === column.id).eventField]));
+            return table.allowedRows.some(row => row.every((value, ordinal) => value === tuple[ordinal]));
+          }));
+        }
         assert.notEqual(prediction, undefined);
+        assert.equal(prediction, expected);
         return Buffer.from(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction, uncertainty: 'DETERMINISTIC_FINITE_FORECAST' }) } }] }));
-      }) }, 'finite_table_tail', verification);
+      }) }, input.presentation, verification);
     const check = spawnSync(process.execPath, ['--check', file], { env: {}, timeout: 3000, encoding: 'utf8' });
     assert.equal(check.error, undefined); assert.equal(check.signal, null);
     assert.ok(readFileSync(file).equals(original));
@@ -557,12 +584,15 @@ const rows = await Effect.runPromise(Effect.gen(function* () {
   Effect.provide(NodePosixServicesLive)));
 console.log(JSON.stringify(rows));`
     type Row = { exit: number; prediction: string; bytes: number; revision: number; roots: readonly string[] }
-    const probe = (journal: string, topologyKey: ReturnType<typeof key> | null) => Effect.try(() =>
+    const probe = (journal: string, topologyKey: ReturnType<typeof key> | null,
+      presentation: "finite_table_tail" | "finite_table_compact" = "finite_table_tail") => Effect.try(() =>
       JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
-        root: journal, schema, spec: before, policyKey: learning.policyKey, topologyKey, files: heldout, model
+        root: journal, schema, spec: before, policyKey: learning.policyKey, topologyKey, files: heldout, model, presentation
       })], { cwd, encoding: "utf8", timeout: 30000, maxBuffer: 65536 })) as readonly Row[])
     const fixedRows = yield* probe(fixed, null)
     const refinedRows = yield* probe(root, proposal.topologyKey)
+    const compactFixedRows = yield* probe(fixed, null, "finite_table_compact")
+    const compactRefinedRows = yield* probe(root, proposal.topologyKey, "finite_table_compact")
     expect(fixedRows.map(({ exit, prediction }) => [exit, prediction])).toEqual([[0, "1"], [1, "1"], [0, "1"], [1, "1"]])
     expect(refinedRows.map(({ exit, prediction }) => [exit, prediction])).toEqual([[0, "1"], [1, "0"], [0, "1"], [1, "1"]])
     expect(refinedRows.every((row, index) => row.revision === 2 && row.bytes > fixedRows[index]!.bytes &&
@@ -573,7 +603,13 @@ console.log(JSON.stringify(rows));`
       topologyTarget: target("policy:refined", 1), activationTarget: target("policy:w", 3) })
     yield* runtime.submit(restored.candidate)
     const restoredRows = yield* probe(root, restored.topologyKey)
+    const compactRestoredRows = yield* probe(root, restored.topologyKey, "finite_table_compact")
     expect(restoredRows.map(({ revision: _revision, ...row }) => row)).toEqual(fixedRows.map(({ revision: _revision, ...row }) => row))
     expect(restoredRows.every(row => row.revision === 3)).toBe(true)
+    const withoutSize = (rows: readonly Row[]) => rows.map(({ bytes: _bytes, ...row }) => row)
+    for (const [reference, compact] of [[fixedRows, compactFixedRows], [refinedRows, compactRefinedRows], [restoredRows, compactRestoredRows]] as const) {
+      expect(withoutSize(compact)).toEqual(withoutSize(reference))
+      expect(compact.every((row, index) => row.bytes < reference[index]!.bytes)).toBe(true)
+    }
     expect((yield* runtime.snapshot).canonical.atoms.find(atom => atom.key.atomUid === "rule:cjs-export")).toEqual(generated.candidate.command.writes[0])
   }))), 120000)

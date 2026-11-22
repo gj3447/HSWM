@@ -66,7 +66,8 @@ prepare -> plan. Other actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
-Optional presentation: canonical_json (default) | execution_tail | finite_table_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning. finite_table_tail compiles the complete allowed rows of explicit finite programs, independently of the event; unknown or oversized programs are refused.
+Optional presentation: canonical_json (default) | execution_tail | finite_table_tail | finite_table_compact | source_evidence_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning.
+Both finite presentations compile complete allowed rows independently of the event. finite_table_compact shares exact participants across frames and keeps ordered role occurrences. Unknown or oversized finite programs are refused.
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.
 Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:[{relationKey,inputs:[{variable,eventField}],outputVariable:string|null}]}.
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.

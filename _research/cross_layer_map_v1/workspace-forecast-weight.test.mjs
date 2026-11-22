@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { hash } from './forecast-trajectory.mjs';
+
+const cli = fileURLToPath(new URL('./workspace-forecast-weight.mjs', import.meta.url));
+const exec = promisify(execFile);
+const invoke = (flag, path) => exec(process.execPath, [cli, flag, path], { timeout: 20000 });
+const report = async (flag, path) => JSON.parse((await invoke(flag, path)).stdout);
+const recordsOf = text => text.trimEnd().split('\n').map(line => JSON.parse(line));
+
+function rechain(records) {
+  let previous = null;
+  return records.map(({ event }, index) => {
+    const body = { sequence: index + 1, previous, event };
+    const sha256 = hash(JSON.stringify(body));
+    previous = sha256;
+    return `${JSON.stringify({ ...body, sha256 })}\n`;
+  }).join('');
+}
+
+test('real tool loss changes native activation through an admitted W update', { timeout: 45000 }, async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'hswm-native-weight-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = join(temp, 'fixture');
+  const trained = await report('--train', root);
+  assert.equal(trained.status, 'LOCAL_NATIVE_W_UPDATED');
+  assert.equal(trained.modelCalls, 0);
+  assert.deepEqual(trained.rows.map(row => [row.revision, row.policy.revisionId, row.selected, row.actual.code, row.reward]), [
+    [0, 1, 'optional', 0, 1], [1, 2, 'optional', 'ENOENT', 0]
+  ]);
+
+  const path = join(root, 'training.jsonl');
+  const original = await readFile(path, 'utf8');
+  const records = recordsOf(original);
+  records[6].event.forecastSha256 = records[1].sha256;
+  await writeFile(path, rechain(records));
+  await assert.rejects(invoke('--evaluate', root), /lost its exact selection, action or update order/);
+  await writeFile(path, original);
+
+  const compared = await report('--evaluate', root);
+  assert.equal(compared.status, 'LOCAL_NATIVE_W_COMPARED');
+  assert.equal(compared.modelCalls, 0);
+  assert.deepEqual(compared.policies.map(policy => policy.revision), [1, 2]);
+  assert.deepEqual(compared.policies.map(policy => policy.arms[0]), [
+    { candidateId: 'optional', observations: 1, a: [[2]], b: [1] },
+    { candidateId: 'optional', observations: 2, a: [[3]], b: [1] }
+  ]);
+  assert.deepEqual(compared.policies[0].arms[1], compared.policies[1].arms[1]);
+  assert.deepEqual(compared.policies.map(policy => policy.observedFeedbackSha256), Array(2).fill(trained.rows[1].feedback.sha256));
+  assert.equal(compared.policies[1].policySha256, trained.rows[1].policySha256);
+  assert.deepEqual(compared.rows.map(row => [row.arm, row.selected, row.actual.status, row.reward, row.status]), [
+    ['observation-only', 'optional', 'UNAVAILABLE', 0, 'AUDITED'],
+    ['observation-only', 'optional', 'UNAVAILABLE', 0, 'AUDITED'],
+    ['learned', 'verified', 'PASSED', 1, 'AUDITED'],
+    ['learned', 'verified', 'FAILED', 1, 'AUDITED']
+  ]);
+  const optionalBefore = compared.rows[0].scores[0];
+  const optionalAfter = compared.rows[2].scores[0];
+  assert.ok(Math.abs(optionalBefore.mean - 1 / 2) < 1e-12);
+  assert.ok(Math.abs(optionalAfter.mean - 1 / 3) < 1e-12);
+  assert.ok(optionalBefore.score > 1 && optionalAfter.score < 1);
+  const events = recordsOf(await readFile(join(root, 'evaluation', 'trajectory.jsonl'), 'utf8'))
+    .filter(record => record.event.kind === 'ACTIVATION_ISSUED').map(record => record.event.event);
+  assert.deepEqual(events.slice(0, 2), events.slice(2));
+  assert.ok(events.every(event => JSON.parse(event).trainingFeedbackSha256 === compared.feedback));
+});

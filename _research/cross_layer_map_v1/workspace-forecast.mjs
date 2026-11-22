@@ -95,7 +95,7 @@ const atom = (schemaVersion, atomUid, kind, content, references = []) => ({
   provenance: { mode: 'BOOTSTRAP', evidenceSha256: content.sha256, sourceRef: null }
 });
 
-const seed = (runtime, roles, rule) => Effect.gen(function* () {
+export const seedWorkspaceForecast = (runtime, roles, rule) => Effect.gen(function* () {
   const { schemaVersion } = runtime.schema;
   const participants = yield* Effect.forEach(Object.entries(roles), ([role, body]) => Effect.gen(function* () {
     const content = yield* runtime.stageContent('application/json', encode(body));
@@ -128,7 +128,7 @@ const scriptedPrediction = action => {
 };
 
 export const issueForecast = (runtime, event, expected, rule, predict, prepare) => Effect.gen(function* () {
-  yield* seed(runtime, expected, rule);
+  yield* seedWorkspaceForecast(runtime, expected, rule);
   if (prepare) yield* prepare(runtime);
   const http = { postJson: request => Effect.sync(() => {
     const wire = decode(request.body);

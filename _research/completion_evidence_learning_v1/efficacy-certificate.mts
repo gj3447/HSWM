@@ -17,6 +17,8 @@ export interface EfficacyDesign {
   readonly familyAlpha: number
   /** This opt-in requires exactly one case per group and i.i.d. paired source groups. */
   readonly qualityMethod?: "HOEFFDING" | "PAIRED_BINOMIAL_IID"
+  /** Fix one cost bound in the registered design before observing outcomes. */
+  readonly costMethod?: "HOEFFDING" | "EMPIRICAL_BERNSTEIN"
   readonly noninferiorityMargin: number
   readonly minimumTokenReduction: number
   readonly maximumEvaluationTokensPerGroup: number
@@ -71,6 +73,12 @@ function checkDesign(design: EfficacyDesign): Map<string, string> {
       (design.familyAlpha / (baselines.length * 4) === 0 || design.groups.some(group => group.cases.length !== 1))) {
     throw new Error("Paired binomial quality requires one binary pair per source group and positive tail probability")
   }
+  if (design.costMethod !== undefined && design.costMethod !== "HOEFFDING" && design.costMethod !== "EMPIRICAL_BERNSTEIN") {
+    throw new Error("Unknown cost method")
+  }
+  if (design.costMethod === "EMPIRICAL_BERNSTEIN" && design.groups.length < 2) {
+    throw new Error("Empirical Bernstein cost needs at least two independent paired source groups")
+  }
   const exposed = new Set(design.knownExposureDigests)
   const groups = new Set<string>()
   const cases = new Map<string, string>()
@@ -96,6 +104,19 @@ function lowerBound(values: readonly number[], minimum: number, maximum: number,
   return { estimate, lower: Math.max(minimum, estimate - radius(maximum - minimum, alpha, values.length)) }
 }
 
+const logTwoOver = (alpha: number): number => Math.log(2) - Math.log(alpha)
+const empiricalBernsteinFloor = (width: number, alpha: number, n: number): number =>
+  7 * width * logTwoOver(alpha) / (3 * (n - 1))
+
+/** Maurer–Pontil (2009), Theorem 11, reflected and scaled to the cost interval. */
+function empiricalBernsteinLowerBound(values: readonly number[], minimum: number, maximum: number, alpha: number) {
+  const estimate = mean(values)
+  const sampleVariance = values.reduce((sum, value) => sum + (value - estimate) ** 2, 0) / (values.length - 1)
+  const errorRadius = Math.sqrt(2 * sampleVariance * logTwoOver(alpha) / values.length) +
+    empiricalBernsteinFloor(maximum - minimum, alpha, values.length)
+  return { estimate, lower: Math.max(minimum, estimate - errorRadius), sampleVariance, errorRadius }
+}
+
 /** Validate a design before running it and report the resolution of its fixed sample. */
 export function describeEfficacyDesign(design: EfficacyDesign) {
   const cases = checkDesign(design)
@@ -105,8 +126,12 @@ export function describeEfficacyDesign(design: EfficacyDesign) {
   const quality = qualityMethod === "PAIRED_BINOMIAL_IID"
     ? { zeroDiscordanceQualityLower: pairedQualityBound(0, 0, groups, alphaPerBound).lower }
     : { qualityErrorRadius: radius(2, alphaPerBound, groups) }
+  const costMethod = design.costMethod ?? "HOEFFDING"
+  const width = (2 - design.minimumTokenReduction) * design.maximumEvaluationTokensPerGroup
+  const variableTokenErrorRadius = costMethod === "HOEFFDING" ? radius(width, alphaPerBound, groups) : null
+  const minimumVariableTokenErrorRadius = variableTokenErrorRadius ?? empiricalBernsteinFloor(width, alphaPerBound, groups)
   return { phase: design.phase, groups, cases: cases.size, alphaPerBound, qualityMethod, ...quality,
-    variableTokenErrorRadius: radius((2 - design.minimumTokenReduction) * design.maximumEvaluationTokensPerGroup, alphaPerBound, groups) }
+    costMethod, variableTokenErrorRadius, minimumVariableTokenErrorRadius }
 }
 
 /** The pin must be taken before outcomes. Group independence and native W lineage are external evidence. */
@@ -175,6 +200,7 @@ export function assessEfficacy(design: EfficacyDesign, pinnedDigest: string, mea
   const retainedFraction = 1 - design.minimumTokenReduction
   const cap = design.maximumEvaluationTokensPerGroup
   const qualityMethod = design.qualityMethod ?? "HOEFFDING"
+  const costMethod = design.costMethod ?? "HOEFFDING"
   const comparisons = baselines.map(baseline => {
     const qualityDifferences: number[] = []
     const savings: number[] = []
@@ -193,12 +219,14 @@ export function assessEfficacy(design: EfficacyDesign, pinnedDigest: string, mea
       ? pairedQualityBound(qualityDifferences.filter(value => value === 1).length,
         qualityDifferences.filter(value => value === -1).length, n, alpha)
       : lowerBound(qualityDifferences, -1, 1, alpha)
-    const variable = lowerBound(savings, -cap, retainedFraction * cap, alpha)
-    const cost = { estimate: variable.estimate + overheadPerGroup, lower: variable.lower + overheadPerGroup }
+    const variable = costMethod === "EMPIRICAL_BERNSTEIN"
+      ? empiricalBernsteinLowerBound(savings, -cap, retainedFraction * cap, alpha)
+      : lowerBound(savings, -cap, retainedFraction * cap, alpha)
+    const cost = { ...variable, estimate: variable.estimate + overheadPerGroup, lower: variable.lower + overheadPerGroup }
     return { baseline, quality, cost, qualityMet: quality.lower > -design.noninferiorityMargin, costMet: cost.lower > 0 }
   })
   const met = comparisons.every(pair => pair.qualityMet && pair.costMet)
-  return { ...info, alphaPerBound: alpha, qualityMethod, armTotals, comparisons,
+  return { ...info, alphaPerBound: alpha, qualityMethod, costMethod, armTotals, comparisons,
     status: design.phase === "DEVELOPMENT" ? "DEVELOPMENT_ONLY" as const
       : met ? "BOUNDS_MEET_DECLARED_TARGETS" as const : "TARGETS_NOT_ESTABLISHED" as const,
     inferenceAssumptions: qualityMethod === "PAIRED_BINOMIAL_IID"

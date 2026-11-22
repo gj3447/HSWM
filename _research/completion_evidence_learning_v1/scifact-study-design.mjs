@@ -29,7 +29,7 @@ function minimumGroupsAtTies(method, alpha, margin) {
 
 export function previewDocumentDesign(available, study, design, maximumTotalTokens, maxOutputTokens) {
   const summary = describeEfficacyDesign(design)
-  const { groups, alphaPerBound, qualityMethod, variableTokenErrorRadius } = summary
+  const { groups, alphaPerBound, qualityMethod, costMethod, variableTokenErrorRadius, minimumVariableTokenErrorRadius } = summary
   const training = study.plan.schedule.filter(row => row.mode === 'TRAIN').length
   const maximumCalls = training + arms.length * groups
   const availableAuditGroups = available.report.disjointCandidateGroups - training
@@ -46,9 +46,9 @@ export function previewDocumentDesign(available, study, design, maximumTotalToke
       minimumFitsAvailablePool: minimumAuditGroupsAtTies !== null && minimumAuditGroupsAtTies <= availableAuditGroups },
     budget: { maximumCalls, maxOutputTokens, maximumTotalTokens, requiredOutputCeilings,
       admitsOutputCeilings: maximumTotalTokens >= requiredOutputCeilings && design.maximumEvaluationTokensPerGroup > maxOutputTokens },
-    cost: { minimumTokenReduction: design.minimumTokenReduction, maximumEvaluationTokensPerGroup: design.maximumEvaluationTokensPerGroup,
-      variableTokenErrorRadius, maxIdenticalPromptSavings,
-      impossibleWithIdenticalPromptsAndMatchedStageCosts: maxIdenticalPromptSavings <= variableTokenErrorRadius }
+    cost: { method: costMethod, minimumTokenReduction: design.minimumTokenReduction, maximumEvaluationTokensPerGroup: design.maximumEvaluationTokensPerGroup,
+      variableTokenErrorRadius, minimumVariableTokenErrorRadius, maxIdenticalPromptSavings,
+      impossibleWithIdenticalPromptsAndMatchedStageCosts: maxIdenticalPromptSavings <= minimumVariableTokenErrorRadius }
   }
 }
 
@@ -99,7 +99,7 @@ export const previewDocumentActivation = (native, runtime, study, design, maxOut
     }
     paths = expanded
   }
-  const { variableTokenErrorRadius } = describeEfficacyDesign(design)
+  const { costMethod, variableTokenErrorRadius, minimumVariableTokenErrorRadius } = describeEfficacyDesign(design)
   const retained = 1 - design.minimumTokenReduction
   const scenarios = yield* Effect.forEach(paths, path => Effect.gen(function* () {
     const selections = yield* Effect.forEach(audit, item => native.chooseActivation(scope, path.policy, features(item), 'EXPLOIT'))
@@ -108,11 +108,11 @@ export const previewDocumentActivation = (native, runtime, study, design, maxOut
     const optimisticSavings = retained * (samePrompts * maxOutputTokens + changedPrompts * design.maximumEvaluationTokensPerGroup) / audit.length
     return { rewards: path.rewards, trainingOperators: path.trainingOperators, samePrompts, changedPrompts,
       optimisticSavingsPerGroup: optimisticSavings,
-      costCertificateImpossibleUnderMatchedStageCosts: optimisticSavings <= variableTokenErrorRadius }
+      costCertificateImpossibleUnderMatchedStageCosts: optimisticSavings <= minimumVariableTokenErrorRadius }
   }))
   return { status: 'OFFLINE_BINARY_ACTIVATION_REACHABILITY', studyPlanSha256: study.planSha256, actualProviderCalls: 0,
     trainingGroups: training.length, auditGroups: audit.length, observationControlOperatorCounts: Object.fromEntries(scope.spec.candidates
       .map(({ id }) => [id, baseline.filter(item => item.candidateId === id).length])), operatorPrompts,
-    variableTokenErrorRadius, scenarios,
+    costMethod, variableTokenErrorRadius, minimumVariableTokenErrorRadius, scenarios,
     ceiling: 'ENUMERATED_BINARY_REWARDS_AND_NATIVE_CHOICES; MATCHED_OBSERVATIONS_AND_STAGE_COSTS; PROVIDER_OUTPUT_CAP_ASSUMED; NO_EFFICACY_ESTIMATE' }
 })

@@ -90,3 +90,33 @@ test("paired binary planning and assessment use the declared optional method", (
   assert.throws(() => describeEfficacyDesign({ ...exact, groups: [{ ...first, cases: [...first.cases, extra] }, ...exact.groups.slice(1)] }),
     /one binary pair/)
 })
+
+test("a fixed empirical Bernstein design uses sample variance and all measured costs", () => {
+  const varianceDesign = { ...design, costMethod: "EMPIRICAL_BERNSTEIN" } as const
+  const preview = describeEfficacyDesign(varianceDesign)
+  assert.equal(preview.variableTokenErrorRadius, null)
+  const n = design.groups.length
+  const floor = 7 * 1900 * Math.log(160) / (3 * (n - 1))
+  assert.ok(Math.abs(preview.minimumVariableTokenErrorRadius - floor) < 1e-10)
+  const constant = assessEfficacy(varianceDesign, digest, measured())
+  assert.equal(constant.costMethod, "EMPIRICAL_BERNSTEIN")
+  const zeroVariance = constant.comparisons[0]!.cost
+  assert.ok("sampleVariance" in zeroVariance)
+  assert.equal(zeroVariance.sampleVariance, 0)
+  assert.ok(Math.abs(zeroVariance.lower - (890 - floor)) < 1e-10)
+
+  const input = measured()
+  const rows = input.rows.map(row => row.arm === "learned" && Number(row.caseId.slice(5)) % 2 === 0
+    ? { ...row, evaluationTokens: 60 } : row)
+  const varied = assessEfficacy(varianceDesign, digest, { ...input, rows })
+  const cost = varied.comparisons[0]!.cost
+  assert.ok("sampleVariance" in cost)
+  const expectedVariance = 625 * n / (n - 1)
+  assert.equal(cost.estimate, 865)
+  assert.ok(Math.abs(cost.sampleVariance - expectedVariance) < 1e-10)
+  assert.ok(Math.abs(cost.lower - (865 - floor - Math.sqrt(2 * expectedVariance * Math.log(160) / n))) < 1e-10)
+  const charged = assessEfficacy(varianceDesign, digest, measured(50_000))
+  assert.equal(charged.status, "TARGETS_NOT_ESTABLISHED")
+  assert.ok(charged.comparisons.every(pair => pair.qualityMet && !pair.costMet))
+  assert.throws(() => describeEfficacyDesign({ ...varianceDesign, groups: design.groups.slice(0, 1) }), /at least two independent paired source groups/)
+})

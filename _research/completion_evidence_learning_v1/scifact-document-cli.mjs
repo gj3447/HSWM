@@ -41,6 +41,7 @@ async function studyInputs(dataset, archive, settingsPath) {
   const study = planDocumentStudy(available, options.trainCount, options.auditCount, options.operatorProfile)
   const design = { contract: 'hswm-paired-source-groups/v1', phase: options.phase, familyAlpha: options.familyAlpha,
     ...(options.qualityMethod ? { qualityMethod: options.qualityMethod } : {}),
+    ...(options.costMethod === undefined ? {} : { costMethod: options.costMethod }),
     noninferiorityMargin: options.noninferiorityMargin, minimumTokenReduction: options.minimumTokenReduction,
     maximumEvaluationTokensPerGroup: options.maximumEvaluationTokensPerGroup,
     groups: study.plan.schedule.filter(row => row.mode === 'AUDIT').map(row => ({ id: row.group,

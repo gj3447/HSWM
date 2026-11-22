@@ -29,9 +29,15 @@ test('the compact profile binds W selection to the literal document and exact ro
   const directory = await mkdtemp(join(tmpdir(), 'hswm-scifact-compact-cli-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const root = join(directory, 'study'), settings = join(directory, 'settings.json')
-  await writeFile(settings, JSON.stringify({ ...studySettings, operatorProfile: 'COMPACT_SHORT' }))
+  await writeFile(settings, JSON.stringify({ ...studySettings, operatorProfile: 'COMPACT_SHORT', costMethod: 'EMPIRICAL_BERNSTEIN' }))
+  const preview = await call('preview-design', `${archiveRoot}/judgment-scifact-v1`, archiveRoot, settings)
+  assert.equal(preview.cost.method, 'EMPIRICAL_BERNSTEIN')
+  assert.equal(preview.cost.variableTokenErrorRadius, null)
+  assert.ok(preview.cost.minimumVariableTokenErrorRadius > 0)
   await call('prepare', root, `${archiveRoot}/judgment-scifact-v1`, archiveRoot, settings)
-  assert.equal((await jsonFile(join(root, 'plan.json'))).study.plan.operatorProfile, 'COMPACT_SHORT')
+  const registered = await jsonFile(join(root, 'plan.json'))
+  assert.equal(registered.study.plan.operatorProfile, 'COMPACT_SHORT')
+  assert.equal(registered.design.costMethod, 'EMPIRICAL_BERNSTEIN')
   const verified = await call('rehearse', root)
   assert.equal(verified.modelCalls, 0)
   assert.equal(verified.verifiedPolicyUpdates, 2)
@@ -58,6 +64,9 @@ test('the compact profile binds W selection to the literal document and exact ro
   }
   assert.deepEqual(presentations, ['document_training_fields_v1', 'document_compact_fields_v1'])
   assert.deepEqual(await call('check', root, 'rehearsal'), verified)
+  registered.design.costMethod = 'HOEFFDING'
+  await writeFile(join(root, 'plan.json'), JSON.stringify(registered))
+  await assert.rejects(call('check', root, 'rehearsal'), error => /Plan or source\/design binding differs/.test(error.stderr))
 })
 
 test('offline design preview uses the actual corpus and catches impossible packet and reservation choices before a run', {

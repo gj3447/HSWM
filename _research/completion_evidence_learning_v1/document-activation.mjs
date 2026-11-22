@@ -73,7 +73,7 @@ export const executeDocumentActivation = (native, runtime, operatorSpec, request
     features: { encoderRevision: request.features.encoderRevision, values: request.features.values,
       eventSha256: native.contextHash(event) } }
   const result = yield* executeActivationLoop(runtime, plan, { decision, mode, cell: request.cell,
-    target: request.target, presentation: 'canonical_json' }, {
+    target: request.target, presentation: request.presentation ?? 'canonical_json' }, {
     http: { postJson: call => recheck().pipe(Effect.flatMap(() => ports.http.postJson(call))) },
     evaluate: execution => recheck().pipe(Effect.flatMap(() => ports.evaluate(execution, evidence))),
     admit: proposal => recheck().pipe(Effect.flatMap(() => ports.admit(proposal)))

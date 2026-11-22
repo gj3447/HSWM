@@ -35,13 +35,23 @@ test('five journal-backed controls share only the declared experience and restor
   let leaveUsageMissing = false
   const httpFor = ({ arm, mode, item }) => ({ postJson: request => Effect.sync(() => {
     const body = JSON.parse(new TextDecoder().decode(request.body))
-    const event = JSON.parse(JSON.parse(body.messages[0].content).event)
+    const prompt = JSON.parse(body.messages[0].content)
+    const event = JSON.parse(prompt.event)
+    assert.equal(prompt.contract, 'hswm-semantic-context-model-fields/v1')
+    assert.ok(!Object.hasOwn(prompt, 'selectionSha256'))
+    assert.ok(prompt.frames.every(frame => !Object.hasOwn(frame, 'stateRevision') && !Object.hasOwn(frame, 'frameSha256')))
     assert.equal(event.source.contentUtf8, sourceFor(item))
     assert.equal(event.question, item.question)
     wire.push({ caseId: item.id, arm, mode, event, requestSha256: sha256(request.body) })
     // Scripted answers exercise the native paths with no external model work.
-    const prediction = { SUPPORTED: 'S', REFUTED: 'R', INSUFFICIENT: 'U' }[item.expected.relation]
-    const certificate = prediction === 'U' ? 'none' : item.rationales[0].join(',')
+    let prediction = { SUPPORTED: 'S', REFUTED: 'R', INSUFFICIENT: 'U' }[item.expected.relation]
+    let certificate = prediction === 'U' ? 'none' : item.rationales[0].join(',')
+    // In this fixture TRAIN rewards the short operator, leaving the audit choice
+    // equal across the two different W states.
+    if (mode === 'TRAIN' && prompt.frames[0].relation.key.atomUid.endsWith(':premise-check')) {
+      prediction = prediction === 'U' ? 'S' : 'U'
+      certificate = prediction === 'U' ? 'none' : '0'
+    }
     const usage = leaveUsageMissing && mode === 'AUDIT' && arm === 'parent' && item.id === study.cases[2].id
       ? {} : { usage: { prompt_tokens: 17, completion_tokens: 23, total_tokens: 40 } }
     return Buffer.from(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction,
@@ -63,6 +73,7 @@ test('five journal-backed controls share only the declared experience and restor
     assert.equal(rows.find(row => row.arm === 'parent').event.observedTraining, undefined)
     assert.equal(rows.find(row => row.arm === 'observations').requestSha256, rows.find(row => row.arm === 'removed').requestSha256)
     assert.equal(rows.find(row => row.arm === 'learned').requestSha256, rows.find(row => row.arm === 'restored').requestSha256)
+    assert.equal(rows.find(row => row.arm === 'observations').requestSha256, rows.find(row => row.arm === 'learned').requestSha256)
   }
   assert.equal(result.phases.observations.policySha256, result.phases.removed.policySha256)
   assert.equal(result.phases.learned.policySha256, result.phases.restored.policySha256)

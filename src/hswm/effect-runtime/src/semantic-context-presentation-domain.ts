@@ -5,10 +5,17 @@ import type { ContextAssembly } from "./semantic-context-runtime.js"
 import { compileFiniteRuleTable } from "./semantic-context-finite-presentation-domain.js"
 import type { FiniteExecutionGuard } from "./semantic-context-finite-execution-domain.js"
 
-export const ContextPresentationSchema = Schema.Literal("canonical_json", "execution_tail", "finite_table_tail", "source_evidence_tail")
+export const ContextPresentationSchema = Schema.Literal("canonical_json", "semantic_fields_v1", "execution_tail", "finite_table_tail", "source_evidence_tail")
 export type ContextPresentation = typeof ContextPresentationSchema.Type
 export const renderContextPrompt = (assembly: Pick<ContextAssembly, "payload">, raw: unknown = "canonical_json") => Either.gen(function* () {
   const mode = yield* Schema.decodeUnknownEither(ContextPresentationSchema)(raw).pipe(Either.mapLeft(() => contextError("PRESENTATION_INVALID", "Unknown context presentation")))
+  if (mode === "semantic_fields_v1") {
+    // Model input is invariant to journal revision and selection-receipt hashes.
+    // The native assembly and trace still retain those execution bindings.
+    const { event, frames, requiredOutput } = assembly.payload
+    return contextJson({ contract: "hswm-semantic-context-model-fields/v1", event, requiredOutput,
+      frames: frames.map(({ relation, roles, priorEvidence }) => ({ relation, roles, priorEvidence })) })
+  }
   const canonical = contextJson(assembly.payload)
   if (mode === "canonical_json") return canonical
   if (mode === "source_evidence_tail") {

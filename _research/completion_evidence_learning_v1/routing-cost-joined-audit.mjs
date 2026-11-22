@@ -39,6 +39,7 @@ import { replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-arch
 import { buildResumeQueue, protocol as resumeProtocol } from "./live-routing-resume.mjs"
 import { checkFirstRequest, checkJudgmentRequest, interceptFirstRequest, rehearsalAnalysis, rehearsalResponses } from "./routing-cost-remaining-preview.mjs"
 import { loadRoutingTokenizer, remainingTokenThreshold, tokenizerIdentity, verifyObservedPromptTokens } from "./routing-cost-local-tokenizer.mjs"
+import { measuredProviderElapsed, providerTimingContract } from "./routing-cost-resume-prefix.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -96,7 +97,7 @@ const existingRows = child => Effect.gen(function* () {
   return rows
 })
 
-const rawDetail = (child, row) => Effect.gen(function* () {
+const rawDetail = (child, row, useDirectTiming = false) => Effect.gen(function* () {
   let inputTokens = 0, outputTokens = 0, totalTokens = 0, providerElapsedMs = 0
   for (const id of row.wireIds) {
     const prefix = join(child, "wire", String(id)), envelope = yield* json(`${prefix}-response.json`)
@@ -105,7 +106,8 @@ const rawDetail = (child, row) => Effect.gen(function* () {
     const usage = envelope.response?.usage
     yield* need(Number.isFinite(usage?.prompt_tokens) && Number.isFinite(usage?.completion_tokens) && Number.isFinite(usage?.total_tokens) &&
       usage.prompt_tokens + usage.completion_tokens === usage.total_tokens && Number.isFinite(envelope.elapsedMs), `invalid provider usage at ${id}`)
-    inputTokens += usage.prompt_tokens; outputTokens += usage.completion_tokens; totalTokens += usage.total_tokens; providerElapsedMs += envelope.elapsedMs
+    inputTokens += usage.prompt_tokens; outputTokens += usage.completion_tokens; totalTokens += usage.total_tokens
+    providerElapsedMs += useDirectTiming ? yield* io(() => measuredProviderElapsed(join(child, "wire"), id)) : envelope.elapsedMs
   }
   yield* need(totalTokens === row.tokens, `row token total differs from raw wire for ${row.label}`)
   return { inputTokens, outputTokens, totalTokens, providerElapsedMs }
@@ -492,7 +494,9 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
     const detailed = []
     for (const row of merged) {
       const source = prefixSet.has(row.label) || recoverySet.has(row.label) ? prefix.child : workRoot
-      detailed.push({ ...row, ...(yield* rawDetail(source, row)), source_kind: prefixSet.has(row.label) ? "ORIGINAL_PREFIX" : recoverySet.has(row.label) ? "ARCHIVED_RESPONSE_REPLAY" : "CONTINUATION" })
+      const isContinuation = !prefixSet.has(row.label) && !recoverySet.has(row.label)
+      detailed.push({ ...row, ...(yield* rawDetail(source, row, isContinuation && p.providerTiming === providerTimingContract)),
+        source_kind: prefixSet.has(row.label) ? "ORIGINAL_PREFIX" : recoverySet.has(row.label) ? "ARCHIVED_RESPONSE_REPLAY" : "CONTINUATION" })
     }
     all[arm] = { prefix_rows: prefix.rows.length, recovered_rows: recoveredRows.length, continuation_rows: rows.length, continuation_native_reads: reads, rows: detailed }
   }

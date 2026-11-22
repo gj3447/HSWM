@@ -6,9 +6,13 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
 import { buildResumeQueue, protocol } from './live-routing-resume.mjs'
-import { publishResumeRecord, resumeEventName, verifyResumePrefix } from './routing-cost-resume-prefix.mjs'
+import {
+  durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
+  resumeEventName, syncCompletedRow, verifyResumePrefix
+} from './routing-cost-resume-prefix.mjs'
 
 const arms = ['always_reasoned', 'fixed_router']
 const cases = ['primary', 'trigger'].flatMap((panel, i) =>
@@ -31,7 +35,8 @@ async function fixture(t) {
     await mkdir(join(workRoot, 'wire'))
     children[arm] = { workRoot, remainingCaseIds: remaining[arm] }
   }
-  const plan = { ...protocol, root, originalCases: cases, children, originalPrefix: protocol.prefix, expiresAt: '2026-11-01T00:00:00.000Z',
+  const { providerTiming: _newTiming, ...legacyProtocol } = protocol
+  const plan = { ...legacyProtocol, root, originalCases: cases, children, originalPrefix: protocol.prefix, expiresAt: '2026-11-01T00:00:00.000Z',
     budgetByArm: { always_reasoned: { maximumCalls: 22, maximumTokens: 125819 }, fixed_router: { maximumCalls: 20, maximumTokens: 122165 } } }
   await save(join(root, 'resume-plan.json'), plan)
   await save(join(root, 'resume-access.json'), { planSha256: sha256(await readFile(join(root, 'resume-plan.json'))),
@@ -194,4 +199,40 @@ test('only two complete recorded responses for the exact next treatment can ente
   const recorded = await data.verify({ allowRecordedNext: true })
   assert.equal(recorded.candidate.originalIndex, inspected.candidate.originalIndex)
   assert.equal(recorded.wireCandidate, null)
+})
+
+test('provider dispatch waits for matching persisted intent and a current scope', async t => {
+  const data = await fixture(t)
+  const wire = join(data.children.always_reasoned.workRoot, 'wire')
+  const request = { model: 'fixture', messages: [] }
+  const body = Buffer.from(JSON.stringify(request))
+  const rawResponse = Buffer.from(JSON.stringify({ usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } }))
+  const order = []
+  const delegate = { postJson: () => Effect.sync(() => { order.push('provider'); return rawResponse }) }
+  const scope = () => Effect.sync(() => order.push('scope'))
+  const send = (bytes = body, verify = scope) => Effect.runPromise(
+    durableCompletionHttp(wire, 1, delegate, verify).postJson({ body: bytes }))
+  await save(join(wire, '1-tokens.json'), { count: 5 })
+  await save(join(wire, '1-request.json'), request)
+  await assert.rejects(send(), /ENOENT/)
+  await writeFile(join(wire, '1-request.body'), body)
+  await assert.rejects(send(Buffer.from('{}')), /Durable request bytes/)
+  await assert.rejects(send(body, () => Effect.fail(new Error('expired fixture scope'))), /expired fixture scope/)
+  assert.deepEqual(order, [])
+
+  const native = durableCompletionHttp(wire, 1, delegate, scope)
+  assert.ok(Buffer.from(await Effect.runPromise(native.postJson({ body }))).equals(rawResponse))
+  await assert.rejects(Effect.runPromise(native.postJson({ body })), /ENOENT/)
+  assert.deepEqual(order, ['scope', 'provider'])
+  const stored = await writeCommitted(data, 0, [1])
+  const duration = await measuredProviderElapsed(wire, 1)
+  assert.ok(Number.isFinite(duration) && duration >= 0)
+  const row = { ...stored.row, providerTiming: providerTimingContract, elapsedMs: duration }
+  await save(stored.rowPath, row)
+  await syncCompletedRow(data.children.always_reasoned.workRoot, row.label, row.wireIds, true)
+  await save(stored.eventPath, { ...stored.event, rowSha256: sha256(canonical(row)) })
+  assert.equal((await data.verify({ providerTiming: true })).events.length, 1)
+  await assert.rejects(send(), /response already exists/)
+  await writeFile(join(wire, '1-response.body'), rawResponse.toString('utf8') + '\n')
+  await assert.rejects(data.verify({ providerTiming: true }), /does not bind the exact request and response/)
 })

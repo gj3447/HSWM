@@ -6,7 +6,7 @@ import { canonical, sha256 } from './domain.mts'
 import { arms, describeEfficacyDesign } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
 import { need } from './run.mjs'
-import { documentObservationBounds, documentStudyFeatures, initializeDocumentStudy,
+import { documentAuditCensus, documentObservationBounds, documentStudyFeatures, initializeDocumentStudy,
   prepareDocumentStudyContext, presentationForDocumentOperator, stageCaseSource } from './scifact-document-study.mjs'
 
 export const maximumReachabilityTraining = 8
@@ -36,10 +36,12 @@ export function previewDocumentDesign(available, study, design, maximumTotalToke
   const minimumAuditGroupsAtTies = minimumGroupsAtTies(qualityMethod, alphaPerBound, design.noninferiorityMargin)
   const requiredOutputCeilings = maximumCalls * maxOutputTokens
   const maxIdenticalPromptSavings = (1 - design.minimumTokenReduction) * maxOutputTokens
+  const auditCensus = documentAuditCensus(study)
   return {
     status: 'OFFLINE_DESIGN_PREVIEW', actualProviderCalls: 0,
     sourceLockSha256: available.report.sourceLockSha256, poolSha256: available.report.candidateGroupsSha256,
     studyPlanSha256: study.planSha256, training, auditGroups: groups, availableAuditGroups,
+    ...(auditCensus ? { auditCensus } : {}),
     observations: documentObservationBounds(study),
     quality: { method: qualityMethod, alphaPerBound, noninferiorityMargin: design.noninferiorityMargin,
       lowerAtTies: zeroQuality(qualityMethod, groups, alphaPerBound), minimumAuditGroupsAtTies,

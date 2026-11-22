@@ -233,3 +233,23 @@ export function assessEfficacy(design: EfficacyDesign, pinnedDigest: string, mea
       ? "IID_PAIRED_SOURCE_GROUPS; FIXED_EXPERIENCE; CALLER_EXPOSURE_INVENTORY; TOKEN_COST_ONLY"
       : "INDEPENDENT_SOURCE_GROUPS; FIXED_EXPERIENCE; CALLER_EXPOSURE_INVENTORY; TOKEN_COST_ONLY" }
 }
+
+/** Descriptive thresholds on the observed cohort. The caller separately verifies census coverage. */
+export function describeObservedThresholds(design: EfficacyDesign, outcome: ReturnType<typeof assessEfficacy>) {
+  const { designSha256, counts, missingCosts } = outcome
+  if (outcome.status === "INCOMPLETE") {
+    return { status: "INCOMPLETE" as const, designSha256, counts, missingCosts, comparisons: [] }
+  }
+  const totals = new Map(outcome.armTotals.map(row => [row.arm, row.totalTokens]))
+  const learned = totals.get("learned")!
+  const comparisons = outcome.comparisons.map(({ baseline, quality }) => {
+    const reference = totals.get(baseline)!
+    const totalTokenReduction = reference > 0 ? (reference - learned) / reference : null
+    return { baseline, qualityDifference: quality.estimate, totalTokenReduction,
+      qualityMet: quality.estimate > -design.noninferiorityMargin,
+      costMet: totalTokenReduction !== null && totalTokenReduction > design.minimumTokenReduction }
+  })
+  return { designSha256, counts, missingCosts, comparisons, armTotals: outcome.armTotals,
+    status: comparisons.every(pair => pair.qualityMet && pair.costMet)
+      ? "OBSERVED_THRESHOLDS_MET" as const : "OBSERVED_THRESHOLDS_MISSED" as const }
+}

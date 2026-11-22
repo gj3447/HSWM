@@ -13,7 +13,7 @@ import { assessDocumentControls } from './scifact-document-accounting.mjs'
 import { createDocumentWireLedger, inspectDocumentWire, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 import { arms } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
-import { sha256 } from './domain.mts'
+import { canonical, sha256 } from './domain.mts'
 import { documentStudyPresentation } from './scifact-document-study.mjs'
 
 const archiveRoot = process.env.HSWM_SCIFACT_ARCHIVE_ROOT
@@ -40,7 +40,10 @@ test('five journal-backed controls share only the declared experience and restor
   const directory = await mkdtemp(join(tmpdir(), 'hswm-scifact-controls-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const available = await loadAvailableSciFact(`${archiveRoot}/judgment-scifact-v1`, archiveRoot)
-  const study = planDocumentStudy(available, 2, 2)
+  const candidateGroups = available.candidateGroups.slice(0, 4)
+  const fixturePool = { ...available, selected: available.selected.slice(0, 4), candidateGroups,
+    report: { ...available.report, candidateGroupsSha256: sha256(canonical(candidateGroups)), disjointCandidateGroups: 4 } }
+  const study = planDocumentStudy(fixturePool, 2, 2)
   const designBytes = Buffer.from(JSON.stringify({ contract: 'hswm-paired-source-groups/v1', phase: 'DEVELOPMENT',
     groups: study.plan.schedule.filter(row => row.mode === 'AUDIT').map(row => ({ id: row.group,
       cases: [{ id: row.id, inputSha256: row.inputSha256 }] })),
@@ -115,6 +118,10 @@ test('five journal-backed controls share only the declared experience and restor
   const assessment = await Effect.runPromise(assessDocumentControls(runtime, root, study, result,
     designBytes, designSha256, externalStages))
   assert.equal(assessment.verdict.status, 'DEVELOPMENT_ONLY')
+  assert.equal(assessment.auditCensus.status, 'OBSERVED_THRESHOLDS_MISSED')
+  assert.equal(assessment.auditCensus.auditGroups, 2)
+  assert.ok(assessment.auditCensus.comparisons.every(pair => pair.qualityMet && !pair.costMet))
+  assert.equal(assessment.auditCensus.comparisons.find(pair => pair.baseline === 'parent').totalTokenReduction, -1)
   assert.equal(assessment.wireEvidence.length, 12)
   const captured = await inspectDocumentWire(wireRoot, registration)
   assert.equal(captured.observedResponses, 12)
@@ -160,6 +167,8 @@ test('five journal-backed controls share only the declared experience and restor
     designBytes, designSha256, externalStages))
   assert.equal(audited.verdict.status, 'INCOMPLETE')
   assert.deepEqual(audited.verdict.comparisons, [])
+  assert.equal(audited.auditCensus.status, 'INCOMPLETE')
+  assert.deepEqual(audited.auditCensus.comparisons, [])
   const unmeasured = audited.measurements.rows.filter(row => row.evaluationTokens === null)
   assert.equal(unmeasured.length, 1)
   assert.equal(unmeasured[0].arm, 'parent')

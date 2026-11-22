@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { arms, assessEfficacy, claimSourceDigest, describeEfficacyDesign, type EfficacyDesign, type EfficacyMeasurements } from "./efficacy-certificate.mts"
+import { arms, assessEfficacy, claimSourceDigest, describeEfficacyDesign, describeObservedThresholds,
+  type EfficacyDesign, type EfficacyMeasurements } from "./efficacy-certificate.mts"
 
 const digest = "a".repeat(64)
 const design: EfficacyDesign = {
@@ -99,6 +100,7 @@ test("a fixed empirical Bernstein design uses sample variance and all measured c
   const floor = 7 * 1900 * Math.log(160) / (3 * (n - 1))
   assert.ok(Math.abs(preview.minimumVariableTokenErrorRadius - floor) < 1e-10)
   const constant = assessEfficacy(varianceDesign, digest, measured())
+  assert.ok(constant.status !== "INCOMPLETE")
   assert.equal(constant.costMethod, "EMPIRICAL_BERNSTEIN")
   const zeroVariance = constant.comparisons[0]!.cost
   assert.ok("sampleVariance" in zeroVariance)
@@ -110,7 +112,7 @@ test("a fixed empirical Bernstein design uses sample variance and all measured c
     ? { ...row, evaluationTokens: 60 } : row)
   const varied = assessEfficacy(varianceDesign, digest, { ...input, rows })
   const cost = varied.comparisons[0]!.cost
-  assert.ok("sampleVariance" in cost)
+  assert.ok("sampleVariance" in cost && typeof cost.sampleVariance === "number")
   const expectedVariance = 625 * n / (n - 1)
   assert.equal(cost.estimate, 865)
   assert.ok(Math.abs(cost.sampleVariance - expectedVariance) < 1e-10)
@@ -119,4 +121,34 @@ test("a fixed empirical Bernstein design uses sample variance and all measured c
   assert.equal(charged.status, "TARGETS_NOT_ESTABLISHED")
   assert.ok(charged.comparisons.every(pair => pair.qualityMet && !pair.costMet))
   assert.throws(() => describeEfficacyDesign({ ...varianceDesign, groups: design.groups.slice(0, 1) }), /at least two independent paired source groups/)
+})
+
+test("observed cohort thresholds retain exact boundaries, total costs and missing observations", () => {
+  const fixed = { ...design, groups: design.groups.slice(0, 20), noninferiorityMargin: 0.05 }
+  const groupIds = new Set(fixed.groups.flatMap(group => group.cases.map(item => item.id)))
+  const observation = measured()
+  const rows = observation.rows.filter(row => groupIds.has(row.caseId))
+    .map(row => ({ ...row, correct: true, evaluationTokens: row.arm === "learned" ? 80 : 100 }))
+  const assess = (report: EfficacyMeasurements) => assessEfficacy(fixed, digest, report)
+  const summarize = (report: EfficacyMeasurements) => describeObservedThresholds(fixed, assess(report))
+  const complete = { ...observation, rows }
+  const direct = summarize(complete)
+  assert.equal(assess(complete).status, "TARGETS_NOT_ESTABLISHED")
+  assert.equal(direct.status, "OBSERVED_THRESHOLDS_MET")
+  assert.ok(direct.comparisons.every(pair => pair.qualityDifference === 0 && pair.totalTokenReduction === 0.2))
+
+  const atMargins = summarize({ ...complete, rows: rows.map(row => row.arm === "learned"
+    ? { ...row, correct: row.caseId !== "case-0", evaluationTokens: 90 } : row) })
+  assert.equal(atMargins.status, "OBSERVED_THRESHOLDS_MISSED")
+  assert.ok(atMargins.comparisons.every(pair => pair.qualityDifference === -0.05 && pair.totalTokenReduction === 0.1 &&
+    !pair.qualityMet && !pair.costMet))
+  const charged = summarize({ ...complete, stageTokens: { ...complete.stageTokens,
+    learned: { ...zeroCosts, acquisition: 500 } } })
+  assert.ok(charged.comparisons.every(pair => pair.qualityMet && pair.totalTokenReduction === -0.05 && !pair.costMet))
+  const unknown = summarize({ ...complete, rows: rows.slice(1), stageTokens: { ...complete.stageTokens,
+    learned: { ...zeroCosts, validation: null } } })
+  assert.equal(unknown.status, "INCOMPLETE")
+  assert.deepEqual(unknown.missingCosts, ["learned:validation"])
+  assert.equal(unknown.counts[0]?.missing, 1)
+  assert.deepEqual(unknown.comparisons, [])
 })

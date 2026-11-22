@@ -82,6 +82,7 @@ test('offline design preview uses the actual corpus and catches impossible packe
   await writeFile(settings, JSON.stringify({ ...scenario, qualityMethod: 'PAIRED_BINOMIAL_IID' }))
   const paired = await preview()
   assert.equal(paired.status, 'OFFLINE_DESIGN_PREVIEW')
+  assert.equal(paired.auditCensus, undefined)
   assert.equal(paired.actualProviderCalls, 0)
   assert.equal(paired.quality.minimumAuditGroupsAtTies, 99)
   assert.ok(paired.quality.lowerAtTies > -0.05)
@@ -110,6 +111,17 @@ test('offline design preview uses the actual corpus and catches impossible packe
   assert.equal(hoeffding.poolSha256, paired.poolSha256)
   assert.equal(hoeffding.quality.minimumAuditGroupsAtTies, 3506)
   assert.equal(hoeffding.quality.minimumFitsAvailablePool, false)
+
+  await writeFile(settings, JSON.stringify({ ...scenario, auditCount: paired.availableAuditGroups,
+    operatorProfile: 'COMPACT_SHORT', maximumTotalTokens: 4200360, maximumEvaluationTokensPerGroup: 3480 }))
+  const census = await preview()
+  assert.equal(census.auditCensus.scope, 'FROZEN_SCREENED_LOCAL_SCIFACT_AUDIT_GROUPS')
+  assert.equal(census.auditCensus.poolSha256, paired.poolSha256)
+  assert.equal(census.auditCensus.auditGroups, census.availableAuditGroups)
+  assert.equal(census.auditCensus.studyPlanSha256, census.studyPlanSha256)
+  assert.equal(census.auditCensus.trainingGroups, 2)
+  assert.match(census.auditCensus.auditGroupsSha256, /^[a-f0-9]{64}$/)
+  assert.equal(census.actualProviderCalls, 0)
 
   await writeFile(settings, JSON.stringify({ ...studySettings, trainCount: 100, maximumTotalTokens: 200000 }))
   const oversized = await preview()

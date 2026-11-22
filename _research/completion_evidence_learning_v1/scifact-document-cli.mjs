@@ -11,7 +11,7 @@ import { describeEfficacyDesign, arms } from './efficacy-certificate.mts'
 import { boundedJson, io, loadRuntime, save, verifyNativeStorage, withStore } from './run.mjs'
 import { pinsFor } from './judgment-run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
-import { planDocumentStudy } from './scifact-document-study.mjs'
+import { documentScheduleGroups, planDocumentStudy } from './scifact-document-study.mjs'
 import { maximumReachabilityTraining, previewDocumentActivation, previewDocumentDesign } from './scifact-study-design.mjs'
 import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
@@ -45,8 +45,8 @@ async function studyInputs(dataset, archive, settingsPath) {
     ...(options.costMethod === undefined ? {} : { costMethod: options.costMethod }),
     noninferiorityMargin: options.noninferiorityMargin, minimumTokenReduction: options.minimumTokenReduction,
     maximumEvaluationTokensPerGroup: options.maximumEvaluationTokensPerGroup,
-    groups: study.plan.schedule.filter(row => row.mode === 'AUDIT').map(row => ({ id: row.group,
-      cases: [{ id: row.id, inputSha256: row.inputSha256 }] })), knownExposureDigests: available.excludedInputDigests }
+    groups: documentScheduleGroups(study.plan.schedule.filter(row => row.mode === 'AUDIT')),
+    knownExposureDigests: available.excludedInputDigests }
   const preview = previewDocumentDesign(available, study, design, options.maximumTotalTokens, target.max_tokens)
   return { options, study, design, preview }
 }
@@ -230,6 +230,7 @@ async function check(input, mode, continuation) {
     verifiedWireCount: outcome.wireEvidence.length, verifiedTokens: total,
     verifiedPolicyUpdates: outcome.verifiedUpdates.length,
     ...(continuation === undefined ? {} : { continuation }),
+    ...(outcome.auditCensus && !budgetProblem ? { auditCensus: outcome.auditCensus } : {}),
     verdict: budgetProblem ?? outcome.verdict.status }
 }
 

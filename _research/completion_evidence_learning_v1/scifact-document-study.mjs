@@ -56,6 +56,24 @@ export const prepareDocumentStudyContext = (native, runtime, event, study) =>
   native.prepareSemanticContext(runtime, { ...studyProfile(study).program, event })
 export const documentStudyPolicyTarget = revision => target(programId, revision)
 export const documentStudySourceKey = item => key('shared-scifact:document:' + item.documentId)
+export const documentScheduleGroups = schedule => schedule.map(({ group, id, inputSha256 }) =>
+  ({ id: group, cases: [{ id, inputSha256 }] }))
+
+/** The exact ranked pool must be partitioned between TRAIN and AUDIT. */
+export function documentAuditCensus(study) {
+  const { plan, planSha256 } = study
+  if (sha256(canonical(plan)) !== planSha256) throw new Error('Document study differs from its pinned plan')
+  const wholePool = sha256(canonical(documentScheduleGroups(plan.schedule)))
+  if (wholePool !== plan.poolSha256) return null
+  const training = plan.schedule.filter(row => row.mode === 'TRAIN')
+  const audit = plan.schedule.filter(row => row.mode === 'AUDIT')
+  if (training.length === 0 || audit.length === 0 || training.length + audit.length !== plan.schedule.length) {
+    throw new Error('Invalid TRAIN/AUDIT partition of the screened document pool')
+  }
+  return { scope: 'FROZEN_SCREENED_LOCAL_SCIFACT_AUDIT_GROUPS', studyPlanSha256: planSha256,
+    sourceLockSha256: plan.sourceLockSha256, poolSha256: wholePool,
+    trainingGroups: training.length, auditGroups: audit.length, auditGroupsSha256: sha256(canonical(documentScheduleGroups(audit))) }
+}
 
 /** Select by the audited ranking, before inspecting outcomes or using labels to rank cases. */
 export function planDocumentStudy(available, trainCount, auditCount, operatorProfile = 'STANDARD') {
@@ -72,7 +90,7 @@ export function planDocumentStudy(available, trainCount, auditCount, operatorPro
   const known = new Set(available.excludedInputDigests)
   const schedule = cases.map((item, index) => ({ ...pinsFor(item), mode: index < trainCount ? 'TRAIN' : 'AUDIT' }))
   if (schedule.some(entry => known.has(entry.inputSha256))) throw new Error('Study includes an excluded input')
-  const selectedGroups = schedule.map(entry => ({ id: entry.group, cases: [{ id: entry.id, inputSha256: entry.inputSha256 }] }))
+  const selectedGroups = documentScheduleGroups(schedule)
   if (canonical(selectedGroups) !== canonical(available.candidateGroups.slice(0, selectedGroups.length))) {
     throw new Error('Selected cases differ from the audited candidate ranking')
   }

@@ -2,11 +2,11 @@
 import { Effect, Schema } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { renderContextPrompt } from '../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js'
 import { canonical, sha256 } from './domain.mts'
-import { arms, assessEfficacy, claimSourceDigest } from './efficacy-certificate.mts'
+import { arms, assessEfficacy, claimSourceDigest, describeObservedThresholds } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
 import { assessShort, shortOptions } from './short-judgment.mts'
 import { io, need, policies, policyHash, withStore } from './run.mjs'
-import { documentReferenceSource, documentStudyFeatures, documentStudyPolicyTarget,
+import { documentAuditCensus, documentReferenceSource, documentScheduleGroups, documentStudyFeatures, documentStudyPolicyTarget,
   prepareDocumentStudyContext, presentationForDocumentOperator } from './scifact-document-study.mjs'
 import { documentStudyPrefix } from './scifact-document-controls.mjs'
 
@@ -143,8 +143,7 @@ export const assessDocumentControls = (native, root, study, run, designBytes, re
   const items = new Map(study.cases.map(item => [item.id, item]))
   const prefix = yield* io(async () => documentStudyPrefix(study.plan.schedule, limit))
   const expectedTraining = prefix.training.map(episode => episode.caseId)
-  const expectedGroups = study.plan.schedule.filter(entry => entry.mode === 'AUDIT')
-    .map(entry => ({ id: entry.group, cases: [{ id: entry.id, inputSha256: entry.inputSha256 }] }))
+  const expectedGroups = documentScheduleGroups(study.plan.schedule.filter(entry => entry.mode === 'AUDIT'))
   yield* need(expectedGroups.length > 0 && expectedTraining.length > 0 &&
     same(design.groups, expectedGroups), 'Paired evaluator differs from the study audit groups')
 
@@ -227,6 +226,11 @@ export const assessDocumentControls = (native, root, study, run, designBytes, re
     acquisition: arm === 'parent' ? 0 : acquisitionTotal, training: 0
   }]))
   const measurements = { designSha256: registeredDesignSha256, rows: auditRows, stageTokens }
-  const verdict = prefix.complete ? assessEfficacy(design, registeredDesignSha256, measurements) : { status: 'INCOMPLETE', comparisons: [] }
-  return { measurements, wireEvidence, verifiedPolicies, verifiedUpdates, verdict }
+  if (!prefix.complete) return { measurements, wireEvidence, verifiedPolicies, verifiedUpdates,
+    verdict: { status: 'INCOMPLETE', comparisons: [] } }
+  const verdict = assessEfficacy(design, registeredDesignSha256, measurements)
+  const census = documentAuditCensus(study)
+  const auditCensus = census ? { ...census, ...describeObservedThresholds(design, verdict),
+    tokenBasis: 'NATIVE_MODEL_USAGE_AND_CALLER_STAGE_ACCOUNTING' } : null
+  return { measurements, wireEvidence, verifiedPolicies, verifiedUpdates, verdict, auditCensus }
 })

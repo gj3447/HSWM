@@ -2,10 +2,11 @@
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
-import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory } from "./run.mjs"
+import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations } from "./run.mjs"
 import { assess, parseAction, canonical, sha256, permittedStep, features, replayLinear, summarize, cases, protocol, allowedResources, evidenceChoices } from "./domain.mts"
 import { stepFor, target } from "./bootstrap.mjs"
 import { schedule, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
+import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, usesMatchedObservations } from "./matched-observations.mts"
 const same = (a, b) => canonical(a) === canonical(b)
 export const check = root => Effect.gen(function* () {
   const p = yield* json(join(root, "plan.json")), summary = yield* json(join(root, "summary.json")), pre = yield* json(join(root, "pre-evaluation.json")), r = yield* loadRuntime()
@@ -18,6 +19,10 @@ export const check = root => Effect.gen(function* () {
   const storeBefore = yield* io(() => inventory(join(root, "stores"))), seenWire = new Set(), sources = Object.fromEntries(p.nodes.map(n => [n.id, n.source]))
   yield* need(policyHash(pre.snapshots.frozen) === policyHash(pre.snapshots.observations) && policyHash(pre.snapshots.frozen) === policyHash(pre.snapshots.removed) &&
     policyHash(pre.snapshots.learned) === policyHash(pre.snapshots.restored), "Control/restore policy mismatch")
+  if (p.contract === controlledProtocol.contract) {
+    yield* need(Object.values(pre.snapshots).flat().every(snapshot => snapshot.policy.config.alpha === p.explorationAlpha),
+      "Paired arms did not share the registered exploration configuration")
+  }
   let updates = 0, tokens = 0, duplicate = null
   const replayRows = [], expectedObservations = []
   for (const [rowIndex, short] of summary.rows.entries()) {
@@ -35,8 +40,14 @@ export const check = root => Effect.gen(function* () {
     yield* withStore(r, root, row.arm, Effect.gen(function* () {
       const runtime = yield* r.CanonicalAtomV2DurableRuntime, native = content => runtime.readContent(content).pipe(Effect.map(b => JSON.parse(new TextDecoder().decode(b))))
       const state = (yield* runtime.snapshot).canonical, receipt = yield* native(row.result.receiptContent)
+      let question = c.question
+      if (usesMatchedObservations(p, row.arm, c.split)) {
+        const observation = yield* readMatchedObservations(runtime, pre.matchedObservationContent)
+        yield* need(observation === projectTrainingObservations(expectedObservations), "Model input observations do not match the verified training outcomes")
+        question = yield* io(async () => questionWithTrainingObservations(c.question, observation))
+      }
       yield* need(receipt.status === row.status && receipt.answer === row.result.answer && receipt.hops.length === row.result.hops.length &&
-        receipt.questionSha256 === r.contextHash(c.question), "Native traversal receipt mismatch")
+        receipt.questionSha256 === r.contextHash(question), "Native traversal receipt mismatch")
       yield* need(same(receipt.allowedResources, allowedResources(c)) && same(receipt.withheld ?? null, row.result.withheld ?? null), "Resource scope/withholding mismatch")
       yield* need(same(receipt.hops, row.result.hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection,
         trace: h.result.execution.trace?.traceContent ?? null, assessment: h.result.assessment,
@@ -63,8 +74,9 @@ export const check = root => Effect.gen(function* () {
         yield* io(async () => validateTokenBudget(tokenized, tokens + rowTokens, wire.max_tokens))
         rowTokens += yield* io(async () => actualTokens(reply))
         const x = features(c.question, index, p.nodes.find(n => n.id === step).edges.length)
-        const event = r.contextJson({ question: c.question, hop: index, remainingHops: p.maximumHops - index, previous: row.result.hops[index - 1]?.result.execution.trace?.traceContent.sha256 ?? null, allowedResources: allowedResources(c) })
-        yield* need(same(selection.features.values, x) && selection.features.eventSha256 === r.contextHash(event), "Features differ from frozen question/hop")
+        const event = r.contextJson({ question, hop: index, remainingHops: p.maximumHops - index, previous: row.result.hops[index - 1]?.result.execution.trace?.traceContent.sha256 ?? null, allowedResources: allowedResources(c) })
+        yield* need(same(selection.features.values, x) && selection.features.eventSha256 === r.contextHash(event) &&
+          request.assembly.payload.event === event, "Features or provider event differ from the frozen question, hop or TRAIN observation input")
         const used = current.get(selection.policyKey.atomUid)
         yield* need(!!used && selection.policySha256 === r.contextHash(used), "Selected W differs from reopened state")
         const outcome = assess(c, step, parseAction(trace.prediction), sources), expectedReward = h.rejection ? 0 : Number(outcome.correct)
@@ -121,7 +133,8 @@ export const check = root => Effect.gen(function* () {
   const wireFiles = yield* io(() => readdir(join(root, "wire")))
   yield* need(seenWire.size === wireFiles.filter(n => /^\d+-request.json$/.test(n)).length && seenWire.size <= p.maximumCalls && tokens <= p.maximumTotalTokens, "Call/token budget mismatch")
   yield* need(same(storeBefore, yield* io(() => inventory(join(root, "stores")))), "Checker changed native bytes")
-  const report = summarize(replayRows.filter(row => row.caseId.startsWith("test-")))
+  const result = summarize(replayRows.filter(row => row.caseId.startsWith("test-")))
+  const report = p.contract === controlledProtocol.contract ? { ...result, scope: controlledProtocol.inferenceBoundary } : result
   yield* need(same(report, summary.report), "Summary differs from recomputed outcomes")
   return { status: "PASS", updates, calls: seenWire.size, tokens, duplicateResult, storesUnchanged: true, ...report }
 })

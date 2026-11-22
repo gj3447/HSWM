@@ -17,7 +17,7 @@ export const stepFor = node => ({ contract: "hswm-evidence-step/v1", resource: n
     maximumContextBytes: 196608, minimumConfidence: 0, minimumMargin: 0 },
   edges: node.edges.map(e => ({ ...e, next: key(`step:${e.next}`) })), evidence: [{ sourceId: node.id, key: key(`source:${node.id}`), sha256: rHash(node.source) }] })
 import { sha256 as rHash } from "./domain.mts"
-export const seed = (r, runtime, nodes) => Effect.gen(function* () {
+export const seed = (r, runtime, nodes, activationConfig = config) => Effect.gen(function* () {
   if ((yield* runtime.snapshot).canonical.revision !== 0 || nodes.length !== 7) throw new Error("New seven-node study partition required")
   const writes = []
   const add = (uid, kind, mediaType, text, references = []) => Effect.gen(function* () {
@@ -50,6 +50,6 @@ export const seed = (r, runtime, nodes) => Effect.gen(function* () {
   }, envelopes))
   for (const node of nodes) {
     const plan = yield* r.prepareSemanticContext(runtime, { ...stepFor(node).spec, event: "initialize" })
-    yield* runtime.submit((yield* r.prepareActivationInitialization(runtime, plan, config, target(`policy:${node.id}`, 0))).candidate)
+    yield* runtime.submit((yield* r.prepareActivationInitialization(runtime, plan, activationConfig, target(`policy:${node.id}`, 0))).candidate)
   }
 })

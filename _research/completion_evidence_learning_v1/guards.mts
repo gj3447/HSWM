@@ -1,5 +1,6 @@
 /** Pure pilot boundary checks; no new learning or authorization engine. */
 import { cases, protocol, canonical } from "./domain.mts"
+import { controlledProtocol } from "./matched-observations.mts"
 export interface Episode { readonly label: string; readonly caseId: string; readonly arm: string; readonly mode: "TRAIN" | "AUDIT" }
 export const schedule = (): ReadonlyArray<Episode> => {
   const rows: Episode[] = cases.filter(c => c.split === "dev").map(c => ({ label: c.id, caseId: c.id, arm: "development", mode: "AUDIT" }))
@@ -14,7 +15,8 @@ export const validateEpisode = (episode: Episode): Episode => {
 }
 export const validateProtocol = (raw: unknown): void => {
   if (!raw || typeof raw !== "object") throw new Error("Invalid protocol")
-  for (const [key, value] of Object.entries({ ...protocol, cases, schedule: schedule() })) {
+  const profile = Reflect.get(raw, "contract") === controlledProtocol.contract ? controlledProtocol : protocol
+  for (const [key, value] of Object.entries({ ...profile, cases, schedule: schedule() })) {
     if (!Object.hasOwn(raw, key) || canonical(Reflect.get(raw, key)) !== canonical(value)) throw new Error(`Frozen protocol changed: ${key}`)
   }
 }

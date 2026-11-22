@@ -11,6 +11,7 @@ import { cases, protocol, canonical, sha256, features, assess, parseAction, perm
 import { buildCorpus } from "./corpus.mjs"
 import { schema, grant, config, key, target, stepFor, seed } from "./bootstrap.mjs"
 import { schedule, validateEpisode, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
+import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, sharedObservationArms, usesMatchedObservations } from "./matched-observations.mts"
 
 export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(e)) })
 export const need = (ok, message) => ok ? Effect.void : Effect.fail(new Error(message))
@@ -80,39 +81,64 @@ export const verifyNativeStorage = (root, fs) => Effect.gen(function* () {
   const readback = yield* fs.readRegularBounded(published, { maximumBytes: bytes.byteLength, minimumBytes: bytes.byteLength, requiredMode: 0o400, operation: "completion-storage-preflight" })
   yield* need(sha256(readback.bytes) === sha256(bytes), "Native storage preflight readback differs")
 }).pipe(Effect.mapError(error => new Error(`NOT_READY_NATIVE_STORAGE: ${error.code ?? error.reason ?? "FAILED"}: ${error.detail ?? error.message ?? String(error)}`)))
-const prepare = (root, uslInput, model = "UNIQUE_REGISTERED_MODEL") => Effect.gen(function* () {
+const readArchivedStudyCorpus = input => Effect.gen(function* () {
+  const root = yield* io(() => realpath(input))
+  const planPath = join(root, "plan.json")
+  const bytes = yield* io(() => readFile(planPath))
+  const plan = JSON.parse(bytes.toString("utf8"))
+  const access = yield* json(join(root, "access.json"))
+  const digest = sha256(bytes)
+  yield* io(async () => validateProtocol(plan))
+  yield* need(plan.contract === protocol.contract && plan.root === root && access.planSha256 === digest,
+    "Controlled study requires the exact archived v3 plan")
+  yield* need(Array.isArray(plan.sources) && Array.isArray(plan.nodes) &&
+    plan.sources.every(source => plan.nodes.some(node => node.id === source.id && sha256(node.source) === source.sourceSha256)),
+    "Archived public excerpts differ from the source manifest")
+  return { sources: plan.sources, nodes: plan.nodes, pins: [{ path: planPath, sha256: digest }], sourceStudyPlanSha256: digest }
+})
+const prepare = (root, sourceInput, model = "UNIQUE_REGISTERED_MODEL", profile = protocol) => Effect.gen(function* () {
   const artifacts = process.env.STORAGE_ARTIFACT_DIR
   yield* need(!!artifacts, "Prepare requires the managed runner's durable artifact directory")
   const physicalArtifacts = yield* io(() => realpath(artifacts)), physicalParent = yield* io(() => realpath(dirname(root)))
   yield* need(physicalParent === physicalArtifacts, "New study root must be an immediate child of this managed artifact directory")
   root = join(physicalParent, root.split("/").at(-1))
-  const usl = yield* io(() => realpath(uslInput)), corpus = yield* io(() => buildCorpus(usl))
+  const controlled = profile.contract === controlledProtocol.contract
+  const usl = controlled ? null : yield* io(() => realpath(sourceInput))
+  const corpus = usl === null ? yield* readArchivedStudyCorpus(sourceInput) : yield* io(() => buildCorpus(usl))
   const pins = yield* io(() => closurePins([self, join(dirname(self), "check.mjs"), ...runtimeNames.map(n => join(dist, n + ".js")),
-    join(usl, "dist/src/language/compiler.js"), join(usl, "dist/src/language/navigation.js")]))
+    ...(usl === null ? [] : [join(usl, "dist/src/language/compiler.js"), join(usl, "dist/src/language/navigation.js")])]))
   pins.push(...corpus.pins)
-  for (const path of ["src/hswm/effect-runtime/package-lock.json", join(usl, "package-lock.json")]) pins.push({ path: resolve(path), sha256: sha256(yield* io(() => readFile(path))) })
-  const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now() + protocol.durationMs).toISOString()
+  for (const path of ["src/hswm/effect-runtime/package-lock.json", ...(usl === null ? [] : [join(usl, "package-lock.json")])])
+    pins.push({ path: resolve(path), sha256: sha256(yield* io(() => readFile(path))) })
+  const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now() + profile.durationMs).toISOString()
   yield* io(() => mkdir(root, { mode: 0o700 }))
   for (const dir of ["stores", "rows", "wire", "attempts"]) yield* io(() => mkdir(join(root, dir), { mode: 0o700 }))
   yield* verifyNativeStorage(root, (yield* loadRuntime()).NodePosixFileSystem)
-  yield* save(join(root, "plan.json"), { ...protocol, root, createdAt, expiresAt, model, uslRoot: usl, cases, schedule: schedule(), ...corpus, pins,
+  yield* save(join(root, "plan.json"), { ...profile, root, createdAt, expiresAt, model, uslRoot: usl, cases, schedule: schedule(), ...corpus, pins,
     nodeVersion: process.version, checkpoint: "NOT_ATTESTED", programLearning: false })
   yield* save(join(root, "access.json"), { planSha256: sha256(yield* io(() => readFile(join(root, "plan.json")))),
-    approvalBasis: "CURRENT_USER_REQUEST", recipient: "designated gj3447 HSWM maintainer (current task)", visibility: "LOCAL_ONLY", revoked: false, expiresAt,
+    approvalBasis: controlled ? "REQUIRED_FOR_TRAINING_FEEDBACK_IN_MODEL_INPUT" : "CURRENT_USER_REQUEST",
+    recipient: "designated gj3447 HSWM maintainer (current task)", visibility: "LOCAL_ONLY", revoked: controlled, expiresAt,
     purpose: "Bounded source-verdict consumer, native W update and fresh-process comparison",
     mappings: [{ resource: "urn:hswm:completion-evidence-study", workspace: "selected-hswm-project", representation: root, capability: "ISOLATED_NATIVE_STATE" },
-      { resource: "urn:usl:context-sdk", workspace: "selected-usl-checkout", representation: usl, capability: "PINNED_OFFLINE_CONTEXT_FUNCTIONS" },
+      ...(usl === null
+        ? [{ resource: "urn:hswm:archived-v3-plan", workspace: "existing-managed-artifact", representation: corpus.pins[0].path, capability: "PUBLIC_EXCERPTS_AND_MAP_READ_ONLY" }]
+        : [{ resource: "urn:usl:context-sdk", workspace: "selected-usl-checkout", representation: usl, capability: "PINNED_OFFLINE_CONTEXT_FUNCTIONS" }]),
       { resource: "urn:hswm:existing-model", workspace: "existing-loopback", representation: protocol.transport, capability: "ONE_MODELS_GET_AND_AT_MOST_108_TOKENIZE_AND_COMPLETIONS" }],
-    transmitted: ["public pinned source excerpts", "local source directory and USL role map", "authored operators", "current question", "native content identities"],
-    excluded: ["gold labels", "split names", "reference phrases", "private paths", "previous scores", "credentials"],
+    transmitted: ["public pinned source excerpts", "local source directory and USL role map", "authored operators", "current question", "native content identities",
+      ...(controlled ? ["past TRAIN questions, source step, operator, observed action and binary external reward"] : [])],
+    excluded: ["gold labels", "split names", "reference phrases", "private paths", "credentials", ...(controlled ? ["evaluation scores", "raw past responses"] : ["previous scores"])],
     revocation: "Set revoked:true. Every call rechecks expiry, pins, plan and this record. Refusal never renews automatically." })
-  return { status: "PREPARED", root, maximumCalls: protocol.maximumCalls, expiresAt }
+  return { status: controlled ? "PREPARED_PENDING_FEEDBACK_DISCLOSURE" : "PREPARED", root, maximumCalls: profile.maximumCalls, expiresAt }
 })
 export const scope = root => Effect.gen(function* () {
   const p = yield* json(join(root, "plan.json")), a = yield* json(join(root, "access.json"))
   yield* io(async () => validateProtocol(p))
   yield* need(p.root === root && a.revoked === false && Date.now() < Date.parse(a.expiresAt) && a.expiresAt === p.expiresAt &&
     a.planSha256 === sha256(yield* io(() => readFile(join(root, "plan.json")))), "NOT_READY: scope changed, expired or revoked")
+  if (p.contract === controlledProtocol.contract)
+    yield* need(typeof a.approvalBasis === "string" && a.approvalBasis.trim().length > 0 &&
+      a.approvalBasis !== "REQUIRED_FOR_TRAINING_FEEDBACK_IN_MODEL_INPUT", "NOT_READY: training-feedback disclosure approval is missing")
   yield* need(Array.isArray(p.pins) && p.pins.length > 0 && new Set(p.pins.map(pin => pin.path)).size === p.pins.length, "Missing/duplicate implementation pins")
   for (const pin of p.pins) yield* need(sha256(yield* io(() => readFile(pin.path))) === pin.sha256, `NOT_READY: pinned bytes changed: ${pin.path}`)
   return p
@@ -173,6 +199,17 @@ export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
     }).pipe(Effect.catchAll(() => Effect.void))),
       Effect.mapError(e => new r.AdaptiveExecutorError({ code: "HTTP_FAILED", detail: String(e) }))) }
 }
+const matchedObservationMedia = "application/vnd.hswm.matched-train-observations-v1+json"
+export const readMatchedObservations = (runtime, content) => Effect.gen(function* () {
+  yield* need(content?.mediaType === matchedObservationMedia, "Missing matched TRAIN observation descriptor")
+  const bytes = yield* runtime.readContent(content)
+  yield* need(sha256(bytes) === content.sha256, "Matched TRAIN observations differ from the immutable content")
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+})
+export const matchedStudyQuestion = (runtime, originalQuestion, content) => Effect.gen(function* () {
+  const observations = yield* readMatchedObservations(runtime, content)
+  return yield* io(async () => questionWithTrainingObservations(originalQuestion, observations))
+})
 const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   const p = yield* scope(root), episode = { arm, caseId, label, mode }
   yield* claimEpisode(root, episode)
@@ -181,7 +218,12 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   const row = yield* withStore(r, root, arm, Effect.gen(function* () {
     const runtime = yield* r.CanonicalAtomV2DurableRuntime, before = yield* policies(runtime), beforeRevision = (yield* runtime.snapshot).canonical.revision
     const http = measuredHttp(root, p, r, selectedModel, episode, wireIds)
-    const result = yield* r.executeEvidenceTraversal(runtime, { entry: key("step:root"), question: c.question, mode,
+    let question = c.question
+    if (usesMatchedObservations(p, arm, c.split)) {
+      const pre = yield* json(join(root, "pre-evaluation.json"))
+      question = yield* matchedStudyQuestion(runtime, c.question, pre.matchedObservationContent)
+    }
+    const result = yield* r.executeEvidenceTraversal(runtime, { entry: key("step:root"), question, mode,
       allowedResources: allowedResources(c),
       maximumHops: p.maximumHops, maximumEvidenceBytes: p.maximumEvidenceBytes, maximumWireBytes: p.maximumWireBytes,
       cell: { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens } }, {
@@ -245,7 +287,8 @@ const run = (root, developmentOnly = false) => Effect.gen(function* () {
   const selected = p.model === "UNIQUE_REGISTERED_MODEL" && models.data?.length === 1 ? models.data[0] : models.data?.find(m => m.id === p.model)
   yield* need(typeof selected?.id === "string", "NOT_READY: no unambiguous registered model")
   yield* save(join(root, "model.json"), { id: selected.id, checkpoint: "SERVER_MODEL_NAME_ONLY_NOT_CHECKPOINT_ATTESTATION", at: new Date().toISOString() })
-  yield* withStore(r, root, "frozen", Effect.gen(function* () { yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, p.nodes) }))
+  const activationConfig = p.contract === controlledProtocol.contract ? { ...config, alpha: p.explorationAlpha } : config
+  yield* withStore(r, root, "frozen", Effect.gen(function* () { yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, p.nodes, activationConfig) }))
   const copies = []
   copies.push(yield* copyStore(root, "frozen", "development"))
   const rows = []
@@ -273,24 +316,43 @@ const run = (root, developmentOnly = false) => Effect.gen(function* () {
     yield* need(policyHash(before) === policyHash(yield* policies(runtime)), "Observation staging changed W")
     return content
   }))
+  let matchedObservationContent
+  if (p.contract === controlledProtocol.contract) {
+    const projection = yield* io(async () => projectTrainingObservations(observations))
+    // Check available question space for the entire cohort before any evaluation call.
+    yield* io(async () => p.cases.filter(c => c.split === "test").forEach(c => questionWithTrainingObservations(c.question, projection)))
+    for (const arm of sharedObservationArms.filter(arm => arm !== "restored")) {
+      const descriptor = yield* withStore(r, root, arm, Effect.gen(function* () {
+        const runtime = yield* r.CanonicalAtomV2DurableRuntime
+        return yield* runtime.stageContent(matchedObservationMedia, new TextEncoder().encode(projection))
+      }))
+      yield* need(!matchedObservationContent || canonical(matchedObservationContent) === canonical(descriptor), "Paired conditions stored different observations")
+      matchedObservationContent = descriptor
+    }
+  }
   copies.push(yield* copyStore(root, "learned", "restored"))
   const snapshots = {}
   for (const arm of p.arms) snapshots[arm] = yield* withStore(r, root, arm, Effect.gen(function* () { return yield* policies(yield* r.CanonicalAtomV2DurableRuntime) }), true)
-  yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots })
+  yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots, ...(matchedObservationContent ? { matchedObservationContent } : {}) })
   const tests = p.cases.filter(c => c.split === "test")
   for (let index = 0; index < tests.length; index++) {
     const order = [...p.arms.slice(index % p.arms.length), ...p.arms.slice(0, index % p.arms.length)]
     for (const arm of order) rows.push(yield* worker(root, arm, tests[index], `${arm}-${tests[index].id}`, "AUDIT"))
   }
-  const report = summarize(rows.filter(row => p.arms.includes(row.arm) && row.caseId.startsWith("test-")))
+  const result = summarize(rows.filter(row => p.arms.includes(row.arm) && row.caseId.startsWith("test-")))
+  const report = p.contract === controlledProtocol.contract ? { ...result, scope: controlledProtocol.inferenceBoundary } : result
   yield* save(join(root, "summary.json"), { rows, report, completedAt: new Date().toISOString(), checkpoint: "NOT_ATTESTED", programLearning: false })
   return { status: "EXECUTED_CHECK_PENDING", ...report }
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "run", "develop", "worker", "check"].includes(command)) return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | run ROOT | develop ROOT (two AUDIT cases, at most four calls) | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "worker", "check"].includes(command)) return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
+  if (command === "prepare-controlled") {
+    yield* need(!!args[0], "prepare-controlled requires the archived v3 study root")
+    return yield* prepare(root, args[0], args[1], controlledProtocol)
+  }
   yield* need(!(yield* io(() => lstat(root))).isSymbolicLink(), "Use the physical study directory for the native store")
   if (command === "run") return yield* run(root)
   if (command === "develop") return yield* run(root, true)

@@ -68,5 +68,32 @@ test('joint execution preserves ordered member results, custody and withdrawal',
   assert.equal(replay.observed.rows[1].decision, 'HOLD');
   assert.deepEqual(replay.observed.rows[1].relation, report.training.afterRelation);
   assert.notEqual(replay.observed.rows[1].traceSha256, report.learnedJoint.rows[1].traceSha256);
+
+  const comparison = JSON.parse((await invoke(directory, '--compare')).stdout);
+  assert.equal(comparison.status, 'E4B_FIXED_COMPOSITION_COMPARISON_EXECUTED');
+  assert.equal(comparison.modelCalls, 0);
+  assert.equal(comparison.modelTokens, null);
+  assert.ok(comparison.commonPreparationMs > 0);
+  assert.deepEqual(comparison.summaries.map(({ arm, runs, dispatches, errors, outputBudget }) =>
+    [arm, runs, dispatches, errors, outputBudget]), [
+    ['durable-joint', 3, 6, 0, 768], ['flat-incidence', 3, 6, 0, 768], ['member-wrapper', 3, 6, 0, 768]
+  ]);
+  assert.equal(new Set(comparison.summaries.map(({ requestBytes }) => requestBytes)).size, 1);
+  assert.equal(new Set(comparison.summaries.map(({ responseBytes }) => responseBytes)).size, 1);
+  assert.ok(comparison.summaries.every(row => row.medianElapsedMs > 0 && row.requestBytes > 0 && row.responseBytes > 0));
+  assert.deepEqual(comparison.rounds.map(runs => runs.map(({ arm }) => arm)), [
+    ['durable-joint', 'flat-incidence', 'member-wrapper'],
+    ['flat-incidence', 'member-wrapper', 'durable-joint'],
+    ['member-wrapper', 'durable-joint', 'flat-incidence']
+  ]);
+  for (const runs of comparison.rounds) {
+    const byArm = Object.fromEntries(runs.map(run => [run.arm, run]));
+    for (const { requests, decisions } of runs) {
+      assert.deepEqual(requests.map(({ role, semanticSha256 }) => ({ role, semanticSha256 })), comparison.inputRoles);
+      assert.deepEqual(decisions.map(({ decision }) => decision), ['REPORT', 'HOLD']);
+    }
+    const frames = arm => byArm[arm].requests.map(({ fullFrameSha256 }) => fullFrameSha256);
+    assert.deepEqual(frames('durable-joint'), frames('flat-incidence'));
+  }
   await assert.rejects(invoke(directory), /EEXIST/);
 });

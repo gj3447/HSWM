@@ -15,7 +15,8 @@ import {
   HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_TYPE, HSWM_SUPERSEDES_REFERENCE_ROLE
 } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-schema.js';
 import {
-  HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, readLlmSemanticFrame, stageLlmSemanticOutcome
+  executeLlmSemanticRelation, HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, LlmSemanticRuntimeError,
+  readLlmSemanticFrame, stageLlmSemanticOutcome
 } from '../../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js';
 import {
   makeVerifiedLlmSemanticGraphLoopAdmission
@@ -221,6 +222,7 @@ const exportMember = (runtime, unit, step) => Effect.gen(function* () {
 const fixtureCell = { base_url: 'https://fixture.invalid/v1', model: 'composition-scripted-fixture', max_tokens: 128 };
 const holdRule = 'Hold the result when the current is above the bound limit.';
 const response = value => encode({ choices: [{ message: { content: JSON.stringify(value) } }] });
+const semanticFrame = ({ event, relation, roles, priorEvidence }) => ({ event, relation, roles, priorEvidence });
 const observe = (runtime, run) => Effect.gen(function* () {
   const { role, trace } = run;
   // This independent reference is fixed from the original instrument readouts.
@@ -241,8 +243,8 @@ const observe = (runtime, run) => Effect.gen(function* () {
   return { outcome, row: { role, ...expected, decision, expectedDecision, relation: trace.relationKey, frameSha256: trace.frameSha256,
     traceSha256: trace.traceSha256, outcomeSha256: outcome.outcomeContent.sha256 } };
 });
-const executeProgram = (unit, orderedRoles, requests) => {
-  const http = { postJson: request => Effect.sync(() => {
+const fixtureTransport = (orderedRoles, requests) => ({
+  postJson: request => Effect.sync(() => {
     const wire = decode(request.body);
     const { frame } = JSON.parse(wire.messages[0].content);
     const unit = orderedRoles[requests.length];
@@ -252,14 +254,19 @@ const executeProgram = (unit, orderedRoles, requests) => {
     'Lost member identity, source, exception or order on the native wire');
     check(same(roles.subject, roles.evidence.input) && roles.context.from === roles.subject.from &&
       roles.exception.appliesTo === roles.context.to, 'Source and conversion roles are incompatible');
-    requests.push(frame.event);
     const value = roles.subject.value / roles.context.denominator;
     const overLimit = value > roles.subject.max;
     const overLimitDecision = frame.relation.semantic.semanticText.endsWith(holdRule) ? 'HOLD' : 'REVIEW';
     const decision = overLimit ? overLimitDecision : 'REPORT';
     const prediction = JSON.stringify({ value, unit: roles.context.to, status: overLimit ? roles.exception.aboveMaximum : 'PASS', decision });
-    return response({ prediction, uncertainty: 'scripted fixture' });
-  }) };
+    const body = response({ prediction, uncertainty: 'scripted fixture' });
+    requests.push({ role: unit, fullFrameSha256: frame.frameSha256, semanticSha256: hash(encode(semanticFrame(frame))),
+      requestBytes: request.body.byteLength, responseBytes: body.byteLength, outputBudget: wire.max_tokens });
+    return body;
+  })
+});
+const executeProgram = (unit, orderedRoles, requests) => {
+  const http = fixtureTransport(orderedRoles, requests);
   const programUid = atomKey(unit, 'program').atomUid;
   return runSemanticProgram({ programUid, maximumSteps: orderedRoles.length, kernels: { 'kernel:fixture': fixtureCell }, http });
 };
@@ -375,8 +382,7 @@ const jointRun = async (directory, stores, step) => {
   }));
   return executeJoint(directory, fragments);
 };
-const executeJoint = async (directory, fragments) => {
-  const requests = [];
+const executeJoint = async (directory, fragments, requests = []) => {
   const run = await writeStore(directory, runtime => Effect.gen(function* () {
     const { canonical: { atoms } } = yield* runtime.snapshot;
     for (const fragment of fragments) {
@@ -462,15 +468,105 @@ async function replay(output) {
   return { status: 'E4A_LEARNED_JOINT_REVISION_REPLAYED', modelCalls: 0, observed };
 }
 
+const flatIncidence = (directory, table, requests) => writeStore(directory, runtime => Effect.gen(function* () {
+  const http = fixtureTransport(table.map(({ role }) => role), requests);
+  return yield* Effect.forEach(table, ({ role, frame, semanticSha256 }) => Effect.gen(function* () {
+    // The table keeps each ordered incidence and its complete role payload.
+    // The flat arm invokes the same kernel from these rows without a program atom.
+    const trace = yield* executeLlmSemanticRelation(runtime, frame.relation.key.atomUid, frame.event, fixtureCell, http, actual => {
+      if (hash(encode(semanticFrame(actual))) === semanticSha256) return Either.right(undefined);
+      return Either.left(new LlmSemanticRuntimeError({ code: 'FRAME_STALE', detail: 'Flat incidence does not match the pinned member frame' }));
+    });
+    return (yield* observe(runtime, { role, trace })).row;
+  }));
+}));
+
+async function wrappedMembers(stores, requests) {
+  const rows = [];
+  for (const role of members) {
+    const scoped = [];
+    const result = await writeStore(stores[role], runtime => execute(runtime, role, [role], scoped));
+    rows.push(...result.rows);
+    requests.push(...scoped);
+  }
+  return rows;
+}
+
+async function compare(output) {
+  const start = performance.now();
+  const directory = join(output, 'learned');
+  check((await lstat(directory)).isDirectory(), 'Expected an existing learned joint journal');
+  const stores = memberStores(output);
+  const fragments = await collectMembers(stores, 4);
+  check(fragments.every(fragment => fragment.authorized), 'Member consent does not authorize comparison');
+  const table = [];
+  for (const { role, relation } of fragments) {
+    const frame = await readStore(stores[role], runtime => readLlmSemanticFrame(runtime, relation.key.atomUid, steps([role])[0].event));
+    check(canonicalAtomV2KeyId(relation.key) === canonicalAtomV2KeyId(frame.relation.key), 'Current member differs from the comparison table');
+    table.push({ role, frame, semanticSha256: hash(encode(semanticFrame(frame))) });
+  }
+  check(table[1].frame.relation.key.revisionId === 1, 'Expected the admitted member revision for this comparison');
+  const snapshotHashes = async () => {
+    const result = [];
+    for (const path of [...Object.values(stores), directory]) {
+      result.push(await readStore(path, runtime => runtime.snapshot.pipe(Effect.map(({ canonical }) => hash(encode(canonical))))));
+    }
+    return result;
+  };
+  const before = await snapshotHashes();
+  const commonPreparationMs = performance.now() - start;
+  const arms = {
+    'durable-joint': async requests => (await executeJoint(directory, fragments, requests)).rows,
+    'flat-incidence': requests => flatIncidence(directory, table, requests),
+    'member-wrapper': requests => wrappedMembers(stores, requests)
+  };
+  const order = [
+    ['durable-joint', 'flat-incidence', 'member-wrapper'],
+    ['flat-incidence', 'member-wrapper', 'durable-joint'],
+    ['member-wrapper', 'durable-joint', 'flat-incidence']
+  ];
+  const rounds = [];
+  const readRoles = table.map(({ role, semanticSha256 }) => ({ role, semanticSha256 }));
+  for (const sequence of order) {
+    const runs = [];
+    for (const arm of sequence) {
+      const requests = [];
+      const started = performance.now();
+      const rows = await arms[arm](requests);
+      const elapsedMs = performance.now() - started;
+      check(same(requests.map(({ role, semanticSha256 }) => ({ role, semanticSha256 })), readRoles),
+        `${arm} did not receive the same ordered roles, source, exceptions and learned evidence`);
+      check(requests.every(request => request.outputBudget === fixtureCell.max_tokens), `${arm} used a different output budget`);
+      runs.push({ arm, requests, elapsedMs,
+        decisions: rows.map(({ role, decision, expectedDecision, status }) => ({ role, decision, expectedDecision, status })),
+        errors: rows.filter(row => row.decision !== row.expectedDecision).length });
+    }
+    const exactFrames = arm => runs.find(run => run.arm === arm).requests.map(request => request.fullFrameSha256);
+    check(same(exactFrames('durable-joint'), exactFrames('flat-incidence')), 'Joint and flat arms received different native frames');
+    rounds.push(runs);
+  }
+  check(same(before, await snapshotHashes()), 'Comparison changed canonical state');
+  const total = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
+  const summaries = Object.keys(arms).map(arm => {
+    const runs = rounds.flat().filter(row => row.arm === arm);
+    const requests = runs.flatMap(run => run.requests);
+    return { arm, runs: runs.length, dispatches: requests.length, errors: total(runs, 'errors'),
+      requestBytes: total(requests, 'requestBytes'), responseBytes: total(requests, 'responseBytes'),
+      outputBudget: total(requests, 'outputBudget'), medianElapsedMs: runs.map(run => run.elapsedMs).sort((a, b) => a - b)[1] };
+  });
+  return { status: 'E4B_FIXED_COMPOSITION_COMPARISON_EXECUTED', modelCalls: 0, modelTokens: null,
+    commonPreparationMs, inputRoles: readRoles, rounds, summaries };
+}
+
 if (import.meta.main) {
   const [, , flag, path, ...extra] = process.argv;
-  if (!['--output', '--replay'].includes(flag) || !path || extra.length) {
-    process.stdout.write('Usage: node _research/causal_composition/composition_contract_v1/run.mjs --output NEW_PRIVATE_DIRECTORY | --replay EXISTING_DIRECTORY\n');
+  const commands = { '--output': run, '--replay': replay, '--compare': compare };
+  if (!Object.hasOwn(commands, flag) || !path || extra.length) {
+    process.stdout.write('Usage: node _research/causal_composition/composition_contract_v1/run.mjs --output NEW_PRIVATE_DIRECTORY | --replay EXISTING_DIRECTORY | --compare EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && path === undefined ? 0 : 2;
   } else {
     try {
-      const execute = flag === '--output' ? run : replay;
-      process.stdout.write(`${JSON.stringify(await execute(resolve(path)))}\n`);
+      process.stdout.write(`${JSON.stringify(await commands[flag](resolve(path)))}\n`);
     } catch (error) {
       process.stderr.write(`${error.message}\n`);
       process.exitCode = 1;

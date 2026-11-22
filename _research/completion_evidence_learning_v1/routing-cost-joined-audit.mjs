@@ -8,6 +8,7 @@
  *   recover CONTINUATION_ROOT
  *   verify-prefix ORIGINAL_ROOT
  *   bound-prefix ORIGINAL_ROOT
+ *   compare-prefix ORIGINAL_ROOT
  *   join ORIGINAL_ROOT CONTINUATION_ROOT RESUME_ROOT [--write]
  *
  * `recover` only replays archived request/response bytes through a cloned
@@ -28,6 +29,7 @@ import { actualTokens } from "./guards.mts"
 import { judgmentProtocol } from "./judgment-domain.mts"
 import { reassess } from "./routing-cost-response-assessment.mjs"
 import { boundRoutingPrefix } from "./routing-cost-prefix-bounds.mjs"
+import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -226,16 +228,19 @@ const recover = root => Effect.gen(function* () {
   return row
 })
 
-const verifyPrefix = (original, bounds = false) => Effect.gen(function* () {
+const verifyPrefix = (original, mode = "verify") => Effect.gen(function* () {
+  const bounds = mode === "bounds"
   const r = yield* runtime(), source = yield* io(() => realpath(original)), results = []
   const plan = yield* readOriginal(source)
   if (bounds) yield* need(plan.cases.filter(c => c.panel === "primary").length === 24 &&
     plan.cases.filter(c => c.panel === "trigger").length === 6, "Original cohort does not match the frozen 24+6 panels")
   const total = { calls: 0, tokens: 0 }
+  const prefixes = {}
   const observations = {}, budgets = { combined: plan.maximumTokens }
   const cases = new Map(plan.cases.map(c => [c.id, c]))
   for (const arm of arms) {
     const prefix = yield* validatePrefix(source, arm, r)
+    if (mode === "compare") prefixes[arm] = prefix
     const orphan = yield* io(async () => orphanGroup(prefix))
     const usage = yield* io(async () => {
       const rows = [...prefix.rows]
@@ -279,6 +284,11 @@ const verifyPrefix = (original, bounds = false) => Effect.gen(function* () {
   if (bounds) {
     const result = yield* io(async () => boundRoutingPrefix(plan.cases, observations, budgets))
     return { ...result, nativeRows: results.reduce((sum, arm) => sum + arm.rows, 0), observedCalls: total.calls,
+      planSha256: sha256(yield* io(() => readFile(join(source, "plan.json")))), newCalls: 0 }
+  }
+  if (mode === "compare") {
+    const result = yield* io(async () => compareObservedReasonedPairs(prefixes.always_reasoned, prefixes.fixed_router))
+    return { ...result, observedCalls: total.calls,
       planSha256: sha256(yield* io(() => readFile(join(source, "plan.json")))), newCalls: 0 }
   }
   return { status: "VERIFIED_NATIVE_PREFIX", arms: results }
@@ -350,13 +360,14 @@ const main = () => Effect.gen(function* () {
   if (command === "prepare") return yield* prepare(resolve(first ?? ""), resolve(second ?? ""))
   if (command === "recover") return yield* recover(resolve(first ?? ""))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
-  if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), true)
+  if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
+  if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
   if (command === "join") {
     const summary = yield* joinAudit(resolve(first ?? ""), resolve(second ?? ""), resolve(third ?? ""))
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

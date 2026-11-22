@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Run only the source-pinned unobserved suffix after joined offline recovery. */
-import { readFile, writeFile, mkdir, readdir, realpath, open } from "node:fs/promises"
+import { readFile, writeFile, mkdir, readdir, realpath } from "node:fs/promises"
 import { resolve, join, dirname } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
@@ -11,7 +11,7 @@ import { runtime, inStore, executeQuality, stateHash } from "./quality-native.mj
 import { actualTokens } from "./guards.mts"
 import { sha256, canonical } from "./domain.mts"
 import { route, protocol as originalProtocol } from "./live-routing-cost.mjs"
-import { resumeEventName, verifyResumePrefix } from "./routing-cost-resume-prefix.mjs"
+import { publishResumeEvent, resumeEventName, verifyResumePrefix } from "./routing-cost-resume-prefix.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const arms = ["always_reasoned", "fixed_router"]
@@ -87,13 +87,6 @@ const childScope = workRoot => Effect.gen(function* () {
   yield* need(plan.workRoot === workRoot && plan.resumeRoot === root && child?.workRoot === workRoot && child.resumePlanSha256 === sha256(yield* read(join(workRoot, "plan.json"))) && canonical(parent.budgetByArm[plan.arm]) === canonical({ maximumCalls: plan.maximumCalls, maximumTokens: plan.maximumTokens }) && child.sourceChildPlanSha256 === sha256(yield* read(join(plan.storeRoot, "plan.json"))), "NOT_READY: child scope differs")
   return plan
 })
-
-const syncEvent = async (path, value) => {
-  const handle = await open(path, "wx", 0o600)
-  try { await handle.writeFile(JSON.stringify(value, null, 2) + "\n"); await handle.sync() } finally { await handle.close() }
-  const directory = await open(dirname(path), "r")
-  try { await directory.sync() } finally { await directory.close() }
-}
 
 const runOne = (workRoot, storeRoot, child, r, c, op, label) => Effect.gen(function* () {
   const model = (yield* readJson(join(workRoot, "model.json"))).id
@@ -193,7 +186,8 @@ export function buildResumeQueue(originalCases, remainingCaseIds) {
 const operatorFor = ({ arm, c }) => arm === "always_reasoned" ? "reasoned" : route(c.question).selectedOperator
 const queueFor = plan => buildResumeQueue(plan.originalCases,
   Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds])))
-const readPrefix = (root, plan, queue) => io(() => verifyResumePrefix(root, queue, plan.children, operatorFor))
+const readPrefix = (root, plan, queue, allowRecordedNext = false) =>
+  io(() => verifyResumePrefix(root, queue, plan.children, operatorFor, { allowRecordedNext }))
 
 const checkPrefixBudgets = (plan, prefix) => Effect.gen(function* () {
   const combined = { ...plan.originalPrefix }
@@ -233,6 +227,42 @@ const auditCompletedRows = (plan, r, prefix) => Effect.gen(function* () {
   return report
 })
 
+const inspectRecordedRow = root => Effect.gen(function* () {
+  const { plan } = yield* boundScope(root)
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue, true)
+  yield* checkPrefixBudgets(plan, prefix)
+  return { status: prefix.candidate === null ? "NO_UNCOMMITTED_ROW" : "ROW_AWAITS_NATIVE_AUDIT",
+    candidate: prefix.candidate, completed: prefix.events.length, newCalls: 0 }
+})
+
+const recoverRecordedRow = root => Effect.gen(function* () {
+  yield* need(!!process.env.STORAGE_ARTIFACT_DIR &&
+    (yield* io(() => realpath(dirname(root)))) === (yield* io(() => realpath(process.env.STORAGE_ARTIFACT_DIR))),
+  "Recorded row recovery requires its authorized managed artifact root")
+  const plan = yield* freshScope(root), r = yield* runtime()
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue, true)
+  yield* need(prefix.candidate !== null, "No complete uncommitted next row")
+  yield* checkPrefixBudgets(plan, prefix)
+  const reads = yield* auditCompletedRows(plan, r, prefix)
+  const again = yield* readPrefix(root, plan, queue, true)
+  yield* need(canonical(again.events) === canonical(prefix.events) && canonical(again.candidate) === canonical(prefix.candidate) &&
+    arms.every(arm => canonical(again.byArm[arm].wireDigests) === canonical(prefix.byArm[arm].wireDigests)),
+  "Recorded row evidence changed during native audit")
+  const candidate = prefix.candidate
+  const event = { ...candidate, route: { selectedOperator: candidate.operator, elapsedMs: null },
+    startUtcMs: null, monotonicElapsedMs: null, recoveredFrom: "VERIFIED_EXISTING_NATIVE_ROW", reads: reads[candidate.arm] }
+  const path = join(root, "resume-events", resumeEventName(event.sequence, event.arm, event.caseId))
+  const active = yield* freshScope(root)
+  yield* need(canonical(active) === canonical(plan), "Resume plan changed before event publication")
+  yield* io(() => publishResumeEvent(path, event))
+  const stored = yield* readPrefix(root, plan, queue)
+  yield* need(canonical(stored.events.at(-1)) === canonical(event), "Recovered event did not become the exact next checkpoint")
+  return { status: "RECOVERED_EXISTING_ROW_EVENT", originalIndex: event.originalIndex,
+    nextOriginalIndex: queue[stored.events.length]?.originalIndex ?? null, timingMeasured: false, newCalls: 0 }
+})
+
 const run = root => Effect.gen(function* () {
   const plan = yield* freshScope(root), r = yield* runtime()
   const queue = yield* io(async () => queueFor(plan))
@@ -246,7 +276,7 @@ const run = root => Effect.gen(function* () {
     const decision = item.arm === "always_reasoned" ? {selectedOperator:"reasoned", elapsedMs:null} : route(item.c.question)
     const op = decision.selectedOperator, label = labelFor(item.c,op)
     const result = yield* runOne(child.workRoot, child.storeRoot, p, r, item.c, op, label), durationMs = performance.now()-started, row = yield* readJson(join(child.workRoot, "rows", `${label}.json`))
-    yield* io(() => syncEvent(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
+    yield* io(() => publishResumeEvent(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
   }
   const completed = yield* readPrefix(root, plan, queue)
   yield* checkPrefixBudgets(plan, completed)
@@ -280,7 +310,10 @@ const check = root => Effect.gen(function* () {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command, rootArg, sourceArg] = process.argv.slice(2)
   const root = resolve(rootArg ?? "")
-  const program = command === "prepare" ? prepare(root, resolve(sourceArg ?? "")) : command === "initialize" ? initialize(root) : command === "run" ? run(root) : command === "check" ? check(root) : command === "inspect-prefix" ? inspectPrefix(root) : Effect.fail(new Error("Use --help"))
-  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
+  const commands = { prepare: () => prepare(root, resolve(sourceArg ?? "")), initialize: () => initialize(root),
+    run: () => run(root), check: () => check(root), "inspect-prefix": () => inspectPrefix(root),
+    "inspect-recorded-row": () => inspectRecordedRow(root), "recover-recorded-row": () => recoverRecordedRow(root) }
+  const program = Object.hasOwn(commands, command) ? commands[command]() : Effect.fail(new Error("Use --help"))
+  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
   else { const result = await Effect.runPromise(Effect.either(program)); console.log(JSON.stringify(Either.isLeft(result) ? { status: "FAILED_OR_NOT_READY", error: String(result.left), detail: result.left.detail } : result.right)); if (Either.isLeft(result)) process.exitCode = 1 }
 }

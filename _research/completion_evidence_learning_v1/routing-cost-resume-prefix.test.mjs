@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { canonical, sha256 } from './domain.mts'
 import { buildResumeQueue, protocol } from './live-routing-resume.mjs'
-import { resumeEventName, verifyResumePrefix } from './routing-cost-resume-prefix.mjs'
+import { publishResumeEvent, resumeEventName, verifyResumePrefix } from './routing-cost-resume-prefix.mjs'
 
 const arms = ['always_reasoned', 'fixed_router']
 const cases = ['primary', 'trigger'].flatMap((panel, i) =>
@@ -36,7 +36,7 @@ async function fixture(t) {
   await save(join(root, 'resume-plan.json'), plan)
   await save(join(root, 'resume-access.json'), { planSha256: sha256(await readFile(join(root, 'resume-plan.json'))),
     revoked: true, expiresAt: plan.expiresAt })
-  return { root, children, verify: () => verifyResumePrefix(root, queue, children, operatorFor) }
+  return { root, children, verify: options => verifyResumePrefix(root, queue, children, operatorFor, options) }
 }
 
 async function writeCommitted(data, sequence, wireIds = [1, 2]) {
@@ -117,4 +117,47 @@ test('a crash after a row or wire write cannot advance or restart a treatment', 
   await save(saved.eventPath, saved.event)
   await save(join(wire, '1-response.body'), { usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } })
   await assert.rejects(data.verify(), /Raw wire does not match/)
+})
+
+test('only the exact next recorded row can be inspected and published without invented timing', async t => {
+  const data = await fixture(t)
+  await writeCommitted(data, 0)
+  const saved = await writeCommitted(data, 1, [3, 4])
+  await rm(saved.eventPath)
+  const inspect = command => promisify(execFile)(process.execPath, [filename, command, data.root], {
+    timeout: 10000, env: { ...process.env, STORAGE_ARTIFACT_DIR: '' }
+  })
+  const observed = JSON.parse((await inspect('inspect-recorded-row')).stdout)
+  assert.equal(observed.status, 'ROW_AWAITS_NATIVE_AUDIT')
+  assert.equal(observed.completed, 1)
+  assert.equal(observed.candidate.originalIndex, 40)
+  assert.equal(observed.candidate.rowSha256, sha256(canonical(saved.row)))
+  assert.equal(observed.newCalls, 0)
+  await assert.rejects(inspect('recover-recorded-row'),
+    error => /authorized managed artifact root/.test(JSON.parse(error.stdout).error))
+
+  const before = await data.verify({ allowRecordedNext: true })
+  const armRoot = data.children.always_reasoned.workRoot
+  const body = join(armRoot, 'wire', '3-response.body')
+  const original = await readFile(body, 'utf8')
+  await writeFile(body, original + '\n')
+  const changed = await data.verify({ allowRecordedNext: true })
+  assert.deepEqual(changed.candidate, before.candidate)
+  assert.notDeepEqual(changed.byArm.always_reasoned.wireDigests, before.byArm.always_reasoned.wireDigests)
+  await writeFile(body, original)
+
+  await save(join(armRoot, 'rows', 'extra.json'), saved.row)
+  await assert.rejects(data.verify({ allowRecordedNext: true }), /Unbound row/)
+  await rm(join(armRoot, 'rows', 'extra.json'))
+  const event = { ...observed.candidate, route: { selectedOperator: saved.row.operator, elapsedMs: null },
+    startUtcMs: null, monotonicElapsedMs: null, recoveredFrom: 'VERIFIED_EXISTING_NATIVE_ROW', reads: { nativeSubmissions: 0 } }
+  await publishResumeEvent(saved.eventPath, event)
+  await assert.rejects(publishResumeEvent(saved.eventPath, event), error => error.code === 'EEXIST')
+  const recovered = await data.verify()
+  assert.equal(recovered.events.length, 2)
+  assert.deepEqual(recovered.events[1], event)
+  const boundary = JSON.parse((await inspect('inspect-prefix')).stdout)
+  assert.equal(boundary.nextOriginalIndex, 41)
+  await save(saved.eventPath, { ...event, startUtcMs: 123 })
+  await assert.rejects(data.verify(), /Event differs/)
 })

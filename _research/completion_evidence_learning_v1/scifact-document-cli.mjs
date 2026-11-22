@@ -38,7 +38,7 @@ async function studyInputs(dataset, archive, settingsPath) {
   const options = await load(settingsPath)
   insist(positive(options.maximumTotalTokens), 'A positive frozen total token budget is required')
   const available = await loadAvailableSciFact(dataset, archive)
-  const study = planDocumentStudy(available, options.trainCount, options.auditCount)
+  const study = planDocumentStudy(available, options.trainCount, options.auditCount, options.operatorProfile)
   const design = { contract: 'hswm-paired-source-groups/v1', phase: options.phase, familyAlpha: options.familyAlpha,
     ...(options.qualityMethod ? { qualityMethod: options.qualityMethod } : {}),
     noninferiorityMargin: options.noninferiorityMargin, minimumTokenReduction: options.minimumTokenReduction,

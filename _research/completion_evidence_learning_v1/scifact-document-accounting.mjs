@@ -6,8 +6,8 @@ import { arms, assessEfficacy, claimSourceDigest } from './efficacy-certificate.
 import { sourceFor } from './judgment-domain.mts'
 import { assessShort, shortOptions } from './short-judgment.mts'
 import { io, need, policies, policyHash, withStore } from './run.mjs'
-import { documentReferenceSource, documentStudyFeatures, documentStudyPolicyTarget, documentStudyPresentation,
-  prepareDocumentStudyContext } from './scifact-document-study.mjs'
+import { documentReferenceSource, documentStudyFeatures, documentStudyPolicyTarget,
+  prepareDocumentStudyContext, presentationForDocumentOperator } from './scifact-document-study.mjs'
 import { documentStudyPrefix } from './scifact-document-controls.mjs'
 
 const same = (a, b) => canonical(a) === canonical(b)
@@ -32,7 +32,7 @@ export function reportedTokens(response) {
   return { status: 'REPORTED', tokens: total_tokens }
 }
 
-const verifyCase = (native, runtime, item, entry, row, observations, policyAtom) => Effect.gen(function* () {
+const verifyCase = (native, runtime, study, item, entry, row, observations, policyAtom) => Effect.gen(function* () {
   const source = sourceFor(item)
   const sourceSha = sha256(source)
   const referenceSha = sha256(canonical({ expected: item.expected, rationales: item.rationales, labelSource: item.labelSource }))
@@ -47,9 +47,10 @@ const verifyCase = (native, runtime, item, entry, row, observations, policyAtom)
   const sent = yield* read(runtime, trace.transport?.request, 'application/vnd.hswm.context-wire-request-v1+json')
   const response = yield* read(runtime, trace.transport?.response, 'application/vnd.hswm.context-wire-response-v1+json')
   const selection = request.assembly.selection
+  const presentation = presentationForDocumentOperator(study, selection.candidateId)
   yield* need(sent.messages?.length === 1 && sent.messages[0].role === 'user' && sent.messages[0].content === request.prompt &&
     trace.planSha256 === selection.planSha256 && trace.assemblySha256 === request.assembly.assemblySha256 && trace.executionId === request.executionId &&
-    request.presentation === documentStudyPresentation && request.promptBytes === Buffer.byteLength(request.prompt) &&
+    presentation !== undefined && request.presentation === presentation && request.promptBytes === Buffer.byteLength(request.prompt) &&
     same(request.predictionOptions, shortOptions) && request.uncertaintyFormat === 'sentence_indices_v1' &&
     same(sent.response_format, native.predictionResponseFormat(shortOptions, 'sentence_indices_v1')) &&
     trace.selectionSha256 === native.contextHash(selection) && same(selection.policyKey, receipt.policyBefore) &&
@@ -70,13 +71,13 @@ const verifyCase = (native, runtime, item, entry, row, observations, policyAtom)
 
   const policy = yield* read(runtime, policyAtom.content, policyMedia)
   const features = { ...documentStudyFeatures(item.question), eventSha256: native.contextHash(eventBytes) }
-  const currentPlan = yield* prepareDocumentStudyContext(native, runtime, eventBytes)
+  const currentPlan = yield* prepareDocumentStudyContext(native, runtime, eventBytes, study)
   yield* need(receipt.scopeSha256 === native.activationScopeHash(currentPlan), 'Episode differs from the registered operator scope')
   const replayed = yield* native.chooseActivation(currentPlan, policy, features, entry.mode === 'TRAIN' ? 'EXPLORE' : 'EXPLOIT')
   const bound = { ...replayed, policyKey: policyAtom.key, policyContent: policyAtom.content }
   yield* need(same({ ...bound, planSha256: selection.planSha256 }, selection), 'Historical W did not select the recorded operator')
   const rebuilt = yield* native.assembleSelectedSemanticContext(runtime, currentPlan, bound)
-  const prompt = yield* renderContextPrompt(rebuilt.assembly, documentStudyPresentation)
+  const prompt = yield* renderContextPrompt(rebuilt.assembly, presentation)
   yield* need(prompt === request.prompt, 'Registered operator and exact native roles did not reproduce the model-visible prompt')
   const answer = yield* io(async () => JSON.parse(response.choices[0].message.content))
   yield* need(answer.prediction === trace.prediction && answer.uncertainty === trace.uncertainty &&
@@ -98,7 +99,7 @@ const readPolicyHistory = (native, runtime, study, length) => Effect.gen(functio
   yield* need(history.length === length && history.every((atom, revisionId) => atom.lifecycle === 'ADMITTED' &&
     same(atom.key, { ...registered.key, revisionId }) && atom.responsibilityOwner === registered.owner),
   'Control store has a missing, extra, or mismatched policy revision')
-  const context = yield* prepareDocumentStudyContext(native, runtime, 'initialize')
+  const context = yield* prepareDocumentStudyContext(native, runtime, 'initialize', study)
   const initial = yield* native.initializeActivation(context, study.plan.config)
   const references = context.bindings.map(binding => ({ referenceType: 'hswm:context-policy:scope', role: 'candidate-root', target: binding.key }))
   yield* need(same(genesis.references, references) && genesis.provenance.mode === 'DERIVATION' &&
@@ -184,7 +185,7 @@ export const assessDocumentControls = (native, root, study, run, designBytes, re
             'Audit did not use and preserve the exact current policy')
           const policyAtom = mode === 'TRAIN' ? history[training.size] : history.at(-1)
           yield* need(same(row.receipt.policyBefore, policyAtom.key), 'Episode did not read the registered policy revision')
-          const measured = yield* verifyCase(native, runtime, item, entry, row,
+          const measured = yield* verifyCase(native, runtime, study, item, entry, row,
             mode === 'AUDIT' && arm !== 'parent' ? run.observations : undefined, policyAtom)
           wireEvidence.push({ arm, mode, caseId: row.caseId, usage: measured.usage,
             traceSha256: measured.traceSha256, requestSha256: measured.requestSha256, responseSha256: measured.responseSha256 })

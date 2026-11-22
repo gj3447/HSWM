@@ -1,6 +1,7 @@
 /** Shared operator policy with a separately pinned document in each execution's event. */
 import { Effect, Schema } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { executeActivationLoop } from '../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js'
+import { ContextPresentationSchema } from '../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js'
 import { canonical, sha256 } from './domain.mts'
 
 export const documentObservationsMedia = 'application/vnd.hswm.document-training-observations-v1+json'
@@ -76,8 +77,18 @@ export const executeDocumentActivation = (native, runtime, operatorSpec, request
     mode: mode === 'TRAIN' ? 'EXPLORE' : 'EXPLOIT',
     features: { encoderRevision: request.features.encoderRevision, values: request.features.values,
       eventSha256: native.contextHash(event) } }
+  let presentation = request.presentation ?? 'canonical_json'
+  if (request.operatorPresentations !== undefined) {
+    const presentations = yield* Schema.decodeUnknown(Schema.Record({ key: Schema.String, value: ContextPresentationSchema }))(request.operatorPresentations)
+    if (Object.keys(presentations).length !== plan.spec.candidates.length ||
+        plan.spec.candidates.some(candidate => !Object.hasOwn(presentations, candidate.id))) {
+      return yield* Effect.fail(invalid('presentations must bind every registered operator'))
+    }
+    const selected = yield* native.selectContextActivation(runtime, plan, decision)
+    presentation = presentations[selected.candidateId]
+  }
   const result = yield* executeActivationLoop(runtime, plan, { decision, mode, cell: request.cell,
-    target: request.target, presentation: request.presentation ?? 'canonical_json' }, {
+    target: request.target, presentation }, {
     http: { postJson: call => recheck().pipe(Effect.flatMap(() => ports.http.postJson(call))) },
     evaluate: execution => recheck().pipe(Effect.flatMap(() => ports.evaluate(execution, evidence))),
     admit: proposal => recheck().pipe(Effect.flatMap(() => ports.admit(proposal)))

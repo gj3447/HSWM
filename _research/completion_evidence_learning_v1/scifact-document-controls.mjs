@@ -47,7 +47,7 @@ export const runDocumentControls = (r, root, study, cell, httpFor, limit) => Eff
   const entries = new Map(schedule.map(entry => [entry.id, entry]))
   yield* io(() => mkdir(root, { mode: 0o700 }))
   yield* io(() => mkdir(join(root, 'stores'), { mode: 0o700 }))
-  const initial = yield* nativeStore(r, root, 'parent', runtime => initializeDocumentStudy(r, runtime))
+  const initial = yield* nativeStore(r, root, 'parent', runtime => initializeDocumentStudy(r, runtime, study))
   const copies = [yield* copy(root, 'parent', 'learned'), yield* copy(root, 'parent', 'observations')]
 
   const learned = yield* nativeStore(r, root, 'learned', runtime => Effect.gen(function* () {

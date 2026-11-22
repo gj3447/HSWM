@@ -6,8 +6,8 @@ import { canonical, sha256 } from './domain.mts'
 import { arms, describeEfficacyDesign } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
 import { need } from './run.mjs'
-import { documentObservationBounds, documentStudyFeatures, documentStudyPresentation, initializeDocumentStudy,
-  prepareDocumentStudyContext, stageCaseSource } from './scifact-document-study.mjs'
+import { documentObservationBounds, documentStudyFeatures, initializeDocumentStudy,
+  prepareDocumentStudyContext, presentationForDocumentOperator, stageCaseSource } from './scifact-document-study.mjs'
 
 export const maximumReachabilityTraining = 8
 
@@ -59,7 +59,7 @@ export const previewDocumentActivation = (native, runtime, study, design, maxOut
   const audit = study.plan.schedule.filter(row => row.mode === 'AUDIT').map(row => items.get(row.id))
   yield* need(training.length > 0 && training.length <= maximumReachabilityTraining && audit.length > 0 &&
     training.every(Boolean) && audit.every(Boolean), 'Activation reachability needs one to eight TRAIN cases and registered AUDIT cases')
-  const initialKey = yield* initializeDocumentStudy(native, runtime)
+  const initialKey = yield* initializeDocumentStudy(native, runtime, study)
   const sample = audit[0]
   const document = yield* stageCaseSource(native, runtime, sample)
   const snapshot = yield* runtime.snapshot
@@ -67,7 +67,7 @@ export const previewDocumentActivation = (native, runtime, study, design, maxOut
   yield* need(atom?.content.sha256 === document.sha256, 'Reference document is absent from the native graph')
   const event = native.contextJson({ contract: 'hswm-document-activation-event/v1', question: sample.question,
     source: { role: 'evidence', key: atom.key, owner: atom.responsibilityOwner, content: atom.content, contentUtf8: sourceFor(sample) } })
-  const scope = yield* prepareDocumentStudyContext(native, runtime, event)
+  const scope = yield* prepareDocumentStudyContext(native, runtime, event, study)
   const { policy: initial } = yield* native.readActivationPolicy(runtime, scope, initialKey)
 
   // Model presentation retains the selected program relation. Verify that distinction with literal source bytes.
@@ -75,7 +75,7 @@ export const previewDocumentActivation = (native, runtime, study, design, maxOut
     const selected = yield* native.assembleSelectedSemanticContext(runtime, scope, {
       planSha256: scope.planSha256, status: 'SELECTED', candidateId: candidate.id
     })
-    const prompt = yield* renderContextPrompt(selected.assembly, documentStudyPresentation)
+    const prompt = yield* renderContextPrompt(selected.assembly, presentationForDocumentOperator(study, candidate.id))
     return { operator: candidate.id, promptSha256: sha256(prompt) }
   }))
   yield* need(new Set(operatorPrompts.map(item => item.promptSha256)).size === operatorPrompts.length,

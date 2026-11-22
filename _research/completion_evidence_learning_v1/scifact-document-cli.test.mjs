@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
+import { renderContextPrompt } from '../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
 import { runDocumentFromWire } from './scifact-document-cli.mjs'
 import { loadRuntime } from './run.mjs'
@@ -21,6 +22,43 @@ const call = async (...args) => JSON.parse((await exec(process.execPath, [cli, .
 const jsonFile = async path => JSON.parse(await readFile(path, 'utf8'))
 const studySettings = { trainCount: 2, auditCount: 2, phase: 'DEVELOPMENT', familyAlpha: 0.05,
   noninferiorityMargin: 0.05, minimumTokenReduction: 0.05, maximumTotalTokens: 20000, maximumEvaluationTokensPerGroup: 6000 }
+
+test('the compact profile binds W selection to the literal document and exact role occurrences', {
+  skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 105000
+}, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'hswm-scifact-compact-cli-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const root = join(directory, 'study'), settings = join(directory, 'settings.json')
+  await writeFile(settings, JSON.stringify({ ...studySettings, operatorProfile: 'COMPACT_SHORT' }))
+  await call('prepare', root, `${archiveRoot}/judgment-scifact-v1`, archiveRoot, settings)
+  assert.equal((await jsonFile(join(root, 'plan.json'))).study.plan.operatorProfile, 'COMPACT_SHORT')
+  const verified = await call('rehearse', root)
+  assert.equal(verified.modelCalls, 0)
+  assert.equal(verified.verifiedPolicyUpdates, 2)
+  assert.equal(verified.verifiedWireCount, 12)
+  const saved = (await jsonFile(join(root, 'rehearsal', 'result.json'))).result
+  const presentations = []
+  for (const row of saved.trainingReceipts) {
+    const objects = join(root, 'rehearsal', 'stores', 'learned', 'objects')
+    const trace = await jsonFile(join(objects, row.receipt.trace.sha256))
+    const request = await jsonFile(join(objects, trace.requestContent.sha256))
+    presentations.push(request.presentation)
+    if (request.presentation !== 'document_compact_fields_v1') continue
+    const { payload } = request.assembly
+    const nativeEvent = JSON.parse(payload.event)
+    const compact = JSON.parse(request.prompt)
+    assert.equal(compact.event.question, nativeEvent.question)
+    assert.equal(compact.event.source.contentUtf8, nativeEvent.source.contentUtf8)
+    assert.deepEqual(compact.frames.map(frame => frame.semanticText), payload.frames.map(frame => frame.relation.semantic.semanticText))
+    assert.deepEqual(compact.frames.map(frame => frame.roles), payload.frames.map(frame =>
+      frame.roles.map(({ role, contentUtf8 }) => ({ role, contentUtf8 }))))
+    assert.deepEqual(compact.frames.map(frame => frame.exceptionRoleIndices), [[[3]]])
+    const tampered = { ...nativeEvent, source: { ...nativeEvent.source, contentUtf8: nativeEvent.source.contentUtf8 + '!' } }
+    assert.equal(renderContextPrompt({ payload: { ...payload, event: JSON.stringify(tampered) } }, request.presentation)._tag, 'Left')
+  }
+  assert.deepEqual(presentations, ['document_training_fields_v1', 'document_compact_fields_v1'])
+  assert.deepEqual(await call('check', root, 'rehearsal'), verified)
+})
 
 test('offline design preview uses the actual corpus and catches impossible packet and reservation choices before a run', {
   skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 95000

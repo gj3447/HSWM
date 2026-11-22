@@ -8,6 +8,7 @@
  *   recover CONTINUATION_ROOT
  *   rehearse-recovery ORIGINAL_ROOT
  *   preview-suffix ORIGINAL_ROOT
+ *   rehearse-suffix ORIGINAL_ROOT
  *   tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   verify-prefix ORIGINAL_ROOT
  *   bound-prefix ORIGINAL_ROOT
@@ -35,7 +36,7 @@ import { boundRoutingPrefix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
 import { readArchivedAnalysis, withAnalysisReplay, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 import { buildResumeQueue, protocol as resumeProtocol } from "./live-routing-resume.mjs"
-import { checkFirstRequest, interceptFirstRequest } from "./routing-cost-remaining-preview.mjs"
+import { checkFirstRequest, checkJudgmentRequest, interceptFirstRequest, rehearsalAnalysis, rehearsalResponses } from "./routing-cost-remaining-preview.mjs"
 import { loadRoutingTokenizer, remainingTokenThreshold, tokenizerIdentity, verifyObservedPromptTokens } from "./routing-cost-local-tokenizer.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
@@ -275,7 +276,29 @@ const previewRequest = (r, rt, c, operator, plan, model, tokenize) => withMemory
   })
 }))
 
-const previewSuffix = (original, tokenizerDirectory) => Effect.gen(function* () {
+const rehearseTreatment = (r, rt, c, operator, plan, model) => withMemoryEvidence(rt, temporary => Effect.gen(function* () {
+  const transport = rehearsalResponses(c, operator, model)
+  const result = yield* executeQuality(r, temporary, c, operator, plan, model, transport.http)
+  const wires = yield* io(async () => transport.finish())
+  const first = yield* io(async () => checkFirstRequest(wires[0], c, operator, plan, model))
+  const second = yield* io(async () => checkJudgmentRequest(wires[1], c, operator, plan, model, result.analysis))
+  yield* need(result.status === "COMPLETE" && result.stages.length === 2 && result.analysis.text === rehearsalAnalysis &&
+    result.stages[0].phase === "ANALYZE" && result.stages[1].phase === (operator === "reasoned" ? "CLASSIFY" : "JUDGE") &&
+    typeof result.assessment?.correct === "boolean" && typeof result.assessment?.labelCorrect === "boolean",
+  "Rehearsal did not produce both native stages and an evaluation")
+  for (const [i, stage] of result.stages.entries()) {
+    const trace = stage.result.execution.trace
+    const storedRequest = yield* temporary.readContent(trace.transport.request)
+    const storedResponse = yield* temporary.readContent(trace.transport.response)
+    yield* need(Buffer.from(storedRequest).equals(wires[i].body) && Buffer.from(storedResponse).equals(wires[i].response),
+      "Rehearsed stage lost its native wire evidence")
+  }
+  yield* need(result.analysis.traceSha256 === result.stages[0].result.execution.trace.traceContent.sha256,
+    "Rehearsal judgment did not consume the exact analysis trace")
+  return { ...first, judgmentRequestSha256: second.requestSha256, scriptResponses: 2, assessmentConstructed: true }
+}))
+
+const previewSuffix = (original, tokenizerDirectory, rehearse = false) => Effect.gen(function* () {
   const r = yield* runtime(), source = yield* io(() => realpath(original))
   const plan = yield* readOriginal(source)
   const planSha256 = sha256(yield* io(() => readFile(join(source, "plan.json"))))
@@ -342,7 +365,9 @@ const previewSuffix = (original, tokenizerDirectory) => Effect.gen(function* () 
       calibration.push({ arm, matchesArchivedBytes: true })
       for (const { c, originalIndex } of queue.filter(item => item.arm === arm)) {
         const operator = arm === "always_reasoned" ? "reasoned" : route(c.question)
-        const result = yield* previewRequest(r, rt, c, operator, childPlan, part.model.id, tokenize)
+        const result = rehearse
+          ? yield* rehearseTreatment(r, rt, c, operator, childPlan, part.model.id)
+          : yield* previewRequest(r, rt, c, operator, childPlan, part.model.id, tokenize)
         if (tokenize !== undefined) yield* need(result.calibratedPromptTokens + plan.maxTokens <= measuredContextLimit,
           "Calibrated first prompt and output cap exceed the historical context window")
         rows.push({ arm, caseId: c.id, panel: c.panel, operator, originalIndex, ...result })
@@ -368,12 +393,16 @@ const previewSuffix = (original, tokenizerDirectory) => Effect.gen(function* () 
       remainingTokenThreshold(observedTokens.always_reasoned[panel], observedTokens.fixed_router[panel],
         firstTokens("always_reasoned", panel), firstTokens("fixed_router", panel))]))
   }
-  return { status: "SUFFIX_FIRST_REQUESTS_PREVIEWED", planSha256, calibration, rows, rowsSha256: sha256(canonical(rows)),
+  return { status: rehearse ? "SUFFIX_SCRIPTED_REHEARSAL_COMPLETE" : "SUFFIX_FIRST_REQUESTS_PREVIEWED",
+    planSha256, calibration, rows, rowsSha256: sha256(canonical(rows)),
+    ...(rehearse ? { scriptedResponses: rows.reduce((sum, row) => sum + row.scriptResponses, 0),
+      assessmentsConstructed: rows.filter(row => row.assessmentConstructed).length } : {}),
     pairedFirstRequests,
     ...(tokenSummary === undefined ? {} : { tokenizer: tokenSummary }),
     remainingByArm: Object.fromEntries(arms.map(arm => [arm, remaining[arm].length])),
     remainingMaximumCalls: resumeProtocol.maximumNewCalls, remainingMaximumTokens: resumeProtocol.maximumNewTokens,
-    scope: tokenize === undefined ? "FIRST_REQUEST_BYTES_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION" :
+    scope: rehearse ? "SYNTHETIC_PROTOCOL_EVIDENCE_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION" :
+      tokenize === undefined ? "FIRST_REQUEST_BYTES_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION" :
       "CALIBRATED_FIRST_PROMPT_TOKENS_ONLY; NO_LIVE_TOKENIZER_OR_PROVIDER_TRANSMISSION",
     materializedRows: 0, newCalls: 0 }
 })
@@ -511,6 +540,7 @@ const main = () => Effect.gen(function* () {
   if (command === "recover") return yield* recover(resolve(first ?? ""))
   if (command === "rehearse-recovery") return yield* rehearseRecovery(resolve(first ?? ""))
   if (command === "preview-suffix") return yield* previewSuffix(resolve(first ?? ""))
+  if (command === "rehearse-suffix") return yield* previewSuffix(resolve(first ?? ""), undefined, true)
   if (command === "tokenize-suffix" && second) return yield* previewSuffix(resolve(first ?? ""), resolve(second))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
   if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
@@ -520,7 +550,7 @@ const main = () => Effect.gen(function* () {
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

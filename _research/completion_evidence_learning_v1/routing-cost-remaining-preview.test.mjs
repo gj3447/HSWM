@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Effect, Either } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { buildResumeQueue } from './live-routing-resume.mjs'
-import { checkFirstRequest, interceptFirstRequest } from './routing-cost-remaining-preview.mjs'
+import { checkFirstRequest, checkJudgmentRequest, interceptFirstRequest, rehearsalAnalysis, rehearsalResponses } from './routing-cost-remaining-preview.mjs'
 import { canonical, sha256 } from './domain.mts'
 import { eventFor, sourceFor } from './judgment-domain.mts'
 
@@ -57,4 +57,45 @@ test('transport records one request and can never return a response', async () =
   assert.throws(() => probe.finish(Either.right(null)), /did not stop/)
   await Effect.runPromise(Effect.either(probe.http.postJson(request)))
   assert.throws(() => probe.finish(nativeFailure), /did not stop/)
+})
+
+test('second request binds the exact analysis trace and preserves the evidence frame', () => {
+  const analysis = { text: rehearsalAnalysis, traceSha256: 'a'.repeat(64) }
+  const request = sample()
+  const lines = request.messages[0].content.split('\n')
+  const packet = JSON.parse(lines[1])
+  const event = canonical(eventFor(c, 'JUDGE', analysis))
+  packet.event = event
+  packet.frames[0].event = event
+  packet.frames[0].relation.key.atomUid = 'rule:4:reasoned'
+  lines[1] = JSON.stringify(packet)
+  lines[lines.length - 2] = event
+  request.messages[0].content = lines.join('\n')
+  const fields = request.response_format.json_schema.schema.properties
+  fields.prediction.enum = ['S', 'R', 'U']
+  fields.uncertainty.pattern = '^EVIDENCE: (none|[0-9]+(,[0-9]+){0,4})$'
+  assert.equal(checkJudgmentRequest(captured(request), c, 'reasoned', plan, 'fixture', analysis).evidenceSha256, sha256(sourceFor(c)))
+  assert.throws(() => checkJudgmentRequest(captured(request), c, 'reasoned', plan, 'fixture',
+    { ...analysis, traceSha256: 'b'.repeat(64) }), /judgment binding/)
+})
+
+test('scripted transport has two deterministic replies and no usage claim', async () => {
+  for (const operator of ['reasoned', 'direct']) {
+    const transport = rehearsalResponses(c, operator, 'fixture')
+    const request = captured(sample())
+    assert.throws(transport.finish, /exactly two/)
+    const envelope = bytes => JSON.parse(Buffer.from(bytes).toString('utf8'))
+    const read = bytes => envelope(bytes).choices[0].message.content
+    const first = await Effect.runPromise(transport.http.postJson(request))
+    assert.deepEqual(JSON.parse(read(first)), { prediction: 'ANALYSIS_COMPLETE', uncertainty: rehearsalAnalysis })
+    const second = await Effect.runPromise(transport.http.postJson(request))
+    assert.equal(envelope(second).usage, undefined)
+    assert.deepEqual(JSON.parse(read(second)), {
+      prediction: operator === 'reasoned' ? 'U' : JSON.stringify({ relation: 'INSUFFICIENT', decision: 'ANSWER' }),
+      uncertainty: 'EVIDENCE: none'
+    })
+    assert.equal(transport.finish().length, 2)
+    await assert.rejects(Effect.runPromise(transport.http.postJson(request)), /extra stage/)
+    assert.throws(transport.finish, /exactly two/)
+  }
 })

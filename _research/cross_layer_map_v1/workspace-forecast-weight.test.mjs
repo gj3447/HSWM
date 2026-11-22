@@ -134,7 +134,7 @@ test('native W learns from composed execution and exposes the availability shift
   assert.ok(activationEvents.every(event => JSON.parse(event).id !== 'reversal-training'));
 });
 
-test('predeclared context retains the original route after the same reversal experience', { timeout: 55000 }, async t => {
+test('a retained route can coexist with worse matched future availability forecasts', { timeout: 55000 }, async t => {
   const temp = await mkdtemp(join(tmpdir(), 'hswm-conditioned-weight-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const root = join(temp, 'fixture');
@@ -154,18 +154,16 @@ test('predeclared context retains the original route after the same reversal exp
   for (const [i, row] of [[1.16, 0.08], [0.08, 1.04]].entries()) {
     for (const [j, value] of row.entries()) assert.ok(Math.abs(a[i][j] - value) < 1e-12);
   }
-  const compared = await report('--shift-evaluate', root);
-  assert.equal(compared.status, 'LOCAL_NATIVE_W_SHIFT_COMPARED');
+  const compared = await report('--shift-forecast', root);
+  assert.equal(compared.status, 'LOCAL_NATIVE_W_SHIFT_FORECAST_COMPARED');
   assert.equal(compared.modelCalls, 0);
   assert.deepEqual(compared.completed, [
-    { arm: 'observation-only', normal: 0, reversed: 2 },
-    { arm: 'learned', normal: 2, reversed: 0 },
     { arm: 'shift-observation-only', normal: 2, reversed: 0 },
     { arm: 'adapted', normal: 2, reversed: 2 }
   ]);
   assert.deepEqual(compared.matchedCompletionDelta, { normal: 0, reversed: 2 });
-  assert.equal(compared.policies[2].policySha256, trained.rows[1].policySha256);
-  assert.equal(compared.policies[3].policySha256, adapted.outcome.policySha256);
+  assert.equal(compared.policies[0].policySha256, trained.rows[1].policySha256);
+  assert.equal(compared.policies[1].policySha256, adapted.outcome.policySha256);
   assert.deepEqual(compared.rows.filter(row => row.arm === 'adapted')
     .map(row => [row.regime, row.selected, row.actual.status, row.features]), [
     ['normal', 'verified', 'PASSED', [1, 0]],
@@ -173,4 +171,40 @@ test('predeclared context retains the original route after the same reversal exp
     ['reversed', 'optional', 'PASSED', [0.4, 0.2]],
     ['reversed', 'optional', 'FAILED', [0.4, 0.2]]
   ]);
+
+  const directory = join(root, 'shift', 'forecast-evaluation');
+  const bytes = await readFile(join(directory, 'trajectory.jsonl'));
+  assert.equal(hash(bytes), compared.forecastTrajectorySha256);
+  const [seal, ...events] = recordsOf(bytes.toString());
+  assert.deepEqual(seal.event.forecastPlan, compared.forecastPlan);
+  assert.equal(events.length, 6 * compared.rows.length);
+  for (const [index, row] of compared.rows.entries()) {
+    const [issued, composed, started, observed, alternateStart, alternateOutcome] = events.slice(index * 6, index * 6 + 6);
+    assert.deepEqual([issued, composed, started, observed, alternateStart, alternateOutcome].map(line => line.event.kind), [
+      'ACTIVATION_ISSUED', 'COMPOSED_ACTION_ISSUED', 'ACTION_STARTED', 'ACTION_OBSERVED',
+      'ALTERNATE_ACTION_STARTED', 'ALTERNATE_ACTION_OBSERVED'
+    ]);
+    assert.deepEqual(issued.event.availabilityForecast, row.availabilityForecast);
+    assert.equal(issued.event.availabilityForecast.policySha256, compared.policies.find(value => value.arm === row.arm).policySha256);
+    assert.equal(composed.event.forecastSha256, issued.sha256);
+    assert.equal(started.event.forecastSha256, composed.sha256);
+    assert.equal(observed.event.actual.startSha256, started.sha256);
+    assert.equal(alternateStart.event.forecastSha256, issued.sha256);
+    assert.equal(alternateStart.event.candidateId, row.alternate.candidateId);
+    assert.equal(alternateOutcome.event.actual.startSha256, alternateStart.sha256);
+    assert.equal(alternateOutcome.event.actual.code, row.alternate.actual.code);
+    const candidate = join(directory, row.arm, row.regime, row.id);
+    const sourceSha256 = compared.forecastPlan.cases.find(value => value.id === row.id).sourceSha256;
+    assert.equal(hash(await readFile(join(candidate, 'candidate.mjs'))), sourceSha256);
+    assert.equal(hash(await readFile(join(candidate, 'alternate', 'candidate.mjs'))), sourceSha256);
+    const store = join(root, 'shift', row.arm, 'state', 'objects');
+    for (const receipt of [row.availabilityForecast.policyContent, row.actual.stderr, row.alternate.actual.stderr]) {
+      assert.equal(hash(await readFile(join(store, receipt.sha256))), receipt.sha256);
+    }
+  }
+  const delta = compared.forecastScores;
+  assert.equal(delta.overall.observationsPerPolicy, 8);
+  assert.ok(Math.abs(delta.byRegime.normal.adaptedMinusObservationOnly - 0.375) < 1e-12);
+  assert.ok(Math.abs(delta.byRegime.reversed.adaptedMinusObservationOnly + 0.125) < 1e-12);
+  assert.ok(Math.abs(delta.overall.adaptedMinusObservationOnly - 0.125) < 1e-12);
 });

@@ -62,6 +62,11 @@ const heldout = [
   { id: 'heldout-1', source: 'export const current = 3;\n', expected: 'PASSED' },
   { id: 'heldout-2', source: 'export const current = ;\n', expected: 'FAILED' }
 ];
+const forecastCases = [
+  { id: 'forecast-1', source: 'export function current() { return 5; }\n', expected: 'PASSED' },
+  { id: 'forecast-2', source: 'export function current() { return +; }\n', expected: 'FAILED' }
+];
+const forecastMethod = 'hswm-workspace-availability-clipped-mean/v1';
 const shiftTraining = { id: 'reversal-training', source: 'export const reversal = 4;\n' };
 const regimes = ['normal', 'reversed'];
 const partition = cases => cases.map(({ id, source }) => ({ id, sourceSha256: hash(source) }));
@@ -173,7 +178,7 @@ const commandFor = (selected, tool, regime) => {
 async function runCheck(path, testcase, command, tool, regime) {
   await mkdir(path, { mode: 0o700 });
   await writeFile(join(path, candidate), testcase.source, { flag: 'wx', mode: 0o600 });
-  // The same optional relative path exists only in the private warmup directory.
+  // Provision the optional tool only in the declared private environments.
   if (testcase.optionalAvailable || regime === 'reversed') await symlink(tool.path, join(path, 'absent-node'));
   check(same(await getTool(), tool) && hash(await readSource(path)) === hash(testcase.source), 'Executable or held-out source changed');
   const result = await capture(command, path);
@@ -181,12 +186,35 @@ async function runCheck(path, testcase, command, tool, regime) {
   return result;
 }
 
+const observeCheck = (runtime, startSha256, path, testcase, command, tool, regime) => Effect.gen(function* () {
+  const result = yield* Effect.promise(() => runCheck(path, testcase, command, tool, regime));
+  return { startSha256, status: statusFor(result), code: result.code,
+    stdout: yield* runtime.stageContent('application/octet-stream', result.stdout),
+    stderr: yield* runtime.stageContent('application/octet-stream', result.stderr) };
+});
+
+const forecastAvailability = (runtime, plan, selection) => Effect.gen(function* () {
+  const { atom, policy } = yield* readActivationPolicy(runtime, plan, selection.policyKey);
+  check(same(atom.content, selection.policyContent) && selection.scores.length === operators.length,
+    'Forecast must use the exact admitted activation policy');
+  const forecasts = operators.map(candidateId => {
+    const score = selection.scores.find(value => value.candidateId === candidateId);
+    const arm = policy.arms.find(value => value.candidateId === candidateId);
+    check(score && arm, 'Forecast must include both executable branches');
+    // Treat the clipped reward mean as this study's probability estimate; give unobserved tools a neutral forecast.
+    const availableProbability = arm.observations === 0 ? 0.5 : Math.max(0, Math.min(1, score.mean));
+    return { candidateId, availableProbability, observations: arm.observations };
+  });
+  return { policyContent: atom.content, policySha256: contextHash(policy), forecasts };
+});
+
 function runCase(runtime, testcase, options) {
-  const { revision, mode, tool, path, append, feedback, admit, config, nested = true, regime = 'normal' } = options;
+  const { revision, mode, tool, path, append, feedback, admit, config, nested = true, regime = 'normal', measureForecasts = false } = options;
   return Effect.gen(function* () {
+    check(!measureForecasts || mode === 'AUDIT', 'Alternative tool observations require an audit episode');
     const event = eventFor(testcase, feedback, regime);
     const plan = yield* prepareSemanticContext(runtime, spec(event));
-    let actual, program;
+    let actual, program, availabilityForecast, alternate;
     const run = yield* executeActivationLoop(runtime, plan, {
       mode, decision: decision(event, revision, nested, config), target: target(revision + 1, nested), cell, presentation: 'canonical_json'
     }, {
@@ -196,8 +224,10 @@ function runCase(runtime, testcase, options) {
         const selected = execution.selection.candidateId;
         const trace = execution.trace;
         check(operators.includes(selected) && trace?.prediction === selected, 'Trace did not bind the selected executable');
+        if (measureForecasts) availabilityForecast = yield* forecastAvailability(runtime, plan, execution.selection);
         const forecastSha256 = yield* Effect.promise(() => append({ kind: 'ACTIVATION_ISSUED', mode, event,
-          selected, policy: target(revision, nested).key, features: execution.selection.features.values, trace: trace.traceContent }));
+          selected, policy: target(revision, nested).key, features: execution.selection.features.values, trace: trace.traceContent,
+          ...(measureForecasts ? { availabilityForecast } : {}) }));
         let actionSha256 = forecastSha256;
         if (nested) {
           program = yield* runSelectedProgram(runtime, execution, selected, event);
@@ -205,11 +235,16 @@ function runCase(runtime, testcase, options) {
         }
         const command = commandFor(selected, tool, regime);
         const startSha256 = yield* Effect.promise(() => append({ kind: 'ACTION_STARTED', forecastSha256: actionSha256, command }));
-        const result = yield* Effect.promise(() => runCheck(path, testcase, command, tool, regime));
-        actual = { startSha256, status: statusFor(result), code: result.code,
-          stdout: yield* runtime.stageContent('application/octet-stream', result.stdout),
-          stderr: yield* runtime.stageContent('application/octet-stream', result.stderr) };
+        actual = yield* observeCheck(runtime, startSha256, path, testcase, command, tool, regime);
         yield* Effect.promise(() => append({ kind: 'ACTION_OBSERVED', actual }));
+        if (measureForecasts) {
+          const candidateId = operators.find(operator => operator !== selected);
+          const command = commandFor(candidateId, tool, regime);
+          const startSha256 = yield* Effect.promise(() => append({ kind: 'ALTERNATE_ACTION_STARTED', forecastSha256, candidateId, command }));
+          const actual = yield* observeCheck(runtime, startSha256, join(path, 'alternate'), testcase, command, tool, regime);
+          alternate = { candidateId, actual };
+          yield* Effect.promise(() => append({ kind: 'ALTERNATE_ACTION_OBSERVED', ...alternate }));
+        }
         // A syntax error is an executed check. Reward the tool's ability to check.
         return { reward: Number(actual.status !== 'UNAVAILABLE'), observed: JSON.stringify(actual), source: observedSource, continue: true };
       })
@@ -217,6 +252,7 @@ function runCase(runtime, testcase, options) {
     const row = { id: testcase.id, selected: run.execution.selection.candidateId, revision,
       scores: run.execution.selection.scores, features: run.execution.selection.features.values,
       actual, reward: run.assessment.reward, status: run.status,
+      ...(measureForecasts ? { availabilityForecast, alternate } : {}),
       ...(program === undefined ? {} : { programRoot: program.root }) };
     return { row, plan, run };
   });
@@ -420,7 +456,32 @@ async function adapt(output) {
   })));
 }
 
-async function evaluateShift(output) {
+function scoreAvailability(rows) {
+  const observations = rows.flatMap(row => {
+    const outcomes = { [row.selected]: row.actual.status, [row.alternate.candidateId]: row.alternate.actual.status };
+    return row.availabilityForecast.forecasts.map(({ candidateId, availableProbability }) => {
+      const actual = outcomes[candidateId];
+      check(['PASSED', 'FAILED', 'UNAVAILABLE'].includes(actual), 'Forecast lacks a matching executable observation');
+      const squaredError = (availableProbability - Number(actual !== 'UNAVAILABLE')) ** 2;
+      return { arm: row.arm, regime: row.regime, id: row.id, candidateId, actual, squaredError };
+    });
+  });
+  const forArm = arm => observations.filter(item => item.arm === arm);
+  const control = forArm(shiftObservationArm), adapted = forArm('adapted');
+  const observed = items => items.map(({ regime, id, candidateId, actual }) => [regime, id, candidateId, actual]);
+  check(control.length === regimes.length * forecastCases.length * operators.length && same(observed(control), observed(adapted)),
+    'Control and adapted policy must observe the same outcome for every executable branch');
+  const average = items => items.reduce((sum, item) => sum + item.squaredError, 0) / items.length;
+  const summarize = (before, after) => ({ observationsPerPolicy: before.length, observationOnly: average(before),
+    adapted: average(after), adaptedMinusObservationOnly: average(after) - average(before) });
+  return {
+    overall: summarize(control, adapted),
+    byRegime: Object.fromEntries(regimes.map(regime => [regime,
+      summarize(control.filter(item => item.regime === regime), adapted.filter(item => item.regime === regime))]))
+  };
+}
+
+async function evaluateShift(output, measureForecasts = false) {
   const study = await readStudy(output);
   check(study.nested, 'Availability shift requires the composed workspace study');
   const root = join(output, 'shift');
@@ -429,6 +490,7 @@ async function evaluateShift(output) {
   const matched = registered.contract === shiftContract;
   check((matched || registered.contract === legacyShiftContract) && same(registered, shiftPlan(study, registered.contract)),
     'Availability-shift cohort differs from the declared plan');
+  check(!measureForecasts || matched, 'Forecast comparison requires the matched reversal control');
   const records = readActionLedger(await readFile(join(root, 'training.jsonl')), seal(bytes), 6);
   const [, issued, composed, started, observed, updated] = records;
   const feedback = study.loss.updated.feedback.sha256;
@@ -459,23 +521,31 @@ async function evaluateShift(output) {
       acceptedTransitionIds: afterAdmission.acceptedTransitionIds.slice(0, -1)
     }), 'Reversal control differs beyond the admitted policy update');
   }
-  const evaluation = join(root, 'evaluation');
+  const evaluation = join(root, measureForecasts ? 'forecast-evaluation' : 'evaluation');
   await mkdir(evaluation, { mode: 0o700 });
   const rows = [], policies = [];
+  const cases = measureForecasts ? forecastCases : heldout;
   const states = [
-    { arm: 'observation-only', path: join(output, 'observation-only'), source: study.before },
-    { arm: 'learned', path: join(output, 'learned'), source: study.loss.updated },
+    ...(!measureForecasts ? [
+      { arm: 'observation-only', path: join(output, 'observation-only'), source: study.before },
+      { arm: 'learned', path: join(output, 'learned'), source: study.loss.updated }
+    ] : []),
     ...(matched ? [{ arm: shiftObservationArm, path: shiftObservationOnly, source: study.loss.updated, matchedFeedback: final.feedback.sha256 }] : []),
     { arm: 'adapted', path: adapted, source: final, matchedFeedback: matched ? final.feedback.sha256 : null }
   ];
-  await withActionLedger(join(evaluation, 'trajectory.jsonl'), { ...seal(bytes), trainingFeedbackSha256: feedback,
-    ...(matched ? { matchedShiftFeedbackSha256: final.feedback.sha256 } : {}) }, async append => {
+  const forecastPlan = measureForecasts ? { method: forecastMethod, cases: partition(cases), regimes, operators,
+    policies: states.map(({ arm, source }) => ({ arm, key: source.policy, sha256: source.policySha256 })) } : null;
+  const trajectory = join(evaluation, 'trajectory.jsonl');
+  const initial = { ...seal(bytes), trainingFeedbackSha256: feedback,
+    ...(forecastPlan ? { forecastPlan } : {}),
+    ...(matched ? { matchedShiftFeedbackSha256: final.feedback.sha256 } : {}) };
+  await withActionLedger(trajectory, initial, async append => {
     for (const { arm, path, source, matchedFeedback } of states) {
       await read(path, runtime => verifyFailure(runtime, study.loss));
       await using(path, runtime => Effect.gen(function* () {
         const revision = source.policy.revisionId;
         const caseFeedback = matchedFeedback ?? feedback;
-        const plan = yield* prepareSemanticContext(runtime, spec(eventFor(heldout[0], caseFeedback)));
+        const plan = yield* prepareSemanticContext(runtime, spec(eventFor(cases[0], caseFeedback)));
         const before = yield* readActivationPolicy(runtime, plan, source.policy);
         check(contextHash(before.policy) === source.policySha256 && before.policy.feedbackSha256 === source.feedback.sha256,
           'Shift evaluation opened a different policy');
@@ -484,9 +554,9 @@ async function evaluateShift(output) {
         for (const regime of regimes) {
           const directory = join(evaluation, arm, regime);
           yield* Effect.promise(() => mkdir(directory, { recursive: true, mode: 0o700 }));
-          for (const testcase of heldout) {
+          for (const testcase of cases) {
             const { row } = yield* runCase(runtime, testcase, { revision, mode: 'AUDIT', tool: study.cohort.tool, config: study.config,
-              feedback: caseFeedback, regime, path: join(directory, testcase.id), append,
+              feedback: caseFeedback, regime, measureForecasts, path: join(directory, testcase.id), append,
               admit: () => Effect.die('Shift evaluation must not update the policy') });
             rows.push({ arm, regime, expected: testcase.expected, ...row });
           }
@@ -501,15 +571,22 @@ async function evaluateShift(output) {
   const observationOnly = completed.find(row => row.arm === shiftObservationArm);
   const matchedCompletionDelta = matched
     ? Object.fromEntries(regimes.map(regime => [regime, completed.at(-1)[regime] - observationOnly[regime]])) : null;
-  return { status: 'LOCAL_NATIVE_W_SHIFT_COMPARED', modelCalls: 0, completed, policies, rows, matchedCompletionDelta };
+  let forecastEvidence = {};
+  if (forecastPlan) {
+    const captured = await readFile(trajectory);
+    readActionLedger(captured, initial, 1 + rows.length * 6);
+    forecastEvidence = { forecastPlan, forecastScores: scoreAvailability(rows), forecastTrajectorySha256: hash(captured) };
+  }
+  return { status: measureForecasts ? 'LOCAL_NATIVE_W_SHIFT_FORECAST_COMPARED' : 'LOCAL_NATIVE_W_SHIFT_COMPARED',
+    modelCalls: 0, completed, policies, rows, matchedCompletionDelta, ...forecastEvidence };
 }
 
 if (import.meta.main) {
   const [, , flag, directory, ...extra] = process.argv;
   const commands = { '--train': train, '--train-conditioned': output => train(output, conditionedConfig),
-    '--evaluate': evaluate, '--shift': adapt, '--shift-evaluate': evaluateShift };
+    '--evaluate': evaluate, '--shift': adapt, '--shift-evaluate': evaluateShift, '--shift-forecast': output => evaluateShift(output, true) };
   if (!Object.hasOwn(commands, flag) || !directory || extra.length) {
-    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-weight.mjs --train NEW_PRIVATE_DIRECTORY | --train-conditioned NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --shift EXISTING_DIRECTORY | --shift-evaluate EXISTING_DIRECTORY\n');
+    process.stdout.write('Usage: node _research/cross_layer_map_v1/workspace-forecast-weight.mjs --train NEW_PRIVATE_DIRECTORY | --train-conditioned NEW_PRIVATE_DIRECTORY | --evaluate EXISTING_DIRECTORY | --shift EXISTING_DIRECTORY | --shift-evaluate EXISTING_DIRECTORY | --shift-forecast EXISTING_DIRECTORY\n');
     process.exitCode = flag === '--help' && directory === undefined ? 0 : 2;
   } else {
     try {

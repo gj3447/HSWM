@@ -1,9 +1,13 @@
 /** Shared operator policy with a separately pinned document in each execution's event. */
 import { Effect, Schema } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { executeActivationLoop } from '../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js'
-import { sha256 } from './domain.mts'
+import { canonical, sha256 } from './domain.mts'
 
 export const documentObservationsMedia = 'application/vnd.hswm.document-training-observations-v1+json'
+export const documentObservationMaximumBytes = 8192
+export const documentObservationPacket = (studyPlanSha256, episodes) => Buffer.from(canonical({
+  contract: 'hswm-document-training-observations/v1', studyPlanSha256, episodes
+}))
 const invalid = detail => new Error(`Document activation: ${detail}`)
 const sameLineage = (a, b) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
 
@@ -48,7 +52,7 @@ export const executeDocumentActivation = (native, runtime, operatorSpec, request
   let observedTraining
   if (request.trainingObservations !== undefined) {
     const content = request.trainingObservations
-    if (mode !== 'AUDIT' || content?.mediaType !== documentObservationsMedia || content.byteLength > 8192) {
+    if (mode !== 'AUDIT' || content?.mediaType !== documentObservationsMedia || content.byteLength > documentObservationMaximumBytes) {
       return yield* Effect.fail(invalid('training observations are only available to bounded AUDIT input'))
     }
     const bytes = yield* runtime.readContent(content)

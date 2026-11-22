@@ -22,6 +22,47 @@ const jsonFile = async path => JSON.parse(await readFile(path, 'utf8'))
 const studySettings = { trainCount: 2, auditCount: 2, phase: 'DEVELOPMENT', familyAlpha: 0.05,
   noninferiorityMargin: 0.05, minimumTokenReduction: 0.05, maximumTotalTokens: 20000, maximumEvaluationTokensPerGroup: 6000 }
 
+test('offline design preview uses the actual corpus and catches impossible packet and reservation choices before a run', {
+  skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 95000
+}, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'hswm-scifact-design-cli-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const settings = join(directory, 'settings.json')
+  const source = `${archiveRoot}/judgment-scifact-v1`
+  const preview = () => call('preview-design', source, archiveRoot, settings)
+  const scenario = { ...studySettings, auditCount: 99, phase: 'CONFIRMATORY' }
+  await writeFile(settings, JSON.stringify({ ...scenario, qualityMethod: 'PAIRED_BINOMIAL_IID' }))
+  const paired = await preview()
+  assert.equal(paired.status, 'OFFLINE_DESIGN_PREVIEW')
+  assert.equal(paired.actualProviderCalls, 0)
+  assert.equal(paired.quality.minimumAuditGroupsAtTies, 99)
+  assert.ok(paired.quality.lowerAtTies > -0.05)
+  assert.equal(paired.quality.minimumFitsAvailablePool, true)
+  assert.equal(paired.observations.status, 'WITHIN_PACKET_LIMIT')
+  assert.equal(paired.budget.maximumCalls, 497)
+  assert.equal(paired.budget.requiredOutputCeilings, 190848)
+  assert.equal(paired.budget.admitsOutputCeilings, false)
+  assert.equal(paired.cost.impossibleWithIdenticalPromptsAndMatchedStageCosts, true)
+  const underfunded = join(directory, 'underfunded')
+  await assert.rejects(call('prepare', underfunded, source, archiveRoot, settings), error => /cannot cover the output reservations/.test(error.stderr))
+  await assert.rejects(access(underfunded), { code: 'ENOENT' })
+
+  await writeFile(settings, JSON.stringify({ ...scenario, qualityMethod: 'HOEFFDING' }))
+  const hoeffding = await preview()
+  assert.equal(hoeffding.poolSha256, paired.poolSha256)
+  assert.equal(hoeffding.quality.minimumAuditGroupsAtTies, 3506)
+  assert.equal(hoeffding.quality.minimumFitsAvailablePool, false)
+
+  await writeFile(settings, JSON.stringify({ ...studySettings, trainCount: 100, maximumTotalTokens: 200000 }))
+  const oversized = await preview()
+  assert.equal(oversized.observations.status, 'IMPOSSIBLE_PACKET_SIZE')
+  assert.ok(oversized.observations.minimumBytes > oversized.observations.limitBytes)
+  assert.equal(oversized.budget.admitsOutputCeilings, true)
+  const destination = join(directory, 'oversized')
+  await assert.rejects(call('prepare', destination, source, archiveRoot, settings), error => /Minimum training observation packet exceeds/.test(error.stderr))
+  await assert.rejects(access(destination), { code: 'ENOENT' })
+})
+
 test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized live run', {
   skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 100000
 }, async t => {

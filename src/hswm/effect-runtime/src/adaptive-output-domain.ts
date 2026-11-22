@@ -10,7 +10,7 @@ export const UncertaintyFormatSchema = Schema.Literal("sentence_indices_v1")
 export const decodeUncertaintyFormat = Schema.decodeUnknownEither(UncertaintyFormatSchema)
 export type UncertaintyFormat = typeof UncertaintyFormatSchema.Type
 
-const maximumUncertaintyLength = 256
+export const maximumUncertaintyLength = 256
 const sentenceIndicesPattern = /^EVIDENCE: (none|[0-9]+(,[0-9]+){0,4})$/
 export const validUncertaintyFormat = (text: string, format?: UncertaintyFormat): boolean =>
   text.length >= 1 && text.length <= maximumUncertaintyLength &&

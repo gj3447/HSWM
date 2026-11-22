@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
-import { documentObservationsMedia } from './document-activation.mjs'
+import { documentObservationPacket, documentObservationsMedia } from './document-activation.mjs'
 import { cloneNativeStore, io, need, policies, policyHash, withStore } from './run.mjs'
 import { executeDocumentStudyCase, initializeDocumentStudy, stageCaseSource } from './scifact-document-study.mjs'
 import { arms } from './efficacy-certificate.mts'
@@ -66,8 +66,7 @@ export const runDocumentControls = (r, root, study, cell, httpFor, limit) => Eff
         evidence: result.execution.trace.uncertainty, reward: result.assessment.reward, trace: result.receipt.trace.sha256 })
     }
     if (!prefix.trainingComplete) return { policy, rows, receipts, observations: null, content: null }
-    const content = Buffer.from(canonical({ contract: 'hswm-document-training-observations/v1',
-      studyPlanSha256: study.planSha256, episodes: rows }))
+    const content = documentObservationPacket(study.planSha256, rows)
     const observations = yield* runtime.stageContent(documentObservationsMedia, content)
     return { policy, rows, receipts, observations, content }
   }))

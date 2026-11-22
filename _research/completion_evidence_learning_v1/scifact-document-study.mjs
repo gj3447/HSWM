@@ -1,6 +1,7 @@
 /** Native shared-policy study steps for the screened SciFact source groups. */
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
-import { executeDocumentActivation } from './document-activation.mjs'
+import { maximumUncertaintyLength } from '../../src/hswm/effect-runtime/dist/adaptive-output-domain.js'
+import { documentObservationMaximumBytes, documentObservationPacket, executeDocumentActivation } from './document-activation.mjs'
 import { key, owner, grant, target } from './bootstrap.mjs'
 import { canonical, sha256 } from './domain.mts'
 import { sourceFor, validateDataset } from './judgment-domain.mts'
@@ -56,6 +57,24 @@ export function planDocumentStudy(available, trainCount, auditCount) {
   const plan = { contract: 'hswm-scifact-shared-document-study/v1', programSha256, poolSha256: available.report.candidateGroupsSha256,
     sourceLockSha256: available.report.sourceLockSha256, schedule, config }
   return { plan, planSha256: sha256(canonical(plan)), cases }
+}
+
+/** Use the actual packet encoder and the structured output limits before earning any TRAIN outcomes. */
+export function documentObservationBounds(study) {
+  const training = new Set(study.plan.schedule.filter(entry => entry.mode === 'TRAIN').map(entry => entry.id))
+  const operators = program.candidates.map(candidate => candidate.id)
+    .sort((a, b) => Buffer.byteLength(canonical(a)) - Buffer.byteLength(canonical(b)))
+  const evidencePrefix = 'EVIDENCE: '
+  const fixed = study.cases.filter(item => training.has(item.id)).map(item => ({
+    caseId: item.id, question: item.question, document: sha256(sourceFor(item)), prediction: shortOptions[0], reward: 0, trace: '0'.repeat(64)
+  }))
+  const packetSize = (operator, evidence) => documentObservationPacket(study.planSha256,
+    fixed.map(row => ({ ...row, operator, evidence }))).byteLength
+  const minimumBytes = packetSize(operators[0], evidencePrefix + '0')
+  const maximumBytes = packetSize(operators.at(-1), evidencePrefix + '0'.repeat(maximumUncertaintyLength - evidencePrefix.length))
+  return { minimumBytes, maximumBytes, limitBytes: documentObservationMaximumBytes,
+    status: minimumBytes > documentObservationMaximumBytes ? 'IMPOSSIBLE_PACKET_SIZE' :
+      maximumBytes <= documentObservationMaximumBytes ? 'WITHIN_PACKET_LIMIT' : 'DEPENDS_ON_OBSERVED_OUTPUT' }
 }
 
 const commit = (native, runtime, writes, transitionId) => Effect.gen(function* () {

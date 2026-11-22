@@ -11,6 +11,7 @@ import { boundedJson, io, loadRuntime, save, verifyNativeStorage } from './run.m
 import { pinsFor } from './judgment-run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
+import { previewDocumentDesign } from './scifact-study-design.mjs'
 import { documentWireSchedule, runDocumentControls } from './scifact-document-controls.mjs'
 import { assessDocumentControls } from './scifact-document-accounting.mjs'
 import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, readRecordedDocumentResponse,
@@ -23,7 +24,7 @@ const scopeContract = 'hswm-scifact-document-scope/v1'
 const pending = 'AUTHORIZATION_REQUIRED_FOR_PAST_TRAINING_RESULTS_IN_MODEL_INPUT'
 const recipient = 'designated gj3447 HSWM maintainer/operator'
 const transmitted = ['selected public claims and abstracts', 'fixed programs', 'prior TRAIN attempts and observed rewards', 'exact native content identities']
-const usage = 'prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live [RESUMED_ATTEMPT] | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY | resume-live ROOT'
+const usage = 'preview-design HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | prepare ROOT HYDRATED_SCIFACT ARCHIVE_ROOT SETTINGS_JSON | rehearse ROOT | run ROOT | check ROOT rehearsal|live [RESUMED_ATTEMPT] | inspect-live ROOT | replay-known ROOT NEW_DIRECTORY | resume-live ROOT'
 const resumeName = /^resume-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 const run = effect => Effect.runPromise(effect)
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -32,8 +33,7 @@ const insist = (ok, message) => { if (!ok) throw new Error(message) }
 const positive = value => Number.isSafeInteger(value) && value > 0
 const bytesFor = value => Buffer.from(canonical(value))
 
-async function prepare(input, dataset, archive, settingsPath) {
-  const root = join(await realpath(dirname(resolve(input))), basename(input))
+async function studyInputs(dataset, archive, settingsPath) {
   const options = await load(settingsPath)
   insist(positive(options.maximumTotalTokens), 'A positive frozen total token budget is required')
   const available = await loadAvailableSciFact(dataset, archive)
@@ -44,10 +44,16 @@ async function prepare(input, dataset, archive, settingsPath) {
     maximumEvaluationTokensPerGroup: options.maximumEvaluationTokensPerGroup,
     groups: study.plan.schedule.filter(row => row.mode === 'AUDIT').map(row => ({ id: row.group,
       cases: [{ id: row.id, inputSha256: row.inputSha256 }] })), knownExposureDigests: available.excludedInputDigests }
-  describeEfficacyDesign(design)
-  const maximumCalls = options.trainCount + arms.length * options.auditCount
-  insist(options.maximumTotalTokens >= maximumCalls * target.max_tokens &&
-    design.maximumEvaluationTokensPerGroup >= target.max_tokens, 'Frozen budget cannot cover even the output ceilings')
+  const preview = previewDocumentDesign(available, study, design, options.maximumTotalTokens, target.max_tokens)
+  return { options, study, design, preview }
+}
+
+async function prepare(input, dataset, archive, settingsPath) {
+  const root = join(await realpath(dirname(resolve(input))), basename(input))
+  const { options, study, design, preview } = await studyInputs(dataset, archive, settingsPath)
+  insist(preview.observations.status !== 'IMPOSSIBLE_PACKET_SIZE', 'Minimum training observation packet exceeds the registered input ceiling')
+  insist(preview.budget.admitsOutputCeilings, 'Frozen budget cannot cover the output reservations and positive group input')
+  const { maximumCalls } = preview.budget
   const plan = { contract, root, target, design, designSha256: sha256(bytesFor(design)), study,
     maximumCalls, maximumTotalTokens: options.maximumTotalTokens, externalStages: options.externalStages ?? {}, pins: await pinsFor([self]) }
   await mkdir(root, { mode: 0o700 })
@@ -272,6 +278,7 @@ if (import.meta.main) {
     else {
       let result
       if (command === 'prepare' && args.length === 4) result = await prepare(...args)
+      else if (command === 'preview-design' && args.length === 3) result = (await studyInputs(...args)).preview
       else if (command === 'rehearse' && args.length === 1) result = await execute(args[0], 'rehearsal')
       else if (command === 'run' && args.length === 1) result = await execute(args[0], 'live')
       else if (command === 'check' && (args.length === 2 || args.length === 3)) result = await check(...args)

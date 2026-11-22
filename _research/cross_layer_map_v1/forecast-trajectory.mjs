@@ -39,7 +39,7 @@ export function actionIntent(forecast) {
     window: forecast.packet.subject.requested.window };
 }
 
-export function auditTrajectory(forecastsBytes, ledgerBytes) {
+export function readActionChain(forecastsBytes, ledgerBytes) {
   const sealed = JSON.parse(forecastsBytes);
   const text = new TextDecoder('utf-8', { fatal: true }).decode(ledgerBytes);
   check(text.endsWith('\n'), 'Action trajectory is incomplete');
@@ -56,7 +56,11 @@ export function auditTrajectory(forecastsBytes, ledgerBytes) {
   }
   check(digest(lines[0].event) === digest({ kind: 'FORECASTS_SEALED', forecastsSha256: hash(forecastsBytes) }),
     'The action trajectory does not start with the exact sealed forecasts');
+  return { sealed, lines };
+}
 
+export function auditTrajectory(forecastsBytes, ledgerBytes) {
+  const { sealed: { forecasts }, lines } = readActionChain(forecastsBytes, ledgerBytes);
   const actions = new Set();
   const traces = new Set();
   const audited = [];

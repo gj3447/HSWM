@@ -8,6 +8,8 @@ import { loadRuntime } from './run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { planDocumentStudy } from './scifact-document-study.mjs'
 import { runDocumentControls } from './scifact-document-controls.mjs'
+import { assessDocumentControls } from './scifact-document-accounting.mjs'
+import { arms } from './efficacy-certificate.mts'
 import { sourceFor } from './judgment-domain.mts'
 import { sha256 } from './domain.mts'
 
@@ -20,9 +22,17 @@ test('five journal-backed controls share only the declared experience and restor
   t.after(() => rm(directory, { recursive: true, force: true }))
   const available = await loadAvailableSciFact(`${archiveRoot}/judgment-scifact-v1`, archiveRoot)
   const study = planDocumentStudy(available, 2, 2)
+  const designBytes = Buffer.from(JSON.stringify({ contract: 'hswm-paired-source-groups/v1', phase: 'DEVELOPMENT',
+    groups: study.plan.schedule.filter(row => row.mode === 'AUDIT').map(row => ({ id: row.group,
+      cases: [{ id: row.id, inputSha256: row.inputSha256 }] })),
+    knownExposureDigests: available.excludedInputDigests, familyAlpha: 0.05, noninferiorityMargin: 0.05,
+    minimumTokenReduction: 0.05, maximumEvaluationTokensPerGroup: 1000 }))
+  const designSha256 = sha256(designBytes)
+  const externalStages = Object.fromEntries(arms.map(arm => [arm, { preparation: 0, candidateSearch: 0, validation: 0, recovery: 0 }]))
   const runtime = await Effect.runPromise(loadRuntime())
   const model = { base_url: 'https://fixture.invalid/v1', model: 'SCRIPTED_NO_NETWORK', max_tokens: 384 }
   const wire = []
+  let leaveUsageMissing = false
   const httpFor = ({ arm, mode, item }) => ({ postJson: request => Effect.sync(() => {
     const body = JSON.parse(new TextDecoder().decode(request.body))
     const event = JSON.parse(JSON.parse(body.messages[0].content).event)
@@ -32,10 +42,13 @@ test('five journal-backed controls share only the declared experience and restor
     // Scripted answers exercise the native paths with no external model work.
     const prediction = { SUPPORTED: 'S', REFUTED: 'R', INSUFFICIENT: 'U' }[item.expected.relation]
     const certificate = prediction === 'U' ? 'none' : item.rationales[0].join(',')
+    const usage = leaveUsageMissing && mode === 'AUDIT' && arm === 'parent' && item.id === study.cases[2].id
+      ? {} : { usage: { prompt_tokens: 17, completion_tokens: 23, total_tokens: 40 } }
     return Buffer.from(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction,
-      uncertainty: `EVIDENCE: ${certificate}` }) } }] }))
+      uncertainty: `EVIDENCE: ${certificate}` }) } }], ...usage }))
   }) })
-  const result = await Effect.runPromise(runDocumentControls(runtime, join(directory, 'study'), study, model, httpFor))
+  const root = join(directory, 'study')
+  const result = await Effect.runPromise(runDocumentControls(runtime, root, study, model, httpFor))
   assert.equal(result.callsInCompletedSchedule, 12)
   assert.equal(wire.length, 12)
   assert.ok(wire.filter(call => call.mode === 'TRAIN').every(call => call.arm === 'learned' && !call.event.observedTraining))
@@ -56,4 +69,28 @@ test('five journal-backed controls share only the declared experience and restor
   assert.notEqual(result.phases.learned.policySha256, result.phases.observations.policySha256)
   assert.ok(result.audit.every(row => row.receipt.policyAfter === null && row.receipt.trace?.sha256))
   assert.ok(result.copies.every(copy => copy.hardlinks > 0))
+
+  const assessment = await Effect.runPromise(assessDocumentControls(runtime, root, study, result,
+    designBytes, designSha256, externalStages))
+  assert.equal(assessment.verdict.status, 'DEVELOPMENT_ONLY')
+  assert.equal(assessment.wireEvidence.length, 12)
+  assert.ok(assessment.wireEvidence.every(row => row.usage.status === 'REPORTED' && row.usage.tokens === 40))
+  assert.equal(assessment.measurements.stageTokens.parent.acquisition, 0)
+  assert.ok(arms.filter(arm => arm !== 'parent').every(arm => assessment.measurements.stageTokens[arm].acquisition === 80))
+  assert.ok(assessment.verdict.armTotals.every(row => row.totalTokens === (row.arm === 'parent' ? 80 : 160)))
+  await assert.rejects(Effect.runPromise(assessDocumentControls(runtime, root, study,
+    { ...result, phases: { ...result.phases, parent: result.phases.learned } }, designBytes, designSha256, externalStages)),
+  /Reopened policy differs/)
+
+  leaveUsageMissing = true
+  const incompleteRoot = join(directory, 'study-missing-usage')
+  const incomplete = await Effect.runPromise(runDocumentControls(runtime, incompleteRoot, study, model, httpFor))
+  const audited = await Effect.runPromise(assessDocumentControls(runtime, incompleteRoot, study, incomplete,
+    designBytes, designSha256, externalStages))
+  assert.equal(audited.verdict.status, 'INCOMPLETE')
+  assert.deepEqual(audited.verdict.comparisons, [])
+  const unmeasured = audited.measurements.rows.filter(row => row.evaluationTokens === null)
+  assert.equal(unmeasured.length, 1)
+  assert.equal(unmeasured[0].arm, 'parent')
+  assert.equal(unmeasured[0].outcome, 'OBSERVED')
 })

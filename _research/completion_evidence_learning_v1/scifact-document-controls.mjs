@@ -31,12 +31,14 @@ export const runDocumentControls = (r, root, study, cell, httpFor) => Effect.gen
   const learned = yield* nativeStore(r, root, 'learned', runtime => Effect.gen(function* () {
     let policy = initial
     const rows = []
+    const receipts = []
     for (const entry of training) {
       const item = cases.get(entry.id)
       const result = yield* executeDocumentStudyCase(r, runtime, study, item, policy, cell,
         httpFor({ arm: 'learned', mode: 'TRAIN', item }))
       yield* need(result.status === 'UPDATED' && result.readback?.atom.key && result.receipt.trace, 'Training did not admit and read its successor')
       policy = result.readback.atom.key
+      receipts.push({ caseId: entry.id, inputSha256: entry.inputSha256, receipt: result.receipt })
       rows.push({ caseId: entry.id, question: item.question, document: result.receipt.evidence.content.sha256,
         operator: result.execution.selection.candidateId, prediction: result.execution.trace.prediction,
         evidence: result.execution.trace.uncertainty, reward: result.assessment.reward, trace: result.receipt.trace.sha256 })
@@ -44,7 +46,7 @@ export const runDocumentControls = (r, root, study, cell, httpFor) => Effect.gen
     const content = Buffer.from(canonical({ contract: 'hswm-document-training-observations/v1',
       studyPlanSha256: study.planSha256, episodes: rows }))
     const observations = yield* runtime.stageContent(documentObservationsMedia, content)
-    return { policy, rows, observations, content }
+    return { policy, rows, receipts, observations, content }
   }))
   const observed = yield* nativeStore(r, root, 'observations', runtime => Effect.gen(function* () {
     for (const entry of training) yield* stageCaseSource(r, runtime, cases.get(entry.id))
@@ -81,6 +83,6 @@ export const runDocumentControls = (r, root, study, cell, httpFor) => Effect.gen
         correct: result.assessment.reward === 1, modelUsage: result.execution.trace?.modelUsage ?? null })
     }
   }
-  return { studyPlanSha256: study.planSha256, copies, phases, training: learned.rows, observations: observed,
+  return { studyPlanSha256: study.planSha256, copies, phases, training: learned.rows, trainingReceipts: learned.receipts, observations: observed,
     audit: rows, callsInCompletedSchedule: training.length + audit.length * arms.length }
 })

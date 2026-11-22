@@ -1,8 +1,9 @@
 /** Whole-bundle finite preservation, with exact role identity. No NLP abstraction or graph writes. */
 import { Either } from "effect"
 import type { SemanticReadFrame } from "./canonical-atom-v2-llm-semantic-runtime.js"
+import type { CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 import { contextHash, contextError, contextByteLength, decodeContextSpec, type ContextSpec } from "./semantic-context-domain.js"
-import { decodeFiniteProgram, finiteProgramAccepts } from "./semantic-context-finite-domain.js"
+import { decodeFiniteProgram, finiteProgramAccepts, type FiniteProgram } from "./semantic-context-finite-domain.js"
 import { checkFiniteExecution, prepareFiniteExecutionGuard, type FiniteExecutionGuard } from "./semantic-context-finite-execution-domain.js"
 
 const fail = (detail: string) => Either.left(contextError("TOPOLOGY_INVALID", detail))
@@ -85,16 +86,47 @@ export const reviewContextRefinement = (before: ContextSpec, after: ContextSpec,
     claimCeiling: "DECLARED_FINITE_STRENGTHENING_REQUIRES_INDEPENDENT_OUTCOME_COMPARISON" as const }
 })
 
-/** Check the exclusion on the original input and retain at least one possible output on that input. */
-export const checkRefinementOutcome = (frames: readonly SemanticReadFrame[], guardUid: string, event: string,
-  binding: FiniteExecutionGuard, prediction: string) => Either.gen(function* () {
-  const before = yield* Either.all(binding.rules.map(rule => {
+const bindRecordedExecution = (frames: readonly SemanticReadFrame[], event: string, binding: FiniteExecutionGuard) => Either.gen(function* () {
+  const selected = yield* Either.all(binding.rules.map(rule => {
     const frame = frames.find(entry => same(entry.relation.key, rule.relationKey))
     return frame ? Either.right(frame) : fail("Recorded finite role binding differs from the current sources")
   }))
+  const execution = yield* prepareFiniteExecutionGuard({ event, frames: selected }, binding)
+  return { selected, execution }
+})
+
+/** Generate one implication using only the observed input tuple of an existing finite frame. */
+export const synthesizeObservationGuard = (frames: readonly SemanticReadFrame[], referenceKey: CanonicalAtomV2Key,
+  event: string, binding: FiniteExecutionGuard, prediction: string, observedOutput: string) => Either.gen(function* () {
+  const { selected, execution } = yield* bindRecordedExecution(frames, event, binding)
+  const rule = execution.rules.find(entry => same(entry.relationKey, referenceKey))
+  const frame = selected.find(entry => same(entry.relation.key, referenceKey))
+  if (!frame || !rule || !rule.outputVariable || rule.inputs.length === 0) {
+    return yield* fail("Guard synthesis requires an executed frame with bound input roles and one output")
+  }
+  if (prediction === observedOutput || checkFiniteExecution(execution, prediction).status !== "SATISFIED" ||
+      checkFiniteExecution(execution, observedOutput).status !== "SATISFIED") {
+    return yield* fail("Recorded failure must distinguish two outputs allowed by the original finite bundle")
+  }
+  const expressions: FiniteProgram["expressions"][number][] = rule.inputs.map(({ variable, value }) => ({ op: "is", variable, value }))
+  let condition = 0
+  for (let index = 1; index < rule.inputs.length; index++) {
+    expressions.push({ op: "and", left: condition, right: index })
+    condition = expressions.length - 1
+  }
+  expressions.push({ op: "not", arg: condition }, { op: "is", variable: rule.outputVariable, value: observedOutput })
+  expressions.push({ op: "or", left: expressions.length - 2, right: expressions.length - 1 })
+  const program = yield* decodeFiniteProgram(JSON.stringify({ contract: "hswm-finite-semantic-program/v1",
+    variables: rule.program.variables, expressions, clauses: [{ id: "observed-output", expression: expressions.length - 1 }] }))
+  return { frame, program }
+})
+
+/** Check the exclusion on the original input and retain at least one possible output on that input. */
+export const checkRefinementOutcome = (frames: readonly SemanticReadFrame[], guardUid: string, event: string,
+  binding: FiniteExecutionGuard, prediction: string) => Either.gen(function* () {
+  const { selected: before, execution: original } = yield* bindRecordedExecution(frames, event, binding)
   const guard = frames.find(frame => frame.relation.key.atomUid === guardUid)
   if (!guard || before.some(frame => frame.relation.key.atomUid === guardUid)) return yield* fail("Expected one additional unobserved guard")
-  const original = yield* prepareFiniteExecutionGuard({ event, frames: before }, binding)
   if (checkFiniteExecution(original, prediction).status !== "SATISFIED") return yield* fail("Original bundle did not allow the recorded prediction")
   const slots = new Map<string, string | null>()
   for (const [index, rule] of original.rules.entries()) {

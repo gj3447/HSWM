@@ -5,10 +5,10 @@ import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2
 import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "./canonical-atom-v2-content-bound.js"
 import { readLlmSemanticFrame } from "./canonical-atom-v2-llm-semantic-runtime.js"
 import { parseJson } from "./adaptive-domain.js"
-import { ContextSpecSchema, contextHash, contextError, contextJson, type ContextPlan } from "./semantic-context-domain.js"
+import { ContextSpecSchema, contextHash, contextError, contextJson, decodeContextSpec, type ContextPlan } from "./semantic-context-domain.js"
 import { checkSemanticContextPlan, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { ActivationTargetSchema, prepareActivationRebinding, readActivationPolicy } from "./semantic-context-activation-runtime.js"
-import { checkRefinementOutcome, reviewContextRefinement, reviewContextRetirement } from "./semantic-context-topology-domain.js"
+import { checkRefinementOutcome, reviewContextRefinement, reviewContextRetirement, synthesizeObservationGuard } from "./semantic-context-topology-domain.js"
 import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
@@ -40,10 +40,72 @@ const readBasis = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.
   const rawFeedback = yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(basis.feedbackContent)))
   const feedback = yield* Schema.decodeUnknownEither(Schema.Struct({ contract: Schema.Literal("hswm-context-activation-feedback/v1"),
     traceContent: CanonicalAtomV2ContentSchema, policyKey: CanonicalAtomV2KeySchema, candidateId: Schema.NonEmptyString,
-    reward: Schema.Number.pipe(Schema.finite(), Schema.between(0, 1)), source: Schema.NonEmptyString }))(rawFeedback)
+    reward: Schema.Number.pipe(Schema.finite(), Schema.between(0, 1)), source: Schema.NonEmptyString, observed: Schema.optional(Schema.NonEmptyString) }))(rawFeedback)
   if (!sameLineage(feedback.policyKey, basis.policyKey) || feedback.policyKey.revisionId + 1 !== basis.policyKey.revisionId || !policy.arms.some(a => a.candidateId === feedback.candidateId)) return yield* Effect.fail(invalid("Outcome predecessor does not identify this policy"))
-  yield* runtime.readContent(feedback.traceContent)
-  return { basis, atom, policy, feedback }
+  const traceBytes = yield* runtime.readContent(feedback.traceContent)
+  return { basis, atom, policy, feedback, traceBytes }
+})
+
+const readRefinementExecution = (runtime: Runtime, traceBytes: Uint8Array, event: string) => Effect.gen(function* () {
+  const trace = yield* Schema.decodeUnknownEither(Schema.Struct({ requestContent: CanonicalAtomV2ContentSchema, prediction: Schema.String }))(
+    yield* parseJson(new TextDecoder().decode(traceBytes)))
+  const request = yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema,
+    assembly: Schema.Struct({ payload: Schema.Struct({ event: Schema.String }) }) }))(
+    yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent))))
+  if (request.assembly.payload.event !== event) return yield* Effect.fail(invalid("Exact original execution event is required"))
+  return { prediction: trace.prediction, verification: request.verification }
+})
+
+const ObservationSchema = Schema.Struct({ contract: Schema.Literal("hswm-finite-output-observation/v1"),
+  eventSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)), output: Schema.NonEmptyString.pipe(Schema.maxLength(128)),
+  receipt: CanonicalAtomV2ContentSchema })
+export const GuardSynthesisSchema = Schema.Struct({ basis: BasisSchema, referenceKey: CanonicalAtomV2KeySchema, target: ActivationTargetSchema })
+
+/** Prepare a new finite relation; the existing owner writer must admit it before REFINE can link it. */
+export const prepareContextGuardSynthesis = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
+  const { basis: rawBasis, referenceKey, target } = yield* decode(GuardSynthesisSchema, raw)
+  const { basis, atom, policy, feedback, traceBytes } = yield* readBasis(runtime, plan, rawBasis)
+  if (feedback.reward !== 0 || !feedback.observed || target.owner !== atom.responsibilityOwner ||
+      (policy.arms.find(arm => arm.candidateId === feedback.candidateId)?.observations ?? 0) < basis.minimumObservations) {
+    return yield* Effect.fail(invalid("Guard synthesis requires the affected owner's recorded zero-reward execution"))
+  }
+  const record = yield* readRefinementExecution(runtime, traceBytes, plan.spec.event)
+  const observation = yield* decode(ObservationSchema, yield* parseJson(feedback.observed))
+  if (observation.eventSha256 !== contextHash(plan.spec.event) || observation.receipt.byteLength < 1 || observation.receipt.byteLength > 65536) {
+    return yield* Effect.fail(invalid("Expected bounded outcome evidence for the recorded event"))
+  }
+  yield* runtime.readContent(observation.receipt)
+  const { frame, program } = yield* synthesizeObservationGuard(yield* framesFor(runtime, plan), referenceKey,
+    plan.spec.event, record.verification, record.prediction, observation.output)
+  const { canonical } = yield* runtime.snapshot
+  const reference = canonical.atoms.find(candidate => same(candidate.key, frame.relation.key))
+  if (!reference || reference.responsibilityOwner !== target.owner || target.key.revisionId !== 0 ||
+      canonical.atoms.some(candidate => candidate.key.atomUid === target.key.atomUid)) {
+    return yield* Effect.fail(invalid("Guard target needs a fresh root owned by the executed relation's owner"))
+  }
+  const afterSpec = yield* decodeContextSpec({ ...plan.spec, candidates: plan.spec.candidates.map(candidate =>
+    candidate.id === feedback.candidateId ? { ...candidate, relationUids: [...candidate.relationUids, target.key.atomUid] } : candidate) })
+  const content = yield* runtime.stageContent(reference.content.mediaType, new TextEncoder().encode(contextJson({
+    semanticText: contextJson(program), disposition: "predict", uncertainty: "BOUND_SINGLE_RECORDED_OBSERVATION",
+    exceptionRefs: frame.relation.semantic.exceptionRefs, trace: null, outcome: null
+  })))
+  const guard: CanonicalAtomV2 = { ...reference, key: target.key, content,
+    references: reference.references.filter(ref => ref.referenceType !== "hswm:reference:supersedes"),
+    provenance: { mode: "DERIVATION", sourceRef: atom.key, evidenceSha256: basis.feedbackContent.sha256 } }
+  const envelope = yield* describeCanonicalAtomV2Envelope(guard)
+  const executed = plan.bindings.filter(bound => record.verification.rules.some(rule => same(rule.relationKey, bound.key)))
+  const keys = [atom.key, ...executed.flatMap(bound => [bound.key, ...bound.participants.map(role => role.key)])]
+  yield* checkSemanticContextPlan(runtime, plan)
+  const candidate = makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
+    _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2",
+    transitionId: `context-guard:${contextHash([target, guard.content, atom.key, basis.feedbackContent])}`,
+    expectedStateRevision: plan.stateRevision, schemaVersion: target.key.schemaVersion, actorClaim: target.owner,
+    authorizationRef: target.authorizationRef, scope: target.scope, decidedAt: target.decidedAt, traceRef: null,
+    readSet: [...new Map(keys.map(key => [canonicalAtomV2KeyId(key), key])).values()], writes: [guard], provenanceSha256: basis.feedbackContent.sha256
+  }, [{ key: guard.key, payload: guard.content, envelope }])
+  return { contract: "hswm-context-guard-proposal/v1" as const, afterSpec, candidate, guardKey: guard.key,
+    source: { referenceKey, policyKey: atom.key, feedbackContent: basis.feedbackContent, observation },
+    canonicalWrite: false as const, claimCeiling: "ONE_RECORDED_FINITE_INPUT_TUPLE_REQUIRES_HELD_OUT_EVALUATION" as const }
 })
 
 /** At most eight inspected single-incidence candidates. No per-edge causal reward is inferred. */
@@ -118,20 +180,16 @@ export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPl
     if (input.operation === "REFINE") {
       const frames = yield* framesFor(runtime, after)
       const refinement = yield* reviewContextRefinement(before.spec, after.spec, frames)
-      const trace = yield* Schema.decodeUnknownEither(Schema.Struct({ requestContent: CanonicalAtomV2ContentSchema, prediction: Schema.String }))(
-        yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(basis.feedback.traceContent))))
-      const request = yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema,
-        assembly: Schema.Struct({ payload: Schema.Struct({ event: Schema.String }) }) }))(
-        yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent))))
+      const record = yield* readRefinementExecution(runtime, basis.traceBytes, before.spec.event)
       const guard = after.bindings.find(binding => binding.key.atomUid === refinement.guardUid)
       const { canonical } = yield* runtime.snapshot
       const guardAtom = canonical.atoms.find(atom => guard && same(atom.key, guard.key))
-      if (basis.feedback.reward !== 0 || basis.feedback.candidateId !== refinement.candidateId || request.assembly.payload.event !== before.spec.event ||
+      if (basis.feedback.reward !== 0 || basis.feedback.candidateId !== refinement.candidateId ||
           !guardAtom || guardAtom.provenance.mode !== "DERIVATION" || !same(guardAtom.provenance.sourceRef, basis.atom.key) ||
           guardAtom.provenance.evidenceSha256 !== basis.basis.feedbackContent.sha256) {
         return yield* Effect.fail(invalid("Guard and refined scope must bind the exact recorded zero-reward execution"))
       }
-      const observation = yield* checkRefinementOutcome(frames, refinement.guardUid, before.spec.event, request.verification, trace.prediction)
+      const observation = yield* checkRefinementOutcome(frames, refinement.guardUid, before.spec.event, record.verification, record.prediction)
       review = { ...refinement, observation }
     } else {
       review = yield* reviewContextRetirement(before.spec, after.spec, yield* framesFor(runtime, before))

@@ -14,7 +14,8 @@ import { ActivationConfigSchema } from "./semantic-context-activation-domain.js"
 import { ContextPresentationSchema } from "./semantic-context-presentation-domain.js"
 import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
 import { CanonicalAtomV2KeySchema } from "./canonical-atom-v2-schema.js"
-import { TopologyChangeSchema, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
+import { GuardSynthesisSchema, TopologyChangeSchema, proposeContextRetirements, prepareContextGuardSynthesis,
+  prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
 import { ActivationDecisionSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
 const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
@@ -26,6 +27,7 @@ const Request = Schema.Union(
   Schema.Struct({ ...pinned, action: Schema.Literal("learn"), feedback: ActivationFeedbackSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationDecisionSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-propose"), basis: Schema.Unknown, maximumCandidates: Schema.Number }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("topology-synthesize-guard"), synthesis: GuardSynthesisSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-change"), change: TopologyChangeSchema }),
   Schema.Struct({ ...base, action: Schema.Literal("topology-read"), topologyKey: CanonicalAtomV2KeySchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("execute"), decision: ActivationDecisionSchema, cell: Schema.Unknown, presentation: Schema.optional(ContextPresentationSchema), verification: Schema.optional(FiniteExecutionGuardSchema) })
@@ -47,6 +49,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
       case "select": return yield* selectContextActivation(runtime, plan, request.decision)
       case "assemble": return yield* assembleContextActivation(runtime, plan, request.decision)
       case "topology-propose": return yield* proposeContextRetirements(runtime, plan, request.basis, request.maximumCandidates)
+      case "topology-synthesize-guard": return yield* prepareContextGuardSynthesis(runtime, plan, request.synthesis)
       case "topology-change": return yield* prepareContextTopologyChange(runtime, plan, request.change)
       case "execute": return yield* executeContextActivation(runtime, plan, request.decision, request.cell, NativeAdaptiveHttpClient, request.presentation, request.verification)
     }
@@ -69,6 +72,10 @@ Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.
 Guarded v3 requests retain exact bindings, prompt/wire and verdict. Violations persist the original trace then exit 2 with its descriptor; no answer correction or retry. Learning rechecks the verdict; violations accept only explicit zero reward. SATISFIED is finite consistency, not independently verified task utility.
 topology-propose + basis {policyKey,feedbackContent,partition:TRAIN,minimumObservations} + maximumCandidates (1..8) -> bounded whole-bundle finite retirement candidates.
+topology-synthesize-guard + synthesis {basis,referenceKey,target} -> finite guard relation proposal and prospective afterSpec.
+Use an executed finite reference key with input and output bindings. The recorded zero-reward feedback observed field must encode
+{contract:"hswm-finite-output-observation/v1",eventSha256,output,receipt}. Receipt is a content descriptor for the existing observed evidence.
+Pass the admitted guard to topology-change REFINE. A generated condition still needs held-out evaluation.
 topology-change + change {operation:RETIRE|REFINE|RESTORE,afterSpec,policyKey,basis,priorTopologyKey,topologyTarget,activationTarget} -> atomic scope and reset-W proposal.
 REFINE appends one admitted finite guard derived from the exact zero-reward execution. RESTORE uses basis:null and the exact predecessor scope.
 topology-read + topologyKey -> stored scope and latest policy for spec.event; no expectedPlanSha256 needed.

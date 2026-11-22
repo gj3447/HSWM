@@ -3,7 +3,8 @@
  * are deliberately not outcomes: an LLM HTTP 200 has `success: null`.
  */
 import { createHash } from "node:crypto";
-import { Context, Data, Effect } from "effect";
+import { Context, Data, Effect, Either } from "effect";
+import { decodePredictionOptions, decodeUncertaintyFormat, predictionResponseFormat } from "./adaptive-output-domain.js";
 import { BoundedSubprocess } from "./effect-bounded-subprocess.js";
 import { AdaptiveTelemetry, type AdaptiveLeafTelemetryInput } from "./adaptive-telemetry.js";
 export const ADAPTIVE_EXECUTOR_V1 = "hswm-adaptive-executor/v1" as const;
@@ -40,6 +41,13 @@ const digest = (value: string): string => createHash("sha256").update(value, "ut
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 64000;
 const modelText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 256;
 const nonnegativeInteger = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+const outputConfiguration = (cell: AdaptiveLeafCell): Readonly<Record<string, unknown>> => {
+    const rawFormat = cell["uncertainty_format"], rawOptions = cell["prediction_options"];
+    const format = rawFormat === undefined ? {} : { uncertainty_format: Either.getOrElse(decodeUncertaintyFormat(rawFormat), () => "INVALID") };
+    if (rawOptions === undefined) return format;
+    const options = decodePredictionOptions(rawOptions);
+    return { ...format, prediction_options_sha256: Either.isRight(options) ? digest(JSON.stringify(options.right)) : "INVALID" };
+};
 type ProviderUsageObservation = Readonly<{ readonly status: "REPORTED" | "UNAVAILABLE" | "INVALID" | "NOT_APPLICABLE"; readonly prompt_tokens: number | null; readonly completion_tokens: number | null; readonly total_tokens: number | null; readonly reported_model: string | null }>;
 const providerUsage = (decoded: unknown): ProviderUsageObservation => {
     if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) return Object.freeze({ status: "INVALID", prompt_tokens: null, completion_tokens: null, total_tokens: null, reported_model: null });
@@ -64,7 +72,7 @@ const observation = (kind: "command" | "llm", cell: AdaptiveLeafCell, usage: Pro
     tool_identity_sha256: digest(JSON.stringify(kind === "command" ? command(cell) : typeof cell["base_url"] === "string" ? cell["base_url"] : null)),
     tool_identity_semantics: "CONFIGURATION_NOT_EXECUTABLE_CONTENT_OR_VERSION",
     executable_version: null,
-    configuration_sha256: digest(JSON.stringify(kind === "command" ? { argv: command(cell), outcome: cell["outcome"] === "exit_code" } : { base_url_sha256: typeof cell["base_url"] === "string" ? digest(cell["base_url"]) : null, model: modelText(cell["model"]) ? cell["model"] : null, max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : null })),
+    configuration_sha256: digest(JSON.stringify(kind === "command" ? { argv: command(cell), outcome: cell["outcome"] === "exit_code" } : { base_url_sha256: typeof cell["base_url"] === "string" ? digest(cell["base_url"]) : null, model: modelText(cell["model"]) ? cell["model"] : null, max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : null, ...outputConfiguration(cell) })),
     provider_usage: usage,
     retrieval_observation: "UNKNOWN_AT_EXECUTOR_BOUNDARY"
 });
@@ -130,7 +138,8 @@ const telemetryInput = (cell: AdaptiveLeafCell): AdaptiveLeafTelemetryInput => {
     const llmConfig = kind === "llm" ? {
         base_url_sha256: typeof cell["base_url"] === "string" ? digest(cell["base_url"]) : null,
         model: modelText(cell["model"]) ? cell["model"] : null,
-        max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : null
+        max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : null,
+        ...outputConfiguration(cell)
     } : null;
     return Object.freeze({
         kind,
@@ -173,7 +182,16 @@ const runLlm = (cell: AdaptiveLeafCell, payload: unknown, timeoutMs: number): Ef
     const encodedPrompt = yield* prompt.pipe(Effect.either);
     if (encodedPrompt._tag === "Left")
         return yield* completed("FAILED", null, started, "", { kind: "llm", error: encodedPrompt.left.code, execution_observation_v1: llmObservation });
-    const requestBody = yield* jsonInput({ model, messages: [{ role: "user", content: encodedPrompt.right }], max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : undefined }).pipe(Effect.either);
+    const rawOptions = cell["prediction_options"], rawFormat = cell["uncertainty_format"];
+    const options = rawOptions === undefined ? Either.right(undefined) : decodePredictionOptions(rawOptions);
+    if (Either.isLeft(options))
+        return yield* completed("FAILED", null, started, "", { kind: "llm", error: "INVALID_PREDICTION_OPTIONS", execution_observation_v1: llmObservation });
+    const format = rawFormat === undefined ? Either.right(undefined) : decodeUncertaintyFormat(rawFormat);
+    if (Either.isLeft(format) || format.right !== undefined && options.right === undefined)
+        return yield* completed("FAILED", null, started, "", { kind: "llm", error: "INVALID_UNCERTAINTY_FORMAT", execution_observation_v1: llmObservation });
+    const requestBody = yield* jsonInput({ model, messages: [{ role: "user", content: encodedPrompt.right }],
+        max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : undefined,
+        ...(options.right === undefined ? {} : { response_format: predictionResponseFormat(options.right, format.right) }) }).pipe(Effect.either);
     if (requestBody._tag === "Left")
         return yield* completed("FAILED", null, started, "", { kind: "llm", error: requestBody.left.code, execution_observation_v1: llmObservation });
     const body = Buffer.from(requestBody.right, "utf8");

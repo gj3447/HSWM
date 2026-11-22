@@ -9,7 +9,7 @@ import {
   type CanonicalAtomV2ContentDescriptor,
   type CanonicalAtomV2SchemaContentBinding
 } from "./canonical-atom-v2-content.js"
-import { makeCanonicalAtomV2ContentFileStoreLayer } from "./canonical-atom-v2-content-file.js"
+import { makeCanonicalAtomV2ContentFileStoreLayer, makeCanonicalAtomV2ContentReadOnlyFileStoreLayer } from "./canonical-atom-v2-content-file.js"
 import {
   CanonicalAtomV2ContentBindingError,
   decodeCanonicalAtomV2SchemaContent,
@@ -52,6 +52,7 @@ import {
 } from "./canonical-atom-v2-state-journal.js"
 import {
   makeCanonicalAtomV2StateJournalFileStoreLayer,
+  makeCanonicalAtomV2StateJournalReadOnlyFileStoreLayer,
   makeCanonicalAtomV2StateJournalFileStoreLayerWithInterruptionForTest as makeJournalFileStoreLayerWithInterruptionForTest,
   makeCanonicalAtomV2StateJournalFileStoreLayerWithIoFaultsForTest as makeJournalFileStoreLayerWithIoFaultsForTest,
   makeCanonicalAtomV2StateJournalFileStoreLayerWithBeforeSlotLinkForTest as makeJournalFileStoreLayerWithBeforeSlotLinkForTest,
@@ -656,7 +657,8 @@ const makeCanonicalAtomV2DurableRuntimeLayerWithStorageAttestation = (
   journalLineageId: string,
   rawSchemaBytes: Uint8Array,
   rawGrants: unknown,
-  storageAttestation: CanonicalAtomV2DurableStorageAttestation
+  storageAttestation: CanonicalAtomV2DurableStorageAttestation,
+  readOnly = false
 ) => {
   const retainedSchemaBytes =
     rawSchemaBytes instanceof Uint8Array
@@ -689,22 +691,21 @@ const makeCanonicalAtomV2DurableRuntimeLayerWithStorageAttestation = (
         )
       }
 
-      const storedSchema = yield* contentStore.put(
-        schemaContent.binding.content.mediaType,
-        schemaContent.canonicalBytes
-      )
-      if (
-        !sameCanonicalAtomV2ContentDescriptor(
-          storedSchema,
-          schemaContent.binding.content
+      if (readOnly) {
+        yield* contentStore.verify(schemaContent.binding.content)
+      } else {
+        const storedSchema = yield* contentStore.put(
+          schemaContent.binding.content.mediaType,
+          schemaContent.canonicalBytes
         )
-      ) {
-        return yield* new CanonicalAtomV2ContentBindingError({
-          reason: "SCHEMA_CONTENT_MISMATCH",
-          detail: "stored schema bytes differ from the durable runtime binding"
-        })
+        if (!sameCanonicalAtomV2ContentDescriptor(storedSchema, schemaContent.binding.content)) {
+          return yield* new CanonicalAtomV2ContentBindingError({
+            reason: "SCHEMA_CONTENT_MISMATCH",
+            detail: "stored schema bytes differ from the durable runtime binding"
+          })
+        }
+        yield* contentStore.bindSchema(schemaContent.binding)
       }
-      yield* contentStore.bindSchema(schemaContent.binding)
       const resolvedSchema = yield* contentStore.resolveSchema(
         schemaContent.binding.schemaVersion
       )
@@ -732,18 +733,13 @@ const makeCanonicalAtomV2DurableRuntimeLayerWithStorageAttestation = (
         grants
       )
 
-      const genesis = makeCanonicalAtomV2StateJournalGenesis(
-        journalLineageId,
-        schemaContent.schema
-      )
-      if (Either.isLeft(genesis)) return yield* genesis.left
-      const genesisBytes = canonicalAtomV2StateJournalRecordBytes(genesis.right)
-      if (Either.isLeft(genesisBytes)) return yield* genesisBytes.left
-      yield* journalStore.publish({
-        stateRevision: 0,
-        expectedPredecessor: null,
-        bytes: genesisBytes.right
-      })
+      if (!readOnly) {
+        const genesis = makeCanonicalAtomV2StateJournalGenesis(journalLineageId, schemaContent.schema)
+        if (Either.isLeft(genesis)) return yield* genesis.left
+        const genesisBytes = canonicalAtomV2StateJournalRecordBytes(genesis.right)
+        if (Either.isLeft(genesisBytes)) return yield* genesisBytes.left
+        yield* journalStore.publish({ stateRevision: 0, expectedPredecessor: null, bytes: genesisBytes.right })
+      }
       yield* recoverCanonicalAtomV2Journal(
         contentStore,
         journalStore,
@@ -1038,6 +1034,27 @@ export const makeCanonicalAtomV2DurableRuntimeFileLayer = (
       decoded.right.binding.content.sha256
     )
   )
+}
+
+/**
+ * File-backed recovery composition for projections. Unlike the normal durable
+ * layer it does not provision directories or sync them; every required store
+ * directory must already exist as a private 0700 directory.
+ */
+export const makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer = (
+  rootPath: string,
+  journalLineageId: string,
+  rawSchemaBytes: Uint8Array,
+  rawGrants: unknown = []
+) => {
+  const decoded = decodeCanonicalAtomV2SchemaContent(rawSchemaBytes)
+  if (Either.isLeft(decoded)) return Layer.fail(decoded.left)
+  return makeCanonicalAtomV2DurableRuntimeLayerWithStorageAttestation(
+    journalLineageId, rawSchemaBytes, rawGrants, "LOCAL_POSIX_FILE_STORES", true
+  ).pipe(Layer.provide([
+    makeCanonicalAtomV2ContentReadOnlyFileStoreLayer(rootPath),
+    makeCanonicalAtomV2StateJournalReadOnlyFileStoreLayer(rootPath, journalLineageId, decoded.right.binding.content.sha256)
+  ]))
 }
 
 /** Package-root-private interruption composition seam for durable-runtime tests. */

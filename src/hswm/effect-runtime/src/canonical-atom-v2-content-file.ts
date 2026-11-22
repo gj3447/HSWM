@@ -134,6 +134,20 @@ const initialize = (fs: PosixFileSystemShape, input: string): Effect.Effect<Stor
     return Object.freeze({ root, objects, bindings })
   }).pipe(ioFailed("PUT", "content store initialization failed"))
 
+/** Open a fully provisioned store without mkdir, fsync, or any other write. */
+const initializeReadOnly = (fs: PosixFileSystemShape, input: string): Effect.Effect<StoreIdentity, CanonicalAtomV2ContentStoreError> =>
+  Effect.gen(function* () {
+    if (!isAbsolute(input)) return yield* Effect.fail(error("GET", "ROOT_UNSAFE", "content root must be absolute"))
+    const requested = resolve(input)
+    const requestedIdentity = yield* fs.identity(requested, FS_OPERATION)
+    if (requestedIdentity.kind !== "DIRECTORY") return yield* Effect.fail(error("GET", "ROOT_UNSAFE", "requested content root must be a plain directory"))
+    const rootPath = yield* fs.realpath(requested, FS_OPERATION)
+    const root = yield* inspectDirectory(fs, rootPath, "GET")
+    const objects = yield* inspectDirectory(fs, join(root.path, OBJECTS), "GET")
+    const bindings = yield* inspectDirectory(fs, join(root.path, BINDINGS), "GET")
+    return Object.freeze({ root, objects, bindings })
+  }).pipe(ioFailed("GET", "content store read-only open failed"))
+
 /**
  * Bounded no-follow read of one immutable 0400 entry whose directory and file
  * identities are re-checked.  `ENOENT` and other unclassified POSIX failures
@@ -271,10 +285,11 @@ const sameBinding = (
 
 const makeContentFileStore = (
   fs: PosixFileSystemShape,
-  rootPath: string
+  rootPath: string,
+  readOnly = false
 ): Effect.Effect<CanonicalAtomV2ContentStore["Type"], CanonicalAtomV2ContentStoreError> =>
   Effect.gen(function* () {
-    const identity = yield* initialize(fs, rootPath)
+    const identity = yield* (readOnly ? initializeReadOnly(fs, rootPath) : initialize(fs, rootPath))
     const get = (
       descriptor: CanonicalAtomV2ContentDescriptor,
       operation: "GET" | "VERIFY"
@@ -299,6 +314,7 @@ const makeContentFileStore = (
       })
     return CanonicalAtomV2ContentStore.of({
       put: (mediaType, bytes) => {
+        if (readOnly) return Effect.fail(error("PUT", "IO_FAILED", "Content store is read-only"))
         // Caller bytes are copied at invocation so later mutation cannot reach the store.
         const copied = Uint8Array.from(bytes)
         const descriptor = makeCanonicalAtomV2ContentDescriptor(mediaType, copied)
@@ -313,6 +329,7 @@ const makeContentFileStore = (
       get: (descriptor) => get(descriptor, "GET"),
       verify: (descriptor) => get(descriptor, "VERIFY").pipe(Effect.asVoid),
       bindSchema: (binding) => Effect.gen(function* () {
+        if (readOnly) return yield* Effect.fail(error("BIND_SCHEMA", "IO_FAILED", "Content store is read-only"))
         const valid = Schema.decodeUnknownEither(CanonicalAtomV2SchemaContentBindingSchema)(binding)
         if (Either.isLeft(valid)) return yield* Effect.fail(descriptorError("BIND_SCHEMA", "binding is invalid"))
         yield* get(valid.right.content, "VERIFY")
@@ -377,6 +394,12 @@ export const makeCanonicalAtomV2ContentFileStoreLayer = (
   rootPath: string
 ): Layer.Layer<CanonicalAtomV2ContentStore, CanonicalAtomV2ContentStoreError> =>
   Layer.effect(CanonicalAtomV2ContentStore, makeContentFileStore(NodePosixFileSystem, rootPath))
+
+/** Read-only open for projections: missing/incomplete directories fail closed. */
+export const makeCanonicalAtomV2ContentReadOnlyFileStoreLayer = (
+  rootPath: string
+): Layer.Layer<CanonicalAtomV2ContentStore, CanonicalAtomV2ContentStoreError> =>
+  Layer.effect(CanonicalAtomV2ContentStore, makeContentFileStore(NodePosixFileSystem, rootPath, true))
 
 /** The same adapter over whichever `PosixFileSystem` the composition root provides. */
 export const makeCanonicalAtomV2ContentFileStoreLayerFromService = (

@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { sha256 } from './domain.mts'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
-import { createDocumentWireLedger, inspectDocumentWire, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
+import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 
 const training = { arm: 'learned', mode: 'TRAIN', caseId: 'train-a' }
 const heldout = { arm: 'parent', mode: 'AUDIT', caseId: 'audit-a' }
@@ -51,6 +51,7 @@ test('a fresh process reads the received response and the unresolved completion 
   assert.deepEqual(prefix.unresolved, { ...heldout, number: 2, requestSha256: sha256(body) })
   assert.equal(prefix.attempts[0].responseSha256, sha256(reply))
   await assert.rejects(createDocumentWireLedger(path, registration), { code: 'EEXIST' })
+  await assert.rejects(openDocumentWireContinuation(path, registration, prefix), /delivery remains unresolved/)
   assert.deepEqual(await inspectDocumentWire(path, registration), prefix)
 })
 
@@ -88,7 +89,42 @@ test('an empty response remains an observed response and prevents a second compl
   assert.equal(result.complete, false)
   assert.deepEqual(result.attempts[0].usage, { status: 'INVALID', tokens: null })
   await assert.rejects(meter.capture(heldout, body, tokenized, allow, offline), /usage remains unresolved/)
+  await assert.rejects(openDocumentWireContinuation(path, registration, result), /cannot support continuation/)
   assert.deepEqual(await inspectDocumentWire(path, registration), result)
+})
+
+test('resuming carries recorded token spend into the next reservation', async t => {
+  const path = await fixture(t)
+  const limits = { ...registration, maximumTotalTokens: 40 }
+  const writer = await createDocumentWireLedger(path, limits)
+  await writer.capture(training, body, tokenized, allow, async () => reply)
+  const prefix = await inspectDocumentWire(path, limits)
+  assert.equal(prefix.observedTokens, 15)
+  const resumed = await openDocumentWireContinuation(path, limits, prefix)
+  await assert.rejects(resumed.capture(heldout, body, tokenized, allow, offline), /registered token limit/)
+  assert.deepEqual(await inspectDocumentWire(path, limits), prefix)
+})
+
+test('two resumed writers can publish only one intent for the next episode', async t => {
+  const path = await fixture(t)
+  const writer = await createDocumentWireLedger(path, registration)
+  await writer.capture(training, body, tokenized, allow, async () => reply)
+  const prefix = await inspectDocumentWire(path, registration)
+  const contenders = await Promise.all([openDocumentWireContinuation(path, registration, prefix),
+    openDocumentWireContinuation(path, registration, prefix)])
+  let dispatched = 0
+  const outcomes = await Promise.allSettled(contenders.map(writer => writer.capture(heldout, body, tokenized, allow, async () => {
+    dispatched++
+    return reply
+  })))
+  assert.equal(dispatched, 1)
+  assert.equal(outcomes.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(outcomes.find(result => result.status === 'rejected').reason.code, 'EEXIST')
+  const done = await inspectDocumentWire(path, registration)
+  assert.equal(done.observedResponses, 2)
+  assert.equal(done.observedTokens, 30)
+  await assert.rejects(openDocumentWireContinuation(path, registration, prefix), /boundary changed/)
+  await assert.rejects(openDocumentWireContinuation(path, registration, done), /requires an existing incomplete completion prefix/)
 })
 
 test('records a provider budget overrun before refusing the next episode', async t => {

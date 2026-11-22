@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { access, chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { access, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
-import { createDocumentWireLedger } from './scifact-wire-ledger.mjs'
+import { runDocumentFromWire } from './scifact-document-cli.mjs'
+import { loadRuntime } from './run.mjs'
+import { createDocumentWireLedger, openDocumentWireContinuation } from './scifact-wire-ledger.mjs'
 import { sha256 } from './domain.mts'
 
 const archiveRoot = process.env.HSWM_SCIFACT_ARCHIVE_ROOT
@@ -34,6 +38,7 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
   assert.equal(storage.observedResponses, 0)
   assert.equal(storage.newCalls, 0)
   await assert.rejects(call('run', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
+  await assert.rejects(call('resume-live', root), error => /NOT_READY: missing, revoked/.test(error.stderr))
   await assert.rejects(access(join(root, 'live-started.json')), error => error.code === 'ENOENT')
 
   const rehearsed = await call('rehearse', root)
@@ -89,10 +94,11 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
   const schedule = documentWireSchedule(plan.study.plan.schedule)
   const rows = [...saved.trainingReceipts.map(row => ({ ...row, arm: 'learned' })), ...saved.audit]
   const wireRoot = join(root, 'live-wire')
-  const wire = await createDocumentWireLedger(wireRoot, { planSha256: prepared.planSha256, schedule,
+  const registration = { planSha256: prepared.planSha256, schedule,
     maxOutputTokens: plan.target.max_tokens, maximumTokensPerGroup: plan.design.maximumEvaluationTokensPerGroup,
-    maximumTotalTokens: plan.maximumTotalTokens })
-  const add = async index => {
+    maximumTotalTokens: plan.maximumTotalTokens }
+  const wire = await createDocumentWireLedger(wireRoot, registration)
+  const fixtureWire = async index => {
     const row = rows[index]
     const objects = join(root, 'rehearsal', 'stores', row.arm, 'objects')
     const trace = await jsonFile(join(objects, row.receipt.trace.sha256))
@@ -100,6 +106,10 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
     const response = await jsonFile(join(objects, trace.transport.response.sha256))
     const fixtureReply = Buffer.from(JSON.stringify({ ...response, usage: { prompt_tokens: 17, completion_tokens: 23, total_tokens: 40 } }))
     assert.deepEqual([row.arm, row.caseId, row.receipt.mode], [schedule[index].arm, schedule[index].caseId, schedule[index].mode])
+    return { request, fixtureReply }
+  }
+  const add = async index => {
+    const { request, fixtureReply } = await fixtureWire(index)
     await wire.capture(schedule[index], request, { count: 17, max_model_len: 4096 }, async () => {}, async () => fixtureReply)
   }
   await add(0)
@@ -129,8 +139,39 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
   assert.equal(partlyAudited.audit.length, 1)
   assert.equal(partlyAudited.audit[0].arm, 'parent')
 
-  for (let index = 3; index < schedule.length; index++) await add(index)
+  const checkpoint = await call('inspect-live', root)
+  const runtime = await Effect.runPromise(loadRuntime())
+  const attempt = `resume-${randomUUID()}`
+  await mkdir(join(root, attempt))
+  const resumedPath = join(root, attempt, 'live')
+  const dispatched = []
+  let opened = 0
+  const resumed = await runDocumentFromWire(runtime, { root, plan, planSha256: prepared.planSha256 }, resumedPath, checkpoint, async () => {
+    opened++
+    const meter = await openDocumentWireContinuation(wireRoot, registration, checkpoint)
+    return ({ arm, mode, item }) => ({ postJson: request => Effect.tryPromise(async () => {
+      const episode = { arm, mode, caseId: item.id }, index = checkpoint.observedResponses + dispatched.length
+      const recorded = await fixtureWire(index)
+      assert.deepEqual(episode, schedule[index])
+      assert.ok(recorded.request.equals(request.body))
+      return meter.capture(episode, request.body, { count: 17, max_model_len: 4096 }, async () => {}, async () => {
+        dispatched.push(episode)
+        return recorded.fixtureReply
+      })
+    }) })
+  })
+  assert.equal(opened, 1)
+  assert.equal(resumed.replayed, 3)
+  assert.deepEqual(dispatched, schedule.slice(3))
   const capture = await call('inspect-live', root)
+  assert.deepEqual(capture.attempts.slice(0, 3), checkpoint.attempts)
+  assert.equal(capture.observedTokens, 480)
+  await writeFile(join(resumedPath, 'result.json'), JSON.stringify({ planSha256: prepared.planSha256, mode: 'live', result: resumed.result,
+    execution: { modelCalls: capture.observedResponses, meteredTokens: capture.observedTokens, budgetProblem: capture.budgetProblem } }))
+  const resumedAudit = await call('check', root, 'live', attempt)
+  assert.equal(resumedAudit.verifiedWireCount, 12)
+  assert.equal(resumedAudit.verifiedPolicyUpdates, 2)
+  assert.equal(resumedAudit.continuation, attempt)
   const completePath = join(directory, 'complete')
   const complete = await call('replay-known', root, completePath)
   assert.equal(complete.status, 'REPLAYED_COMPLETE_LEDGER')

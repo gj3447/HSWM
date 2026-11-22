@@ -76,7 +76,26 @@ function measure(limits, used, body) {
 export async function createDocumentWireLedger(directory, registration) {
   await mkdir(directory, { mode: 0o700 })
   await syncDirectory(dirname(directory))
-  let completed = 0, used = 0, busy = false, blocked = false
+  return documentWireWriter(directory, registration, 0, 0)
+}
+
+export function requireContinuationBoundary(snapshot) {
+  require(snapshot.unresolved === null, 'Completion delivery remains unresolved')
+  require(snapshot.budgetProblem === null && Number.isSafeInteger(snapshot.observedTokens),
+    'Recorded provider usage cannot support continuation')
+  require(snapshot.status === 'COMPLETION_PREFIX_RECORDED' && !snapshot.complete,
+    'Continuation requires an existing incomplete completion prefix')
+}
+
+export async function openDocumentWireContinuation(directory, registration, expected) {
+  requireContinuationBoundary(expected)
+  const observed = await inspectDocumentWire(directory, registration)
+  require(same(observed, expected), 'Recorded completion boundary changed before continuation')
+  return documentWireWriter(directory, registration, observed.observedResponses, observed.observedTokens)
+}
+
+function documentWireWriter(directory, registration, completed, used) {
+  let busy = false, blocked = false
   const checkEpisode = episode => {
     require(!busy && !blocked, 'Provider completion delivery or usage remains unresolved')
     require(completed < registration.schedule.length && same(episode, registration.schedule[completed]),
@@ -93,6 +112,7 @@ export async function createDocumentWireLedger(directory, registration) {
     busy = true
     blocked = true
     try {
+      // Exactly one writer can publish the next intent, including on resumed ledgers.
       await publish(directory, nameFor(number, 'intent'), { ...bound, promptTokens, modelLimit, reservation, ...bodyFor(body) })
       await confirmScope()
       const raw = Buffer.from(await send(body))

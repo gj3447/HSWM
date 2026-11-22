@@ -26,17 +26,28 @@ const readJson = (runtime: Runtime, content: CanonicalAtomV2Content, mediaType: 
   const bytes = yield* runtime.readContent(content)
   return yield* parseJson(new TextDecoder().decode(bytes)).pipe(Either.mapLeft(() => invalid("Stored content is not strict JSON")))
 })
-export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policyKey: CanonicalAtomV2Key) => Effect.gen(function* () {
-  yield* checkSemanticContextPlan(runtime, plan)
+const readStoredActivationPolicy = (runtime: Runtime, policyKey: CanonicalAtomV2Key, currentOnly: boolean) => Effect.gen(function* () {
   const snapshot = yield* runtime.snapshot
   const versions = snapshot.canonical.atoms.filter(a => lineage(a.key, policyKey))
   const atom = versions.find(a => same(a.key, policyKey))
-  if (!atom || atom.kind !== "semantic_context_policy" || atom.lifecycle !== "ADMITTED" || versions.some(a => a.key.revisionId > policyKey.revisionId)) return yield* Effect.fail(invalid("Expected exact current admitted activation policy revision"))
+  if (!atom || atom.kind !== "semantic_context_policy" || atom.lifecycle !== "ADMITTED" ||
+      currentOnly && versions.some(a => a.key.revisionId > policyKey.revisionId)) {
+    return yield* Effect.fail(invalid(currentOnly ? "Expected exact current admitted activation policy revision" : "Expected exact admitted historical activation policy revision"))
+  }
   if (![ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA].includes(atom.content.mediaType)) return yield* Effect.fail(invalid("Unsupported activation policy media"))
   const policy = yield* decodeActivationPolicy(yield* readJson(runtime, atom.content, atom.content.mediaType, 262144))
   if (atom.content.mediaType !== (policy.contract === "hswm-context-activation-policy/v2" ? NEURAL_ACTIVATION_MEDIA : ACTIVATION_MEDIA))
     return yield* Effect.fail(invalid("Activation contract and media version differ"))
-  if (policy.scopeSha256 !== activationScopeHash(plan) || contextHash(atom.references.filter(r => r.referenceType !== "hswm:reference:supersedes")) !== contextHash(roots(plan))) return yield* Effect.fail(invalid("Rule/source revision, role or activation scope changed"))
+  return { atom, policy }
+})
+const scopeReferences = (atom: CanonicalAtomV2) => atom.references.filter(ref => ref.referenceType !== "hswm:reference:supersedes")
+const matchesActivationScope = (plan: ContextPlan, atom: CanonicalAtomV2, policy: ActivationPolicy) =>
+  policy.scopeSha256 === activationScopeHash(plan) && contextHash(scopeReferences(atom)) === contextHash(roots(plan))
+
+export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policyKey: CanonicalAtomV2Key) => Effect.gen(function* () {
+  yield* checkSemanticContextPlan(runtime, plan)
+  const { atom, policy } = yield* readStoredActivationPolicy(runtime, policyKey, true)
+  if (!matchesActivationScope(plan, atom, policy)) return yield* Effect.fail(invalid("Rule/source revision, role or activation scope changed"))
   return { atom, policy }
 })
 export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
@@ -51,14 +62,14 @@ export const assembleContextActivation = (runtime: Runtime, plan: ContextPlan, r
 export const executeContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown, cell: unknown, http: AdaptiveHttpClientShape, presentation: ContextPresentation = "canonical_json", verification?: unknown) => selectContextActivation(runtime, plan, raw).pipe(
   Effect.flatMap(selection => executeSelectedSemanticContext(runtime, plan, selection, cell, http, presentation, verification)))
 
-const prepareWrite = (runtime: Runtime, plan: ContextPlan, policy: ActivationPolicy, rawTarget: unknown, priorKey: CanonicalAtomV2Key | null, priorPlan: ContextPlan = plan) => Effect.gen(function* () {
+const prepareWrite = (runtime: Runtime, plan: ContextPlan, policy: ActivationPolicy, rawTarget: unknown, prior: CanonicalAtomV2 | null) => Effect.gen(function* () {
   const target = yield* decode(ActivationTargetSchema, rawTarget)
   yield* checkSemanticContextPlan(runtime, plan)
   const snapshot = yield* runtime.snapshot
   const versions = snapshot.canonical.atoms.filter(a => lineage(a.key, target.key))
-  const prior = priorKey === null ? null : (yield* readActivationPolicy(runtime, priorPlan, priorKey)).atom
   if (prior === null ? versions.length !== 0 || target.key.revisionId !== 0 :
-    !lineage(prior.key, target.key) || target.key.revisionId !== prior.key.revisionId + 1 || target.owner !== prior.responsibilityOwner) return yield* Effect.fail(invalid("Initialize once or append one revision to the same owner's policy"))
+    !versions.some(atom => same(atom.key, prior.key)) || versions.some(atom => atom.key.revisionId > prior.key.revisionId) ||
+    target.key.revisionId !== prior.key.revisionId + 1 || target.owner !== prior.responsibilityOwner) return yield* Effect.fail(invalid("Initialize once or append one revision to the same owner's policy"))
   const first = plan.bindings[0]
   if (!first) return yield* Effect.fail(invalid("No source relation"))
   const content = yield* runtime.stageContent(policy.contract === "hswm-context-activation-policy/v2" ? NEURAL_ACTIVATION_MEDIA : ACTIVATION_MEDIA, encode(policy))
@@ -84,9 +95,35 @@ export const prepareActivationInitialization = (runtime: Runtime, plan: ContextP
 
 /** Scope changes reset sufficient statistics. History remains in the predecessor; no unproved transfer. */
 export const prepareActivationRebinding = (runtime: Runtime, before: ContextPlan, after: ContextPlan, priorKey: CanonicalAtomV2Key, target: unknown) => Effect.gen(function* () {
-  const { policy } = yield* readActivationPolicy(runtime, before, priorKey)
+  const { atom, policy } = yield* readActivationPolicy(runtime, before, priorKey)
   if (activationScopeHash(before) === activationScopeHash(after)) return yield* Effect.fail(invalid("Rebinding requires a changed source/candidate scope"))
-  return yield* prepareWrite(runtime, after, yield* initializeActivation(after, policy.config), target, priorKey, before)
+  return yield* prepareWrite(runtime, after, yield* initializeActivation(after, policy.config), target, atom)
+})
+
+/** Reset the current lineage to an intact historical scope when only its extra guard has advanced. */
+export const prepareActivationScopeRecovery = (runtime: Runtime, after: ContextPlan, currentKey: CanonicalAtomV2Key,
+  historicalKey: CanonicalAtomV2Key, staleGuard: CanonicalAtomV2Key, freshGuard: CanonicalAtomV2Key, target: unknown) => Effect.gen(function* () {
+  yield* checkSemanticContextPlan(runtime, after)
+  const { atom: active } = yield* readStoredActivationPolicy(runtime, currentKey, true)
+  const { atom: previous, policy } = yield* readStoredActivationPolicy(runtime, historicalKey, false)
+  if (!lineage(active.key, previous.key) || active.key.revisionId <= previous.key.revisionId ||
+      active.responsibilityOwner !== previous.responsibilityOwner || !matchesActivationScope(after, previous, policy)) {
+    return yield* Effect.fail(invalid("Recovery needs an intact historical scope in the same owner lineage"))
+  }
+  const activeRefs = scopeReferences(active)
+  if (activeRefs.length !== after.bindings.length + 1 || !activeRefs.some(ref => same(ref.target, staleGuard)) ||
+      contextHash(activeRefs.filter(ref => !same(ref.target, staleGuard))) !== contextHash(roots(after))) {
+    return yield* Effect.fail(invalid("Active activation may differ from the historical scope by one added guard"))
+  }
+  const { canonical } = yield* runtime.snapshot
+  const versions = canonical.atoms.filter(candidate => lineage(candidate.key, staleGuard))
+  const advanced = versions.find(candidate => same(candidate.key, freshGuard))
+  if (!lineage(staleGuard, freshGuard) || freshGuard.revisionId <= staleGuard.revisionId ||
+      !advanced || advanced.kind !== "semantic_relation" || advanced.lifecycle !== "ADMITTED" ||
+      versions.some(candidate => candidate.key.revisionId > freshGuard.revisionId)) {
+    return yield* Effect.fail(invalid("Recovery requires an observed newer admitted guard revision"))
+  }
+  return yield* prepareWrite(runtime, after, yield* initializeActivation(after, policy.config), target, active)
 })
 
 export const ActivationFeedbackSchema = Schema.Struct({ traceContent: CanonicalAtomV2ContentSchema,
@@ -135,13 +172,13 @@ export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, r
     if (contextHash(stored.verification) !== contextHash(verification)) return yield* Effect.fail(invalid("Stored finite verdict does not reproduce the source/event/prediction"))
     if (verification.status === "VIOLATED" && feedback.reward > 0) return yield* Effect.fail(contextError("FINITE_REWARD_INVALID", "A verified constraint violation cannot receive positive reward; retain the failure or submit explicit zero reward"))
   }
-  const { policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
+  const { atom, policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
   const outcome = { contract: "hswm-context-activation-feedback/v1", ...feedback, executionId: trace.executionId,
     policyKey: decision.policyKey, candidateId: prepared.selection.candidateId, selectionSha256: trace.selectionSha256,
     status: "CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED", ...(verification ? { verification } : {}) }
   const outcomeContent = yield* runtime.stageContent("application/vnd.hswm.context-activation-feedback-v1+json", encode(outcome))
   const learned = yield* updateActivation(policy, prepared.selection.candidateId, decision.features, feedback.reward, outcomeContent.sha256)
-  const proposal = yield* prepareWrite(runtime, plan, learned, target, decision.policyKey)
+  const proposal = yield* prepareWrite(runtime, plan, learned, target, atom)
   return { ...proposal, outcomeContent }
 })
 

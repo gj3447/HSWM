@@ -509,6 +509,72 @@ it("synthesizes a failure-bound guard, uses it after restart, and restores the p
     yield* runtime.submit(proposal.candidate)
     expect(Either.isLeft(yield* Effect.either(runtime.submit(proposal.candidate)))).toBe(true)
     const reopened = yield* readContextTopology(runtime, proposal.topologyKey, event)
+    const recoveryChange = { operation: "RECOVER", afterSpec: before, basis: null, policyKey: reopened.policyKey,
+      priorTopologyKey: proposal.topologyKey, topologyTarget: target("policy:refined", 1), activationTarget: target("policy:w", 3) }
+    const tooEarly = yield* Effect.either(prepareContextTopologyChange(runtime, reopened.plan, recoveryChange))
+    expect(Either.isLeft(tooEarly) && "detail" in tooEarly.left && tooEarly.left.detail).toContain("requires a drifted guard")
+    const forkJournal = (from: string, destination: string) => Effect.sync(() => {
+      const entries = readdirSync(from).filter(name => !["cases", "fixed", "drift", "blocked"].includes(name))
+      mkdirSync(destination, { mode: 0o700 })
+      execFileSync("cp", ["-a", "--", ...entries.map(entry => join(from, entry)), destination], { timeout: 5000, maxBuffer: 65536 })
+    })
+    const drift = join(root, "drift"), blocked = join(root, "blocked")
+    yield* forkJournal(root, drift)
+
+    const advanceRelation = (writer: typeof runtime, uid: string) => Effect.gen(function* () {
+      const { canonical } = yield* writer.snapshot
+      const old = canonical.atoms.find(atom => atom.key.atomUid === uid && atom.key.revisionId === 0)!
+      const previous = JSON.parse(new TextDecoder().decode(yield* writer.readContent(old.content)))
+      const content = yield* writer.stageContent(old.content.mediaType, Buffer.from(JSON.stringify({
+        ...previous, semanticText: "Revision without a reviewed finite contract"
+      })))
+      const revised: CanonicalAtomV2 = { ...old, key: key(uid, 1), content,
+        references: [...old.references, { referenceType: "hswm:reference:supersedes", role: "hswm:role:predecessor", target: old.key }],
+        provenance: { mode: "DERIVATION", sourceRef: old.key, evidenceSha256: content.sha256 } }
+      yield* writer.submit(makeCanonicalAtomV2ContentBoundInput(schemaHash, { _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2",
+        transitionId: "advance:" + uid, expectedStateRevision: canonical.revision, schemaVersion: schema.schemaVersion,
+        actorClaim: target("x").owner, authorizationRef: "loop-test", scope: "loop-test", decidedAt: target("x").decidedAt,
+        traceRef: null, readSet: [old.key, ...old.references.map(ref => ref.target)], writes: [revised], provenanceSha256: content.sha256 },
+      [{ key: revised.key, payload: revised.content, envelope: unwrap(describeCanonicalAtomV2Envelope(revised)) }]))
+    })
+    const recovered = yield* Effect.gen(function* () {
+      const damaged = yield* CanonicalAtomV2DurableRuntime
+      yield* advanceRelation(damaged, "rule:cjs-export")
+      const unreadable = yield* Effect.either(readContextTopology(damaged, proposal.topologyKey, event))
+      expect(Either.isLeft(unreadable) && "detail" in unreadable.left && unreadable.left.detail).toContain("Topology source bindings drifted")
+      const damagedPlan = yield* prepareSemanticContext(damaged, generated.afterSpec)
+      const normalRestore = yield* Effect.either(prepareContextTopologyChange(damaged, damagedPlan, { ...recoveryChange, operation: "RESTORE" }))
+      expect(Either.isLeft(normalRestore)).toBe(true)
+      const forgedScope = yield* Effect.either(prepareContextTopologyChange(damaged, damagedPlan, { ...recoveryChange, afterSpec: { ...before, mandatoryRelationUids: [] } }))
+      expect(Either.isLeft(forgedScope)).toBe(true)
+      yield* forkJournal(drift, blocked)
+      yield* Effect.gen(function* () {
+        const changed = yield* CanonicalAtomV2DurableRuntime
+        yield* advanceRelation(changed, "rule:mandatory")
+        const changedPlan = yield* prepareSemanticContext(changed, generated.afterSpec)
+        const refused = yield* Effect.either(prepareContextTopologyChange(changed, changedPlan, recoveryChange))
+        expect(Either.isLeft(refused) && "detail" in refused.left && refused.left.detail).toContain("retained source revisions intact")
+      }).pipe(Effect.provide(layer(blocked)))
+      const ready = yield* prepareContextTopologyChange(damaged, damagedPlan, recoveryChange)
+      expect(ready.review).toMatchObject({ status: "PREDECESSOR_SCOPE_REBOUND", staleGuard: key("rule:cjs-export"),
+        advancedGuard: key("rule:cjs-export", 1), historicalPolicy: learning.policyKey })
+      const viaCli = yield* Effect.try(() => JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], { cwd, encoding: "utf8",
+        timeout: 30000, maxBuffer: 65536, input: JSON.stringify({ contract: "hswm-context-activation-cli/v1", action: "topology-change",
+          durableRoot: drift, journalLineageId: "loop-test", schema, spec: generated.afterSpec, expectedPlanSha256: damagedPlan.planSha256,
+          change: recoveryChange })
+      })))
+      expect(viaCli).toEqual(ready)
+      expect(ready.candidate.command.readSet).toEqual(expect.arrayContaining([learning.policyKey, key("rule:cjs-export"), key("rule:cjs-export", 1)]))
+      const deniedRecovery = { ...ready.candidate, command: { ...ready.candidate.command, authorizationRef: "unlisted" } }
+      expect(Either.isLeft(yield* Effect.either(damaged.submit(deniedRecovery)))).toBe(true)
+      yield* damaged.submit(ready.candidate)
+      expect(Either.isLeft(yield* Effect.either(damaged.submit(ready.candidate)))).toBe(true)
+      expect((yield* readContextTopology(damaged, ready.topologyKey, event)).policyKey).toEqual(key("policy:w", 3))
+      const { canonical } = yield* damaged.snapshot
+      expect(canonical.atoms.filter(atom => atom.key.atomUid === "rule:cjs-export").map(atom => atom.key.revisionId)).toEqual([0, 1])
+      expect(canonical.atoms.filter(atom => atom.key.atomUid === "policy:w").map(atom => atom.key.revisionId)).toEqual([0, 1, 2, 3])
+      return ready.topologyKey
+    }).pipe(Effect.provide(layer(drift)))
     const script = `
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -604,9 +670,11 @@ console.log(JSON.stringify(rows));`
     yield* runtime.submit(restored.candidate)
     const restoredRows = yield* probe(root, restored.topologyKey)
     const compactRestoredRows = yield* probe(root, restored.topologyKey, "finite_table_compact")
+    const recoveredRows = yield* probe(drift, recovered, "finite_table_compact")
     expect(restoredRows.map(({ revision: _revision, ...row }) => row)).toEqual(fixedRows.map(({ revision: _revision, ...row }) => row))
     expect(restoredRows.every(row => row.revision === 3)).toBe(true)
     const withoutSize = (rows: readonly Row[]) => rows.map(({ bytes: _bytes, ...row }) => row)
+    expect(withoutSize(recoveredRows)).toEqual(withoutSize(compactRestoredRows))
     for (const [reference, compact] of [[fixedRows, compactFixedRows], [refinedRows, compactRefinedRows], [restoredRows, compactRestoredRows]] as const) {
       expect(withoutSize(compact)).toEqual(withoutSize(reference))
       expect(compact.every((row, index) => row.bytes < reference[index]!.bytes)).toBe(true)

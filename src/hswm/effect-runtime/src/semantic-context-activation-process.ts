@@ -77,8 +77,9 @@ topology-synthesize-guard + synthesis {basis,referenceKey,target} -> finite guar
 Use an executed finite reference key with input and output bindings. The recorded zero-reward feedback observed field must encode
 {contract:"hswm-finite-output-observation/v1",eventSha256,output,receipt}. Receipt is a content descriptor for the existing observed evidence.
 Pass the admitted guard to topology-change REFINE. A generated condition still needs held-out evaluation.
-topology-change + change {operation:RETIRE|REFINE|RESTORE,afterSpec,policyKey,basis,priorTopologyKey,topologyTarget,activationTarget} -> atomic scope and reset-W proposal.
+topology-change + change {operation:RETIRE|REFINE|RESTORE|RECOVER,afterSpec,policyKey,basis,priorTopologyKey,topologyTarget,activationTarget} -> atomic scope and reset-W proposal.
 REFINE appends one admitted finite guard derived from the exact zero-reward execution. RESTORE uses basis:null and the exact predecessor scope.
+RECOVER uses basis:null and the exact predecessor scope when a REFINE guard has a newer revision. The retained source revisions must still match.
 topology-read + topologyKey -> stored scope and latest policy for spec.event; no expectedPlanSha256 needed.
 target: {key:{schemaVersion,lineageId,atomUid,revisionId},owner,authorizationRef,scope,decidedAt}.
 All admission uses the existing owner writer; this CLI never submits a proposal.

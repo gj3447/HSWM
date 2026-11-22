@@ -3,6 +3,7 @@ import { Either } from "effect"
 import type { SemanticReadFrame } from "./canonical-atom-v2-llm-semantic-runtime.js"
 import { contextHash, contextError, contextByteLength, decodeContextSpec, type ContextSpec } from "./semantic-context-domain.js"
 import { decodeFiniteProgram, finiteProgramAccepts } from "./semantic-context-finite-domain.js"
+import { checkFiniteExecution, prepareFiniteExecutionGuard, type FiniteExecutionGuard } from "./semantic-context-finite-execution-domain.js"
 
 const fail = (detail: string) => Either.left(contextError("TOPOLOGY_INVALID", detail))
 const same = (a: unknown, b: unknown) => contextHash(a) === contextHash(b)
@@ -59,4 +60,58 @@ export const reviewContextRetirement = (before: ContextSpec, rawAfter: unknown, 
     sourceFramesSha256: contextHash(frames), status: rows.some(r => r.status === "CHANGED") ? "CHANGED" as const : changed ? "PRESERVED" as const : "NO_CHANGE" as const,
     rows, beforeFrameBytes: beforeBytes, afterFrameBytes: afterBytes,
     claimCeiling: "DECLARED_FINITE_CONJUNCTION_AND_ROLE_COVERAGE_NOT_NATURAL_LANGUAGE_OR_FUTURE_LEARNING_EQUIVALENCE" as const }
+})
+
+/** A single appended guard may exclude assignments while preserving the existing roles and exceptions. */
+export const reviewContextRefinement = (before: ContextSpec, after: ContextSpec, frames: readonly SemanticReadFrame[]) => Either.gen(function* () {
+  const changes = after.candidates.filter(candidate => !same(candidate.relationUids, before.candidates.find(old => old.id === candidate.id)?.relationUids))
+  const changed = changes[0]
+  const prior = before.candidates.find(candidate => candidate.id === changed?.id)
+  const addedUid = changed?.relationUids.at(-1)
+  if (changes.length !== 1 || !changed || !prior || !addedUid ||
+      !same(changed.relationUids.slice(0, -1), prior.relationUids) ||
+      before.mandatoryRelationUids.includes(addedUid) || before.candidates.some(candidate => candidate.relationUids.includes(addedUid))) {
+    return yield* fail("Refinement must append one new guard root to exactly one existing bundle")
+  }
+  const inverse = yield* reviewContextRetirement(after, before, frames)
+  const row = inverse.rows.find(entry => entry.candidateId === changed.id)
+  if (!row?.witness || row.removed.length !== 1 || row.removed[0] !== addedUid) {
+    return yield* fail("Guard must strictly refine the finite bundle without making it inconsistent")
+  }
+  return { contract: "hswm-context-refinement-review/v1" as const, status: "STRENGTHENED" as const,
+    beforeSha256: inverse.afterSha256, afterSha256: inverse.beforeSha256, sourceFramesSha256: inverse.sourceFramesSha256,
+    candidateId: changed.id, guardUid: addedUid, assignments: row.assignments, excludedAssignment: row.witness,
+    beforeFrameBytes: inverse.afterFrameBytes, afterFrameBytes: inverse.beforeFrameBytes,
+    claimCeiling: "DECLARED_FINITE_STRENGTHENING_REQUIRES_INDEPENDENT_OUTCOME_COMPARISON" as const }
+})
+
+/** Check the exclusion on the original input and retain at least one possible output on that input. */
+export const checkRefinementOutcome = (frames: readonly SemanticReadFrame[], guardUid: string, event: string,
+  binding: FiniteExecutionGuard, prediction: string) => Either.gen(function* () {
+  const before = yield* Either.all(binding.rules.map(rule => {
+    const frame = frames.find(entry => same(entry.relation.key, rule.relationKey))
+    return frame ? Either.right(frame) : fail("Recorded finite role binding differs from the current sources")
+  }))
+  const guard = frames.find(frame => frame.relation.key.atomUid === guardUid)
+  if (!guard || before.some(frame => frame.relation.key.atomUid === guardUid)) return yield* fail("Expected one additional unobserved guard")
+  const original = yield* prepareFiniteExecutionGuard({ event, frames: before }, binding)
+  if (checkFiniteExecution(original, prediction).status !== "SATISFIED") return yield* fail("Original bundle did not allow the recorded prediction")
+  const slots = new Map<string, string | null>()
+  for (const [index, rule] of original.rules.entries()) {
+    const frame = before[index]!
+    for (const variable of rule.program.variables) {
+      const id = roleId(frame, variable.roleOrdinal)
+      const value = variable.id === rule.outputVariable ? null : rule.inputs.find(input => input.variable === variable.id)?.value
+      if (value === undefined || slots.has(id) && slots.get(id) !== value) return yield* fail("Recorded role assignments disagree")
+      slots.set(id, value)
+    }
+  }
+  const program = yield* decodeFiniteProgram(guard.relation.semantic.semanticText)
+  const values = program.variables.map(variable => slots.get(roleId(guard, variable.roleOrdinal)))
+  if (values.some(value => value === undefined)) return yield* fail("New guard uses an unobserved role assignment")
+  const accepts = (output: string) => finiteProgramAccepts(program, values.map(value => value === null ? output : value ?? ""))
+  const alternative = program.variables.find((_, index) => values[index] === null)?.values.find(output =>
+    accepts(output) && checkFiniteExecution(original, output).status === "SATISFIED")
+  if (accepts(prediction) || alternative === undefined) return yield* fail("Guard must exclude the recorded prediction and leave an output for the same input")
+  return { eventSha256: original.eventSha256, excludedPrediction: prediction, admissibleAlternative: alternative }
 })

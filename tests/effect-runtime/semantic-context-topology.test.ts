@@ -380,3 +380,155 @@ it("uses a recorded Node failure to retire a redundant incidence and reopens mat
     expect(restoredRows.every(row => row.revision === 3)).toBe(true)
     expect((yield* runtime.snapshot).canonical.atoms.filter(atom => atom.kind !== "semantic_context_policy")).toEqual(originalAtoms)
   }))), 120000)
+
+it("admits a failure-bound guard, uses it after restart, and restores the prior scope", () =>
+  run(fixture((runtime, root) => Effect.gen(function* () {
+    const cases = join(root, "cases"), trainingFile = join(cases, "train.cjs")
+    const heldout = [join(cases, "holdout.mjs"), join(cases, "holdout.cjs")]
+    const source = "export const train = 19;\n"
+    const digest = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex")
+    yield* Effect.sync(() => {
+      mkdirSync(cases, { mode: 0o700 })
+      writeFileSync(trainingFile, source, { flag: "wx", mode: 0o600 })
+      writeFileSync(heldout[0]!, "export function valid() { return 3; }\n", { flag: "wx", mode: 0o600 })
+      writeFileSync(heldout[1]!, "export const invalid = 7;\n", { flag: "wx", mode: 0o600 })
+    })
+    const event = JSON.stringify({ exception: 1, sourceSha256: digest(source) })
+    const before = { ...spec, event }
+    let plan = yield* prepareSemanticContext(runtime, before)
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, plan, config, target("policy:w"))).candidate)
+    plan = yield* prepareSemanticContext(runtime, before)
+    const binding = { contract: "hswm-finite-execution-guard/v1", rules: ["mandatory", "a", "duplicate"].map(name => ({
+      relationKey: key("rule:" + name), inputs: [{ variable: "e", eventField: "exception" }], outputVariable: "x"
+    })) }
+    const model = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NODE_FORECAST", max_tokens: 32 }
+    const predicted = yield* executeContextActivation(runtime, plan, { ...decision(plan, 0), mode: "EXPLOIT" },
+      model, { postJson: () => Effect.succeed(Buffer.from(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+        prediction: "1", uncertainty: "SCRIPTED_FORECAST"
+      }) } }] }))) }, "finite_table_tail", binding)
+    if (!predicted.trace) return yield* Effect.fail("Missing original finite forecast")
+    expect(predicted.trace.verification?.status).toBe("SATISFIED")
+    const result = spawnSync(process.execPath, ["--check", trainingFile], { env: {}, timeout: 3000, encoding: "utf8" })
+    expect(result.error).toBeUndefined()
+    expect(result.signal).toBeNull()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("SyntaxError")
+    expect(readFileSync(trainingFile, "utf8")).toBe(source)
+    const observed = { exit: result.status, sourceSha256: digest(source), stderrSha256: digest(result.stderr) }
+    const learning = yield* prepareActivationLearning(runtime, plan, { traceContent: predicted.trace.traceContent, reward: 0,
+      observed: JSON.stringify(observed), source: "NODE_SYNTAX_CHECK/v1" }, target("policy:w", 1))
+    yield* runtime.submit(learning.candidate)
+
+    const current = (yield* runtime.snapshot).canonical
+    const original = current.atoms.find(atom => atom.key.atomUid === "rule:a")!
+    const added: CanonicalAtomV2[] = []
+    for (const [uid, trigger] of [["rule:cjs-export", "0"], ["rule:wrong-event", "1"]] as const) {
+      const guardProgram = JSON.stringify({ contract: "hswm-finite-semantic-program/v1",
+        variables: [{ id: "x", roleOrdinal: 0, values: ["0", "1"] }, { id: "e", roleOrdinal: 3, values: ["0", "1"] }],
+        expressions: [{ op: "is", variable: "x", value: "0" }, { op: "is", variable: "e", value: trigger },
+          { op: "or", left: 0, right: 1 }], clauses: [{ id: "syntax", expression: 2 }] })
+      const content = yield* runtime.stageContent(original.content.mediaType, Buffer.from(JSON.stringify({ semanticText: guardProgram,
+        disposition: "predict", uncertainty: "OWNER_AUTHORED_FINITE_GUARD", exceptionRefs: ["shared:exception"], trace: null, outcome: null })))
+      added.push({ ...original, key: key(uid), content, provenance: { mode: "DERIVATION", sourceRef: learning.policyKey,
+        evidenceSha256: learning.outcomeContent.sha256 } })
+    }
+    yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(schemaHash, { _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2",
+      transitionId: "admit-node-observation-guards", expectedStateRevision: current.revision, schemaVersion: schema.schemaVersion,
+      actorClaim: "test-fixture", authorizationRef: "loop-test", scope: "loop-test", decidedAt: target("x").decidedAt,
+      traceRef: null, readSet: [learning.policyKey, ...original.references.map(ref => ref.target)], writes: added, provenanceSha256: learning.outcomeContent.sha256 },
+    added.map(atom => ({ key: atom.key, payload: atom.content, envelope: unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
+    const fixed = join(root, "fixed")
+    const children = readdirSync(root).filter(name => name !== "cases")
+    mkdirSync(fixed, { mode: 0o700 })
+    execFileSync("cp", ["-a", "--", ...children.map(name => join(root, name)), fixed], { timeout: 5000, maxBuffer: 65536 })
+
+    const withGuard = (uid: string) => ({ ...before, candidates: before.candidates.map(c =>
+      c.id === "a" ? { ...c, relationUids: [...c.relationUids, uid] } : c) })
+    const change = { operation: "REFINE", afterSpec: withGuard("rule:cjs-export"), policyKey: learning.policyKey,
+      basis: { policyKey: learning.policyKey, feedbackContent: learning.outcomeContent, partition: "TRAIN", minimumObservations: 1 },
+      priorTopologyKey: null, topologyTarget: target("policy:refined"), activationTarget: target("policy:w", 2) }
+    plan = yield* prepareSemanticContext(runtime, before)
+    const unrelated = yield* Effect.either(prepareContextTopologyChange(runtime, plan, { ...change, afterSpec: withGuard("rule:wrong-event") }))
+    expect(Either.isLeft(unrelated) && "detail" in unrelated.left && unrelated.left.detail).toContain("exclude the recorded prediction")
+    const proposal = yield* prepareContextTopologyChange(runtime, plan, change)
+    expect(proposal.review).toMatchObject({ status: "STRENGTHENED", guardUid: "rule:cjs-export",
+      observation: { eventSha256: contextHash(event), excludedPrediction: "1", admissibleAlternative: "0" } })
+    expect(proposal.candidate.command.readSet).toContainEqual(key("rule:cjs-export"))
+    const denied = { ...proposal.candidate, command: { ...proposal.candidate.command, authorizationRef: "unlisted" } }
+    expect(Either.isLeft(yield* Effect.either(runtime.submit(denied)))).toBe(true)
+    yield* runtime.submit(proposal.candidate)
+    expect(Either.isLeft(yield* Effect.either(runtime.submit(proposal.candidate)))).toBe(true)
+    const reopened = yield* readContextTopology(runtime, proposal.topologyKey, event)
+    const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
+    const script = `
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Effect } from 'effect';
+import { makeCanonicalAtomV2DurableRuntimeFileLayer, CanonicalAtomV2DurableRuntime } from './dist/canonical-atom-v2-durable-runtime.js';
+import { NodePosixServicesLive } from './dist/effect-posix-services.js';
+import { readLlmSemanticFrame } from './dist/canonical-atom-v2-llm-semantic-runtime.js';
+import { prepareSemanticContext } from './dist/semantic-context-runtime.js';
+import { selectContextActivation, executeContextActivation } from './dist/semantic-context-activation-runtime.js';
+import { prepareFiniteExecutionGuard, checkFiniteExecution } from './dist/semantic-context-finite-execution-domain.js';
+import { readContextTopology } from './dist/semantic-context-topology-runtime.js';
+import { contextHash } from './dist/semantic-context-domain.js';
+
+const input = JSON.parse(process.argv[1]);
+const rows = await Effect.runPromise(Effect.gen(function* () {
+  const runtime = yield* CanonicalAtomV2DurableRuntime;
+  return yield* Effect.forEach(input.files, file => Effect.gen(function* () {
+    const original = readFileSync(file);
+    const event = JSON.stringify({ exception: Number(file.endsWith('.cjs')), sourceSha256: createHash('sha256').update(original).digest('hex') });
+    const opened = input.topologyKey ? yield* readContextTopology(runtime, input.topologyKey, event) :
+      { plan: yield* prepareSemanticContext(runtime, { ...input.spec, event }), policyKey: input.policyKey };
+    const decision = { policyKey: opened.policyKey, mode: 'EXPLOIT',
+      features: { encoderRevision: 'fixture/v1', eventSha256: contextHash(event), values: [1] } };
+    const selected = yield* selectContextActivation(runtime, opened.plan, decision);
+    assert.equal(selected.candidateId, 'a');
+    const picked = opened.plan.spec.candidates.find(candidate => candidate.id === selected.candidateId);
+    const uids = [...new Set([...opened.plan.spec.mandatoryRelationUids, ...picked.relationUids])];
+    const frames = yield* Effect.forEach(uids, uid => readLlmSemanticFrame(runtime, uid, event));
+    const verification = { contract: 'hswm-finite-execution-guard/v1', rules: frames.map(f => ({
+      relationKey: f.relation.key, inputs: [{ variable: 'e', eventField: 'exception' }], outputVariable: 'x'
+    })) };
+    const bound = yield* prepareFiniteExecutionGuard({ event, frames }, verification);
+    let bodyBytes = 0;
+    const executed = yield* executeContextActivation(runtime, opened.plan, decision, input.model,
+      { postJson: wire => Effect.sync(() => {
+        bodyBytes = wire.body.byteLength;
+        const prediction = ['1', '0'].find(value => checkFiniteExecution(bound, value).status === 'SATISFIED');
+        assert.notEqual(prediction, undefined);
+        return Buffer.from(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction, uncertainty: 'DETERMINISTIC_FINITE_FORECAST' }) } }] }));
+      }) }, 'finite_table_tail', verification);
+    const check = spawnSync(process.execPath, ['--check', file], { env: {}, timeout: 3000, encoding: 'utf8' });
+    assert.equal(check.error, undefined); assert.equal(check.signal, null);
+    assert.ok(readFileSync(file).equals(original));
+    return { exit: check.status, prediction: executed.trace.prediction, bytes: bodyBytes, revision: opened.policyKey.revisionId,
+      roots: executed.assembly.payload.frames.map(frame => frame.relation.key.atomUid) };
+  }));
+}).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root, 'loop-test', Buffer.from(JSON.stringify(input.schema)))),
+  Effect.provide(NodePosixServicesLive)));
+console.log(JSON.stringify(rows));`
+    type Row = { exit: number; prediction: string; bytes: number; revision: number; roots: readonly string[] }
+    const probe = (journal: string, topologyKey: ReturnType<typeof key> | null) => Effect.try(() =>
+      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
+        root: journal, schema, spec: before, policyKey: learning.policyKey, topologyKey, files: heldout, model
+      })], { cwd, encoding: "utf8", timeout: 30000, maxBuffer: 65536 })) as readonly Row[])
+    const fixedRows = yield* probe(fixed, null)
+    const refinedRows = yield* probe(root, proposal.topologyKey)
+    expect(fixedRows.map(({ exit, prediction }) => [exit, prediction])).toEqual([[0, "1"], [1, "1"]])
+    expect(refinedRows.map(({ exit, prediction }) => [exit, prediction])).toEqual([[0, "1"], [1, "0"]])
+    expect(refinedRows.every((row, index) => row.revision === 2 && row.bytes > fixedRows[index]!.bytes &&
+      row.roots.includes("rule:cjs-export") && !row.roots.includes("rule:wrong-event"))).toBe(true)
+
+    const restored = yield* prepareContextTopologyChange(runtime, reopened.plan, { operation: "RESTORE", afterSpec: before,
+      policyKey: reopened.policyKey, basis: null, priorTopologyKey: proposal.topologyKey,
+      topologyTarget: target("policy:refined", 1), activationTarget: target("policy:w", 3) })
+    yield* runtime.submit(restored.candidate)
+    const restoredRows = yield* probe(root, restored.topologyKey)
+    expect(restoredRows.map(({ revision: _revision, ...row }) => row)).toEqual(fixedRows.map(({ revision: _revision, ...row }) => row))
+    expect(restoredRows.every(row => row.revision === 3)).toBe(true)
+    expect((yield* runtime.snapshot).canonical.atoms.find(atom => atom.key.atomUid === "rule:cjs-export")).toEqual(added[0])
+  }))), 120000)

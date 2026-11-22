@@ -69,7 +69,8 @@ Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.
 Guarded v3 requests retain exact bindings, prompt/wire and verdict. Violations persist the original trace then exit 2 with its descriptor; no answer correction or retry. Learning rechecks the verdict; violations accept only explicit zero reward. SATISFIED is finite consistency, not independently verified task utility.
 topology-propose + basis {policyKey,feedbackContent,partition:TRAIN,minimumObservations} + maximumCandidates (1..8) -> bounded whole-bundle finite retirement candidates.
-topology-change + change {operation:RETIRE|RESTORE,afterSpec,policyKey,basis,priorTopologyKey,topologyTarget,activationTarget} -> atomic scope and reset-W proposal. RESTORE uses basis:null and exact predecessor scope.
+topology-change + change {operation:RETIRE|REFINE|RESTORE,afterSpec,policyKey,basis,priorTopologyKey,topologyTarget,activationTarget} -> atomic scope and reset-W proposal.
+REFINE appends one admitted finite guard derived from the exact zero-reward execution. RESTORE uses basis:null and the exact predecessor scope.
 topology-read + topologyKey -> stored scope and latest policy for spec.event; no expectedPlanSha256 needed.
 target: {key:{schemaVersion,lineageId,atomUid,revisionId},owner,authorizationRef,scope,decidedAt}.
 All admission uses the existing owner writer; this CLI never submits a proposal.

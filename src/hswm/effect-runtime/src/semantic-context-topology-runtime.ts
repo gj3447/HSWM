@@ -1,4 +1,4 @@
-/** Outcome-backed local incidence retirement and atomic policy reset through the existing owner writer. */
+/** Outcome-backed local incidence changes and atomic policy reset through the existing owner writer. */
 import { Effect, Either, Schema } from "effect"
 import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
@@ -8,7 +8,8 @@ import { parseJson } from "./adaptive-domain.js"
 import { ContextSpecSchema, contextHash, contextError, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { checkSemanticContextPlan, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { ActivationTargetSchema, prepareActivationRebinding, readActivationPolicy } from "./semantic-context-activation-runtime.js"
-import { reviewContextRetirement } from "./semantic-context-topology-domain.js"
+import { checkRefinementOutcome, reviewContextRefinement, reviewContextRetirement } from "./semantic-context-topology-domain.js"
+import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 export const TOPOLOGY_MEDIA = "application/vnd.hswm.context-topology-v1+json"
@@ -66,7 +67,7 @@ export const proposeContextRetirements = (runtime: Runtime, plan: ContextPlan, r
 
 const RecordSchema = Schema.Struct({ contract: Schema.Literal("hswm-context-topology/v1"), spec: ContextSpecSchema, previousSpec: ContextSpecSchema,
   activationKey: CanonicalAtomV2KeySchema, reviewContent: CanonicalAtomV2ContentSchema, sourceFramesSha256: Schema.String,
-  operation: Schema.Literal("RETIRE", "RESTORE"), basis: Schema.NullOr(BasisSchema) })
+  operation: Schema.Literal("RETIRE", "REFINE", "RESTORE"), basis: Schema.NullOr(BasisSchema) })
 const readTopologyRecord = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
   const atom = yield* currentAtom(runtime, key)
   if (atom.content.mediaType !== TOPOLOGY_MEDIA || atom.content.byteLength > 262144) return yield* Effect.fail(invalid("Expected bounded topology content"))
@@ -88,7 +89,7 @@ export const readContextTopology = (runtime: Runtime, key: CanonicalAtomV2Key, e
   return { plan, policyKey: latest.key, topologyKey: atom.key }
 })
 
-export const TopologyChangeSchema = Schema.Struct({ operation: Schema.Literal("RETIRE", "RESTORE"), afterSpec: ContextSpecSchema,
+export const TopologyChangeSchema = Schema.Struct({ operation: Schema.Literal("RETIRE", "REFINE", "RESTORE"), afterSpec: ContextSpecSchema,
   policyKey: CanonicalAtomV2KeySchema, basis: Schema.NullOr(BasisSchema), priorTopologyKey: Schema.NullOr(CanonicalAtomV2KeySchema),
   topologyTarget: ActivationTargetSchema, activationTarget: ActivationTargetSchema })
 export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPlan, raw: unknown) => Effect.gen(function* () {
@@ -106,18 +107,42 @@ export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPl
   let review
   if (input.operation === "RESTORE") {
     if (!prior || input.basis !== null || !same({ ...prior.record.previousSpec, event: before.spec.event }, after.spec)) return yield* Effect.fail(invalid("Restore must use the exact predecessor scope; no arbitrary expansion"))
-    review = yield* reviewContextRetirement(after.spec, before.spec, yield* framesFor(runtime, after))
+    review = prior.record.operation === "REFINE"
+      ? yield* reviewContextRefinement(after.spec, before.spec, yield* framesFor(runtime, before))
+      : yield* reviewContextRetirement(after.spec, before.spec, yield* framesFor(runtime, after))
   } else {
     const basis = yield* readBasis(runtime, before, input.basis)
     if (!same(basis.atom.key, input.policyKey)) return yield* Effect.fail(invalid("Outcome belongs to a different activation policy"))
     if (after.spec.candidates.some(c => !same(c.relationUids, before.spec.candidates.find(b => b.id === c.id)?.relationUids) &&
       (basis.policy.arms.find(a => a.candidateId === c.id)?.observations ?? 0) < basis.basis.minimumObservations)) return yield* Effect.fail(invalid("Each changed bundle needs declared executed support"))
-    review = yield* reviewContextRetirement(before.spec, after.spec, yield* framesFor(runtime, before))
+    if (input.operation === "REFINE") {
+      const frames = yield* framesFor(runtime, after)
+      const refinement = yield* reviewContextRefinement(before.spec, after.spec, frames)
+      const trace = yield* Schema.decodeUnknownEither(Schema.Struct({ requestContent: CanonicalAtomV2ContentSchema, prediction: Schema.String }))(
+        yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(basis.feedback.traceContent))))
+      const request = yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema,
+        assembly: Schema.Struct({ payload: Schema.Struct({ event: Schema.String }) }) }))(
+        yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent))))
+      const guard = after.bindings.find(binding => binding.key.atomUid === refinement.guardUid)
+      const { canonical } = yield* runtime.snapshot
+      const guardAtom = canonical.atoms.find(atom => guard && same(atom.key, guard.key))
+      if (basis.feedback.reward !== 0 || basis.feedback.candidateId !== refinement.candidateId || request.assembly.payload.event !== before.spec.event ||
+          !guardAtom || guardAtom.provenance.mode !== "DERIVATION" || !same(guardAtom.provenance.sourceRef, basis.atom.key) ||
+          guardAtom.provenance.evidenceSha256 !== basis.basis.feedbackContent.sha256) {
+        return yield* Effect.fail(invalid("Guard and refined scope must bind the exact recorded zero-reward execution"))
+      }
+      const observation = yield* checkRefinementOutcome(frames, refinement.guardUid, before.spec.event, request.verification, trace.prediction)
+      review = { ...refinement, observation }
+    } else {
+      review = yield* reviewContextRetirement(before.spec, after.spec, yield* framesFor(runtime, before))
+    }
   }
-  if (review.status !== "PRESERVED") return yield* Effect.fail(invalid("Whole changed scope must preserve declared finite meaning"))
-  if (before.bindings.some(b => b.owner !== t.owner)) return yield* Effect.fail(invalid("First implementation is limited to a single declared source owner"))
+  if (review.status !== "PRESERVED" && review.status !== "STRENGTHENED") return yield* Effect.fail(invalid("Whole changed scope must satisfy its finite review"))
+  if ([...before.bindings, ...after.bindings].some(b => b.owner !== t.owner)) return yield* Effect.fail(invalid("Topology change is limited to a single declared source owner"))
   const reset = yield* prepareActivationRebinding(runtime, before, after, input.policyKey, w)
-  const reviewContent = yield* runtime.stageContent("application/vnd.hswm.context-retirement-review-v1+json", new TextEncoder().encode(contextJson(review)))
+  const reviewType = review.contract === "hswm-context-refinement-review/v1"
+    ? "application/vnd.hswm.context-refinement-review-v1+json" : "application/vnd.hswm.context-retirement-review-v1+json"
+  const reviewContent = yield* runtime.stageContent(reviewType, new TextEncoder().encode(contextJson(review)))
   const record = { contract: "hswm-context-topology/v1" as const, spec: after.spec, previousSpec: before.spec, activationKey: reset.policyKey,
     reviewContent, sourceFramesSha256: review.sourceFramesSha256, operation: input.operation, basis: input.basis }
   const content = yield* runtime.stageContent(TOPOLOGY_MEDIA, new TextEncoder().encode(contextJson(record)))
@@ -127,7 +152,7 @@ export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPl
     references: [...(prior ? [{ referenceType: "hswm:reference:supersedes", role: "hswm:role:predecessor", target: prior.atom.key }] : []),
       ...after.bindings.map(b => ({ referenceType: "hswm:context-policy:scope", role: "candidate-root", target: b.key }))] }
   const envelope = yield* describeCanonicalAtomV2Envelope(atom)
-  const keys = [...reset.candidate.command.readSet, ...before.bindings.flatMap(b => [b.key, ...b.participants.map(p => p.key)]), ...(prior ? [prior.atom.key] : [])]
+  const keys = [...reset.candidate.command.readSet, ...[...before.bindings, ...after.bindings].flatMap(b => [b.key, ...b.participants.map(p => p.key)]), ...(prior ? [prior.atom.key] : [])]
   yield* checkSemanticContextPlan(runtime, before)
   yield* checkSemanticContextPlan(runtime, after)
   const candidate = makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, { ...reset.candidate.command,

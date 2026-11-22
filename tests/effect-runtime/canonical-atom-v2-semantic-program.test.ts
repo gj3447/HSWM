@@ -263,10 +263,11 @@ it.effect("executes a reopened depth-two program with ordered role paths and the
       yield* run({ programUid: "program:invalid-order" }).pipe(Effect.either),
       yield* run({ programUid: "program:cycle" }).pipe(Effect.either),
       yield* run({ programUid: "program:bad-last-member" }).pipe(Effect.either),
+      yield* run({ inputEvent: "a".repeat(8_192) }).pipe(Effect.either),
       yield* run({ kernels: {} }).pipe(Effect.either)
     ]
     expect(rejected.map(result => Either.isLeft(result) && "code" in result.left ? result.left.code : null)).toEqual([
-      "COMPOSITION_LIMIT", "COMPOSITION_LIMIT", "REFERENCE_INVALID", "COMPOSITION_CYCLE", "CONTENT_INVALID", "CONTENT_INVALID"
+      "COMPOSITION_LIMIT", "COMPOSITION_LIMIT", "REFERENCE_INVALID", "COMPOSITION_CYCLE", "CONTENT_INVALID", "CONTENT_INVALID", "CONTENT_INVALID"
     ])
     expect(events).toEqual([])
     const result = yield* run()
@@ -281,11 +282,16 @@ it.effect("executes a reopened depth-two program with ordered role paths and the
 
     const standalone = yield* run({ programUid: "program:order", maximumDepth: 0, maximumSteps: 2 })
     expect(standalone.traces.map(trace => trace.path)).toEqual([["a"], ["b"]])
+    const episode = yield* run({ programUid: "program:order", maximumDepth: 0, maximumSteps: 2, inputEvent: "case:heldout" })
+    expect(episode.traces.map(({ trace }) => JSON.parse(trace.event))).toEqual(["event:a", "event:b"].map(stepEvent => ({
+      contract: "hswm-composed-episode-event/v1", stepEvent, inputEvent: "case:heldout"
+    })))
+    expect(events.slice(-2)).toEqual(episode.traces.map(({ trace }) => trace.event))
     const runtime = yield* CanonicalAtomV2DurableRuntime
     yield* reviseLeaf(runtime)
     const stale = yield* run().pipe(Effect.either)
     expect(Either.isLeft(stale) && "code" in stale.left && stale.left.code).toBe("TARGET_NOT_CURRENT")
-    expect(events).toHaveLength(6)
+    expect(events).toHaveLength(8)
   }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))
 

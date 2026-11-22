@@ -119,6 +119,8 @@ export const runSemanticProgram = (input: RunSemanticProgramInput) => {
 export interface RunComposedSemanticProgramInput extends RunSemanticProgramInput {
   /** Maximum edges from the selected program to any leaf program. A leaf is depth zero. */
   readonly maximumDepth: number
+  /** Episode input shared by every leaf, with its declared step event retained. */
+  readonly inputEvent?: string
 }
 
 export interface SemanticProgramAncestor {
@@ -199,12 +201,15 @@ const planComposition = (
  * ancestor descriptors distinguish repeated uses of one member program.
  */
 export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInput) => {
-  const { programUid, maximumDepth, maximumSteps, http } = input
+  const { programUid, maximumDepth, maximumSteps, http, inputEvent } = input
   const kernels = snapshotKernels(input.kernels)
   return Effect.gen(function* () {
     if (!Number.isSafeInteger(maximumDepth) || maximumDepth < 0 || maximumDepth > HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH ||
       !Number.isSafeInteger(maximumSteps) || maximumSteps < 1 || maximumSteps > HSWM_SEMANTIC_PROGRAM_MAX_STEPS) {
       return yield* Effect.fail(failure("COMPOSITION_LIMIT", "invalid host depth or dispatch budget"))
+    }
+    if (inputEvent !== undefined && (typeof inputEvent !== "string" || inputEvent.length < 1 || inputEvent.length > 8_192)) {
+      return yield* Effect.fail(failure("CONTENT_INVALID", "composed episode input is outside the event bound"))
     }
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const state = yield* runtime.snapshot
@@ -212,22 +217,26 @@ export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInpu
     const plan = yield* planComposition(runtime, state, root, maximumDepth, maximumSteps)
     const stateRevision = state.canonical.revision
     const bound = yield* Effect.forEach(plan, item => Effect.gen(function* () {
-      const { kernelId, target, event } = item.step
+      const { kernelId, target, event: stepEvent } = item.step
+      const event = inputEvent === undefined ? stepEvent : JSON.stringify({
+        contract: "hswm-composed-episode-event/v1", stepEvent, inputEvent
+      })
+      if (event.length > 8_192) return yield* Effect.fail(failure("CONTENT_INVALID", "combined leaf event is outside the event bound"))
       const cell = Object.hasOwn(kernels, kernelId) ? kernels[kernelId] : undefined
       if (cell === undefined) return yield* Effect.fail(failure("CONTENT_INVALID", `caller registry lacks composed kernel: ${kernelId}`))
       const frame = yield* readLlmSemanticFrame(runtime, target.atomUid, event)
       if (!sameKey(frame.relation.key, target) || frame.stateRevision !== stateRevision) {
         return yield* Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed while preparing composed execution"))
       }
-      return { ...item, cell, frameSha256: frame.frameSha256 }
+      return { ...item, cell, event, frameSha256: frame.frameSha256 }
     }))
     const stableState = runtime.snapshot.pipe(Effect.flatMap(actual => actual.canonical.revision === stateRevision
       ? Effect.void
       : Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed during composed execution"))))
     const traces: Array<ComposedSemanticProgramTrace> = []
-    for (const { path, ancestry, step, cell, frameSha256 } of bound) {
+    for (const { path, ancestry, step, cell, event, frameSha256 } of bound) {
       yield* stableState
-      const trace = yield* executeLlmSemanticRelation(runtime, step.target.atomUid, step.event, cell, http, frame =>
+      const trace = yield* executeLlmSemanticRelation(runtime, step.target.atomUid, event, cell, http, frame =>
         frame.frameSha256 === frameSha256 && sameKey(frame.relation.key, step.target) && frame.stateRevision === stateRevision
           ? Either.right(undefined)
           : Either.left(new LlmSemanticRuntimeError({ code: "FRAME_STALE", detail: "composed leaf changed before dispatch" })))

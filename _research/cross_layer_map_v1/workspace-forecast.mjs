@@ -49,15 +49,21 @@ const right = value => {
   return value.right;
 };
 
-const schema = right(canonicalAtomV2SchemaContentBytes(createCrossLayerMapSchema(schemaVersion, owner)));
-const grants = [{ authorizationRef, scopes: [scope], schemaVersion, schemaContentSha256: hash(schema) }];
-export const workspaceLayer = directory => makeCanonicalAtomV2DurableRuntimeFileLayer(join(directory, 'state'), journalId, schema, grants);
+export function workspaceProfile(definition) {
+  const schema = right(canonicalAtomV2SchemaContentBytes(definition));
+  const grants = [{ authorizationRef, scopes: [scope], schemaVersion: definition.schemaVersion, schemaContentSha256: hash(schema) }];
+  return { schema, grants };
+}
+const plain = workspaceProfile(createCrossLayerMapSchema(schemaVersion, owner));
+export const workspaceLayer = (directory, { schema, grants } = plain) =>
+  makeCanonicalAtomV2DurableRuntimeFileLayer(join(directory, 'state'), journalId, schema, grants);
 export const usingLayer = (layer, use) => Effect.runPromise(Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
   return yield* use(runtime);
 }).pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)));
-export const usingRuntime = (directory, use) => usingLayer(workspaceLayer(directory), use);
-export const readWorkspaceRuntime = (directory, use) => readJournal(join(directory, 'state'), journalId, schema, grants, use);
+export const usingRuntime = (directory, use, profile) => usingLayer(workspaceLayer(directory, profile), use);
+export const readWorkspaceRuntime = (directory, use, { schema, grants } = plain) =>
+  readJournal(join(directory, 'state'), journalId, schema, grants, use);
 
 export async function getTool() {
   const path = await realpath(process.execPath);
@@ -82,7 +88,7 @@ const semantic = {
   disposition: 'predict execution status', uncertainty: 'One fixed fixture and one tool invocation.',
   exceptionRefs: ['participant:exception'], trace: null, outcome: null
 };
-const atom = (atomUid, kind, content, references = []) => ({
+const atom = (schemaVersion, atomUid, kind, content, references = []) => ({
   _tag: 'CanonicalAtomV2', contractVersion: HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION,
   key: { schemaVersion, lineageId: 'lineage:workspace-forecast:fixture', atomUid, revisionId: 0 },
   kind, responsibilityOwner: owner, content, references, lifecycle: 'ADMITTED',
@@ -90,21 +96,26 @@ const atom = (atomUid, kind, content, references = []) => ({
 });
 
 const seed = (runtime, roles, rule) => Effect.gen(function* () {
+  const { schemaVersion } = runtime.schema;
   const participants = yield* Effect.forEach(Object.entries(roles), ([role, body]) => Effect.gen(function* () {
     const content = yield* runtime.stageContent('application/json', encode(body));
-    return [role, atom(`participant:${role}`, 'semantic_participant', content)];
+    return [role, atom(schemaVersion, `participant:${role}`, 'semantic_participant', content)];
   }));
   const references = participants.map(([role, participant]) => ({ referenceType: CROSS_LAYER_MAP_ROLE_REFERENCE_TYPE, role, target: participant.key }));
   const content = yield* runtime.stageContent(HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encode(rule));
-  const writes = [...participants.map(([, participant]) => participant), atom(relationUid, 'semantic_relation', content, references)];
+  const writes = [...participants.map(([, participant]) => participant), atom(schemaVersion, relationUid, 'semantic_relation', content, references)];
+  return yield* commitWorkspaceAtoms(runtime, 'workspace:seed', 0, writes);
+});
+
+export const commitWorkspaceAtoms = (runtime, transitionId, expectedStateRevision, writes, readSet = []) => {
   const bindings = writes.map(value => ({ key: value.key, payload: value.content, envelope: right(describeCanonicalAtomV2Envelope(value)) }));
-  yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
+  return runtime.submit(makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
     _tag: 'CommitCanonicalAtomsV2', contractVersion: HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION,
-    transitionId: 'workspace:seed', expectedStateRevision: 0, schemaVersion, actorClaim: 'fixture:workspace-forecast',
-    authorizationRef, scope, decidedAt: new Date().toISOString(), traceRef: null, readSet: [], writes,
+    transitionId, expectedStateRevision, schemaVersion: runtime.schema.schemaVersion, actorClaim: 'fixture:workspace-forecast',
+    authorizationRef, scope, decidedAt: new Date().toISOString(), traceRef: null, readSet, writes,
     provenanceSha256: hash(encode(writes))
   }, bindings));
-});
+};
 
 const frameRoles = frame => Object.fromEntries(frame.roles.map(role => [role.role, JSON.parse(role.contentUtf8)]));
 const eventFor = action => `event:workspace-forecast:${action}`;
@@ -114,8 +125,9 @@ const scriptedPrediction = action => {
   return { prediction, uncertainty: 'Scripted point mass for the declared fixture and tool.' };
 };
 
-export const issueForecast = (runtime, event, expected, rule, predict) => Effect.gen(function* () {
+export const issueForecast = (runtime, event, expected, rule, predict, prepare) => Effect.gen(function* () {
   yield* seed(runtime, expected, rule);
+  if (prepare) yield* prepare(runtime);
   const http = { postJson: request => Effect.sync(() => {
     const wire = decode(request.body);
     const { frame } = JSON.parse(wire.messages[0].content);

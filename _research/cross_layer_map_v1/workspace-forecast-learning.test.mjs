@@ -33,6 +33,7 @@ test('actual ENOENT revises tool selection and changes fresh subprocess executio
   assert.equal(trained.trainingOutcome, 'UNAVAILABLE');
   assert.equal(trained.revision.disposition, 'COMMITTED');
   assert.equal(trained.revision.relation.revisionId, 1);
+  assert.equal(trained.revision.program.revisionId, 1);
   assert.equal(trained.revision.duplicate, 'FRAME_STALE');
   assert.equal(trained.revision.proposals, 1);
 
@@ -59,14 +60,25 @@ test('actual ENOENT revises tool selection and changes fresh subprocess executio
     ['learned', 1, 'VERIFIED', 'PASSED', 0],
     ['learned', 1, 'VERIFIED', 'FAILED', 1]
   ]);
+  assert.deepEqual(evaluated.rows.map(row => row.programRevision), [0, 0, 1, 1]);
   const observed = recordsOf(text)[3].event.outcome.outcomeContent.sha256;
   assert.equal(evaluated.trainingObservation.outcomeSha256, observed);
 
   const dispatches = recordsOf(await readFile(join(root, 'evaluation', 'trajectory.jsonl'), 'utf8'));
-  const issued = dispatches.filter(({ event }) => event.kind === 'FORECASTS_ISSUED').map(({ event }) => event.trace);
+  const forecasts = dispatches.filter(({ event }) => event.kind === 'FORECASTS_ISSUED').map(({ event }) => event);
+  const issued = forecasts.map(event => event.trace);
   assert.equal(issued.length, 4);
   assert.equal(new Set(issued.map(trace => trace.traceSha256)).size, 4);
   assert.deepEqual(issued.slice(0, 2).map(({ event }) => event), issued.slice(2).map(({ event }) => event));
-  assert.ok(issued.every(trace => JSON.parse(trace.event).trainingObservation.outcomeSha256 === observed));
+  for (const forecast of forecasts) {
+    const episode = JSON.parse(forecast.trace.event);
+    assert.equal(JSON.parse(episode.inputEvent).trainingObservation.outcomeSha256, observed);
+    assert.equal(JSON.parse(forecast.companion.trace.event).inputEvent, episode.inputEvent);
+    assert.deepEqual(forecast.path, ['workspace', 'tool', 'tool']);
+    assert.deepEqual(forecast.companion.path, ['workspace', 'contract', 'contract']);
+    assert.equal(forecast.companion.trace.prediction, 'SYNTAX_CHECK');
+    assert.deepEqual(forecast.ancestry.map(node => node.key.revisionId), Array(3).fill(forecast.program.revisionId));
+    assert.deepEqual(forecast.companion.ancestry[2], forecasts[0].companion.ancestry[2]);
+  }
   await assert.rejects(invoke('--evaluate', root), /EEXIST/);
 });

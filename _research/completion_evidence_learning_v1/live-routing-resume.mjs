@@ -4,13 +4,14 @@ import { readFile, writeFile, mkdir, readdir, realpath, open } from "node:fs/pro
 import { resolve, join, dirname } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
-import { io, need, json, save, boundedJson, ledger } from "./run.mjs"
+import { io, need, json, save, boundedJson } from "./run.mjs"
 import { pinsFor } from "./judgment-run.mjs"
 import { client, auditRows } from "./quality-run.mjs"
 import { runtime, inStore, executeQuality, stateHash } from "./quality-native.mjs"
 import { actualTokens } from "./guards.mts"
 import { sha256, canonical } from "./domain.mts"
 import { route, protocol as originalProtocol } from "./live-routing-cost.mjs"
+import { resumeEventName, verifyResumePrefix } from "./routing-cost-resume-prefix.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const arms = ["always_reasoned", "fixed_router"]
@@ -62,9 +63,20 @@ const recoveredRow = async (root, recovery, originalPlan) => {
   return { row, sha256: sha256(await readFile(join(root, "recovered-row.json"))) }
 }
 
+const boundScope = root => Effect.gen(function* () {
+  const bytes = yield* read(join(root, "resume-plan.json"))
+  const plan = yield* io(async () => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)))
+  const access = yield* readJson(join(root, "resume-access.json"))
+  yield* need(plan.root === root && plan.contract === protocol.contract && plan.originalPlanSha256 === originalPlanSha256 &&
+    access.expiresAt === plan.expiresAt && access.planSha256 === sha256(bytes) &&
+    arms.every(arm => plan.children[arm]?.workRoot === join(root, "continuation", arm)),
+  "NOT_READY: resume plan does not match its bound access")
+  return { plan, access }
+})
+
 const freshScope = root => Effect.gen(function* () {
-  const plan = yield* readJson(join(root, "resume-plan.json")), access = yield* readJson(join(root, "resume-access.json"))
-  yield* need(plan.root === root && access.revoked === false && access.expiresAt === plan.expiresAt && Date.now() < Date.parse(plan.expiresAt) && access.planSha256 === sha256(yield* read(join(root, "resume-plan.json"))), "NOT_READY: fresh scope changed, expired, or revoked")
+  const { plan, access } = yield* boundScope(root)
+  yield* need(access.revoked === false && Date.now() < Date.parse(plan.expiresAt), "NOT_READY: fresh scope expired or revoked")
   for (const pin of plan.pins) yield* need(sha256(yield* read(pin.path)) === pin.sha256, `NOT_READY: pinned bytes changed ${pin.path}`)
   return plan
 })
@@ -155,18 +167,6 @@ const initialize = root => Effect.gen(function* () {
   return { status: "INITIALIZED", model: models.data[0].id }
 })
 
-const eventFiles = async root => (await readdir(join(root, "resume-events"))).filter(name => name.endsWith(".json")).sort()
-const assertResumePrefix = async (workRoot, arm, events) => {
-  const rows = []
-  for (const name of (await readdir(join(workRoot, "rows"))).filter(name => name.endsWith(".json")).sort()) rows.push(await readJsonAsync(join(workRoot, "rows", name)))
-  const eventCases = new Set(events.filter(event => event.arm === arm).map(event => event.caseId))
-  if (rows.length !== eventCases.size || rows.some(row => !eventCases.has(row.caseId))) throw new Error(`row/event journal mismatch for ${arm}`)
-  const ids = new Set(rows.flatMap(row => row.wireIds))
-  const names = await readdir(join(workRoot, "wire"))
-  const requests = names.filter(name => /^\d+-request\.json$/.test(name)).map(name => Number(name.split("-")[0])).sort((a, b) => a - b)
-  const responses = names.filter(name => /^\d+-response\.json$/.test(name)).map(name => Number(name.split("-")[0])).sort((a, b) => a - b)
-  if (requests.length !== responses.length || !requests.every((id, index) => id === index + 1 && responses[index] === id) || requests.length !== ids.size || requests.some(id => !ids.has(id))) throw new Error(`unmaterialized or ambiguous continuation wire prefix for ${arm}`)
-}
 export function buildResumeQueue(originalCases, remainingCaseIds) {
   const queue = []
   const remaining = Object.fromEntries(arms.map(arm => [arm, new Set(remainingCaseIds[arm])]))
@@ -190,44 +190,89 @@ export function buildResumeQueue(originalCases, remainingCaseIds) {
   return queue
 }
 
+const operatorFor = ({ arm, c }) => arm === "always_reasoned" ? "reasoned" : route(c.question).selectedOperator
+const queueFor = plan => buildResumeQueue(plan.originalCases,
+  Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds])))
+const readPrefix = (root, plan, queue) => io(() => verifyResumePrefix(root, queue, plan.children, operatorFor))
+
+const checkPrefixBudgets = (plan, prefix) => Effect.gen(function* () {
+  const combined = { ...plan.originalPrefix }
+  for (const arm of arms) {
+    const { wires, tokens } = prefix.byArm[arm]
+    const { maximumCalls, maximumTokens } = plan.budgetByArm[arm]
+    yield* need(wires.length <= maximumCalls && tokens <= maximumTokens, `Committed ${arm} prefix exceeds its budget`)
+    combined.calls += wires.length
+    combined.tokens += tokens
+  }
+  yield* need(combined.calls <= caps.calls && combined.tokens <= caps.tokens, "Committed prefix exceeds the combined budget")
+  return combined
+})
+
+const inspectPrefix = root => Effect.gen(function* () {
+  const { plan } = yield* boundScope(root)
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue)
+  yield* checkPrefixBudgets(plan, prefix)
+  return { status: "VERIFIED_SUFFIX_BOUNDARY", completed: prefix.events.length, remaining: queue.length - prefix.events.length,
+    nextOriginalIndex: queue[prefix.events.length]?.originalIndex ?? null, newCalls: 0 }
+})
+
+const auditCompletedRows = (plan, r, prefix) => Effect.gen(function* () {
+  const report = {}
+  for (const arm of arms) {
+    const child = plan.children[arm], rows = prefix.byArm[arm].rows
+    if (rows.length === 0) continue
+    const p = yield* childScope(child.workRoot)
+    const model = (yield* readJson(join(child.workRoot, "model.json"))).id
+    const frozen = yield* readJson(join(child.storeRoot, "frozen.json"))
+    const seen = new Set()
+    const audited = yield* inStore(r, child.storeRoot, rt => auditRows(child.workRoot, p, r, rt, rows, model, frozen, seen), true)
+    yield* need(seen.size === prefix.byArm[arm].wires.length, `Native audit lacks a committed wire for ${arm}`)
+    report[arm] = audited.reads
+  }
+  return report
+})
+
 const run = root => Effect.gen(function* () {
-  const plan = yield* freshScope(root), r = yield* runtime(), prior = []
-  for (const name of yield* io(() => eventFiles(root))) prior.push(yield* readJson(join(root, "resume-events", name)))
-  for (const arm of arms) yield* io(() => assertResumePrefix(plan.children[arm].workRoot, arm, prior))
-  const done = new Set(prior.map(event => `${event.arm}\u0000${event.caseId}`))
-  const queue = yield* io(async () => buildResumeQueue(plan.originalCases,
-    Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds]))))
-  for (const [sequence, item] of queue.entries()) {
-    const key = `${item.arm}\u0000${item.c.id}`
-    if (done.has(key)) continue
+  const plan = yield* freshScope(root), r = yield* runtime()
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue)
+  yield* checkPrefixBudgets(plan, prefix)
+  yield* auditCompletedRows(plan, r, prefix)
+  for (const [offset, item] of queue.slice(prefix.events.length).entries()) {
+    const sequence = prefix.events.length + offset
     const child = plan.children[item.arm], p = yield* childScope(child.workRoot)
     const started = performance.now(), startUtcMs = Date.now()
     const decision = item.arm === "always_reasoned" ? {selectedOperator:"reasoned", elapsedMs:null} : route(item.c.question)
     const op = decision.selectedOperator, label = labelFor(item.c,op)
     const result = yield* runOne(child.workRoot, child.storeRoot, p, r, item.c, op, label), durationMs = performance.now()-started, row = yield* readJson(join(child.workRoot, "rows", `${label}.json`))
-    yield* io(() => syncEvent(join(root, "resume-events", `${String(sequence).padStart(3, "0")}-${item.arm}-${item.c.id}.json`), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
+    yield* io(() => syncEvent(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
   }
-  const events = []
-  for (const name of yield* io(() => eventFiles(root))) events.push(yield* readJson(join(root, "resume-events", name)))
+  const completed = yield* readPrefix(root, plan, queue)
+  yield* checkPrefixBudgets(plan, completed)
+  const { events } = completed
   yield* need(events.length === queue.length, "incremental event journal incomplete")
-  yield* save(join(root, "run-events.json"), { events, completedAt: new Date().toISOString() })
+  const summaryPath = join(root, "run-events.json")
+  const previous = yield* io(() => readJsonAsync(summaryPath).catch(error => {
+    if (error.code === "ENOENT") return null
+    throw error
+  }))
+  if (previous === null) yield* save(summaryPath, { events, completedAt: new Date().toISOString() })
+  else yield* need(canonical(previous.events) === canonical(events), "Completed event summary disagrees with the durable suffix")
   return { status: "RUN_COMPLETE_CHECK_PENDING", events: events.length }
 })
 
 const check = root => Effect.gen(function* () {
-  const plan = yield* freshScope(root), r = yield* runtime(), combined = { ...plan.originalPrefix }, report = {}
+  const plan = yield* freshScope(root), r = yield* runtime(), report = {}
+  const queue = yield* io(async () => queueFor(plan))
+  const prefix = yield* readPrefix(root, plan, queue)
+  yield* need(prefix.events.length === queue.length, "Cannot finalize an incomplete durable suffix")
+  const combined = yield* checkPrefixBudgets(plan, prefix)
+  const reads = yield* auditCompletedRows(plan, r, prefix)
   for (const arm of arms) {
-    const child = plan.children[arm], p = yield* childScope(child.workRoot), rows = []
-    for (const name of yield* io(() => readdir(join(child.workRoot, "rows")))) if (name.endsWith(".json")) rows.push(yield* readJson(join(child.workRoot, "rows", name)))
-    const expected = p.cases.map(c => labelFor(c, arm === "always_reasoned" ? "reasoned" : route(c.question).selectedOperator))
-    yield* need(rows.length === expected.length && new Set(rows.map(row => row.label)).size === expected.length && expected.every(label => rows.some(row => row.label === label)), `suffix rows incomplete ${arm}`)
-    const model = (yield* readJson(join(child.workRoot, "model.json"))).id, frozen = yield* readJson(join(child.workRoot, "frozen.json")), seen = new Set()
-    const audited = yield* inStore(r, child.storeRoot, rt => auditRows(child.workRoot, p, r, rt, rows, model, frozen, seen), true), usage = yield* ledger(child.workRoot)
-    yield* need(seen.size === usage.calls && usage.calls <= p.maximumCalls && usage.tokens <= p.maximumTokens, `suffix wire/cap mismatch ${arm}`)
-    combined.calls += usage.calls; combined.tokens += usage.tokens
-    report[arm] = { ...usage, rows: rows.length, reads: audited.reads }
+    const { wires, tokens, rows } = prefix.byArm[arm]
+    report[arm] = { calls: wires.length, tokens, rows: rows.length, reads: reads[arm] }
   }
-  yield* need(combined.calls <= caps.calls && combined.tokens <= caps.tokens, "combined source and suffix cap exceeded")
   yield* save(join(root, "summary.json"), { status: "VERIFIED_NATIVE_LIVE_ROUTING_RESUME", originalPrefix: plan.originalPrefix, continuation: report, combined, inference: protocol.inference })
   return { status: "VERIFIED_NATIVE_LIVE_ROUTING_RESUME", combined }
 })
@@ -235,7 +280,7 @@ const check = root => Effect.gen(function* () {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command, rootArg, sourceArg] = process.argv.slice(2)
   const root = resolve(rootArg ?? "")
-  const program = command === "prepare" ? prepare(root, resolve(sourceArg ?? "")) : command === "initialize" ? initialize(root) : command === "run" ? run(root) : command === "check" ? check(root) : Effect.fail(new Error("Use --help"))
-  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
+  const program = command === "prepare" ? prepare(root, resolve(sourceArg ?? "")) : command === "initialize" ? initialize(root) : command === "run" ? run(root) : command === "check" ? check(root) : command === "inspect-prefix" ? inspectPrefix(root) : Effect.fail(new Error("Use --help"))
+  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
   else { const result = await Effect.runPromise(Effect.either(program)); console.log(JSON.stringify(Either.isLeft(result) ? { status: "FAILED_OR_NOT_READY", error: String(result.left), detail: result.left.detail } : result.right)); if (Either.isLeft(result)) process.exitCode = 1 }
 }

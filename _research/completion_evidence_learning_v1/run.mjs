@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Bounded research consumer of the native execution/admission loop. No replacement learner. */
-import { readFile, writeFile, mkdir, readdir, realpath, lstat, unlink, copyFile, link, chmod } from "node:fs/promises"
+import { readFile, writeFile, mkdir, readdir, realpath, lstat, unlink, copyFile, link, chmod, mkdtemp, rename, rm } from "node:fs/promises"
 import { constants } from "node:fs"
 import { hostname } from "node:os"
 import { resolve, join, dirname, basename, sep } from "node:path"
@@ -16,7 +16,7 @@ import { controlledProtocol, projectTrainingObservations, questionWithTrainingOb
 import { evidenceDispatchContract, evidenceDispatchDirectory, inspectEvidenceDispatch, publishEvidenceIntent,
   publishEvidenceResponse, projectEvidenceResponse, recoverEvidenceResponseProjection, readEvidenceHopForReplay } from "./evidence-dispatch-journal.mjs"
 import { publishCompletionRecord, readCompletionRecord, syncDirectory } from "./completion-immutable-record.mjs"
-import { episodeHandoffContract, openEpisodeHandoffGate, publishEpisodeHandoff,
+import { episodeHandoffContract, openEpisodeHandoffGate, openStudyCoordinatorGate, publishEpisodeHandoff,
   publishHandoffRow, readEpisodeHandoff, readPublishedEpisode, readWorkerHandoffRow, stageWorkerHandoffRow } from "./episode-handoff.mjs"
 
 export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(e)) })
@@ -860,8 +860,34 @@ export const cloneNativeStore = async (input, output) => {
   if (canonical(before) !== canonical(await inventory(source)) || canonical(before) !== canonical(await inventory(dest))) throw new Error("Snapshot changed during copy")
   return { inventorySha256: sha256(canonical(before)), hardlinks }
 }
-const copyStore = (root, from, to) => io(async () => ({ from, to,
-  ...await cloneNativeStore(join(root, "stores", from), join(root, "stores", to)) }))
+const copyStore = (root, from, to) => io(async () => {
+  const stores = join(root, "stores"), destination = join(stores, to)
+  const staging = await mkdtemp(join(root, ".store-copy-"))
+  try {
+    const copied = await cloneNativeStore(join(stores, from), join(staging, "store"))
+    const existing = await lstat(destination).catch(error => { if (error.code === "ENOENT") return null; throw error })
+    if (existing !== null) throw new Error(`Store copy destination already exists: ${to}`)
+    await rename(join(staging, "store"), destination)
+    await syncDirectory(stores)
+    return { from, to, ...copied }
+  } finally { await rm(staging, { recursive: true, force: true }) }
+})
+
+const evaluationRestore = root => Effect.gen(function* () {
+  const stores = join(root, "stores"), dest = join(stores, "restored")
+  const existing = yield* io(() => lstat(dest).catch(error => { if (error.code === "ENOENT") return null; throw error }))
+  if (existing === null) return yield* copyStore(root, "learned", "restored")
+  const source = yield* io(() => inventory(join(stores, "learned")))
+  const restored = yield* io(() => inventory(dest))
+  yield* need(canonical(source) === canonical(restored), "Existing evaluation restore differs from the exact fully trained store")
+  return { from: "learned", to: "restored", inventorySha256: sha256(canonical(restored)), verification: "EXISTING_BYTE_INVENTORY" }
+})
+
+const withStudyCoordinator = (root, work) => Effect.gen(function* () {
+  yield* scope(root)
+  return yield* Effect.acquireUseRelease(io(() => openStudyCoordinatorGate(root)), () => work,
+    handle => io(() => handle.close()).pipe(Effect.orDie))
+})
 const runAudit = (root, p, completed) => Effect.gen(function* () {
   const rows = [...completed]
   for (const episode of schedule().slice(completed.length)) {
@@ -874,30 +900,8 @@ const runAudit = (root, p, completed) => Effect.gen(function* () {
   yield* save(join(root, "summary.json"), { rows, report, completedAt: new Date().toISOString(), checkpoint: "NOT_ATTESTED", programLearning: false })
   return { status: "EXECUTED_CHECK_PENDING", ...report }
 })
-const run = (root, stage = "FULL") => Effect.gen(function* () {
-  const p = yield* scope(root), r = yield* loadRuntime()
-  yield* need(stage !== "TRAIN_ONLY" || p.contract === controlledProtocol.contract, "TRAIN-only checkpoint requires the v4 study")
-  const planSha256 = sha256(yield* io(() => readFile(join(root, "plan.json"))))
-  yield* save(join(root, "started.json"), { at: new Date().toISOString(), pid: process.pid, stage, planSha256 })
-  const models = yield* io(async () => { const res = await fetch(p.transport + "/models", { signal: AbortSignal.timeout(10000) }); if (!res.ok) throw new Error(`Models ${res.status}`); return boundedJson(res) })
-  const selected = p.model === "UNIQUE_REGISTERED_MODEL" && models.data?.length === 1 ? models.data[0] : models.data?.find(m => m.id === p.model)
-  yield* need(typeof selected?.id === "string", "NOT_READY: no unambiguous registered model")
-  yield* save(join(root, "model.json"), { id: selected.id, checkpoint: "SERVER_MODEL_NAME_ONLY_NOT_CHECKPOINT_ATTESTATION", at: new Date().toISOString() })
-  const activationConfig = p.contract === controlledProtocol.contract ? { ...config, alpha: p.explorationAlpha } : config
-  yield* withStore(r, root, "frozen", Effect.gen(function* () { yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, p.nodes, activationConfig) }))
-  const copies = []
-  copies.push(yield* copyStore(root, "frozen", "development"))
-  const rows = []
-  for (const c of p.cases.filter(c => c.split === "dev")) {
-    const row = yield* worker(root, "development", c, c.id, "AUDIT"); rows.push(row)
-  }
-  if (stage === "DEVELOPMENT_ONLY") {
-    const usage = yield* ledger(root, p)
-    yield* need(usage.calls <= 4 && rows.every(row => row.policyBefore === row.policyAfter), "Development-only scope exceeded")
-    return { status: "DEVELOPMENT_ONLY_NOT_EFFICACY", rows, calls: usage.calls, tokens: usage.tokens, wUpdates: 0 }
-  }
-  for (const arm of ["learned", "observations", "removed"]) copies.push(yield* copyStore(root, "frozen", arm))
-  for (let round = 0; round < p.rounds; round++) for (const c of p.cases.filter(c => c.split === "train")) rows.push(yield* worker(root, "learned", c, `${c.id}-round-${round}`, "TRAIN"))
+const prepareEvaluation = (root, p, r, rows, initialCopies) => Effect.gen(function* () {
+  const copies = [...initialCopies]
   // Observation control receives the same facts/outcomes in native CAS, without learned policies.
   const observations = []
   for (const row of rows.filter(row => row.arm === "learned")) {
@@ -926,13 +930,64 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
       matchedObservationContent = descriptor
     }
   }
-  copies.push(yield* copyStore(root, "learned", "restored"))
+  copies.push(yield* evaluationRestore(root))
   const snapshots = {}
   for (const arm of p.arms) snapshots[arm] = yield* withStore(r, root, arm, Effect.gen(function* () { return yield* policies(yield* r.CanonicalAtomV2DurableRuntime) }), true)
   const matched = matchedObservationContent ? {
     matchedObservationContent, entryContrast: yield* matchedEntryContrast(r, root, p, matchedObservationContent, snapshots)
   } : {}
-  yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots, ...matched })
+  yield* io(() => publishCompletionRecord(root, "pre-evaluation.json", { copies, observationContent, snapshots, ...matched }))
+})
+
+const resumeTraining = root => Effect.gen(function* () {
+  const p = yield* scope(root), r = yield* loadRuntime()
+  const { checkTrainingPrefix, checkAuditPrefix } = yield* io(() => import("./check.mjs"))
+  const boundary = yield* checkTrainingPrefix(root, p)
+  const rows = [...boundary.rows]
+  const hasCheckpoint = yield* io(() => lstat(join(root, "pre-evaluation.json"))
+    .then(() => true).catch(error => { if (error.code === "ENOENT") return false; throw error }))
+  if (hasCheckpoint) {
+    yield* checkAuditPrefix(root)
+    return { status: "TRAIN_CHECKPOINT_READY", completedEpisodes: rows.length, resumedEpisodes: 0, ...yield* ledger(root, p) }
+  }
+  const pending = schedule().slice(rows.length).filter(episode => episode.mode === "TRAIN")
+  for (const episode of pending) {
+    const c = p.cases.find(item => item.id === episode.caseId)
+    yield* need(c?.split === "train" && canonical(yield* scope(root)) === canonical(p), "TRAIN registration changed during resumption")
+    rows.push(yield* worker(root, episode.arm, c, episode.label, episode.mode))
+  }
+  yield* need(canonical(yield* scope(root)) === canonical(p), "TRAIN registration changed before evaluation preparation")
+  const nativeReadback = ["development", "learned", "observations", "removed"].map(to =>
+    ({ from: "frozen", to, sourceHeadSha256: boundary.sourceHeadSha256, verification: "REOPENED_NATIVE_LINEAGE" }))
+  yield* prepareEvaluation(root, p, r, rows, nativeReadback)
+  return { status: "TRAIN_CHECKPOINT_READY", completedEpisodes: rows.length, resumedEpisodes: pending.length, ...yield* ledger(root, p) }
+})
+
+const run = (root, stage = "FULL") => Effect.gen(function* () {
+  const p = yield* scope(root), r = yield* loadRuntime()
+  yield* need(stage !== "TRAIN_ONLY" || p.contract === controlledProtocol.contract, "TRAIN-only checkpoint requires the v4 study")
+  const planSha256 = sha256(yield* io(() => readFile(join(root, "plan.json"))))
+  yield* save(join(root, "started.json"), { at: new Date().toISOString(), pid: process.pid, stage, planSha256 })
+  const models = yield* io(async () => { const res = await fetch(p.transport + "/models", { signal: AbortSignal.timeout(10000) }); if (!res.ok) throw new Error(`Models ${res.status}`); return boundedJson(res) })
+  const selected = p.model === "UNIQUE_REGISTERED_MODEL" && models.data?.length === 1 ? models.data[0] : models.data?.find(m => m.id === p.model)
+  yield* need(typeof selected?.id === "string", "NOT_READY: no unambiguous registered model")
+  yield* save(join(root, "model.json"), { id: selected.id, checkpoint: "SERVER_MODEL_NAME_ONLY_NOT_CHECKPOINT_ATTESTATION", at: new Date().toISOString() })
+  const activationConfig = p.contract === controlledProtocol.contract ? { ...config, alpha: p.explorationAlpha } : config
+  yield* withStore(r, root, "frozen", Effect.gen(function* () { yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, p.nodes, activationConfig) }))
+  const copies = []
+  copies.push(yield* copyStore(root, "frozen", "development"))
+  const rows = []
+  for (const c of p.cases.filter(c => c.split === "dev")) {
+    const row = yield* worker(root, "development", c, c.id, "AUDIT"); rows.push(row)
+  }
+  if (stage === "DEVELOPMENT_ONLY") {
+    const usage = yield* ledger(root, p)
+    yield* need(usage.calls <= 4 && rows.every(row => row.policyBefore === row.policyAfter), "Development-only scope exceeded")
+    return { status: "DEVELOPMENT_ONLY_NOT_EFFICACY", rows, calls: usage.calls, tokens: usage.tokens, wUpdates: 0 }
+  }
+  for (const arm of ["learned", "observations", "removed"]) copies.push(yield* copyStore(root, "frozen", arm))
+  for (let round = 0; round < p.rounds; round++) for (const c of p.cases.filter(c => c.split === "train")) rows.push(yield* worker(root, "learned", c, `${c.id}-round-${round}`, "TRAIN"))
+  yield* prepareEvaluation(root, p, r, rows, copies)
   if (stage === "TRAIN_ONLY") {
     const usage = yield* ledger(root, p)
     return { status: "TRAIN_CHECKPOINT_READY", completedEpisodes: rows.length, ...usage }
@@ -941,8 +996,8 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch", "replay-archived-hop", "finalize-archived-episode", "resume-archived-episode"].includes(command))
-    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | replay-archived-hop ROOT ORDINAL | finalize-archived-episode ROOT ORDINAL | resume-archived-episode ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-training", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch", "replay-archived-hop", "finalize-archived-episode", "resume-archived-episode"].includes(command))
+    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-training ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | replay-archived-hop ROOT ORDINAL | finalize-archived-episode ROOT ORDINAL | resume-archived-episode ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
   if (command === "prepare-controlled") {
@@ -964,18 +1019,19 @@ const main = () => Effect.gen(function* () {
     yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Recovery requires one exact dispatch ordinal")
     return yield* finalizeArchivedEpisode(root, Number(args[0]), command === "resume-archived-episode")
   }
-  if (command === "run") return yield* run(root)
-  if (command === "develop") return yield* run(root, "DEVELOPMENT_ONLY")
-  if (command === "train") return yield* run(root, "TRAIN_ONLY")
+  if (command === "run") return yield* withStudyCoordinator(root, run(root))
+  if (command === "develop") return yield* withStudyCoordinator(root, run(root, "DEVELOPMENT_ONLY"))
+  if (command === "train") return yield* withStudyCoordinator(root, run(root, "TRAIN_ONLY"))
+  if (command === "resume-training") return yield* withStudyCoordinator(root, resumeTraining(root))
   if (command === "worker") return yield* one(root, ...args)
   const { check, checkAuditPrefix } = yield* io(() => import("./check.mjs"))
-  if (command === "resume-audit") {
+  if (command === "resume-audit") return yield* withStudyCoordinator(root, Effect.gen(function* () {
     const p = yield* scope(root)
     yield* need(p.contract === controlledProtocol.contract, "Audit resumption requires the v4 study")
     const rows = yield* checkAuditPrefix(root)
     yield* need(canonical(yield* scope(root)) === canonical(p), "Plan changed during audit verification")
     return yield* runAudit(root, p, rows)
-  }
+  }))
   return yield* check(root)
 })
 export const recordWorkerFailure = (root, command, error) => {

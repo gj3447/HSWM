@@ -9,16 +9,18 @@ import { schedule, validateProtocol, actualTokens, validateTokenBudget } from ".
 import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, usesMatchedObservations } from "./matched-observations.mts"
 const same = (a, b) => canonical(a) === canonical(b)
 
-export const readAuditResumeRows = (root, registered) => Effect.gen(function* () {
+const readClosedPrefix = (root, registered, training) => Effect.gen(function* () {
   const rootNames = yield* io(() => readdir(root))
   yield* need(!rootNames.includes("worker.lock") && !rootNames.includes("summary.json"),
-    "Audit resumption requires an unlocked, unfinished episode boundary")
+    `${training ? "TRAIN" : "Audit"} resumption requires an unlocked, unfinished episode boundary`)
   const order = schedule(), auditStart = order.findIndex(episode => cases.find(c => c.id === episode.caseId).split === "test")
+  const minimum = training ? order.findIndex(episode => episode.mode === "TRAIN") : auditStart
+  const maximum = training ? auditStart : order.length
   const [rowFiles, attempts, wireFiles] = yield* Effect.all(["rows", "attempts", "wire"].map(dir =>
     io(() => readdir(join(root, dir), { withFileTypes: true }))))
   const names = files => files.map(file => file.name).sort()
   const expected = order.slice(0, rowFiles.length), expectedNames = expected.map(episode => `${episode.label}.json`).sort()
-  yield* need(rowFiles.length >= auditStart && rowFiles.length <= order.length &&
+  yield* need(rowFiles.length >= minimum && rowFiles.length <= maximum &&
     [...rowFiles, ...attempts, ...wireFiles].every(file => file.isFile()) &&
     same(names(rowFiles), expectedNames) && same(names(attempts), expectedNames),
     "Unfinished, unregistered or out-of-order episode in the audit checkpoint")
@@ -40,6 +42,8 @@ export const readAuditResumeRows = (root, registered) => Effect.gen(function* ()
   if (registered?.dispatchJournal !== undefined) yield* ledger(root, registered)
   return rows
 })
+
+export const readAuditResumeRows = (root, registered) => readClosedPrefix(root, registered, false)
 
 const verifyNativeEpisode = ({ root, r, p, row, c, model, question, sources, seenWire, tokens, runtime }) => Effect.gen(function* () {
   const native = content => runtime.readContent(content).pipe(Effect.map(b => JSON.parse(new TextDecoder().decode(b))))
@@ -155,6 +159,75 @@ export const verifyRecoveredEpisode = ({ root, r, p, row, c, tokensBefore }) => 
   yield* need(row.status === row.result.status && correct === row.correct, "Recovered episode outcome differs from evaluation")
   yield* need(verified.rowTokens === row.tokens && verified.updates === (train ? row.result.hops.length : 0),
     "Recovered episode costs or writes differ")
+})
+
+/** Reopen only initialized TRAIN prefixes and audit every settled observation before any new worker. */
+export const checkTrainingPrefix = (root, p) => Effect.gen(function* () {
+  const started = yield* json(join(root, "started.json"))
+  const planBytes = yield* io(() => readFile(join(root, "plan.json")))
+  yield* need(p.contract === controlledProtocol.contract && same(JSON.parse(planBytes), p) &&
+    ["TRAIN_ONLY", "FULL"].includes(started.stage) && started.planSha256 === sha256(planBytes),
+  "TRAIN resumption requires the exact started v4 study")
+  const rows = yield* readClosedPrefix(root, p, true)
+  const storeBefore = yield* io(() => inventory(join(root, "stores")))
+  const model = yield* json(join(root, "model.json"))
+  yield* need(typeof model.id === "string" && model.id.length > 0 &&
+    (p.model === "UNIQUE_REGISTERED_MODEL" || model.id === p.model), "TRAIN checkpoint has a different model identity")
+  const r = yield* loadRuntime()
+  const binding = arm => withStore(r, root, arm, Effect.gen(function* () {
+    const runtime = yield* r.CanonicalAtomV2DurableRuntime
+    const snapshot = yield* runtime.snapshot
+    return { headSha256: snapshot.journalHead.sha256, revision: snapshot.canonical.revision,
+      policy: policyHash(yield* policies(runtime)), history: yield* runtime.history }
+  }), true)
+  const frozen = yield* binding("frozen"), learned = yield* binding("learned")
+  yield* need(learned.history[frozen.revision - 1]?.record.sha256 === frozen.headSha256, "TRAIN store is outside its frozen native lineage")
+  for (const arm of ["development", "observations", "removed"]) {
+    const control = yield* binding(arm)
+    yield* need(control.headSha256 === frozen.headSha256 && control.policy === frozen.policy,
+      `TRAIN control differs from its frozen native lineage: ${arm}`)
+  }
+  const sources = Object.fromEntries(p.nodes.map(node => [node.id, node.source])), seenWire = new Set()
+  let tokens = 0, previous = frozen.policy, revision = frozen.revision
+  for (const short of rows) {
+    const row = yield* json(join(root, "rows", `${short.label}.json`))
+    const c = p.cases.find(candidate => candidate.id === row.caseId)
+    yield* need(!!c && (row.mode === "TRAIN" ? c.split === "train" : c.split === "dev"),
+      "TRAIN checkpoint case identity was changed")
+    const isTrain = row.mode === "TRAIN", before = isTrain ? previous : frozen.policy
+    const baseRevision = isTrain ? revision : frozen.revision
+    const last = row.result.hops.at(-1)
+    const judged = assess(c, last?.stepKey.atomUid.slice(5) ?? "root", last?.decision ?? null, sources)
+    yield* need(same(episodeSummary(row), short) && row.freshProcess === true && row.pid !== process.pid &&
+      row.result.mode === row.mode && row.status === row.result.status &&
+      row.correct === (["ANSWERED", "ABSTAINED"].includes(row.status) && judged.correct) &&
+      row.calls === row.result.hops.length && row.wireIds.length === row.calls && row.beforeRevision === baseRevision &&
+      row.policyBefore === before && row.policyBefore === policyHash(row.before) && row.policyAfter === policyHash(row.after) &&
+      (isTrain ? row.afterRevision === revision + row.calls
+        : row.afterRevision === frozen.revision && row.policyAfter === frozen.policy),
+    "TRAIN episode outcome or policy chain differs from its registered checkpoint")
+    const verified = yield* withStore(r, root, row.arm, Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      return yield* verifyNativeEpisode({ root, r, p, row, c, model, question: c.question, sources, seenWire, tokens, runtime })
+    }), true)
+    yield* need(verified.rowTokens === row.tokens && verified.updates === (isTrain ? row.calls : 0),
+      "TRAIN checkpoint costs or native writes differ from the archived episode")
+    if (isTrain) {
+      yield* need(row.result.hops.every((hop, index) => {
+        const commit = learned.history[revision + index]?.commit
+        return commit?.writeBindings.length === 1 && same(commit.writeBindings, hop.result.proposal?.candidate.writeBindings ?? null)
+      }), "TRAIN checkpoint is missing its ordered native admissions")
+      previous = row.policyAfter
+      revision = row.afterRevision
+    }
+    tokens += verified.rowTokens
+  }
+  const counted = yield* ledger(root, p)
+  yield* need(learned.policy === previous && learned.revision === revision && counted.calls === seenWire.size &&
+    counted.tokens === tokens && same(rows, yield* readClosedPrefix(root, p, true)) &&
+    same(storeBefore, yield* io(() => inventory(join(root, "stores")))),
+  "TRAIN checkpoint changed during offline verification")
+  return { rows, sourceHeadSha256: frozen.headSha256 }
 })
 
 const checkStudy = (root, resume) => Effect.gen(function* () {

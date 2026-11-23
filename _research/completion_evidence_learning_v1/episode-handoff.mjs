@@ -11,20 +11,23 @@ const privateDirectory = info => info.isDirectory() && (info.mode & 0o077) === 0
 const directoryFor = root => join(root, "episode-handoffs")
 const require = (ok, detail) => { if (!ok) throw new Error(detail) }
 
-export async function openEpisodeHandoffGate(root) {
-  const path = join(root, ".episode-handoff.guard")
+export const openEpisodeHandoffGate = root => openGate(root, ".episode-handoff.guard", "Episode handoff")
+export const openStudyCoordinatorGate = root => openGate(root, ".study-coordinator.guard", "Study coordinator")
+
+async function openGate(root, name, description) {
+  const path = join(root, name)
   const handle = await open(path, constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600)
   try {
     const initial = await handle.stat()
-    require(initial.isFile() && (initial.mode & 0o777) === 0o600, "Invalid private episode handoff gate")
+    require(initial.isFile() && (initial.mode & 0o777) === 0o600, `${description} gate must be private`)
     // flock(2) holds the open file description. The helper exits, and this
     // descriptor keeps the lock until release or process termination.
     const helper = spawn("flock", ["-x", "-w", "12", "3"], { stdio: ["ignore", "ignore", "ignore", handle.fd] })
     const [status, signal] = await once(helper, "exit")
-    require(status === 0 && signal === null, "Episode handoff gate unavailable or busy")
+    require(status === 0 && signal === null, `${description} gate unavailable or busy`)
     const present = await lstat(path)
     require(present.isFile() && present.dev === initial.dev && present.ino === initial.ino,
-      "Episode handoff gate identity changed")
+      `${description} gate identity changed`)
     return handle
   } catch (error) {
     await handle.close()

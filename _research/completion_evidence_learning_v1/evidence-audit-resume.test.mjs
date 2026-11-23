@@ -9,7 +9,7 @@ import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
-import { readAuditResumeRows } from "./check.mjs"
+import { checkAuditPrefix, readAuditResumeRows } from "./check.mjs"
 import { cases, protocol, sha256 } from "./domain.mts"
 import { schedule } from "./guards.mts"
 import { controlledProtocol, projectTrainingObservations, sharedObservationArms } from "./matched-observations.mts"
@@ -114,6 +114,20 @@ test("the resume-audit CLI checks disclosure and an outstanding worker before an
   await assert.rejects(command(), error => error.code === 1 && /unlocked, unfinished/.test(error.stderr))
 })
 
+const fixtureNodes = () => ["root", ...sourceIds].map(id => {
+    const edges = id === "root" ? sourceIds.map(next => ({
+      id: next, link: `root_${next}`, resource: next, enteredRole: "from", exitedRole: "to", next
+    })) : []
+    return { id, edges, source: `Exact locally authored passage for ${id} in the crash test.`, ancestors: id === "root" ? [] : ["root"],
+      navigation: { schema: "usl-agent-context/v1", focus: id, planDigest: `sha256:${"a".repeat(64)}`,
+        meanings: [{ name: "next", roles: [{ name: "from" }, { name: "to" }] }],
+        links: edges.map(edge => ({ name: edge.link, meaning: "next", participants: [
+          { role: "from", resource: id }, { role: "to", resource: edge.resource }
+        ] })), paths: edges.map(edge => ({ resource: edge.resource, steps: [{ link: edge.link,
+          meaning: "next", from: id, to: edge.resource, enteredRole: "from", exitedRole: "to" }] })),
+        interpretation: { semanticTruth: "NOT_EVALUATED", reachability: "NOT_OBSERVED", execution: "NOT_PLANNED" } } }
+  })
+
 const crashCases = [
   { archived: true, resumeFollow: true, name: "continues a stopped TRAIN through the registered CLI with one claimant" },
   { archived: true, audit: true, matched: true, resumeFollow: true, name: "continues a stopped matched AUDIT through the registered CLI" },
@@ -138,19 +152,7 @@ test(name, { timeout: 110000 }, async t => {
   for (const directory of ["stores", ...arms.map(arm => "stores/" + arm), evidenceDispatchDirectory]) {
     await mkdir(join(root, directory), { mode: 0o700 })
   }
-  const nodes = ["root", ...sourceIds].map(id => {
-    const edges = id === "root" ? sourceIds.map(next => ({
-      id: next, link: `root_${next}`, resource: next, enteredRole: "from", exitedRole: "to", next
-    })) : []
-    return { id, edges, source: `Exact locally authored passage for ${id} in the crash test.`, ancestors: id === "root" ? [] : ["root"],
-      navigation: { schema: "usl-agent-context/v1", focus: id, planDigest: `sha256:${"a".repeat(64)}`,
-        meanings: [{ name: "next", roles: [{ name: "from" }, { name: "to" }] }],
-        links: edges.map(edge => ({ name: edge.link, meaning: "next", participants: [
-          { role: "from", resource: id }, { role: "to", resource: edge.resource }
-        ] })), paths: edges.map(edge => ({ resource: edge.resource, steps: [{ link: edge.link,
-          meaning: "next", from: id, to: edge.resource, enteredRole: "from", exitedRole: "to" }] })),
-        interpretation: { semanticTruth: "NOT_EVALUATED", reachability: "NOT_OBSERVED", execution: "NOT_PLANNED" } } }
-  })
+  const nodes = fixtureNodes()
   const model = "LOCAL_CRASH_FIXTURE", expiresAt = new Date(Date.now() + 120000).toISOString()
   const cli = fileURLToPath(new URL("./run.mjs", import.meta.url))
   const pins = [cli, fileURLToPath(new URL("./evidence-dispatch-journal.mjs", import.meta.url))]
@@ -916,4 +918,146 @@ test(name, { timeout: 110000 }, async t => {
       readOnlyInspection: true, tamperRejected: true, retryRefused: true, intentRejectedWithLegacyProjectionMissing: true,
       continuationWithUnknownOutcomeRefused: true, continuationWithRevokedAccessRefused: true, modelCalls: 0 }))
   }
+})
+
+test("resumes the registered TRAIN schedule and seals evaluation inputs after a second interruption", { timeout: 390000 }, async t => {
+  const { root, write } = await fixture(t, 0)
+  for (const dir of ["rows", "attempts", "wire"]) await chmod(join(root, dir), 0o700)
+  for (const dir of ["stores", evidenceDispatchDirectory]) await mkdir(join(root, dir), { mode: 0o700 })
+  const cli = fileURLToPath(new URL("./run.mjs", import.meta.url))
+  const pins = [cli, fileURLToPath(new URL("./check.mjs", import.meta.url)), fileURLToPath(new URL("./evidence-dispatch-journal.mjs", import.meta.url))]
+  const expiresAt = new Date(Date.now() + 480000).toISOString()
+  const model = "LOCAL_TRAIN_RESUME_FIXTURE"
+  const plan = { ...controlledProtocol, cases, schedule: order, root, expiresAt, model, nodes: fixtureNodes(),
+    dispatchJournal: evidenceDispatchContract,
+    pins: await Promise.all(pins.map(async path => ({ path, sha256: sha256(await readFile(path)) }))) }
+  await write("plan.json", plan)
+  await write("access.json", { planSha256: sha256(await readFile(join(root, "plan.json"))), expiresAt,
+    approvalBasis: "ISOLATED_LOCAL_TRAIN_RESUME_FIXTURE", revoked: false })
+  const firstTrain = order.find(episode => episode.mode === "TRAIN")
+  const wire = [], workerLock = join(root, "worker.lock"), checkpoint = join(root, "pre-evaluation.json")
+  let announceFourth
+  const fourth = new Promise(resolve => { announceFourth = resolve })
+  const server = createServer((req, res) => {
+    if (req.url !== "/v1/chat/completions") {
+      res.writeHead(404).end()
+      return
+    }
+    const chunks = []
+    req.on("data", chunk => chunks.push(chunk))
+    req.on("end", () => {
+      wire.push(sha256(Buffer.concat(chunks)))
+      const respond = () => {
+        res.setHeader("content-type", "application/json")
+        res.end(JSON.stringify({ usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
+          choices: [{ message: { content: JSON.stringify({
+            prediction: JSON.stringify({ action: "ABSTAIN", reason: "No sufficient activated source evidence." }),
+            uncertainty: "isolated transport fixture",
+          }) } }] }))
+      }
+      if (wire.length === 4) announceFourth(respond)
+      else respond()
+    })
+  })
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
+  await once(server.listen(0, "127.0.0.1"), "listening")
+  const port = server.address().port
+  const preload = (crash = "", offline = false) => "data:text/javascript," + encodeURIComponent(`
+    import fs from "node:fs/promises";
+    import {syncBuiltinESMExports} from "node:module";
+    const release=fs.unlink, publish=fs.link;
+    fs.unlink=(path,...args)=>{
+      if(${JSON.stringify(crash)}==="worker" && process.argv[2]==="worker" &&
+          process.argv[6]===${JSON.stringify(firstTrain.label)} && path===${JSON.stringify(workerLock)})
+        process.kill(process.pid,"SIGKILL");
+      return release(path,...args);
+    };
+    fs.link=(from,to)=>{
+      if(${JSON.stringify(crash)}==="checkpoint" && process.argv[2]==="resume-training" && to===${JSON.stringify(checkpoint)})
+        process.kill(process.pid,"SIGKILL");
+      return publish(from,to);
+    };
+    syncBuiltinESMExports();
+    const native=globalThis.fetch;
+    globalThis.fetch=(url,options)=>{
+      if(${offline}) throw new Error("unexpected network");
+      if(url==="http://127.0.0.1:18801/v1/models") return Promise.resolve(Response.json({data:[{id:${JSON.stringify(model)}}]}));
+      if(url==="http://127.0.0.1:18801/tokenize") return Promise.resolve(Response.json({count:20,max_model_len:8192}));
+      if(url==="http://127.0.0.1:18801/v1/chat/completions")
+        return native("http://127.0.0.1:${port}/v1/chat/completions",options);
+      throw new Error("unexpected network route");
+    };
+  `).replaceAll("'", "%27")
+  const invoke = (command, { crash = "", offline = false, args = [], timeout = 230000 } = {}) =>
+    promisify(execFile)(process.execPath, [cli, command, root, ...args], {
+      env: { ...process.env, NODE_OPTIONS: "--import=" + preload(crash, offline) }, timeout, maxBuffer: 262144
+    })
+
+  await assert.rejects(invoke("train", { crash: "worker" }), error => error.code === 1 && /worker/.test(error.stderr))
+  assert.equal(wire.length, 3)
+  const prefix = await inventory(join(root, "rows"))
+  assert.equal(prefix.length, 3)
+  const originalLock = await readFile(workerLock)
+  await assert.rejects(invoke("resume-training", { offline: true }),
+    error => error.code === 1 && /unlocked, unfinished/.test(error.stderr))
+  assert.deepEqual(await readFile(workerLock), originalLock)
+  const repaired = JSON.parse((await invoke("finalize-archived-episode", { args: ["3"], offline: true })).stdout)
+  assert.equal(repaired.workerClaimReleased, true)
+  assert.equal(repaired.providerCalls, 0)
+  assert.deepEqual(await inventory(join(root, "rows")), prefix)
+  assert.deepEqual(await run(ledger(root, plan)), { calls: 3, tokens: 75 })
+  const beforeResume = await inventory(join(root, "stores"))
+  const firstTrainPath = join(root, "rows", firstTrain.label + ".json"), kept = await readFile(firstTrainPath), originalRow = JSON.parse(kept)
+  await chmod(firstTrainPath, 0o600)
+  await writeFile(firstTrainPath, JSON.stringify({ ...originalRow, tokens: originalRow.tokens + 1 }))
+  await chmod(firstTrainPath, 0o400)
+  await assert.rejects(invoke("resume-training", { offline: true }),
+    error => error.code === 1 && /costs or native writes differ/.test(error.stderr))
+  await chmod(firstTrainPath, 0o600)
+  await writeFile(firstTrainPath, kept)
+  await chmod(firstTrainPath, 0o400)
+  assert.deepEqual(await inventory(join(root, "stores")), beforeResume)
+  assert.equal(wire.length, 3)
+
+  const pending = invoke("resume-training", { crash: "checkpoint" })
+  // Observe the rejection even if it happens before the next provider request.
+  const outcome = pending.then(result => ({ result }), error => ({ error }))
+  const respond = await Promise.race([fourth, outcome.then(state => {
+    throw new Error("TRAIN resumption ended before its next registered request: " + (state.error?.stderr ?? state.result?.stdout))
+  })])
+  try {
+    await assert.rejects(invoke("resume-training", { offline: true, timeout: 18000 }),
+      error => error.code === 1 && /Study coordinator gate unavailable or busy/.test(error.stderr))
+    assert.equal(wire.length, 4)
+  } finally { respond() }
+  const interrupted = await outcome
+  assert.equal(interrupted.error?.signal, "SIGKILL", interrupted.error?.stderr ?? interrupted.result?.stdout)
+  assert.equal(wire.length, trainingEnd)
+  assert.equal((await inventory(join(root, "rows"))).length, trainingEnd)
+  await assert.rejects(readFile(checkpoint), { code: "ENOENT" })
+  const nativeBeforePreparation = await inventory(join(root, "stores"))
+  const ready = JSON.parse((await invoke("resume-training", { offline: true })).stdout)
+  assert.deepEqual(ready, { status: "TRAIN_CHECKPOINT_READY", completedEpisodes: trainingEnd, resumedEpisodes: 0,
+    calls: trainingEnd, tokens: 25 * trainingEnd })
+  assert.deepEqual(await inventory(join(root, "stores")), nativeBeforePreparation)
+  const pre = JSON.parse(await readFile(checkpoint))
+  assert.equal(pre.entryContrast.rows.length, cases.filter(item => item.split === "test").length)
+  assert.equal(pre.entryContrast.observationSha256, pre.matchedObservationContent.sha256)
+  assert.ok(pre.copies.some(copy => copy.to === "restored" && copy.verification === "EXISTING_BYTE_INVENTORY"))
+  const verified = await run(checkAuditPrefix(root))
+  assert.equal(verified.length, trainingEnd)
+  assert.deepEqual(verified.map(row => row.label), order.slice(0, trainingEnd).map(row => row.label))
+  const published = await inventory(join(root, "rows"))
+  for (const row of prefix) assert.deepEqual(published.find(current => current.path === row.path), row)
+  for (const [index, hash] of wire.entries()) {
+    assert.equal(sha256(await readFile(join(root, "wire", (index + 1) + "-request.body"))), hash)
+  }
+  assert.equal(wire.length, trainingEnd)
+  if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") console.log(JSON.stringify({
+    evidence: "EVIDENCE_TRAIN_SCHEDULE_RESUMED", completedPrefix: prefix.length, resumedEpisodes: trainingEnd - prefix.length,
+    calls: wire.length, tokens: ready.tokens, wRevisions: trainingEnd - order.findIndex(row => row.mode === "TRAIN"),
+    prefixWireAndRowsPreserved: true, modifiedPrefixRefused: true, concurrentCoordinatorRefused: true,
+    evaluationPublicationRecoveredWithoutTransport: true, evaluationEntryCases: pre.entryContrast.rows.length,
+    auditCheckpointVerified: true, modelCalls: 0,
+  }))
 })

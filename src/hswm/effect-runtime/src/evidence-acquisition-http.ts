@@ -21,6 +21,11 @@ const collect = (reader: ReadableStreamDefaultReader<Uint8Array>, maximum: numbe
   return yield* collect(reader, maximum, [...chunks, next.value], size + next.value.byteLength)
 })
 
+export const readBoundedHttpBody = (body: NonNullable<Response["body"]>, maximumBytes: number) =>
+  Effect.acquireUseRelease(Effect.sync(() => body.getReader()), reader => collect(reader, maximumBytes), reader =>
+    Effect.tryPromise({ try: () => reader.cancel(), catch: () => evidenceError("CLEANUP", "Read cleanup failed") }).pipe(
+      Effect.timeout("1 second"), Effect.ignore))
+
 /** Each invocation is one acquisition step; the returned budget belongs to the next decision. */
 export const acquireEvidence = (rawNeed: unknown, rawAccess: unknown, previous: EvidenceObservation | null,
   ports: EvidenceHttpPorts) => Effect.gen(function* () {
@@ -62,9 +67,7 @@ export const acquireEvidence = (rawNeed: unknown, rawAccess: unknown, previous: 
     const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? ""
     if (!["text/plain", "text/html", "application/json", "application/xml", "text/xml"].includes(mediaType))
       return yield* Effect.fail(evidenceError("MEDIA_TYPE", "Only complete UTF-8 text representations are supported"))
-    const body = response.body
-    const bytes = yield* Effect.acquireUseRelease(Effect.sync(() => body.getReader()), reader => collect(reader, access.maximumBytes), reader =>
-      Effect.tryPromise({ try: () => reader.cancel(), catch: () => evidenceError("CLEANUP", "Read cleanup failed") }).pipe(Effect.timeout("1 second"), Effect.ignore))
+    const bytes = yield* readBoundedHttpBody(response.body, access.maximumBytes)
     const bodyUtf8 = yield* Effect.try({ try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes), catch: () => evidenceError("ENCODING", "Invalid UTF-8; no lossy evidence") })
     const search = query === null ? null : { provider: "crossref" as const, publicQuery: query, hits: yield* decodeCrossrefHits(yield* parseJson(bodyUtf8)) }
     const completedAt = yield* Effect.sync(ports.now)

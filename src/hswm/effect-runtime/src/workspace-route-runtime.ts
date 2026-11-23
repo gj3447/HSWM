@@ -18,6 +18,7 @@ export const runWorkspaceRoute = <E, R>(input: {
   readonly maximumReadBytes: number
   readonly manifest: WorkspaceManifest
   readonly read: (path: string, maximumBytes?: number) => Effect.Effect<Uint8Array, E, R>
+  readonly revalidateRead?: (path: string) => Effect.Effect<void, E, R>
 }) => Effect.gen(function* () {
   if (!/^[a-f0-9]{64}$/.test(input.expectedSha256) ||
       input.hops.length > workspaceRouteMaximumHops || (input.hops.length === 0 && input.finalUid === undefined) ||
@@ -36,6 +37,7 @@ export const runWorkspaceRoute = <E, R>(input: {
   const read = (path: string, maximumBytes = workspaceRouteMaximumReadBytes) => Effect.gen(function* () {
     const saved = cached.get(path)
     if (saved !== undefined) {
+      if (input.revalidateRead) yield* input.revalidateRead(path)
       if (saved.byteLength > maximumBytes) return yield* Effect.fail(refuse("reused file exceeds its requested byte limit"))
       reusedReads++
       return saved
@@ -66,6 +68,9 @@ export const runWorkspaceRoute = <E, R>(input: {
     ? yield* observeWorkspaceNavigation({ ...options, command: "read", entryId: cursor.entry,
       expectedSha256: cursor.sha256, uid: input.finalUid })
     : null
+  if (input.revalidateRead) {
+    for (const { path } of reads) yield* input.revalidateRead(path)
+  }
   return yield* boundedWorkspaceNavigationReply({
     schema_version: "hswm-workspace-route/v1", scope: "READ_ONLY_SOURCE_SCOPED_NAVIGATION",
     start, traversed, next: cursor, remainingHops, complete: remainingHops.length === 0, source,

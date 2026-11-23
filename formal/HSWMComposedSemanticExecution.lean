@@ -3,6 +3,8 @@ import HSWMSemanticLifecycleRefinement
 import HSWMSHA256
 import HSWMStrictJson
 import HSWMCanonicalStateStructural
+import HSWMJournalDecode
+import HSWMJournalValidation
 import Std.Data.HashSet.Lemmas
 
 /-!
@@ -870,6 +872,8 @@ def schemaRawContract := "hswm-composed-semantic-raw-witness/v2"
 
 def journalRawContract := "hswm-composed-semantic-raw-witness/v3"
 
+def replayRawContract := "hswm-composed-semantic-raw-witness/v4"
+
 private def projectRawWitnessCore (input : Json) : Except String RawProjection := do
   let inputEvent ← match field input "inputEvent" with
     | .error _ => .ok none
@@ -966,8 +970,7 @@ structure JournalHead where
 
 private def journalRecordMediaType := "application/vnd.hswm.canonical-atom-v2-state-journal+json"
 
-def readJournalHead (body : String) : Except String JournalHead := do
-  let value ← StrictJson.parse body
+private def decodeJournalHead (value : Json) : Except String JournalHead := do
   exactFields value ["_tag", "contractVersion", "encoding", "journalLineageId", "schema", "stateRevision",
     "predecessor", "receipt", "writeBindings", "previousStateSha256", "resultingStateSha256", "durability"]
   expect ((← stringField value "_tag") == "CanonicalAtomV2StateJournalCommit" &&
@@ -987,6 +990,9 @@ def readJournalHead (body : String) : Except String JournalHead := do
   return ⟨lineageId, ← identifierField schema "schemaVersion",
     ← decodeCanonicalContent (← field schema "content"), revision, stateSha256⟩
 
+def readJournalHead (body : String) : Except String JournalHead :=
+  StrictJson.parse body >>= decodeJournalHead
+
 structure JournalBoundProjection (expectedSchema expectedHead : String) where
   schemaBound : SchemaBoundProjection expectedSchema
   source : BoundBody
@@ -998,9 +1004,8 @@ structure JournalBoundProjection (expectedSchema expectedHead : String) where
   revisionMatches : head.stateRevision = schemaBound.raw.graph.revision
   graphMatches : SHA256.digestUtf8 schemaBound.raw.graphBody = head.resultingStateSha256
 
-def projectJournalBoundWitness (expectedSchema expectedHead : String) (input : Json) :
+private def projectWithPinnedJournal (expectedSchema expectedHead : String) (input : Json) :
     Except String (JournalBoundProjection expectedSchema expectedHead) := do
-  expect ((← stringField input "contract") == journalRawContract) "expected journal-bound raw witness"
   expect (canonicalSha expectedHead) "invalid trusted journal head SHA-256"
   let source ← field input "journalHead"
   exactFields source ["descriptor", "body"]
@@ -1023,6 +1028,11 @@ def projectJournalBoundWitness (expectedSchema expectedHead : String) (input : J
         else throw "execution graph revision differs from the pinned journal head"
       else throw "pinned journal head binds a different schema"
   else throw "journal descriptor differs from the trusted head SHA-256"
+
+def projectJournalBoundWitness (expectedSchema expectedHead : String) (input : Json) :
+    Except String (JournalBoundProjection expectedSchema expectedHead) := do
+  expect ((← stringField input "contract") == journalRawContract) "expected journal-bound raw witness"
+  projectWithPinnedJournal expectedSchema expectedHead input
 
 def journalRawAccepted (expectedSchema expectedHead : String) (input : Json) : Except String Bool :=
   (projectJournalBoundWitness expectedSchema expectedHead input).map fun projection =>
@@ -1047,6 +1057,192 @@ theorem journal_accepted_binds_recovered_graph (expectedSchema expectedHead : St
     exact ⟨projection, rfl, digest.trans projection.anchored, projection.parsed,
       projection.schemaVersionMatches, projection.schemaContentMatches, projection.revisionMatches,
       projection.graphMatches⟩
+
+deriving instance FromJson, ToJson for JournalAdapter.Key, JournalAdapter.Guard, JournalAdapter.Receipt
+
+private def journalDescriptor (content : Content) : DurablePreservation.Descriptor :=
+  ⟨content.mediaType, content.byteLength, content.sha256⟩
+
+private def journalKey (key : Key) : JournalAdapter.Key :=
+  ⟨key.schemaVersion, key.lineageId, key.atomUid, key.revisionId⟩
+
+private def utf8Bytes (value : String) : DurablePreservation.Bytes :=
+  value.toUTF8.data.toList
+
+/-- Canonical state fields contain bounded ASCII identifiers and exact natural
+numbers. Atom envelopes independently round-trip before they are inserted. -/
+def replayGraphBody (state : JournalAdapter.State) : Except String String := do
+  let atoms ← state.atoms.mapM (StrictJson.parse ·.envelopeUtf8)
+  return (Json.mkObj [("schemaVersion", toJson state.schemaVersion), ("revision", toJson state.revision),
+    ("bootstrapClosed", toJson state.bootstrapClosed), ("atoms", .arr atoms.toArray),
+    ("acceptedTransitionIds", toJson state.acceptedTransitionIds)]).compress
+
+private def replayRecordSource (value : Json) : Except String BoundBody := do
+  exactFields value ["descriptor", "body"]
+  let descriptor ← decodeCanonicalContent (← field value "descriptor")
+  expect (descriptor.mediaType == journalRecordMediaType && descriptor.byteLength > 0 &&
+    descriptor.byteLength <= 1048576) "invalid replay record descriptor"
+  checkBoundBody descriptor (← stringField value "body") "replay record bytes differ from their descriptor"
+
+private def replaySchemaBinding (value : Json) : Except String JournalReplay.SchemaBinding := do
+  exactFields value ["schemaVersion", "content"]
+  return ⟨← identifierField value "schemaVersion", journalDescriptor (← decodeCanonicalContent (← field value "content"))⟩
+
+private def replayGenesis (active : JournalReplay.SchemaBinding) (schemaBody : String) (source : BoundBody) :
+    Except String (JournalAdapter.State × JournalReplay.Head) := do
+  let value ← StrictJson.parse source.body
+  exactFields value ["_tag", "contractVersion", "encoding", "journalLineageId", "schema", "stateRevision",
+    "bootstrapClosed", "predecessor", "resultingStateSha256"]
+  expect (value.compress == source.body &&
+    (← stringField value "_tag") == "CanonicalAtomV2StateJournalGenesis" &&
+    (← stringField value "contractVersion") == "hswm-canonical-atom-v2-state-journal/v1" &&
+    (← stringField value "encoding") == "hswm-canonical-json/v1" &&
+    (← safeNatural (← field value "stateRevision")) == 0 &&
+    !(← (← field value "bootstrapClosed").getBool?) &&
+    (← field value "predecessor").compress == "null") "invalid replay genesis record"
+  let schema ← replaySchemaBinding (← field value "schema")
+  expect (JournalReplay.schemaMatches active schema) "replay genesis names a different schema"
+  let lineage ← identifierField value "journalLineageId"
+  let state : JournalAdapter.State := ⟨active.schemaVersion, schemaBody, 0, false, [], []⟩
+  let body ← replayGraphBody state
+  expect (SHA256.digestUtf8 body == (← stringField value "resultingStateSha256"))
+    "replay genesis does not commit the empty state"
+  return ⟨state, ⟨JournalAdapter.native state, journalDescriptor source.descriptor, lineage, schema⟩⟩
+
+private def replayWrite (envelopes : BoundObjects) (value : Json) : Except String JournalDecode.DecodedWrite := do
+  exactFields value ["key", "payload", "envelope"]
+  let key ← decodeCanonicalKey (← field value "key")
+  let payload ← decodeCanonicalContent (← field value "payload")
+  let expected ← decodeCanonicalContent (← field value "envelope")
+  let object ← exactlyOne (envelopes.values.filter fun object => decide (object.descriptor = expected))
+    "replay write envelope is absent or duplicated"
+  let parsed ← StrictJson.parse object.body
+  let atom ← decodeCanonicalAtom parsed
+  let image : JournalAdapter.Atom := ⟨journalKey atom.key, object.body, journalDescriptor atom.content⟩
+  return ⟨image, journalDescriptor object.descriptor, journalDescriptor expected, journalKey key,
+    journalDescriptor payload, utf8Bytes object.body, utf8Bytes parsed.compress⟩
+
+private def replayReceipt (value : Json) : Except String JournalAdapter.Receipt := do
+  exactFields value ["_tag", "contractVersion", "transitionId", "schemaVersion", "previousStateRevision",
+    "nextStateRevision", "readSet", "writeSet", "traceRef", "guard", "actorClaim", "authorizationRef",
+    "scope", "decidedAt", "decision", "provenanceSha256"]
+  expect ((← stringField value "_tag") == "CanonicalAtomV2EffectReceipt" &&
+    (← stringField value "contractVersion") == "hswm-canonical-effect-receipt/v2" &&
+    (← field value "traceRef").compress == "null" && canonicalSha (← stringField value "provenanceSha256"))
+    "invalid replay receipt envelope"
+  for name in ["transitionId", "schemaVersion", "actorClaim", "authorizationRef", "scope"] do
+    discard (identifierField value name)
+  let _ ← schemaList value "readSet" 0 512 decodeCanonicalKey
+  let _ ← schemaList value "writeSet" 1 64 decodeCanonicalKey
+  exactFields (← field value "guard") ["schema", "ownerTotality", "references", "revision", "permission"]
+  fromJson? value
+
+private def receiptEncoding (receipt : JournalAdapter.Receipt) : Except String DurablePreservation.Bytes := do
+  let fields ← (toJson receipt).getObj?
+  return utf8Bytes (Json.mkObj ([("_tag", toJson "CanonicalAtomV2EffectReceipt"),
+    ("contractVersion", toJson "hswm-canonical-effect-receipt/v2")] ++ fields.toList)).compress
+
+private def replayCommit (active : JournalReplay.SchemaBinding) (before : JournalReplay.Head)
+    (state : JournalAdapter.State) (envelopes : BoundObjects) (source : BoundBody) :
+    Except String (JournalAdapter.State × JournalReplay.Head × (JournalReplay.Record × JournalReplay.Witness)) := do
+  let value ← StrictJson.parse source.body
+  expect (value.compress == source.body) "replay record is not canonical JSON"
+  let header ← decodeJournalHead value
+  let receiptValue ← field value "receipt"
+  let receipt ← replayReceipt receiptValue
+  let record : JournalReplay.Record := ⟨header.lineageId,
+    journalDescriptor (← decodeCanonicalContent (← field value "predecessor")), header.stateRevision,
+    ⟨header.schemaVersion, journalDescriptor header.schemaContent⟩,
+    ⟨receipt.transitionId, receipt.schemaVersion, receipt.previousStateRevision, receipt.nextStateRevision,
+      receipt.decision, receipt.guard.permission⟩,
+    ← stringField value "previousStateSha256", header.resultingStateSha256⟩
+  expect (JournalReplay.linkMatches before record) "replay commit does not extend its predecessor"
+  let decoded ← schemaList value "writeBindings" 1 64 (replayWrite envelopes)
+  let writes := decoded.map (·.atom)
+  let keys := writes.map (·.key)
+  expect (decide (JournalAdapter.sortKeys keys = keys)) "replay write bindings are out of order"
+  expect (JournalValidation.readSetDecision (state.atoms.map (fun atom => JournalAdapter.keyId atom.key))
+    (receipt.readSet.map JournalAdapter.keyId) == .passed) "replay receipt has invalid read set"
+  let command := JournalAdapter.receiptCommand receipt writes
+  let after := JournalAdapter.candidate state command
+  let native := JournalAdapter.native after
+  let observed : JournalReplay.Witness := ⟨native, writes.map JournalAdapter.image,
+    SHA256.digestUtf8 (← replayGraphBody state), SHA256.digestUtf8 (← replayGraphBody after),
+    utf8Bytes receiptValue.compress, ← receiptEncoding (JournalAdapter.makeReceipt command state after),
+    journalDescriptor source.descriptor⟩
+  expect (JournalDecode.writesMatch decoded) "replay write envelope does not match its binding"
+  let some next := JournalReplay.step active before record observed
+    | throw "replay commit does not extend its predecessor, receipt, or state commitment"
+  return ⟨after, next, record, observed⟩
+
+structure ReplayBoundProjection (expectedSchema expectedHead : String) where
+  journalBound : JournalBoundProjection expectedSchema expectedHead
+  active : JournalReplay.SchemaBinding
+  genesis : JournalReplay.Head
+  steps : List (JournalReplay.Record × JournalReplay.Witness)
+  finalHead : JournalReplay.Head
+  finalState : JournalAdapter.State
+  replayed : JournalReplay.replay active genesis steps = some finalHead
+  nativeMatches : finalHead.native = JournalAdapter.native finalState
+  headMatches : finalHead.descriptor = journalDescriptor journalBound.source.descriptor
+  bytesMatch : replayGraphBody finalState = .ok journalBound.schemaBound.raw.graphBody
+
+def projectReplayBoundWitness (expectedSchema expectedHead : String) (input : Json) :
+    Except String (ReplayBoundProjection expectedSchema expectedHead) := do
+  expect ((← stringField input "contract") == replayRawContract) "expected replay-bound raw witness"
+  let journalBound ← projectWithPinnedJournal expectedSchema expectedHead input
+  let payload ← field input "journalReplay"
+  exactFields payload ["records", "envelopes"]
+  let sources ← (← (← field payload "records").getArr?).toList.mapM replayRecordSource
+  let genesis :: commits := sources | throw "replay needs a genesis and at least one commit"
+  expect (commits.length == journalBound.head.stateRevision) "replay must include every commit through the pinned head"
+  let envelopes ← checkObjects (← fromJson? (← field payload "envelopes"))
+  let source := journalBound.schemaBound.source
+  let active : JournalReplay.SchemaBinding := ⟨journalBound.head.schemaVersion, journalDescriptor source.descriptor⟩
+  let (initial, firstHead) ← replayGenesis active source.body genesis
+  let mut state := initial
+  let mut head := firstHead
+  let mut steps := []
+  for commit in commits do
+    let (after, next, step) ← replayCommit active head state envelopes commit
+    state := after
+    head := next
+    steps := step :: steps
+  let orderedSteps := steps.reverse
+  match replayed : JournalReplay.replay active firstHead orderedSteps with
+  | none => throw "completed journal did not replay"
+  | some finalHead =>
+    if native : finalHead.native = JournalAdapter.native state then
+      if digest : finalHead.descriptor = journalDescriptor journalBound.source.descriptor then
+        match rendered : replayGraphBody state with
+        | .error detail => throw detail
+        | .ok body =>
+          if bytes : body = journalBound.schemaBound.raw.graphBody then
+            return ⟨journalBound, active, firstHead, orderedSteps, finalHead, state, replayed, native, digest,
+              rendered.trans (congrArg Except.ok bytes)⟩
+          else throw "replay does not reconstruct the exact execution graph"
+      else throw "replay does not end at the pinned journal head"
+    else throw "replay produced a different final state"
+
+def replayRawAccepted (expectedSchema expectedHead : String) (input : Json) : Except String Bool :=
+  (projectReplayBoundWitness expectedSchema expectedHead input).map fun projection =>
+    let raw := projection.journalBound.schemaBound.raw
+    accepted raw.revision raw.program raw.observed
+
+/-- A successful v4 verdict extends genesis by the checked journal replay and
+reconstructs the exact graph used to validate the execution. -/
+theorem replay_accepted_reconstructs_execution_graph (expectedSchema expectedHead : String) (input : Json)
+    (ok : replayRawAccepted expectedSchema expectedHead input = .ok true) :
+    ∃ projection, projectReplayBoundWitness expectedSchema expectedHead input = .ok projection ∧
+      JournalReplay.Extends projection.genesis projection.finalHead ∧
+      projection.finalHead.descriptor = journalDescriptor projection.journalBound.source.descriptor ∧
+      replayGraphBody projection.finalState = .ok projection.journalBound.schemaBound.raw.graphBody := by
+  unfold replayRawAccepted at ok
+  cases projected : projectReplayBoundWitness expectedSchema expectedHead input with
+  | error detail => simp [projected, Except.map] at ok
+  | ok projection =>
+    exact ⟨projection, rfl, JournalReplay.finite_replay_extends projection.replayed,
+      projection.headMatches, projection.bytesMatch⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -1119,13 +1315,18 @@ private def renderRawVerdict (version : String) (projection : RawProjection) : J
     ("planned", toJson (expected projection.revision projection.program).length),
     ("observed", toJson projection.observed.length)]
 
-private def inspect (text : String) (expectedSchema expectedHead : Option String) : Except String Json := do
+private def inspect (text : String) (expectedSchema expectedHead : Option String) (requireReplay : Bool) :
+    Except String Json := do
   let input ← StrictJson.parse text
   let version ← stringField input "contract"
   if let some head := expectedHead then
     let some schema := expectedSchema | throw "journal-bound raw witness requires --schema-sha256"
+    if requireReplay then
+      return renderRawVerdict version (← projectReplayBoundWitness schema head input).journalBound.schemaBound.raw
+    if version == replayRawContract then throw "replay-bound raw witness requires --require-replay"
     return renderRawVerdict version (← projectJournalBoundWitness schema head input).schemaBound.raw
-  if version == journalRawContract then throw "journal-bound raw witness requires --schema-sha256 and --journal-head-sha256"
+  if version == journalRawContract || version == replayRawContract then
+    throw "journal-bound raw witness requires --schema-sha256 and --journal-head-sha256"
   if let some digest := expectedSchema then
     let projection ← projectSchemaBoundWitness digest input
     return renderRawVerdict version projection.raw
@@ -1144,15 +1345,17 @@ private def inspect (text : String) (expectedSchema expectedHead : Option String
 end HSWM.ComposedSemanticExecution
 
 def main (args : List String) : IO UInt32 := do
-  let (expectedSchema, expectedHead) ← match args with
-    | [] => pure (none, none)
-    | ["--schema-sha256", schema] => pure (some schema, none)
-    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head)
+  let (expectedSchema, expectedHead, requireReplay) ← match args with
+    | [] => pure (none, none, false)
+    | ["--schema-sha256", schema] => pure (some schema, none, false)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head, false)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head, "--require-replay"] =>
+      pure (some schema, some head, true)
     | _ =>
-      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256]]"
+      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256 [--require-replay]]]"
       return 2
   let input ← IO.getStdin >>= (·.readToEnd)
-  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead with
+  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead requireReplay with
   | .ok result =>
     (← IO.getStdout).putStrLn result.compress
     return 0

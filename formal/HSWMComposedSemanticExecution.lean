@@ -151,11 +151,247 @@ private def decodeProgram : Nat → Json → Except String Program
       return .composed binding (decoded.foldr (fun (role, child) rest => .cons role child rest) .nil)
     | _ => throw "invalid program kind"
 
+/-! A second entry point projects the original graph and transport JSON.
+Native content readback supplies the exact bytes for each supplied descriptor. -/
+
+structure Content where
+  mediaType : String
+  sha256 : String
+  byteLength : Nat
+deriving DecidableEq, FromJson
+
+structure Reference where
+  referenceType : String
+  role : String
+  target : Key
+deriving FromJson
+
+structure Atom where
+  key : Key
+  kind : String
+  responsibilityOwner : String
+  content : Content
+  references : List Reference
+deriving FromJson
+
+structure ObjectBody where
+  descriptor : Content
+  body : String
+deriving FromJson
+
+structure Graph where
+  revision : Nat
+  atoms : List Atom
+  objects : List ObjectBody
+
+private def stringField (value : Json) (name : String) : Except String String :=
+  field value name >>= Json.getStr?
+
+private def expect (condition : Bool) (detail : String) : Except String Unit :=
+  if condition then .ok () else .error detail
+
+private def exactlyOne (values : List α) (detail : String) : Except String α :=
+  match values with
+  | [value] => .ok value
+  | _ => .error detail
+
+private def exactAtom (graph : Graph) (key : Key) : Except String Atom :=
+  exactlyOne (graph.atoms.filter fun atom => decide (atom.key = key)) "missing or duplicate exact graph key"
+
+private def currentAtom (graph : Graph) (key : Key) : Except String Atom := do
+  let atom ← exactAtom graph key
+  expect (graph.atoms.all fun other => other.key.atomUid != key.atomUid ||
+    (other.key.schemaVersion == key.schemaVersion && other.key.lineageId == key.lineageId &&
+      other.key.revisionId <= key.revisionId)) "stale or ambiguous current graph key"
+  return atom
+
+private def bodyFor (graph : Graph) (content : Content) : Except String String := do
+  let object ← exactlyOne (graph.objects.filter fun object => decide (object.descriptor = content))
+    "graph object is missing or duplicated"
+  expect (object.body.utf8ByteSize == content.byteLength) "graph object byte length differs from descriptor"
+  return object.body
+
+private def ordinaryReferences (atom : Atom) : List Reference :=
+  atom.references.filter fun reference => reference.referenceType != "hswm:reference:supersedes"
+
+private def expectedRoles (graph : Graph) (atom : Atom) : Except String (List OrderedRole) :=
+  (ordinaryReferences atom).mapM fun ref => do
+    let target ← exactAtom graph ref.target
+    return ⟨ref.referenceType, ref.role, target.key, target.responsibilityOwner, target.content.sha256⟩
+
+private def expectedFrame (graph : Graph) (key : Key) (event : String) : Except String LeafFrame := do
+  let atom ← currentAtom graph key
+  expect (atom.kind == "semantic_relation" && atom.content.mediaType ==
+    "application/vnd.hswm.llm-semantic-relation-v1+json") "invalid relation target"
+  let semantic ← Json.parse (← bodyFor graph atom.content)
+  let roles ← expectedRoles graph atom
+  let exceptions : List String ← fromJson? (← field semantic "exceptionRefs")
+  expect (["subject", "context", "evidence"].all fun role => roles.any (·.role == role))
+    "relation lacks required roles"
+  expect (exceptions.all fun id => roles.any fun role => role.role == "exception" && role.key.atomUid == id)
+    "exception is not a retained exception role"
+  return ⟨atom.key, atom.responsibilityOwner, event, roles, exceptions⟩
+
+private def checkFormation (graph : Graph) (members tail : List Reference) : Except String Unit :=
+  match tail with
+  | [] => .ok ()
+  | context :: offers => do
+    let kind := "hswm:composed-program:formation"
+    expect (context.referenceType == kind && context.role == "context" &&
+      members.length >= 3 && members.length <= 4 && offers.length == members.length &&
+      decide ((members.map (·.target)).Nodup)) "invalid ordered coalition formation bindings"
+    let _ ← currentAtom graph context.target
+    for (member, offered) in members.zip offers do
+      expect (offered.referenceType == kind && offered.role == "offer") "missing ordered coalition offer"
+      let child ← currentAtom graph member.target
+      let offer ← currentAtom graph offered.target
+      let ties := offer.references.filter (·.referenceType == "hswm:coalition:binding")
+      expect (offer.kind == "semantic_coalition_offer" && offer.responsibilityOwner == child.responsibilityOwner &&
+        ties.length == 2 && ties.any (fun ref => ref.role == "context" && decide (ref.target = context.target)) &&
+        ties.any (fun ref => ref.role == "member" && decide (ref.target = member.target)))
+        "coalition offer differs from its member, owner or context"
+
+private def decodeGraphProgram (graph : Graph) : Nat → Key → Except String Program
+  | 0, _ => .error "serialized graph composition exceeds permitted depth"
+  | fuel + 1, key => do
+    let atom ← currentAtom graph key
+    expect (atom.kind == "semantic_program" && atom.content.byteLength <= 32768) "invalid program atom"
+    let binding : Binding := ⟨atom.key, atom.responsibilityOwner, atom.content.sha256⟩
+    let payload ← Json.parse (← bodyFor graph atom.content)
+    let version ← stringField payload "contract"
+    let references := ordinaryReferences atom
+    if version == "hswm-semantic-program/v1" then
+      expect (atom.content.mediaType == "application/vnd.hswm.semantic-program-v1+json") "wrong leaf media type"
+      let steps := (← (← field payload "steps").getArr?).toList
+      expect (!steps.isEmpty && steps.length <= 16 && steps.length == references.length) "wrong leaf reference count"
+      let decoded ← (steps.zip references).mapM fun (step, ref) => do
+        let role ← stringField step "role"
+        let event ← stringField step "event"
+        let opcode ← stringField step "opcode"
+        expect (ref.referenceType == "hswm:semantic-program:target" && ref.role == role &&
+          opcode == "LLM_SEMANTIC_PREDICT_V1" && !event.isEmpty) "wrong ordered leaf role or opcode"
+        return Step.mk role (← expectedFrame graph ref.target event)
+      expect (decide ((decoded.map (·.role)).Nodup)) "duplicate leaf role"
+      return .leaf binding decoded
+    else if version == "hswm-composed-semantic-program/v1" then
+      expect (atom.content.mediaType == "application/vnd.hswm.composed-semantic-program-v1+json") "wrong composition media type"
+      let roles : List String ← fromJson? (← field payload "members")
+      let memberRefs := references.take roles.length
+      expect (!roles.isEmpty && roles.length <= 16 && memberRefs.length == roles.length &&
+        decide roles.Nodup) "wrong member count or duplicate member role"
+      checkFormation graph memberRefs (references.drop roles.length)
+      let children ← (roles.zip memberRefs).mapM fun (role, ref) => do
+        expect (ref.referenceType == "hswm:composed-program:member" && ref.role == role)
+          "ordered graph members differ from their program roles"
+        return (role, ← decodeGraphProgram graph fuel ref.target)
+      return .composed binding (children.foldr (fun (role, child) rest => .cons role child rest) .nil)
+    else
+      throw "unknown serialized graph program contract"
+
+private def projectEvent (inputEvent : Option String) (event : String) : Except String String :=
+  match inputEvent with
+  | none => .ok event
+  | some input => do
+    let decoded ← Json.parse event
+    let stepEvent ← stringField decoded "stepEvent"
+    let expected := Json.mkObj [("contract", toJson "hswm-composed-episode-event/v1"),
+      ("stepEvent", toJson stepEvent), ("inputEvent", toJson input)]
+    expect (decoded.compress == expected.compress) "posted episode event differs from its supplied input"
+    return stepEvent
+
+private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) : Except String Dispatch := do
+  let transport ← Json.parse (← stringField observation "posted")
+  let messages := (← (← field transport "messages").getArr?).toList
+  let message ← exactlyOne messages "expected a single posted message"
+  expect ((← stringField message "role") == "user") "posted message role differs"
+  let body ← stringField message "content"
+  expect (body == (← stringField observation "storedRequest")) "posted content differs from the stored native request bytes"
+  let storedTrace ← Json.parse (← stringField observation "storedTrace")
+  let request ← Json.parse body
+  expect ((← stringField request "contract") == "hswm-llm-semantic-predict/v1" &&
+    (← stringField storedTrace "contract") == "hswm-llm-semantic-trace/v1") "wrong native prediction or trace contract"
+  let descriptor : Content ← fromJson? (← field storedTrace "request")
+  expect (descriptor.byteLength == body.utf8ByteSize && descriptor.mediaType ==
+    "application/vnd.hswm.llm-semantic-request-v1+json") "trace does not name a bounded prediction request"
+  let frame ← field request "frame"
+  let event ← stringField frame "event"
+  let revision ← (← field frame "stateRevision").getNat?
+  let relation ← field frame "relation"
+  let key : Key ← fromJson? (← field relation "key")
+  let traceKey : Key ← fromJson? (← field storedTrace "relationKey")
+  let execution ← stringField request "executionId"
+  expect (!execution.isEmpty && execution == (← stringField storedTrace "executionId") &&
+    event == (← stringField storedTrace "event") && decide (key = traceKey) &&
+    (← stringField frame "frameSha256") == (← stringField storedTrace "frameSha256")) "posted frame differs from its stored trace"
+  let relationAtom ← exactAtom graph key
+  let semantic ← field relation "semantic"
+  let expectedSemantic ← Json.parse (← bodyFor graph relationAtom.content)
+  expect (semantic.compress == expectedSemantic.compress) "posted relation payload differs from its graph object"
+  let references : List String ← fromJson? (← field semantic "exceptionRefs")
+  let roles ← (← field frame "roles").getArr?
+  let selected ← roles.toList.mapM fun wireRole => do
+    let role : OrderedRole ← fromJson? wireRole
+    let participant ← exactAtom graph role.key
+    expect ((← stringField wireRole "contentUtf8") == (← bodyFor graph participant.content))
+      "posted role text differs from its graph object"
+    return role
+  let path : List String ← fromJson? (← field observation "path")
+  let ancestry : List Binding ← fromJson? (← field observation "ancestry")
+  let stepEvent ← projectEvent inputEvent event
+  return ⟨path, ancestry, revision, ⟨key, ← stringField relation "owner", stepEvent, selected, references⟩⟩
+
+structure RawProjection where
+  revision : Nat
+  program : Program
+  observed : List Dispatch
+
+def rawContract := "hswm-composed-semantic-raw-witness/v1"
+
+def projectRawWitness (input : Json) : Except String RawProjection := do
+  expect ((← stringField input "contract") == rawContract) "invalid serialized witness contract"
+  let inputEvent ← match field input "inputEvent" with
+    | .error _ => .ok none
+    | .ok value => some <$> value.getStr?
+  let state ← Json.parse (← stringField input "graph")
+  let revision ← (← field state "revision").getNat?
+  let atoms ← fromJson? (← field state "atoms")
+  let objects ← fromJson? (← field input "objects")
+  let graph : Graph := ⟨revision, atoms, objects⟩
+  let key : Key ← fromJson? (← field input "root")
+  let program ← decodeGraphProgram graph 5 key
+  let dispatch := expected graph.revision program
+  expect (!dispatch.isEmpty && dispatch.length <= 16) "serialized witness has invalid step count"
+  let observed := (← (← field input "observed").getArr?).toList
+  expect (observed.length <= 16) "too many wire observations"
+  return ⟨graph.revision, program, ← observed.mapM (decodePosted graph inputEvent)⟩
+
+def rawAccepted (input : Json) : Except String Bool :=
+  (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
+
+/-- Acceptance of a serialized witness yields an exact occurrence trace from
+the decoded graph, with the same revision and ordered exception lists. -/
+theorem raw_accepted_refines_occurrences (input : Json) (ok : rawAccepted input = .ok true) :
+    ∃ projection, projectRawWitness input = .ok projection ∧
+      projection.observed = expected projection.revision projection.program := by
+  unfold rawAccepted at ok
+  cases h : projectRawWitness input with
+  | error detail => simp [h, Except.map] at ok
+  | ok projection =>
+    refine ⟨projection, rfl, (accepted_iff _ _ _).mp ?_⟩
+    simpa [h, Except.map] using ok
+
 def contract := "hswm-composed-semantic-execution-witness/v1"
 
 private def inspect (text : String) : Except String Json := do
   let input ← Json.parse text
-  if (← (← field input "contract").getStr?) != contract then throw "invalid witness contract"
+  let version ← stringField input "contract"
+  if version == rawContract then
+    let projection ← projectRawWitness input
+    return Json.mkObj [("contract", toJson rawContract),
+      ("accepted", toJson (accepted projection.revision projection.program projection.observed)),
+      ("planned", toJson (expected projection.revision projection.program).length),
+      ("observed", toJson projection.observed.length)]
+  if version != contract then throw "invalid witness contract"
   let revision ← (← field input "stateRevision").getNat?
   let program ← decodeProgram 5 (← field input "program")
   let observed : List Dispatch ← fromJson? (← field input "observed")

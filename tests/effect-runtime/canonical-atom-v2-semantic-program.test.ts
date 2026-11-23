@@ -20,7 +20,7 @@ import { HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, HSWM_COMPOSED_SEMANTIC_PROGR
 import { prepareSemanticCoalition, SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND, SEMANTIC_COALITION_OFFER_MEDIA } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-coalition.js"
 import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
   continueScopedComposedSemanticProgram, describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
-  runScopedComposedSemanticProgram, runSemanticProgram, type ComposedContinuationClaim } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
+  runScopedComposedSemanticProgram, runSemanticProgram, type ComposedContinuationClaim, type ComposedSemanticProgramExecution } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
 import { HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_SCHEMA_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Reference, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 
 const encoder = new TextEncoder()
@@ -838,12 +838,40 @@ it.effect("carries the verified input and output token reservation across contin
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))
 
+const composedLeanBinary = resolve(import.meta.dirname, "../../formal/.lake/build/bin/HSWMComposedSemanticExecution")
+const rawComposedWitness = (runtime: CanonicalAtomV2DurableRuntime["Type"], result: ComposedSemanticProgramExecution,
+  postedBodies: ReadonlyArray<Uint8Array>, inputEvent?: string) => Effect.gen(function* () {
+  const { canonical } = yield* runtime.snapshot
+  const decoder = new TextDecoder("utf-8", { fatal: true })
+  const descriptors = [...new Map(canonical.atoms.map(atom => [JSON.stringify(atom.content), atom.content])).values()]
+  const objects = yield* Effect.forEach(descriptors, descriptor => runtime.readContent(descriptor).pipe(
+    Effect.map(bytes => ({ descriptor, body: decoder.decode(bytes) }))))
+  expect(postedBodies).toHaveLength(result.traces.length)
+  const observed = yield* Effect.forEach(result.traces, (leaf, index) => Effect.gen(function* () {
+    const storedTrace = decoder.decode(yield* runtime.readContent(leaf.trace.traceContent))
+    const trace = JSON.parse(storedTrace) as { request: CanonicalAtomV2["content"] }
+    return {
+      path: leaf.path, ancestry: leaf.ancestry.map(({ key, owner, content }) => ({ key, owner, contentSha256: content.sha256 })),
+      posted: decoder.decode(postedBodies[index]!), storedRequest: decoder.decode(yield* runtime.readContent(trace.request)), storedTrace
+    }
+  }))
+  return { contract: "hswm-composed-semantic-raw-witness/v1", root: result.root.key,
+    graph: JSON.stringify(canonical), objects, observed, ...(inputEvent === undefined ? {} : { inputEvent }) }
+})
+const invokeRawComposed = (witness: unknown) => spawnSync(composedLeanBinary,
+  { input: JSON.stringify(witness), encoding: "utf8", timeout: 5_000 })
+const expectRawComposedRejection = (witness: unknown) => {
+  const result = invokeRawComposed(witness)
+  if (result.status === 0) expect(JSON.parse(result.stdout).accepted).toBe(false)
+  else expect(result.status, result.stderr).toBe(2)
+}
+
 it.effect("matches a reopened nested role and exception witness to the actual posted and stored requests", () => withRoot(root => {
   const binding = (atom: CanonicalAtomV2) => ({ key: atom.key, owner: atom.responsibilityOwner, contentSha256: atom.content.sha256 })
   const cases = Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const participant = (uid: string) => Effect.gen(function* () {
-      const content = yield* runtime.stageContent("text/plain", encoder.encode(uid))
+      const content = yield* runtime.stageContent("text/plain", encoder.encode(uid + " · 문맥"))
       return atom(uid, "semantic_participant", content)
     })
     const shared = yield* participant("participant:repeated")
@@ -920,9 +948,8 @@ it.effect("matches a reopened nested role and exception witness to the actual po
       expect(observed[0]?.frame.exceptionRefs).toEqual(["exception:two", "exception:one"])
       if (process.env["HSWM_RUN_SEMANTIC_LEAN"] === "1") {
         const wire = { contract: "hswm-composed-semantic-execution-witness/v1", stateRevision: canonical.revision, program, observed }
-        const binary = resolve(import.meta.dirname, "../../formal/.lake/build/bin/HSWMComposedSemanticExecution")
         const check = (observed: unknown) => {
-          const result = spawnSync(binary, { input: JSON.stringify({ ...wire, observed }), encoding: "utf8", timeout: 5_000 })
+          const result = spawnSync(composedLeanBinary, { input: JSON.stringify({ ...wire, observed }), encoding: "utf8", timeout: 5_000 })
           expect(result.status, result.stderr).toBe(0)
           return JSON.parse(result.stdout)
         }
@@ -940,6 +967,45 @@ it.effect("matches a reopened nested role and exception witness to the actual po
           [deep]
         ]
         for (const mutation of rejected) expect(check(mutation).accepted).toBe(false)
+        const raw = yield* rawComposedWitness(runtime, result, sent.map(entry => entry.wireBody))
+        const { objects } = raw
+        const accepted = invokeRawComposed(raw)
+        expect(accepted.status, accepted.stderr).toBe(0)
+        expect(JSON.parse(accepted.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
+        const [primary, repeated] = raw.observed
+        if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
+        const changeFrame = (update: (frame: SemanticReadFrame) => SemanticReadFrame) => {
+          const posted = JSON.parse(primary.posted) as { messages: [{ role: string; content: string }] }
+          const request = JSON.parse(posted.messages[0].content) as { frame: SemanticReadFrame }
+          const trace = JSON.parse(primary.storedTrace) as { request: CanonicalAtomV2["content"] }
+          request.frame = update(request.frame)
+          const storedRequest = JSON.stringify(request)
+          posted.messages[0].content = storedRequest
+          return { ...primary, posted: JSON.stringify(posted), storedRequest,
+            storedTrace: JSON.stringify({ ...trace, request: { ...trace.request, byteLength: encoder.encode(storedRequest).byteLength } }) }
+        }
+        const wrongObjects = objects.map(object => object.descriptor.sha256 === top.content.sha256
+          ? { ...object, body: object.body.replace('"copy"', '"leaf"') } : object)
+        const rawRejected = [
+          { ...raw, observed: [repeated, primary] },
+          { ...raw, observed: [{ ...primary, ancestry: primary.ancestry.slice(1) }, repeated] },
+          { ...raw, observed: [{ ...primary, storedRequest: repeated.storedRequest }, repeated] },
+          { ...raw, observed: [{ ...primary, storedTrace: repeated.storedTrace }, repeated] },
+          { ...raw, observed: [changeFrame(frame => ({ ...frame, stateRevision: frame.stateRevision + 1 })), repeated] },
+          { ...raw, observed: [changeFrame(frame => ({ ...frame, roles: [...frame.roles].reverse() })), repeated] },
+          { ...raw, observed: [changeFrame(frame => ({ ...frame, roles: frame.roles.map((role, index) => index
+            ? role : { ...role, contentUtf8: role.contentUtf8 + "?" }) })), repeated] },
+          { ...raw, observed: [changeFrame(frame => ({ ...frame, relation: { ...frame.relation, semantic: {
+            ...frame.relation.semantic, exceptionRefs: [...frame.relation.semantic.exceptionRefs].reverse() } } })), repeated] },
+          { ...raw, observed: [primary] },
+          { ...raw, graph: JSON.stringify({ ...canonical, revision: canonical.revision + 1 }) },
+          { ...raw, graph: JSON.stringify({ ...canonical, atoms: canonical.atoms.map(atom => atom.key.atomUid === expectedFrame.relationKey.atomUid
+            ? { ...atom, references: [...atom.references].reverse() } : atom) }) },
+          { ...raw, graph: JSON.stringify({ ...canonical, atoms: [...canonical.atoms, { ...top, key: { ...top.key, revisionId: 1 } }] }) },
+          { ...raw, objects: wrongObjects },
+          { ...raw, objects: objects.filter(object => object.descriptor.sha256 !== top.content.sha256) }
+        ]
+        for (const mutation of rawRejected) expectRawComposedRejection(mutation)
       }
     }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))
@@ -966,6 +1032,7 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     return checked.status === 0 ? "valid" : "invalid"
   }
   let dispatches = 0
+  const postedBodies: Uint8Array[] = []
   const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
     const wire = JSON.parse(new TextDecoder().decode(request.body))
     const frame = JSON.parse(wire.messages[0].content).frame
@@ -974,6 +1041,7 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     const id = event.stepEvent as keyof typeof files
     expect(Object.hasOwn(files, id)).toBe(true)
     dispatches += 1
+    if (process.env["HSWM_RUN_SEMANTIC_LEAN"] === "1") postedBodies.push(request.body.slice())
     if (id === "leafAlt") {
       expect(frame.roles.find((role: SemanticReadFrame["roles"][number]) => role.role === "evidence"))
         .toMatchObject({ contentUtf8: sourceText, contentSha256: sourceSha256 })
@@ -999,7 +1067,22 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
       expect(Either.isLeft(denied) && "code" in denied.left && denied.left.code).toBe("COMPOSITION_SCOPE_DENIED")
       expect(dispatches).toBe(0)
     }
-    return yield* runScopedComposedSemanticProgram({ ...input, authorization: { scopeSha256: planned.scopeSha256, grants } })
+    const start = postedBodies.length
+    const executed = yield* runScopedComposedSemanticProgram({ ...input, authorization: { scopeSha256: planned.scopeSha256, grants } })
+    if (denyGroup && process.env["HSWM_RUN_SEMANTIC_LEAN"] === "1") {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const raw = yield* rawComposedWitness(runtime, executed, postedBodies.slice(start), input.inputEvent)
+      const verdict = invokeRawComposed(raw)
+      expect(verdict.status, verdict.stderr).toBe(0)
+      expect(JSON.parse(verdict.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 3, observed: 3 })
+      expectRawComposedRejection({ ...raw, inputEvent: "a different episode" })
+      const snapshot = (yield* runtime.snapshot).canonical
+      const graph = JSON.stringify({ ...snapshot, atoms: snapshot.atoms.map(atom =>
+        atom.key.atomUid === raw.root.atomUid && atom.key.revisionId === raw.root.revisionId
+          ? { ...atom, references: [...atom.references.slice(0, -2), ...atom.references.slice(-2).reverse()] } : atom) })
+      expectRawComposedRejection({ ...raw, graph })
+    }
+    return executed
   })
   const initial = seed.pipe(Effect.andThen(Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime

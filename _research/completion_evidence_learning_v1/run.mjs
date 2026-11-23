@@ -451,6 +451,12 @@ const main = () => Effect.gen(function* () {
   }
   return yield* check(root)
 })
+export const recordWorkerFailure = (root, command, error) => {
+  const failure = { tag: error?._tag, operation: error?.operation, reason: error?.reason, code: error?.code, detail: error?.detail,
+    ...(error?._tag === "EvidenceTraversalTransportError" ? { receiptContent: error.receiptContent } : {}) }
+  return writeFile(join(root, `failure-${process.pid}.json`),
+    JSON.stringify({ at: new Date().toISOString(), command, error: String(error), failure }, null, 2), { flag: "wx", mode: 0o600 })
+}
 if (process.argv[1] && resolve(process.argv[1]) === self) {
   Effect.runPromise(Effect.either(main())).then(result => {
     if (Either.isLeft(result)) throw result.left
@@ -458,8 +464,7 @@ if (process.argv[1] && resolve(process.argv[1]) === self) {
   }).catch(async error => {
     const message = String(error)
     const root = process.argv[3] ? resolve(process.argv[3]) : null
-    if (root) { try { await writeFile(join(root, `failure-${process.pid}.json`), JSON.stringify({ at: new Date().toISOString(), command: process.argv[2], error: message,
-      failure: { tag: error?._tag, operation: error?.operation, reason: error?.reason, code: error?.code, detail: error?.detail } }, null, 2), { flag: "wx", mode: 0o600 }) } catch {} }
+    if (root) { try { await recordWorkerFailure(root, process.argv[2], error) } catch {} }
     process.stderr.write(message + "\n"); process.exitCode = 1
   })
 }

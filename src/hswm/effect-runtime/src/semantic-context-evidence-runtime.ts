@@ -1,5 +1,5 @@
 /** Query-driven local retrieval using the existing native activation, owner admission and W loop. */
-import { Effect, Either, Ref, Schema } from "effect"
+import { Data, Effect, Either, Ref, Schema } from "effect"
 import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 import { makeCanonicalAtomV2ContentDescriptor, type CanonicalAtomV2ContentDescriptor } from "./canonical-atom-v2-content.js"
@@ -17,6 +17,16 @@ type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 type WireHold = { readonly reason: "WIRE_BUDGET"; readonly stepKey: CanonicalAtomV2Key;
   readonly maximumWireBytes: number; readonly remainingWireBytes: number; readonly attemptedRequest: CanonicalAtomV2ContentDescriptor }
 type Withheld = WireHold | { readonly reason: "RESOURCE_OUTSIDE_SCOPE" }
+type UnknownTransport = { readonly reason: "TRANSPORT_OUTCOME_UNKNOWN"; readonly stepKey: CanonicalAtomV2Key;
+  readonly planSha256: string; readonly policyKey: CanonicalAtomV2Key; readonly maximumWireBytes: number;
+  readonly wireBytesBeforeAttempt: number; readonly attemptedRequest: CanonicalAtomV2ContentDescriptor;
+  readonly transportErrorCode: AdaptiveExecutorError["code"]; readonly response: null }
+export class EvidenceTraversalTransportError extends Data.TaggedError("EvidenceTraversalTransportError")<{
+  readonly code: "CONTEXT_EXECUTION_FAILED"
+  readonly reason: "TRANSPORT_OUTCOME_UNKNOWN"
+  readonly detail: string
+  readonly receiptContent: CanonicalAtomV2ContentDescriptor
+}> {}
 const invalid = (detail: string) => contextError("EVIDENCE_TRAVERSAL_INVALID", detail)
 const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
 const currentAtom = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
@@ -64,11 +74,13 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   let expectedResource: string | null = null
   const recheck = () => Effect.forEach(pinned, pin => currentAtom(runtime, pin.key).pipe(Effect.flatMap(atom =>
     atom.content.sha256 === pin.sha256 ? Effect.void : Effect.fail(invalid("Visited binding changed during this traversal")))), { discard: true })
-  const finish = (status: "ANSWERED" | "ABSTAINED" | "HELD" | "INVALID_ACTION" | "CYCLE" | "HOP_BUDGET" | "EVIDENCE_BUDGET",
-    answer: string | null = null, withheld?: Withheld) => Effect.gen(function* () {
+  type Status = "ANSWERED" | "ABSTAINED" | "HELD" | "INVALID_ACTION" | "CYCLE" | "HOP_BUDGET" | "EVIDENCE_BUDGET" | "TRANSPORT_OUTCOME_UNKNOWN"
+  const finish = <S extends Status>(status: S, answer: string | null = null, withheld?: Withheld,
+    transport?: UnknownTransport) => Effect.gen(function* () {
     const record = { contract: "hswm-evidence-traversal/v1", questionSha256: contextHash(request.question), mode: request.mode,
       status, answer, evidenceBytes, wireBytes, maximumHops: request.maximumHops, ...resourceScope,
       ...(withheld === undefined ? {} : { withheld }),
+      ...(transport === undefined ? {} : { transport }),
       visited: visited.map(({ text: _text, ...v }) => v),
       hops: hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection, trace: h.result.execution.trace?.traceContent ?? null,
         assessment: h.result.assessment, policyBefore: h.result.execution.selection.policyKey, policyAfter: h.result.readback?.atom.key ?? null })) }
@@ -133,22 +145,29 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
         ...(allowedResources === undefined ? {} : { uncertainty_format: evidenceActionUncertaintyFormat }) }
     }
     let decision: EvidenceAction | null = null, rejection: string | null = null
-    const withheldWire = yield* Ref.make<WireHold | null>(null)
+    const wireStop = yield* Ref.make<WireHold | UnknownTransport | null>(null)
     const attempt = yield* executeActivationLoop(runtime, plan, { decision: { policyKey: policy.key, features, mode: request.mode === "TRAIN" ? "EXPLORE" : "EXPLOIT" },
       mode: request.mode, target: ports.target(policy.key), cell, presentation: allowedResources === undefined ? "source_evidence_tail" : "evidence_action_compact" }, {
       ...ports,
       http: { postJson: call => Effect.gen(function* () {
-        const reserved = reserveEvidenceWire(maximumWireBytes, wireBytes, call.body.byteLength)
+        const attemptedRequest = yield* makeCanonicalAtomV2ContentDescriptor("application/vnd.hswm.context-wire-request-v1+json", call.body)
+          .pipe(Either.mapLeft(() => new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cannot describe the bounded request body" })))
+        const wireBytesBeforeAttempt = wireBytes
+        const reserved = reserveEvidenceWire(maximumWireBytes, wireBytesBeforeAttempt, call.body.byteLength)
         if (reserved === null) {
-          const attemptedRequest = yield* makeCanonicalAtomV2ContentDescriptor("application/vnd.hswm.context-wire-request-v1+json", call.body)
-            .pipe(Either.mapLeft(() => new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cannot describe the withheld request body" })))
           const hold: WireHold = { reason: "WIRE_BUDGET", stepKey: cursor,
             maximumWireBytes, remainingWireBytes: maximumWireBytes - wireBytes, attemptedRequest }
-          yield* Ref.set(withheldWire, hold)
+          yield* Ref.set(wireStop, hold)
           return yield* Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cumulative traversal wire budget exceeded before provider call" }))
         }
         wireBytes = reserved
-        return yield* ports.http.postJson(call)
+        const response = yield* ports.http.postJson(call).pipe(Effect.either)
+        if (Either.isRight(response)) return response.right
+        const failed: UnknownTransport = { reason: "TRANSPORT_OUTCOME_UNKNOWN", stepKey: cursor,
+          planSha256: plan.planSha256, policyKey: policy.key, maximumWireBytes, wireBytesBeforeAttempt,
+          attemptedRequest, transportErrorCode: response.left.code, response: null }
+        yield* Ref.set(wireStop, failed)
+        return yield* Effect.fail(response.left)
       }) },
       evaluate: execution => Effect.gen(function* () {
         // No evaluator may turn invalid/unvisited citations into positive native learning credit.
@@ -166,13 +185,20 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
       })
     }).pipe(Effect.either)
     if (Either.isLeft(attempt)) {
-      // Only the local gate sets this marker. A failure from a dispatched request stays a failure.
-      const withheld = yield* Ref.get(withheldWire)
-      if (withheld === null) return yield* Effect.fail(attempt.left)
-      yield* recheck()
+      const stop = yield* Ref.get(wireStop)
+      if (stop === null) return yield* Effect.fail(attempt.left)
       // The activation adapter has staged the exact body before reaching the gate.
-      yield* runtime.readContent(withheld.attemptedRequest)
-      return yield* finish("HELD", null, withheld)
+      yield* runtime.readContent(stop.attemptedRequest)
+      if (stop.reason === "WIRE_BUDGET") {
+        yield* recheck()
+        return yield* finish("HELD", null, stop)
+      }
+      const partial = yield* finish("TRANSPORT_OUTCOME_UNKNOWN", null, undefined, stop)
+      return yield* Effect.fail(new EvidenceTraversalTransportError({
+        code: "CONTEXT_EXECUTION_FAILED", reason: "TRANSPORT_OUTCOME_UNKNOWN",
+        detail: "Transport returned no response bytes. The attempted request and completed traversal prefix are retained.",
+        receiptContent: partial.receiptContent
+      }))
     }
     const result = attempt.right
     hops.push({ stepKey: cursor, decision, rejection, result })

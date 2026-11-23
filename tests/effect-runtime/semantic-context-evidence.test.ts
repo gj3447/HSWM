@@ -1,16 +1,18 @@
 import { Effect, Either } from "effect"
 import { createHash } from "node:crypto"
+import { once } from "node:events"
 import { mkdtempSync, rmSync } from "node:fs"
+import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { evidenceActionUncertaintyFormat, predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
-import { AdaptiveExecutorError } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
+import { AdaptiveExecutorError, NativeAdaptiveHttpClient } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-domain.js"
-import { executeEvidenceTraversal } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-runtime.js"
+import { EvidenceTraversalTransportError, executeEvidenceTraversal } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-runtime.js"
 import { evidenceExampleSchema, evidenceExampleKey, evidenceExampleStep, evidenceExampleTarget, evidenceExampleConfig, seedEvidenceExample, type EvidenceExampleNode } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-example.js"
 import { prepareActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
@@ -131,11 +133,106 @@ it("holds insufficient evidence and does not manufacture a fact at hop/byte limi
   let failed = 0
   const transportFailure = yield* executeEvidenceTraversal(runtime, request("AUDIT"), {
     ...scripted(runtime), http: { postJson: () => Effect.sync(() => { failed++ }).pipe(Effect.zipRight(
-      Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Independent transport refusal" })))) }
+      Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "private detail excluded from receipts" })))) }
   }).pipe(Effect.either)
   expect(transportFailure).toMatchObject({ _tag: "Left", left: { code: "CONTEXT_EXECUTION_FAILED" } })
   expect(failed).toBe(1)
+  if (Either.isRight(transportFailure) || !(transportFailure.left instanceof EvidenceTraversalTransportError)) {
+    return yield* Effect.fail("Expected a typed transport failure with a receipt")
+  }
+  const raw = new TextDecoder().decode(yield* runtime.readContent(transportFailure.left.receiptContent))
+  expect(raw).not.toContain("private detail excluded from receipts")
+  expect(JSON.parse(raw)).toMatchObject({ status: "TRANSPORT_OUTCOME_UNKNOWN", hops: [],
+    transport: { transportErrorCode: "HTTP_FAILED", response: null } })
 })), 30000)
+
+it("retains the completed TRAIN prefix when a real loopback request gets no response", () => Effect.runPromise(
+  Effect.scoped(Effect.gen(function* () {
+    const root = yield* Effect.acquireRelease(Effect.sync(() => mkdtempSync(join(tmpdir(), "hswm-evidence-no-response-"))),
+      directory => Effect.sync(() => rmSync(directory, { recursive: true, force: true })))
+    const received: Buffer[] = []
+    const server = yield* Effect.acquireRelease(Effect.sync(() => createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on("data", (chunk: Buffer) => chunks.push(chunk))
+      req.on("end", () => {
+        received.push(Buffer.concat(chunks))
+        if (received.length === 1) {
+          res.setHeader("content-type", "application/json")
+          res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+            prediction: JSON.stringify({ action: "FOLLOW", edgeId: "left" }), uncertainty: "loopback fixture"
+          }) } }] }))
+          return
+        }
+        req.socket.destroy()
+      })
+    })), service => Effect.promise(() => new Promise<void>(resolve => {
+      service.close(() => resolve())
+      service.closeAllConnections()
+    })))
+    yield* Effect.tryPromise(() => once(server.listen(0, "127.0.0.1"), "listening"))
+    const address = server.address()
+    if (!address || typeof address === "string") return yield* Effect.fail("Expected a loopback port")
+    const input = { ...request(), cell: { ...request().cell, base_url: `http://127.0.0.1:${address.port}/v1` } }
+    const open = (writable: boolean) =>
+      makeCanonicalAtomV2DurableRuntimeFileLayer(root, "evidence-loopback-no-response", schemaBytes, writable ? grants : [])
+    const saved = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedEvidenceExample(runtime, nodes)
+      const initial = yield* runtime.snapshot
+      let evaluations = 0, admissions = 0
+      const base = scripted(runtime)
+      const completion = yield* executeEvidenceTraversal(runtime, input, { ...base, http: NativeAdaptiveHttpClient,
+        evaluate: () => Effect.sync(() => { evaluations++ }).pipe(Effect.zipRight(base.evaluate())),
+        admit: proposal => Effect.sync(() => { admissions++ }).pipe(Effect.zipRight(base.admit(proposal)))
+      }).pipe(Effect.either)
+      if (Either.isRight(completion) || !(completion.left instanceof EvidenceTraversalTransportError)) {
+        return yield* Effect.fail("Expected the interrupted transport to produce a typed failure")
+      }
+      const current = yield* runtime.snapshot
+      const history = yield* runtime.history
+      expect(received).toHaveLength(2)
+      expect(evaluations).toBe(1)
+      expect(admissions).toBe(1)
+      expect(current.canonical.revision).toBe(initial.canonical.revision + 1)
+      expect(history.at(-1)?.commit.writeBindings.map(binding => binding.key)).toEqual([evidenceExampleKey("policy:root", 1)])
+      return { receipt: completion.left.receiptContent, initial, current, evaluations, admissions }
+    }).pipe(Effect.provide(open(true)))
+    yield* Effect.gen(function* () {
+      const reader = yield* CanonicalAtomV2DurableRuntime
+      const record = JSON.parse(new TextDecoder().decode(yield* reader.readContent(saved.receipt)))
+      const [completed, unanswered] = received
+      if (!completed || !unanswered) return yield* Effect.fail("Expected both exact HTTP request bodies")
+      const read = yield* reader.snapshot
+      expect(read).toEqual(saved.current)
+      expect(record).toMatchObject({ status: "TRANSPORT_OUTCOME_UNKNOWN", answer: null,
+        wireBytes: completed.byteLength + unanswered.byteLength,
+        transport: { reason: "TRANSPORT_OUTCOME_UNKNOWN", stepKey: evidenceExampleKey("step:bridge"),
+          policyKey: evidenceExampleKey("policy:bridge"), wireBytesBeforeAttempt: completed.byteLength,
+          maximumWireBytes: input.maximumWireBytes, transportErrorCode: "HTTP_FAILED", response: null } })
+      expect(record.withheld).toBeUndefined()
+      expect(record.hops).toHaveLength(1)
+      expect(record.hops[0]).toMatchObject({ stepKey: input.entry, decision: { action: "FOLLOW", edgeId: "left" },
+        policyBefore: evidenceExampleKey("policy:root"), policyAfter: evidenceExampleKey("policy:root", 1) })
+      const trace = JSON.parse(new TextDecoder().decode(yield* reader.readContent(record.hops[0].trace)))
+      expect(Buffer.from(yield* reader.readContent(trace.transport.request))).toEqual(completed)
+      const attemptedBytes = yield* reader.readContent(record.transport.attemptedRequest)
+      expect(Buffer.from(attemptedBytes)).toEqual(unanswered)
+      const body = JSON.parse(new TextDecoder().decode(attemptedBytes))
+      expect(body.messages[0].content).toContain("Iven uses Sola port.")
+      const payload = JSON.parse(body.messages[0].content.split("\n")[1])
+      const event = JSON.parse(payload.event)
+      expect(event.previous).toBe(record.hops[0].trace.sha256)
+      if (process.env["HSWM_TRANSPORT_OUTCOME_EVIDENCE"] === "1") {
+        console.log(JSON.stringify({ evidence: "EVIDENCE_TRANSPORT_OUTCOME_UNKNOWN", initialRevision: saved.initial.canonical.revision,
+          finalRevision: read.canonical.revision, wireBytes: record.wireBytes, acknowledgedBytes: completed.byteLength,
+          unansweredBytes: unanswered.byteLength, attemptedRequestSha256: record.transport.attemptedRequest.sha256,
+          receiptContent: saved.receipt, localHttpRequests: received.length, evaluations: saved.evaluations,
+          admissions: saved.admissions, completedHops: record.hops.length, archiveReadback: true,
+          providerCalls: 0 }))
+      }
+    }).pipe(Effect.provide(open(false)))
+  })).pipe(Effect.provide(NodePosixServicesLive))
+), 30000)
 
 it("reopens the exact wire hold and its completed TRAIN prefix at a byte boundary", () => Effect.runPromise(
   Effect.acquireUseRelease(Effect.sync(() => mkdtempSync(join(tmpdir(), "hswm-evidence-wire-"))), root => Effect.gen(function* () {

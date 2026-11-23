@@ -2,13 +2,14 @@
 import { Data, Effect, Either, Ref, Schema } from "effect"
 import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import { canonicalJsonSha256 } from "./canonical-atom-v2-json.js"
 import { makeCanonicalAtomV2ContentDescriptor, type CanonicalAtomV2ContentDescriptor } from "./canonical-atom-v2-content.js"
 import { ContextSpecSchema, contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { parseJson } from "./adaptive-domain.js"
 import { evidenceActionUncertaintyFormat } from "./adaptive-output-domain.js"
 import { decodeContextCell, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { executeActivationLoop, ActivationAssessmentSchema, type ActivationLoopPorts } from "./semantic-context-loop-runtime.js"
-import { ActivationFeaturesSchema, type ActivationFeatures } from "./semantic-context-activation-domain.js"
+import { ActivationFeaturesSchema, decodeActivationPolicy, type ActivationFeatures } from "./semantic-context-activation-domain.js"
 import { EvidenceResourceScopeSchema, EvidenceStepSchema, inspectEvidenceAction, reserveEvidenceWire, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
 import { AdaptiveExecutorError, type AdaptiveHttpRequest } from "./adaptive-executor.js"
 
@@ -41,7 +42,40 @@ const HopCheckpoint = Schema.Struct({
   attemptedRequest: CanonicalAtomV2ContentSchema,
   visited: Schema.Array(Schema.Struct({ sourceId: Schema.NonEmptyString, key: CanonicalAtomV2KeySchema, sha256: digest })).pipe(Schema.maxItems(64)),
   previous: Schema.NullOr(Schema.Struct({ trace: CanonicalAtomV2ContentSchema, policyAfter: Schema.NullOr(CanonicalAtomV2KeySchema) })),
-  episodePrefix: Schema.optional(CanonicalAtomV2ContentSchema)
+  episodePrefix: Schema.optional(CanonicalAtomV2ContentSchema), traversalSha256: Schema.optional(digest)
+})
+const ResumePrefix = Schema.Struct({
+  contract: Schema.Literal("hswm-evidence-episode-prefix/v1"),
+  hops: Schema.Array(Schema.Unknown).pipe(Schema.maxItems(7)),
+  evidenceBytes: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  wireBytes: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  maximumHops: Schema.Number.pipe(Schema.int(), Schema.between(1, 8))
+})
+export interface EvidenceTraversalRequest {
+  readonly entry: CanonicalAtomV2Key
+  readonly question: string
+  readonly mode: "TRAIN" | "AUDIT"
+  readonly cell: unknown
+  readonly maximumHops: number
+  readonly maximumEvidenceBytes: number
+  readonly maximumWireBytes: number
+  readonly allowedResources?: ReadonlyArray<string>
+}
+type EvidenceTraversalHop = {
+  readonly stepKey: CanonicalAtomV2Key
+  readonly decision: EvidenceAction | null
+  readonly rejection: string | null
+  readonly result: Effect.Effect.Success<ReturnType<typeof executeActivationLoop<never, never>>>
+}
+export interface EvidenceTraversalResume {
+  readonly checkpoint: CanonicalAtomV2ContentDescriptor
+  readonly responseSha256: string
+  readonly hops: ReadonlyArray<EvidenceTraversalHop>
+}
+const traversalHash = (request: EvidenceTraversalRequest) => contextHash({
+  entry: request.entry, question: request.question, mode: request.mode, cell: request.cell,
+  maximumHops: request.maximumHops, maximumEvidenceBytes: request.maximumEvidenceBytes,
+  maximumWireBytes: request.maximumWireBytes, allowedResources: request.allowedResources ?? null
 })
 const evidenceText = (bytes: Uint8Array) => Effect.try({
   try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes), catch: () => invalid("Evidence must be complete UTF-8")
@@ -82,6 +116,117 @@ const bindAssessment = (runtime: Runtime, execution: Parameters<ActivationLoopPo
   })
   return { ...external, reward: rejection && external.reward !== null ? 0 : external.reward,
     continue: rejection ? false : external.continue, observed: contextJson({ outcome, actionIntegrity: rejection ?? "VALID" }) }
+})
+
+const readResumeCheckpoint = (runtime: Runtime, request: EvidenceTraversalRequest, resume: EvidenceTraversalResume) => Effect.gen(function* () {
+  const descriptor = yield* Schema.decodeUnknown(CanonicalAtomV2ContentSchema)(resume.checkpoint, { onExcessProperty: "error" })
+  if (descriptor.mediaType !== checkpointMedia || descriptor.byteLength > 262144 ||
+      resume.hops.length < 1 || resume.hops.length >= request.maximumHops)
+    return yield* Effect.fail(invalid("Resume requires an exact bounded prefix with a remaining hop"))
+  const checkpoint = yield* Schema.decodeUnknown(HopCheckpoint)(
+    yield* parseJson(yield* evidenceText(yield* runtime.readContent(descriptor))), { onExcessProperty: "error" })
+  if (checkpoint.traversalSha256 !== traversalHash(request) || checkpoint.mode !== request.mode ||
+      checkpoint.episodePrefix?.mediaType !== episodePrefixMedia || checkpoint.episodePrefix.byteLength > 2097152)
+    return yield* Effect.fail(invalid("Archived traversal request, scope or budget differs"))
+  const prefix = yield* Schema.decodeUnknown(ResumePrefix)(
+    yield* parseJson(yield* evidenceText(yield* runtime.readContent(checkpoint.episodePrefix))), { onExcessProperty: "error" })
+  const last = resume.hops.at(-1)
+  const trace = last?.result.execution.trace
+  if (!last || !trace || !same(last.stepKey, checkpoint.stepKey) || trace.planSha256 !== checkpoint.planSha256 ||
+      trace.transport?.request.sha256 !== checkpoint.attemptedRequest.sha256 ||
+      trace.transport?.response.sha256 !== resume.responseSha256 ||
+      !same(last.result.execution.selection.policyKey, checkpoint.policyKey) ||
+      prefix.maximumHops !== request.maximumHops || contextHash(prefix.hops) !== contextHash(resume.hops.slice(0, -1)))
+    return yield* Effect.fail(invalid("Resume prefix differs from the checkpointed route or settled response"))
+  const head = yield* runtime.snapshot
+  const train = request.mode === "TRAIN"
+  if (head.journalLineageId !== checkpoint.journalLineageId ||
+      head.canonical.revision !== checkpoint.stateRevision + Number(train))
+    return yield* Effect.fail(invalid("Native head moved past the resumed evidence prefix"))
+  if (train) {
+    const history = yield* runtime.history
+    const applied = history.at(-1)
+    if (applied?.record.sha256 !== head.journalHead.sha256 || applied.commit.predecessor.sha256 !== checkpoint.headSha256)
+      return yield* Effect.fail(invalid("Resumed TRAIN must end at the one admitted successor to the archived head"))
+    for (const [index, hop] of resume.hops.entries()) {
+      const position = checkpoint.stateRevision - resume.hops.length + 1 + index
+      const commit = history[position]?.commit
+      const binding = commit?.writeBindings[0]
+      const result = hop.result
+      const atom = head.canonical.atoms.find(candidate =>
+        result.readback !== null && same(candidate.key, result.readback.atom.key))
+      if (result.status !== "UPDATED" || !result.proposal || !result.readback || !atom || commit?.writeBindings.length !== 1 || !binding ||
+          !same(binding.key, result.proposal.policyKey) || !same(atom.key, result.proposal.policyKey) ||
+          binding.payload.sha256 !== atom.content.sha256 || result.readback.atom.content.sha256 !== atom.content.sha256 ||
+          atom.provenance.evidenceSha256 !== result.proposal.outcomeContent.sha256 ||
+          result.proposal.candidate.command.transitionId !== commit.receipt.transitionId ||
+          !equalCanonicalEvidence(result.proposal.candidate.writeBindings, commit.writeBindings))
+        return yield* Effect.fail(invalid("Resumed TRAIN observations lack exact ordered native admissions"))
+      const admitted = yield* decodeActivationPolicy(yield* parseJson(yield* evidenceText(yield* runtime.readContent(atom.content))))
+      const returned = yield* decodeActivationPolicy(result.readback.policy)
+      const proposed = yield* decodeActivationPolicy(result.proposal.policy)
+      const policySha256 = contextHash(admitted)
+      if (contextHash(returned) !== policySha256 || contextHash(proposed) !== policySha256)
+        return yield* Effect.fail(invalid("Resumed TRAIN policy differs from the admitted native content"))
+    }
+  } else if (head.journalHead.sha256 !== checkpoint.headSha256 ||
+      resume.hops.some(hop => hop.result.status !== "AUDITED" || hop.result.proposal !== null || hop.result.readback !== null)) {
+    return yield* Effect.fail(invalid("Resumed AUDIT differs from its frozen native head"))
+  }
+  return { checkpoint, prefix, headSha256: head.journalHead.sha256 }
+})
+
+const equalCanonicalEvidence = (left: unknown, right: unknown): boolean => {
+  const a = canonicalJsonSha256(left), b = canonicalJsonSha256(right)
+  return Either.isRight(a) && Either.isRight(b) && a.right === b.right
+}
+
+const RecordedEvidenceAssessment = Schema.Struct({
+  external: ActivationAssessmentSchema, actionIntegrity: Schema.Literal("VALID"),
+  trace: CanonicalAtomV2ContentSchema, semanticTruth: Schema.Literal("EXTERNAL_EVALUATOR_ONLY")
+})
+const archivedFollow = (runtime: Runtime, hop: EvidenceTraversalHop, cursor: CanonicalAtomV2Key, step: EvidenceStep, plan: ContextPlan,
+  visited: ReadonlyArray<VisitedEvidence>, allowedResources: ReadonlyArray<string> | undefined) => Effect.gen(function* () {
+  const { trace, assembly } = hop.result.execution
+  if (!same(hop.stepKey, cursor) || !trace?.transport || !assembly || assembly.payload.event !== plan.spec.event ||
+      hop.rejection !== null || !hop.result.assessment.continue)
+    return yield* Effect.fail(invalid("Archived evidence step differs from the pending route"))
+  const { traceContent, ...traceBody } = trace
+  const captured = yield* parseJson(yield* evidenceText(yield* runtime.readContent(traceContent)))
+  const sent = yield* parseJson(yield* evidenceText(yield* runtime.readContent(trace.requestContent)))
+  if (contextHash(captured) !== contextHash(traceBody) || typeof sent !== "object" || sent === null || !("assembly" in sent) ||
+      contextHash(sent.assembly) !== contextHash(assembly))
+    return yield* Effect.fail(invalid("Archived trace or request assembly differs from native content"))
+  for (const frame of assembly.payload.frames) {
+    const binding = plan.bindings.find(item => same(item.key, frame.relation.key))
+    if (!binding || binding.owner !== frame.relation.owner ||
+        contextHash(binding.participants.map(({ referenceType, role, key, owner, content }) => [referenceType, role, key, owner, content.sha256])) !==
+        contextHash(frame.roles.map(({ referenceType, role, key, owner, contentSha256 }) => [referenceType, role, key, owner, contentSha256])))
+      return yield* Effect.fail(invalid("Archived evidence role or rule revision no longer matches the admitted scope"))
+  }
+  const assessment = yield* Schema.decodeUnknown(Schema.Struct({ outcome: CanonicalAtomV2ContentSchema, actionIntegrity: Schema.Literal("VALID") }))(
+    yield* parseJson(hop.result.assessment.observed), { onExcessProperty: "error" })
+  const outcome = yield* Schema.decodeUnknown(RecordedEvidenceAssessment)(
+    yield* parseJson(yield* evidenceText(yield* runtime.readContent(assessment.outcome))), { onExcessProperty: "error" })
+  if (contextHash(outcome.trace) !== contextHash(traceContent) || !outcome.external.continue ||
+      outcome.external.reward !== hop.result.assessment.reward || outcome.external.source !== hop.result.assessment.source)
+    return yield* Effect.fail(invalid("Archived evidence assessment differs from the exact observed action"))
+  if (hop.result.proposal !== null) {
+    const feedback = yield* parseJson(yield* evidenceText(yield* runtime.readContent(hop.result.proposal.outcomeContent)))
+    if (typeof feedback !== "object" || feedback === null || !("traceContent" in feedback) || !("observed" in feedback) ||
+        contextHash(feedback.traceContent) !== contextHash(traceContent) || feedback.observed !== hop.result.assessment.observed)
+      return yield* Effect.fail(invalid("Archived assessment differs from admitted TRAIN feedback"))
+  }
+  const checked = inspectEvidenceAction(trace.prediction, step, visited, allowedResources)
+  if (Either.isLeft(checked) || checked.right.action.action !== "FOLLOW" ||
+      contextHash(checked.right.action) !== contextHash(hop.decision))
+    return yield* Effect.fail(invalid("An already-terminal or invalid hop cannot be resumed"))
+  const action = checked.right.action
+  const edge = step.edges.find(candidate => candidate.id === action.edgeId)
+  if (!edge) return yield* Effect.fail(invalid("Archived next edge is no longer admitted"))
+  const wire = yield* runtime.readContent(trace.transport.request)
+  yield* runtime.readContent(trace.transport.response)
+  return { edge, wireBytes: wire.byteLength }
 })
 
 /** Re-evaluate one archived response at its exact native head; the only transport is local byte comparison. */
@@ -151,11 +296,8 @@ export const replayArchivedEvidenceHop = <E, R>(runtime: Runtime, rawCheckpoint:
   return { result, stepKey: saved.stepKey, prior: saved.previous, checkpoint: content }
 })
 
-export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
-  readonly entry: CanonicalAtomV2Key; readonly question: string; readonly mode: "TRAIN" | "AUDIT"; readonly cell: unknown
-  readonly maximumHops: number; readonly maximumEvidenceBytes: number; readonly maximumWireBytes: number
-  readonly allowedResources?: ReadonlyArray<string>
-}, ports: EvidenceTraversalPorts<E, R>) => Effect.gen(function* () {
+export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: EvidenceTraversalRequest,
+  ports: EvidenceTraversalPorts<E, R>, resume?: EvidenceTraversalResume) => Effect.gen(function* () {
   const maximumWireBytes = request.maximumWireBytes
   const allowedResources = request.allowedResources === undefined ? undefined :
     yield* Schema.decodeUnknown(EvidenceResourceScopeSchema)(request.allowedResources)
@@ -165,8 +307,8 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     !Number.isSafeInteger(request.maximumEvidenceBytes) || request.maximumEvidenceBytes < 1 || request.maximumEvidenceBytes > 524288 ||
     !Number.isSafeInteger(maximumWireBytes) || maximumWireBytes < 1 || maximumWireBytes > 8388608)
     return yield* Effect.fail(invalid("Explicit bounded question, hop, unique evidence and cumulative wire budgets required"))
-  const hops: Array<{ readonly stepKey: CanonicalAtomV2Key; readonly decision: EvidenceAction | null; readonly rejection: string | null;
-    readonly result: Effect.Effect.Success<ReturnType<typeof executeActivationLoop<E, R>>> }> = []
+  const archived = resume === undefined ? undefined : yield* readResumeCheckpoint(runtime, request, resume)
+  const hops: Array<EvidenceTraversalHop> = []
   const visited: Array<VisitedEvidence & { readonly key: CanonicalAtomV2Key }> = []
   const pinned: Array<{ readonly key: CanonicalAtomV2Key; readonly sha256: string }> = []
   let cursor = request.entry, required: ReadonlyArray<string> = [], evidenceBytes = 0, wireBytes = 0
@@ -231,6 +373,26 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     if (plan.bindings.flatMap(b => b.participants).filter(p => p.role === "evidence")
       .some(p => !visited.some(v => same(v.key, p.key) && v.sha256 === p.content.sha256)))
       return yield* Effect.fail(invalid("All candidate evidence must be declared and counted in the evidence budget"))
+    const preserved = resume?.hops[index]
+    if (preserved) {
+      const prefix = yield* archivedFollow(runtime, preserved, cursor, step, plan, visited, allowedResources)
+      const reserved = reserveEvidenceWire(maximumWireBytes, wireBytes, prefix.wireBytes)
+      if (reserved === null) return yield* Effect.fail(invalid("Archived wire totals exceed the original traversal budget"))
+      wireBytes = reserved
+      hops.push(preserved)
+      if (index + 1 === resume.hops.length && archived !== undefined) {
+        const pinnedVisited = visited.map(({ text: _text, ...row }) => row)
+        if (archived.prefix.wireBytes !== wireBytes || archived.prefix.evidenceBytes !== evidenceBytes ||
+            contextHash(pinnedVisited) !== contextHash(archived.checkpoint.visited))
+          return yield* Effect.fail(invalid("Rebuilt archive totals or source identities differ from the checkpoint"))
+      }
+      cursor = prefix.edge.next
+      expectedResource = prefix.edge.resource
+      continue
+    }
+    if (archived !== undefined && index === resume?.hops.length &&
+        (yield* runtime.snapshot).journalHead.sha256 !== archived.headSha256)
+      return yield* Effect.fail(invalid("Native head moved while verifying the resumed evidence prefix"))
     const policies = (yield* runtime.snapshot).canonical.atoms.filter(a => a.key.atomUid === step.policyUid)
     if (!policies.length || new Set(policies.map(a => contextJson([a.key.schemaVersion, a.key.lineageId]))).size !== 1)
       return yield* Effect.fail(invalid("Expected one existing policy lineage at this step"))
@@ -273,7 +435,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
             const bound: typeof HopCheckpoint.Type = { contract: "hswm-evidence-hop-checkpoint/v1",
               journalLineageId: head.journalLineageId, headSha256: head.journalHead.sha256, stateRevision: plan.stateRevision,
               stepKey: cursor, policyKey: policy.key, planSha256: plan.planSha256, spec: plan.spec, features, mode: request.mode,
-              cell, attemptedRequest, episodePrefix, visited: visited.map(({ text: _text, ...v }) => v),
+              cell, attemptedRequest, episodePrefix, traversalSha256: traversalHash(request), visited: visited.map(({ text: _text, ...v }) => v),
               previous: previous?.execution.trace ? { trace: previous.execution.trace.traceContent, policyAfter: previous.readback?.atom.key ?? null } : null }
             return yield* stage(runtime, checkpointMedia, bound)
           }).pipe(Effect.mapError(() => transportError("Native dispatch checkpoint could not be staged")))

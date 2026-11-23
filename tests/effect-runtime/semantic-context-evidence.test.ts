@@ -1,4 +1,4 @@
-import { Effect, Either } from "effect"
+import { Cause, Effect, Either, Exit } from "effect"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -12,7 +12,7 @@ import { AdaptiveExecutorError, NativeAdaptiveHttpClient } from "../../src/hswm/
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-domain.js"
-import { EvidenceTraversalTransportError, executeEvidenceTraversal } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-runtime.js"
+import { EvidenceTraversalTransportError, executeEvidenceTraversal, type EvidenceTraversalResume } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-runtime.js"
 import { evidenceExampleSchema, evidenceExampleKey, evidenceExampleStep, evidenceExampleTarget, evidenceExampleConfig, seedEvidenceExample, type EvidenceExampleNode } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-example.js"
 import { prepareActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
@@ -399,3 +399,126 @@ it("rejects conflicting or malformed scopes and prediction options before transp
   expect(Either.isLeft(conflicting)).toBe(true)
   expect(calls).toHaveLength(0)
 })), 30000)
+
+it.each([["TRAIN", 1], ["TRAIN", 2], ["AUDIT", 1]] as const)(
+  "reopens a settled %s prefix with %i completed hops and sends only the suffix", (mode, prefixHops) => Effect.runPromise(
+  Effect.scoped(Effect.gen(function* () {
+    const root = yield* Effect.acquireRelease(Effect.sync(() => mkdtempSync(join(tmpdir(), "hswm-evidence-resume-"))),
+      directory => Effect.sync(() => rmSync(directory, { recursive: true, force: true })))
+    const received: Buffer[] = []
+    const server = yield* Effect.acquireRelease(Effect.sync(() => createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on("data", (chunk: Buffer) => chunks.push(chunk))
+      req.on("end", () => {
+        received.push(Buffer.concat(chunks))
+        const action: EvidenceAction = received.length < 3 ? { action: "FOLLOW", edgeId: "left" } : {
+          action: "ANSWER", answer: "cyan", citations: definitions.slice(0, 3).map(d => ({ sourceId: d.id, quote: d.source }))
+        }
+        res.setHeader("content-type", "application/json")
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction: JSON.stringify(action), uncertainty: "loopback fixture" }) } }] }))
+      })
+    })), service => Effect.promise(() => new Promise<void>(resolve => {
+      service.close(() => resolve())
+      service.closeAllConnections()
+    })))
+    yield* Effect.tryPromise(() => once(server.listen(0, "127.0.0.1"), "listening"))
+    const address = server.address()
+    if (!address || typeof address === "string") return yield* Effect.fail("Expected a loopback port")
+    const input = { ...request(mode), allowedResources: ["root", "bridge", "leaf"],
+      cell: { ...request().cell, base_url: `http://127.0.0.1:${address.port}/v1` } }
+    const open = () => makeCanonicalAtomV2DurableRuntimeFileLayer(root, "evidence-continued", schemaBytes, grants)
+    const saved = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedEvidenceExample(runtime, nodes)
+      const initial = yield* runtime.snapshot
+      const base = scripted(runtime)
+      let checkpoint: EvidenceTraversalResume["checkpoint"] | undefined
+      let responseSha256: string | undefined
+      let completedPrefix: EvidenceTraversalResume["hops"] | undefined
+      const paused = yield* Effect.exit(executeEvidenceTraversal(runtime, input, { ...base,
+        http: { postJson: () => Effect.die("Expected a checkpoint before transport") },
+        checkpointedHttp: (call, at) => Effect.gen(function* () {
+          if (received.length === prefixHops) {
+            const pending = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(at)))
+            const savedPrefix: { readonly hops: EvidenceTraversalResume["hops"] } =
+              JSON.parse(new TextDecoder().decode(yield* runtime.readContent(pending.episodePrefix)))
+            completedPrefix = savedPrefix.hops
+            // This transport hook deliberately sends nothing for the pending checkpoint.
+            return yield* Effect.interrupt
+          }
+          const response = yield* NativeAdaptiveHttpClient.postJson(call)
+          checkpoint = at
+          responseSha256 = createHash("sha256").update(response).digest("hex")
+          return response
+        }).pipe(Effect.mapError(() => new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Fixture checkpoint read failed" }))),
+      }))
+      if (!Exit.isFailure(paused) || !Cause.isInterruptedOnly(paused.cause) || !checkpoint || !responseSha256 || !completedPrefix)
+        return yield* Effect.fail("Only the registered settled prefix may precede the interrupted send")
+      const settled = yield* runtime.snapshot
+      expect(received).toHaveLength(prefixHops)
+      expect(settled.canonical.revision).toBe(initial.canonical.revision + (mode === "TRAIN" ? prefixHops : 0))
+      const prefix: EvidenceTraversalResume = { checkpoint, responseSha256, hops: completedPrefix }
+      return { initial, settled, prefix }
+    }).pipe(Effect.provide(open()))
+    yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const readAgain = yield* runtime.snapshot
+      expect(readAgain).toEqual(saved.settled)
+      const base = scripted(runtime)
+      const ports = { ...base, http: NativeAdaptiveHttpClient }
+      const alteredBudget = yield* executeEvidenceTraversal(runtime, { ...input, maximumWireBytes: input.maximumWireBytes + 1 },
+        ports, saved.prefix).pipe(Effect.either)
+      expect(alteredBudget).toMatchObject({ _tag: "Left", left: { detail: "Archived traversal request, scope or budget differs" } })
+      const wrongResponse = yield* executeEvidenceTraversal(runtime, input, ports, {
+        ...saved.prefix, responseSha256: "0".repeat(64),
+      }).pipe(Effect.either)
+      expect(wrongResponse).toMatchObject({ _tag: "Left", left: { detail: "Resume prefix differs from the checkpointed route or settled response" } })
+      let changedPolicyRejected = false
+      if (mode === "TRAIN") {
+        const last = saved.prefix.hops.at(-1)
+        if (!last || last.result.status !== "UPDATED") return yield* Effect.fail("Missing admitted policy")
+        const readback = last.result.readback
+        const changed = { ...last, result: { ...last.result,
+          readback: { ...readback, policy: { ...readback.policy, feedbackSha256: "0".repeat(64) } } } }
+        const wrongPolicy = yield* executeEvidenceTraversal(runtime, input, ports, {
+          ...saved.prefix, hops: [...saved.prefix.hops.slice(0, -1), changed],
+        }).pipe(Effect.either)
+        expect(wrongPolicy).toMatchObject({ _tag: "Left", left: { detail: "Resumed TRAIN policy differs from the admitted native content" } })
+        changedPolicyRejected = true
+      }
+      expect(received).toHaveLength(prefixHops)
+      expect(yield* runtime.snapshot).toEqual(saved.settled)
+
+      const completed = yield* executeEvidenceTraversal(runtime, input, ports, saved.prefix)
+      expect(completed).toMatchObject({ status: "ANSWERED", answer: "cyan" })
+      expect(completed.hops.map(h => h.stepKey.atomUid)).toEqual(["step:root", "step:bridge", "step:leaf"])
+      expect(completed.hops.slice(0, prefixHops)).toEqual(saved.prefix.hops)
+      expect(completed.visited.map(value => value.sourceId)).toEqual(["root", "bridge", "leaf"])
+      expect(completed.evidenceBytes).toBe(definitions.slice(0, 3).reduce((size, item) => size + Buffer.byteLength(item.source), 0))
+      expect(completed.wireBytes).toBe(received.reduce((size, raw) => size + raw.byteLength, 0))
+      expect(received).toHaveLength(3)
+      expect(received.every(raw => !raw.includes("UNVISITED_SECRET_SENTINEL"))).toBe(true)
+      const native = yield* runtime.snapshot
+      expect(native.canonical.revision).toBe(saved.initial.canonical.revision + (mode === "TRAIN" ? 3 : 0))
+      const history = yield* runtime.history
+      let changedHeadRejected = false
+      if (mode === "TRAIN") {
+        expect(history.slice(-3).map(entry => entry.commit.writeBindings[0]?.key.atomUid)).toEqual(["policy:root", "policy:bridge", "policy:leaf"])
+        const duplicate = yield* executeEvidenceTraversal(runtime, input, ports, saved.prefix).pipe(Effect.either)
+        expect(duplicate).toMatchObject({ _tag: "Left", left: { detail: "Native head moved past the resumed evidence prefix" } })
+        changedHeadRejected = true
+      } else {
+        expect(native).toEqual(saved.initial)
+        expect(completed.hops.every(hop => hop.result.status === "AUDITED")).toBe(true)
+      }
+      expect(received).toHaveLength(3)
+      expect(yield* runtime.snapshot).toEqual(native)
+      if (process.env["HSWM_NATIVE_EVIDENCE_RESUME"] === "1") {
+        console.log(JSON.stringify({ evidence: "NATIVE_EVIDENCE_PREFIX_CONTINUED", mode, beforeCalls: prefixHops, remainingCalls: 3 - prefixHops,
+          initialRevision: saved.initial.canonical.revision, resumedRevision: saved.settled.canonical.revision, afterRevision: native.canonical.revision,
+          checkpoint: saved.prefix.checkpoint.sha256, receipt: completed.receiptContent.sha256, evidenceBytes: completed.evidenceBytes,
+          wireBytes: completed.wireBytes, requestBytes: received.map(body => body.byteLength), steps: completed.hops.map(h => h.stepKey.atomUid),
+          changedBudgetRejected: true, changedResponseRejected: true, changedPolicyRejected, changedHeadRejected, modelCalls: 0 }))
+      }
+    }).pipe(Effect.provide(open()))
+  })).pipe(Effect.provide(NodePosixServicesLive))), 45000)

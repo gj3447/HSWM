@@ -106,7 +106,8 @@ const rawDetail = (child, row, useDirectTiming = false) => Effect.gen(function* 
     yield* need(canonical(JSON.parse(new TextDecoder().decode(raw))) === canonical(envelope.response), `response body differs at ${id}`)
     const usage = envelope.response?.usage
     yield* need(Number.isFinite(usage?.prompt_tokens) && Number.isFinite(usage?.completion_tokens) && Number.isFinite(usage?.total_tokens) &&
-      usage.prompt_tokens + usage.completion_tokens === usage.total_tokens && Number.isFinite(envelope.elapsedMs), `invalid provider usage at ${id}`)
+      usage.prompt_tokens + usage.completion_tokens === usage.total_tokens && (useDirectTiming || Number.isFinite(envelope.elapsedMs)),
+      `invalid provider usage at ${id}`)
     inputTokens += usage.prompt_tokens; outputTokens += usage.completion_tokens; totalTokens += usage.total_tokens
     providerElapsedMs += useDirectTiming ? yield* io(() => measuredProviderElapsed(join(child, "wire"), id)) : envelope.elapsedMs
   }

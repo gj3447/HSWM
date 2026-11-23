@@ -7,6 +7,7 @@ import {
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content.js'
 import { canonical, sha256 } from './domain.mts'
 import { executeQuality } from './quality-native.mjs'
+import { interceptFirstRequest } from './routing-cost-remaining-preview.mjs'
 
 const traceMediaType = 'application/vnd.hswm.semantic-context-trace-v1+json'
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -106,6 +107,23 @@ export function replayFirstResponse(wire, plan, model, next, onReplayed) {
     return next.postJson(request)
   }) }
 }
+
+/** Preview only the recorded request. Its saved response is not interpreted here. */
+export const verifyRecordedTargetRequest = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
+  need([1, 2].includes(wires.length), 'Recorded target must be the first or second request')
+  const probe = interceptFirstRequest(), target = wires.at(-1)
+  let runtime = r, http = probe.http
+  if (wires.length === 2) {
+    const original = yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), target.request, operator)
+    runtime = withAnalysisReplay(r, rt, original)
+    http = replayFirstResponse(wires[0], plan, model, probe.http, () => {})
+  }
+  const outcome = yield* Effect.either(executeQuality(runtime, rt, c, operator, plan, model, http))
+  yield* Effect.try({ try: () => {
+    need(matchesRecordedRequest(probe.finish(outcome), target, plan, model),
+      'Rebuilt target request differs from the recorded wire')
+  }, catch: error => error })
+})
 
 export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
   if (wires.length !== 2) return yield* Effect.fail(new Error('Recorded replay requires exactly two captured responses'))

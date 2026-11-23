@@ -240,19 +240,19 @@ async function readUnfinishedDispatch(directory, expected, observed, wireParts, 
   const tokenizer = JSON.parse(tokenizerBytes), request = JSON.parse(body)
   need(same(JSON.parse(envelope), request) && positiveCount(tokenizer.count),
     'Pending request or tokenizer receipt differs')
-  let evidence = 'REQUEST_STORED_NO_DISPATCH_INTENT', usage, prepared
+  let evidence = 'REQUEST_STORED_NO_DISPATCH_INTENT', usage, prepared, captured
   if (!markerPresent && checks.reconcileUsage) {
     providerReservation(tokenizer, request)
     prepared = { number: pendingNumber, tokenizer, request, requestBody: body,
       digests: [tokenizerBytes, envelope, body].map(sha256) }
   }
-  if (markerPresent) {
-    checkDispatchIntent(await readJson(join(directory, markerName)), pendingNumber, body,
-      checks.reconcileUsage ? tokenizerBytes : undefined)
+  const marker = markerPresent ? await readFile(join(directory, markerName)) : undefined
+  if (marker !== undefined) {
+    checkDispatchIntent(JSON.parse(marker), pendingNumber, body, checks.reconcileUsage ? tokenizerBytes : undefined)
     evidence = 'DISPATCH_INTENT_WITHOUT_RESPONSE'
   }
   if (timingPresent) {
-    const timing = await readJson(join(directory, timingName))
+    const timingBytes = await readFile(join(directory, timingName)), timing = JSON.parse(timingBytes)
     checkTimingRequest(timing, body)
     evidence = 'PROVIDER_RETURN_TIMING_ONLY'
     let tokens = checks.reconcileUsage ? null : 0
@@ -262,16 +262,20 @@ async function readUnfinishedDispatch(directory, expected, observed, wireParts, 
       evidence = 'RESPONSE_BODY_AWAITS_ENVELOPE'
       if (checks.reconcileUsage) {
         usage = observeProviderUsage(tokenizer, request, rawResponse)
-        if (usage.status === 'VERIFIED') tokens = usage.reportedTotalTokens
-        else evidence = usage.status
+        if (usage.status === 'VERIFIED') {
+          tokens = usage.reportedTotalTokens
+          captured = { number: pendingNumber, request, requestBody: body, responseBody: rawResponse,
+            response: { label, elapsedMs: null, response: JSON.parse(rawResponse), recoveredFrom: 'VERIFIED_RESPONSE_BODY' },
+            elapsedMs: timing.elapsedMs, tokens, digests: [tokenizerBytes, envelope, body, rawResponse, timingBytes, marker].map(sha256) }
+        } else evidence = usage.status
       } else tokens = actualTokens(JSON.parse(rawResponse))
     }
-    wires.push({ number: pendingNumber, tokens })
+    wires.push(captured ?? { number: pendingNumber, tokens })
   }
   return {
     evidence, wireNumber: pendingNumber, observedCalls: wires.length,
     observedTokens: wires.every(wire => wire.tokens !== null) ? wires.reduce((sum, wire) => sum + wire.tokens, 0) : null,
-    requestSha256: sha256(body), ...(usage === undefined ? {} : { usage }), wires, prepared
+    requestSha256: sha256(body), ...(usage === undefined ? {} : { usage }), wires, prepared, captured
   }
 }
 
@@ -302,7 +306,7 @@ async function addRecordedRow(workRoot, state, item, operator, expectedDigest) {
 
 /** All evidence here is from an already captured prefix, not a provider probe. */
 export async function verifyResumePrefix(root, queue, children, operatorFor, {
-  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, reconcileUsage = false, inspectDispatch = false, allowFirstResponse = false, allowStoredRequest = false
+  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, reconcileUsage = false, inspectDispatch = false, allowFirstResponse = false, allowStoredRequest = false, allowRawResponse = false
 } = {}) {
   need(!reconcileUsage || providerTiming && dispatchIntent, 'Usage reconciliation requires durable provider timing and dispatch intent')
   const checks = { providerTiming, dispatchIntent, reconcileUsage }
@@ -344,7 +348,7 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
   }
 
   let wireCandidate = null
-  let unfinishedDispatch = null, firstResponseCandidate = null, storedRequestCandidate = null
+  let unfinishedDispatch = null, firstResponseCandidate = null, storedRequestCandidate = null, rawResponseCandidate = null
   const inspectedDirectories = []
   const next = queue[events.length]
   for (const arm of arms) {
@@ -357,27 +361,31 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
     const expectedWires = state.wires.flatMap(id => wireParts.map(part => `${id}-${part}`)).sort()
     const wireDir = join(child, 'wire')
     const observedWires = await files(wireDir)
-    if (inspectDispatch || allowFirstResponse || allowStoredRequest) inspectedDirectories.push([rowsDir, expectedRows], [wireDir, observedWires])
+    if (inspectDispatch || allowFirstResponse || allowStoredRequest || allowRawResponse) inspectedDirectories.push([rowsDir, expectedRows], [wireDir, observedWires])
     if (!same(observedWires, expectedWires)) {
-      if ((inspectDispatch || (allowFirstResponse || allowStoredRequest) && reconcileUsage) && dispatchIntent && next?.arm === arm && candidate === null) {
+      if ((inspectDispatch || (allowFirstResponse || allowStoredRequest || allowRawResponse) && reconcileUsage) && dispatchIntent && next?.arm === arm && candidate === null) {
         const decoded = await readUnfinishedDispatch(wireDir, expectedWires, observedWires,
           wireParts, next, arm, state.wires.length + 1, operatorFor(next), checks)
         const firstOnly = allowFirstResponse && reconcileUsage && decoded?.evidence === 'FIRST_RESPONSE_ONLY'
         const stored = allowStoredRequest && decoded?.prepared !== undefined
-        if (decoded !== null && (inspectDispatch || firstOnly || stored)) {
-          const { wires, prepared, ...evidence } = decoded
+        const raw = allowRawResponse && decoded?.captured !== undefined
+        if (decoded !== null && (inspectDispatch || firstOnly || stored || raw)) {
+          const { wires, prepared, captured, ...evidence } = decoded
           const boundary = { sequence: events.length, arm, originalIndex: next.originalIndex, caseId: next.c.id, wire: wires[0] }
           if (firstOnly) firstResponseCandidate = boundary
           else if (stored) storedRequestCandidate = { ...boundary, prepared }
+          else if (raw) rawResponseCandidate = { sequence: events.length, arm, originalIndex: next.originalIndex,
+            caseId: next.c.id, wireNumber: captured.number, wires, digests: wires.flatMap(wire => wire.digests) }
           else unfinishedDispatch = { ...evidence, arm, originalIndex: next.originalIndex }
-          if ((firstOnly || stored) && wires.length !== 0) state.wireDigests.push(...wires[0].digests)
+          if (firstOnly || stored || raw) state.wireDigests.push(...wires.flatMap(wire => wire.digests))
           for (const wire of wires) {
             if (wire.tokens !== null) state.tokens += wire.tokens
             state.wires.push(wire.number)
           }
         }
       }
-      if (unfinishedDispatch?.arm !== arm && firstResponseCandidate?.arm !== arm && storedRequestCandidate?.arm !== arm) {
+      if (unfinishedDispatch?.arm !== arm && firstResponseCandidate?.arm !== arm &&
+          storedRequestCandidate?.arm !== arm && rawResponseCandidate?.arm !== arm) {
         const known = new Set(expectedWires)
         const extra = observedWires.filter(name => !known.has(name))
         const bodies = extra.filter(name => /^\d+-response\.body$/.test(name)).length
@@ -420,5 +428,5 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
     need(same(await files(directory), expected), 'Suffix artifacts changed during dispatch inspection')
   }
   need(same(await files(eventRoot), names), 'Suffix event directory changed during verification')
-  return { events, candidate, wireCandidate, firstResponseCandidate, storedRequestCandidate, unfinishedDispatch, byArm }
+  return { events, candidate, wireCandidate, firstResponseCandidate, storedRequestCandidate, rawResponseCandidate, unfinishedDispatch, byArm }
 }

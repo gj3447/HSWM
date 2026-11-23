@@ -15,7 +15,7 @@ import {
   dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, providerUsageContract, publishResumeRecord,
   resumeEventName, syncCompletedRow, verifyDurableResponseUsage, verifyResumePrefix
 } from "./routing-cost-resume-prefix.mjs"
-import { readArchivedAnalysis, replayFirstResponse, replayRecordedTreatment, withAnalysisReplay } from "./routing-cost-archive-replay.mjs"
+import { readArchivedAnalysis, replayFirstResponse, replayRecordedTreatment, verifyRecordedTargetRequest, withAnalysisReplay, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const arms = ["always_reasoned", "fixed_router"]
@@ -339,6 +339,43 @@ const inspectDispatch = root => Effect.gen(function* () {
     completed: prefix.events.length, unfinished: prefix.unfinishedDispatch, newCalls: 0 }
 })
 
+const recoverRecordedResponse = root => Effect.gen(function* () {
+  yield* requireManagedRecovery(root)
+  const plan = yield* freshScope(root), r = yield* runtime()
+  const queue = yield* io(async () => queueFor(plan))
+  const options = { allowRawResponse: true, allowFirstResponse: true, allowWireNext: true }
+  const prefix = yield* readPrefix(root, plan, queue, options)
+  const candidate = prefix.rawResponseCandidate
+  yield* need(candidate !== null, "No verified response body awaiting its envelope")
+  yield* checkPrefixBudgets(plan, prefix)
+  yield* auditCompletedRows(plan, r, prefix)
+  const item = queue[candidate.sequence], child = plan.children[item.arm], p = yield* childScope(child.workRoot)
+  const captured = candidate.wires.at(-1), operator = operatorFor(item)
+  const model = (yield* readJson(join(child.workRoot, "model.json"))).id
+  const frozen = yield* readJson(join(child.storeRoot, "frozen.json"))
+  const rehearsal = yield* inStore(r, child.storeRoot, rt => Effect.gen(function* () {
+    yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "Response recovery requires its exact frozen state")
+    yield* withMemoryEvidence(rt, memory => verifyRecordedTargetRequest(r, memory, child.storeRoot, item.c, operator, p, model, candidate.wires))
+  }), true)
+  yield* need(rehearsal.reads.nativeSubmissions === 0, "Response recovery submitted native writes")
+  const wireDir = join(child.workRoot, "wire")
+  yield* io(() => verifyDurableResponseUsage(wireDir, captured.number, captured.requestBody, captured.responseBody))
+  const again = yield* readPrefix(root, plan, queue, options)
+  yield* need(sameObservedWires(prefix, again) && canonical(wireMetadata(again.rawResponseCandidate)) === canonical(wireMetadata(candidate)),
+    "Captured response changed during recovery")
+  const active = yield* freshScope(root)
+  yield* need(canonical(active) === canonical(plan), "Resume plan changed before response publication")
+  yield* io(() => publishResumeRecord(join(wireDir, `${captured.number}-response.json`), captured.response))
+  const readback = yield* readPrefix(root, plan, queue, { allowFirstResponse: true, allowWireNext: true })
+  const stored = readback.wireCandidate?.wires.at(-1) ?? readback.firstResponseCandidate?.wire
+  yield* need(stored?.number === captured.number && stored.requestBody.equals(captured.requestBody) &&
+    stored.responseBody.equals(captured.responseBody) && canonical(stored.response) === canonical(captured.response),
+  "Recovered response envelope differs from the verified observation")
+  return { status: "RECOVERED_RESPONSE_ENVELOPE", originalIndex: candidate.originalIndex, arm: item.arm,
+    wireNumber: captured.number, observedTokens: captured.tokens,
+    boundary: readback.wireCandidate === null ? "FIRST_RESPONSE_ONLY" : "WIRE_PAIR_AWAITS_NATIVE_REPLAY", newCalls: 0 }
+})
+
 const recoverRecordedWire = root => Effect.gen(function* () {
   yield* requireManagedRecovery(root)
   const plan = yield* freshScope(root), r = yield* runtime()
@@ -450,8 +487,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     run: () => run(root), check: () => check(root), "inspect-prefix": () => inspectPrefix(root),
     "inspect-recorded-row": () => inspectRecordedRow(root), "recover-recorded-row": () => recoverRecordedRow(root),
     "inspect-recorded-wire": () => inspectRecordedWire(root), "recover-recorded-wire": () => recoverRecordedWire(root),
-    "inspect-dispatch": () => inspectDispatch(root) }
+    "inspect-dispatch": () => inspectDispatch(root), "recover-recorded-response": () => recoverRecordedResponse(root) }
   const program = Object.hasOwn(commands, command) ? commands[command]() : Effect.fail(new Error("Use --help"))
-  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT | inspect-recorded-wire CONTINUATION_ROOT | recover-recorded-wire CONTINUATION_ROOT | inspect-dispatch CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
+  if (command === "--help" || !command) console.log("live-routing-resume.mjs prepare CONTINUATION_ROOT JOINED_ROOT | initialize CONTINUATION_ROOT | run CONTINUATION_ROOT | check CONTINUATION_ROOT | inspect-prefix CONTINUATION_ROOT | inspect-recorded-row CONTINUATION_ROOT | recover-recorded-row CONTINUATION_ROOT | inspect-recorded-wire CONTINUATION_ROOT | recover-recorded-wire CONTINUATION_ROOT | inspect-dispatch CONTINUATION_ROOT | recover-recorded-response CONTINUATION_ROOT. Runs only the 42 unobserved POSTs after joined offline recovery.")
   else { const result = await Effect.runPromise(Effect.either(program)); console.log(JSON.stringify(Either.isLeft(result) ? { status: "FAILED_OR_NOT_READY", error: String(result.left), detail: result.left.detail } : result.right)); if (Either.isLeft(result)) process.exitCode = 1 }
 }

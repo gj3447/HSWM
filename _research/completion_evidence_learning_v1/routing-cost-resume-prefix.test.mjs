@@ -394,6 +394,7 @@ test('the strict suffix preserves paid wire bytes and blocks native recovery on 
     assert.deepEqual(result.unfinished.usage.mismatches, example.details)
     const recovery = { allowWireNext: true, providerTiming: true, dispatchIntent: true, reconcileUsage: true }
     await assert.rejects(data.verify(recovery), /Uncommitted response bodies/)
+    await assert.rejects(data.verify({ ...recovery, allowRawResponse: true }), /Uncommitted response bodies/)
     if (badNumber === 2) {
       const envelope = join(wire, badNumber + '-response.json')
       await save(envelope, { label: next.c.id + '-reasoned', response: JSON.parse(example.rejected), elapsedMs: 1 })
@@ -529,4 +530,45 @@ test('can dispatch an exact stored request after rechecking token IDs without re
   assert.deepEqual(ids, [1])
   assert.equal(sent, 1)
   assert.deepEqual(await Promise.all(requestParts.map(async name => sha256(await readFile(join(wire, name))))), digests)
+})
+
+test('a verified raw response can restore only its envelope and retains direct timing evidence', async t => {
+  const data = await fixture(t, true, true)
+  const [next] = queue
+  const wire = join(data.children[next.arm].workRoot, 'wire')
+  const base = join(wire, '1')
+  const label = next.c.id + '-reasoned'
+  const request = { model: 'fixture', max_tokens: 4, messages: [{ role: 'user', content: 'compare' }] }
+  const response = { model: 'fixture', usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } }
+  const requestBytes = Buffer.from(JSON.stringify(request)), responseBytes = Buffer.from(JSON.stringify(response))
+  await save(base + '-tokens.json', { count: 5, max_model_len: 16 })
+  await save(base + '-request.json', request)
+  await writeFile(base + '-request.body', requestBytes)
+  await save(base + '-dispatch-intent.json', { contract: dispatchIntentContract, number: 1,
+    requestSha256: sha256(requestBytes), tokenizerSha256: sha256(await readFile(base + '-tokens.json')) })
+  await save(base + '-provider-timing.json', { contract: providerTimingContract, elapsedMs: 3,
+    requestSha256: sha256(requestBytes), responseSha256: sha256(responseBytes) })
+  const checks = { providerTiming: true, dispatchIntent: true, reconcileUsage: true }
+  const options = { ...checks, allowRawResponse: true }
+  await assert.rejects(data.verify(options), /uncommitted wire evidence/)
+  await writeFile(base + '-response.body', responseBytes)
+  const prefix = await data.verify(options), candidate = prefix.rawResponseCandidate
+  assert.equal(candidate.wireNumber, 1)
+  assert.equal(candidate.caseId, next.c.id)
+  assert.equal(prefix.byArm[next.arm].tokens, 7)
+  const [captured] = candidate.wires
+  assert.deepEqual(captured.response, { label, response, elapsedMs: null, recoveredFrom: 'VERIFIED_RESPONSE_BODY' })
+  assert.equal(captured.elapsedMs, 3)
+  const tampered = Buffer.concat([responseBytes, Buffer.from('\n')])
+  await writeFile(base + '-response.body', tampered)
+  await assert.rejects(data.verify(options), /timing does not bind/)
+  await writeFile(base + '-response.body', responseBytes)
+  await publishResumeRecord(base + '-response.json', captured.response)
+  await assert.rejects(publishResumeRecord(base + '-response.json', captured.response), { code: 'EEXIST' })
+  const exact = await data.verify({ ...checks, allowFirstResponse: true })
+  assert.equal(exact.firstResponseCandidate.wire.elapsedMs, 3)
+  assert.equal(exact.firstResponseCandidate.wire.response.elapsedMs, null)
+  assert.deepEqual(exact.firstResponseCandidate.wire.responseBody, responseBytes)
+  assert.equal(exact.events.length, 0)
+  assert.equal(exact.byArm[next.arm].tokens, 7)
 })

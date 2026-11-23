@@ -111,6 +111,34 @@ theorem readPlan_locality (left right : GraphStore) (event : String) (relation :
   unfold readPlan
   split <;> simp only [resolveRoles_locality left right relation.roles agreement]
 
+/-- The journal's watch scope follows an atom across revisions. -/
+def lineageOf (key : Key) : String × String × String :=
+  (key.schemaVersion, key.lineageId, key.atomUid)
+
+def lineageHistory {Payload : Type} (key : Key) (writes : List (Key × Payload)) :
+    List (Key × Payload) :=
+  writes.filter fun write => decide (lineageOf write.1 = lineageOf key)
+
+/-- The suffix contains the ordered decoded writes after the verified source
+head. A touched dependency or target invalidates retry, including when a later
+write restores its previous content. -/
+def journalSuffixDisjoint (watched : List Key) (suffix : List Key) : Bool :=
+  !suffix.any (fun written => watched.any fun key => decide (lineageOf written = lineageOf key))
+
+theorem journalSuffixDisjoint_iff_history_unchanged {Payload : Type}
+    (watched : List Key) (before suffix : List (Key × Payload)) :
+    journalSuffixDisjoint watched (suffix.map Prod.fst) = true ↔
+      ∀ key ∈ watched, lineageHistory key (before ++ suffix) = lineageHistory key before := by
+  simp only [journalSuffixDisjoint, Bool.not_eq_true', List.any_eq_false, List.mem_map,
+    List.any_eq_true, decide_eq_true_eq, lineageHistory, List.filter_append,
+    List.append_right_eq_self, List.filter_eq_nil_iff]
+  constructor
+  · intro disjoint key member write present sameLineage
+    exact disjoint write.1 ⟨write, present, rfl⟩ ⟨key, member, sameLineage⟩
+  · intro clean written member ⟨key, watchedMember, sameLineage⟩
+    obtain ⟨write, present, rfl⟩ := member
+    exact clean key watchedMember write present sameLineage
+
 theorem readPlan_fails_when_exception_path_is_absent
     (store : GraphStore) (event : String) (relation : Relation)
     (unbound : exceptionRefsBound relation.roles relation.semantic.exceptionRefs = false) :
@@ -142,6 +170,20 @@ theorem equal_local_payload_gives_equal_specified_invocation {Output : Type}
 /-- String/key witnesses use the same schema as the actual decoded wire. -/
 def sampleKey (atomUid : String) : Key :=
   { schemaVersion := "v2", lineageId := "lineage", atomUid, revisionId := 1 }
+
+example : journalSuffixDisjoint [sampleKey "W"]
+    [{ sampleKey "unrelated" with revisionId := 2 }] = true := by decide
+
+example : journalSuffixDisjoint [sampleKey "W"]
+    [{ sampleKey "W" with lineageId := "other", revisionId := 2 }] = true := by decide
+
+example :
+    let before := [(sampleKey "W", "prior")]
+    let suffix := [({ sampleKey "W" with revisionId := 2 }, "changed"),
+      ({ sampleKey "W" with revisionId := 3 }, "prior")]
+    (lineageHistory (sampleKey "W") before).getLast?.map Prod.snd =
+      (lineageHistory (sampleKey "W") (before ++ suffix)).getLast?.map Prod.snd ∧
+    journalSuffixDisjoint [sampleKey "W"] (suffix.map Prod.fst) = false := by decide
 
 def sampleRole (name atomUid : String) : OrderedRole :=
   { referenceType := "uses", role := name, key := sampleKey atomUid,

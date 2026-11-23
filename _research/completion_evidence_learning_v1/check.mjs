@@ -2,19 +2,65 @@
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
-import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations, matchedEntryContrast } from "./run.mjs"
+import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations, matchedEntryContrast, episodeSummary } from "./run.mjs"
 import { assess, parseAction, canonical, sha256, permittedStep, features, replayLinear, summarize, cases, protocol, allowedResources, evidenceChoices } from "./domain.mts"
 import { stepFor, target } from "./bootstrap.mjs"
 import { schedule, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
 import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, usesMatchedObservations } from "./matched-observations.mts"
 const same = (a, b) => canonical(a) === canonical(b)
-export const check = root => Effect.gen(function* () {
-  const p = yield* json(join(root, "plan.json")), summary = yield* json(join(root, "summary.json")), pre = yield* json(join(root, "pre-evaluation.json")), r = yield* loadRuntime()
+
+export const readAuditResumeRows = root => Effect.gen(function* () {
+  const rootNames = yield* io(() => readdir(root))
+  yield* need(!rootNames.includes("worker.lock") && !rootNames.includes("summary.json"),
+    "Audit resumption requires an unlocked, unfinished episode boundary")
+  const order = schedule(), auditStart = order.findIndex(episode => cases.find(c => c.id === episode.caseId).split === "test")
+  const [rowFiles, attempts, wireFiles] = yield* Effect.all(["rows", "attempts", "wire"].map(dir =>
+    io(() => readdir(join(root, dir), { withFileTypes: true }))))
+  const names = files => files.map(file => file.name).sort()
+  const expected = order.slice(0, rowFiles.length), expectedNames = expected.map(episode => `${episode.label}.json`).sort()
+  yield* need(rowFiles.length >= auditStart && rowFiles.length <= order.length &&
+    [...rowFiles, ...attempts, ...wireFiles].every(file => file.isFile()) &&
+    same(names(rowFiles), expectedNames) && same(names(attempts), expectedNames),
+    "Unfinished, unregistered or out-of-order episode in the audit checkpoint")
+  let wireCount = 0
+  const rows = yield* Effect.forEach(expected, episode => Effect.gen(function* () {
+    const file = `${episode.label}.json`
+    const row = yield* json(join(root, "rows", file)), attempt = yield* json(join(root, "attempts", file))
+    yield* need(Number.isSafeInteger(row.pid) && row.pid > 0 && same(attempt, { ...episode, pid: row.pid }) &&
+      same({ label: row.label, caseId: row.caseId, arm: row.arm, mode: row.mode }, episode),
+      "Attempt/row identity mismatch at audit checkpoint")
+    yield* need(Array.isArray(row.wireIds) && row.wireIds.length <= protocol.maximumHops &&
+      row.wireIds.every((id, index) => id === wireCount + index + 1), "Incomplete or reordered provider calls in checkpoint")
+    wireCount += row.wireIds.length
+    return episodeSummary(row)
+  }))
+  const expectedWire = Array.from({ length: wireCount }, (_, i) => ["request.json", "request.body", "response.json", "response.body", "tokens.json"]
+    .map(part => `${i + 1}-${part}`)).flat().sort()
+  yield* need(same(names(wireFiles), expectedWire), "Unresolved or unregistered provider artifacts at audit checkpoint")
+  return rows
+})
+
+const checkStudy = (root, resume) => Effect.gen(function* () {
+  const planBytes = yield* io(() => readFile(join(root, "plan.json")))
+  const p = JSON.parse(planBytes), pre = yield* json(join(root, "pre-evaluation.json"))
   yield* io(async () => validateProtocol(p))
   yield* need(p.pins.length > 0, "Missing implementation pins")
   for (const pin of p.pins) yield* need(sha256(yield* io(() => readFile(pin.path))) === pin.sha256, `Checker implementation/source drift: ${pin.path}`)
+  const model = yield* json(join(root, "model.json"))
+  yield* need(typeof model.id === "string" && model.id.length > 0 &&
+    (p.model === "UNIQUE_REGISTERED_MODEL" || model.id === p.model), "Model identity differs from the registered study")
+  let summary
+  if (resume) {
+    const started = yield* json(join(root, "started.json"))
+    yield* need(p.contract === controlledProtocol.contract && (started.stage === "FULL" || started.stage === "TRAIN_ONLY") &&
+      started.planSha256 === sha256(planBytes), "Audit checkpoint differs from the started v4 study")
+    summary = { rows: yield* readAuditResumeRows(root) }
+  } else {
+    summary = yield* json(join(root, "summary.json"))
+  }
+  const r = yield* loadRuntime()
   const expectedSchedule = schedule()
-  yield* need(summary.rows.length === expectedSchedule.length && summary.rows.every((row, i) =>
+  yield* need((resume || summary.rows.length === expectedSchedule.length) && summary.rows.every((row, i) =>
     row.label === expectedSchedule[i].label && row.arm === expectedSchedule[i].arm && row.caseId === expectedSchedule[i].caseId), "Missing, duplicated or reordered episode")
   const storeBefore = yield* io(() => inventory(join(root, "stores"))), seenWire = new Set(), sources = Object.fromEntries(p.nodes.map(n => [n.id, n.source]))
   yield* need(policyHash(pre.snapshots.frozen) === policyHash(pre.snapshots.observations) && policyHash(pre.snapshots.frozen) === policyHash(pre.snapshots.removed) &&
@@ -26,6 +72,7 @@ export const check = root => Effect.gen(function* () {
     yield* need(same(contrast, pre.entryContrast), "Stored first-operator comparison differs from native AUDIT selection")
   }
   let updates = 0, tokens = 0, duplicate = null
+  let previousTrainingPolicy = policyHash(pre.snapshots.frozen)
   const replayRows = [], expectedObservations = []
   for (const [rowIndex, short] of summary.rows.entries()) {
     const row = yield* json(join(root, "rows", `${short.label}.json`)), c = p.cases.find(c => c.id === row.caseId)
@@ -33,6 +80,10 @@ export const check = root => Effect.gen(function* () {
       row.freshProcess === true && row.pid !== process.pid && row.result.hops.length <= p.maximumHops &&
       row.wireIds.length === row.result.hops.length && row.calls === row.wireIds.length, "Missing case, fresh worker or complete wire")
     yield* need(row.policyBefore === policyHash(row.before) && row.policyAfter === policyHash(row.after), "Row policy hash mismatch")
+    if (row.mode === "TRAIN") {
+      yield* need(row.policyBefore === previousTrainingPolicy, "TRAIN policy chain differs between episodes")
+      previousTrainingPolicy = row.policyAfter
+    }
     if (row.mode === "AUDIT") yield* need(row.beforeRevision === row.afterRevision && row.policyBefore === row.policyAfter &&
       (c.split === "dev" || row.policyBefore === policyHash(pre.snapshots[row.arm])), "AUDIT did not consume exact frozen arm")
     if (usesMatchedObservations(p, row.arm, c.split)) {
@@ -65,14 +116,15 @@ export const check = root => Effect.gen(function* () {
       const current = new Map(row.before.map(s => [s.key.atomUid, structuredClone(s.policy)]))
       for (let index = 0; index < row.result.hops.length; index++) {
         const h = row.result.hops[index], trace = h.result.execution.trace, wireId = row.wireIds[index], step = h.stepKey.atomUid.slice(5), selection = h.result.execution.selection
-        yield* need(!!trace && !seenWire.has(wireId) && permittedStep(c, step), "Missing/duplicate call or source split leakage")
+        yield* need(!!trace && wireId === seenWire.size + 1 && permittedStep(c, step), "Missing, reordered or out-of-scope call")
         seenWire.add(wireId)
         const stored = yield* native(trace.traceContent), request = yield* native(stored.requestContent), response = yield* native(stored.responseContent)
         yield* need(request.presentation === p.presentation, "Unexpected presentation version")
         const wire = yield* native(stored.transport.request), reply = yield* native(stored.transport.response)
         const expectedOptions = evidenceChoices(stepFor(p.nodes.find(n => n.id === step)), sources, allowedResources(c))
         const format = r.evidenceActionUncertaintyFormat
-        yield* need(request.uncertaintyFormat === format && same(request.predictionOptions, expectedOptions) &&
+        yield* need(wire.model === model.id && wire.max_tokens === p.maxTokens &&
+          request.uncertaintyFormat === format && same(request.predictionOptions, expectedOptions) &&
           same(wire.response_format, r.predictionResponseFormat(expectedOptions, format)) &&
           expectedOptions.includes(trace.prediction), "Finite action space differs from current source/scope, or prediction was repaired")
         yield* need(sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-request.body`)))) === stored.transport.request.sha256 &&
@@ -123,7 +175,8 @@ export const check = root => Effect.gen(function* () {
         prediction: h.result.execution.trace?.prediction ?? null, selectedOperator: h.result.execution.selection.candidateId })) })
     replayRows.push({ ...short, correct })
   }
-  yield* need(updates > 0 && policyHash(pre.snapshots.frozen) !== policyHash(pre.snapshots.learned), "No measured W update")
+  yield* need(updates > 0 && policyHash(pre.snapshots.frozen) !== previousTrainingPolicy &&
+    policyHash(pre.snapshots.learned) === previousTrainingPolicy, "Missing or mismatched final TRAIN policy")
   // Current runtime must reject an already consumed trace, even when supplied a fresh context plan.
   const duplicateResult = yield* withStore(r, root, "learned", Effect.gen(function* () {
     const runtime = yield* r.CanonicalAtomV2DurableRuntime, before = yield* policies(runtime)
@@ -146,8 +199,15 @@ export const check = root => Effect.gen(function* () {
   const wireFiles = yield* io(() => readdir(join(root, "wire")))
   yield* need(seenWire.size === wireFiles.filter(n => /^\d+-request.json$/.test(n)).length && seenWire.size <= p.maximumCalls && tokens <= p.maximumTotalTokens, "Call/token budget mismatch")
   yield* need(same(storeBefore, yield* io(() => inventory(join(root, "stores")))), "Checker changed native bytes")
+  if (resume) {
+    yield* need(same(replayRows, yield* readAuditResumeRows(root)), "Audit checkpoint changed during verification")
+    return replayRows
+  }
   const result = summarize(replayRows.filter(row => row.caseId.startsWith("test-")))
   const report = p.contract === controlledProtocol.contract ? { ...result, scope: controlledProtocol.inferenceBoundary } : result
   yield* need(same(report, summary.report), "Summary differs from recomputed outcomes")
   return { status: "PASS", updates, calls: seenWire.size, tokens, duplicateResult, storesUnchanged: true, ...report }
 })
+
+export const checkAuditPrefix = root => checkStudy(root, true)
+export const check = root => checkStudy(root, false)

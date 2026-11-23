@@ -154,13 +154,15 @@ export const ledger = root => Effect.gen(function* () {
 })
 export const claimEpisode = (root, episode) => Effect.gen(function* () {
   yield* io(async () => validateEpisode(episode))
-  // An exclusive claim precedes all model calls and canonical writes. Failures retain it.
+  // An exclusive claim precedes all model calls and canonical writes. An opened episode retains it on failure.
   yield* save(join(root, "worker.lock"), { ...episode, pid: process.pid })
-  const names = yield* io(() => readdir(join(root, "rows"))), order = schedule()
-  yield* need(names.every(n => n.endsWith(".json")) && names.length < order.length &&
-    order.slice(0, names.length).every(e => names.includes(`${e.label}.json`)) && order[names.length]?.label === episode.label,
-    "Duplicate/out-of-order episode; partial studies cannot be resumed")
-  yield* save(join(root, "attempts", `${episode.label}.json`), { ...episode, pid: process.pid })
+  yield* Effect.gen(function* () {
+    const names = yield* io(() => readdir(join(root, "rows"))), order = schedule()
+    yield* need(names.length < order.length &&
+      order.slice(0, names.length).every(e => names.includes(`${e.label}.json`)) && order[names.length]?.label === episode.label,
+      "Duplicate/out-of-order episode")
+    yield* save(join(root, "attempts", `${episode.label}.json`), { ...episode, pid: process.pid })
+  }).pipe(Effect.catchAll(error => releaseEpisode(root, episode.label).pipe(Effect.zipRight(Effect.fail(error)))))
 })
 export const releaseEpisode = (root, label) => Effect.gen(function* () {
   const held = yield* json(join(root, "worker.lock"))
@@ -219,6 +221,12 @@ const traversalFeatures = (r, c) => (plan, step) => Effect.gen(function* () {
   yield* need(permittedStep(c, step.resource), "HOLDOUT_SOURCE_LEAK: refused before provider input and W feedback")
   return { encoderRevision: config.encoderRevision, eventSha256: r.contextHash(plan.spec.event),
     values: features(c.question, JSON.parse(plan.spec.event).hop, step.edges.length) }
+})
+
+export const episodeSummary = row => ({
+  caseId: row.caseId, arm: row.arm, label: row.label, correct: row.correct, status: row.status,
+  withheld: row.result.withheld ?? null, calls: row.calls, tokens: row.tokens,
+  policyBefore: row.policyBefore, policyAfter: row.policyAfter
 })
 
 const previewTraversalEntry = (r, runtime, request, encodeFeatures, policyKey) => Effect.gen(function* () {
@@ -308,7 +316,7 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   }))
   yield* save(join(root, "rows", `${label}.json`), row)
   yield* releaseEpisode(root, label)
-  return { caseId, arm, label, correct: row.correct, status: row.status, withheld: row.result.withheld ?? null, calls: row.calls, tokens: row.tokens, policyBefore: row.policyBefore, policyAfter: row.policyAfter }
+  return episodeSummary(row)
 })
 const worker = (root, arm, c, label, mode) => io(async () => {
   const child = await promisify(execFile)(process.execPath, [self, "worker", root, arm, c.id, label, mode], { cwd: process.cwd(), timeout: 240000, maxBuffer: 2097152 })
@@ -339,9 +347,23 @@ export const cloneNativeStore = async (input, output) => {
 }
 const copyStore = (root, from, to) => io(async () => ({ from, to,
   ...await cloneNativeStore(join(root, "stores", from), join(root, "stores", to)) }))
-const run = (root, developmentOnly = false) => Effect.gen(function* () {
+const runAudit = (root, p, completed) => Effect.gen(function* () {
+  const rows = [...completed]
+  for (const episode of schedule().slice(completed.length)) {
+    const c = p.cases.find(c => c.id === episode.caseId)
+    yield* need(c.split === "test" && episode.mode === "AUDIT", "Audit continuation requires completed development and TRAIN")
+    rows.push(yield* worker(root, episode.arm, c, episode.label, episode.mode))
+  }
+  const result = summarize(rows.filter(row => p.arms.includes(row.arm) && row.caseId.startsWith("test-")))
+  const report = p.contract === controlledProtocol.contract ? { ...result, scope: controlledProtocol.inferenceBoundary } : result
+  yield* save(join(root, "summary.json"), { rows, report, completedAt: new Date().toISOString(), checkpoint: "NOT_ATTESTED", programLearning: false })
+  return { status: "EXECUTED_CHECK_PENDING", ...report }
+})
+const run = (root, stage = "FULL") => Effect.gen(function* () {
   const p = yield* scope(root), r = yield* loadRuntime()
-  yield* save(join(root, "started.json"), { at: new Date().toISOString(), pid: process.pid, stage: developmentOnly ? "DEVELOPMENT_ONLY" : "FULL" })
+  yield* need(stage !== "TRAIN_ONLY" || p.contract === controlledProtocol.contract, "TRAIN-only checkpoint requires the v4 study")
+  const planSha256 = sha256(yield* io(() => readFile(join(root, "plan.json"))))
+  yield* save(join(root, "started.json"), { at: new Date().toISOString(), pid: process.pid, stage, planSha256 })
   const models = yield* io(async () => { const res = await fetch(p.transport + "/models", { signal: AbortSignal.timeout(10000) }); if (!res.ok) throw new Error(`Models ${res.status}`); return boundedJson(res) })
   const selected = p.model === "UNIQUE_REGISTERED_MODEL" && models.data?.length === 1 ? models.data[0] : models.data?.find(m => m.id === p.model)
   yield* need(typeof selected?.id === "string", "NOT_READY: no unambiguous registered model")
@@ -354,7 +376,7 @@ const run = (root, developmentOnly = false) => Effect.gen(function* () {
   for (const c of p.cases.filter(c => c.split === "dev")) {
     const row = yield* worker(root, "development", c, c.id, "AUDIT"); rows.push(row)
   }
-  if (developmentOnly) {
+  if (stage === "DEVELOPMENT_ONLY") {
     const usage = yield* ledger(root)
     yield* need(usage.calls <= 4 && rows.every(row => row.policyBefore === row.policyAfter), "Development-only scope exceeded")
     return { status: "DEVELOPMENT_ONLY_NOT_EFFICACY", rows, calls: usage.calls, tokens: usage.tokens, wUpdates: 0 }
@@ -396,19 +418,16 @@ const run = (root, developmentOnly = false) => Effect.gen(function* () {
     matchedObservationContent, entryContrast: yield* matchedEntryContrast(r, root, p, matchedObservationContent, snapshots)
   } : {}
   yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots, ...matched })
-  const tests = p.cases.filter(c => c.split === "test")
-  for (let index = 0; index < tests.length; index++) {
-    const order = [...p.arms.slice(index % p.arms.length), ...p.arms.slice(0, index % p.arms.length)]
-    for (const arm of order) rows.push(yield* worker(root, arm, tests[index], `${arm}-${tests[index].id}`, "AUDIT"))
+  if (stage === "TRAIN_ONLY") {
+    const usage = yield* ledger(root)
+    return { status: "TRAIN_CHECKPOINT_READY", completedEpisodes: rows.length, ...usage }
   }
-  const result = summarize(rows.filter(row => p.arms.includes(row.arm) && row.caseId.startsWith("test-")))
-  const report = p.contract === controlledProtocol.contract ? { ...result, scope: controlledProtocol.inferenceBoundary } : result
-  yield* save(join(root, "summary.json"), { rows, report, completedAt: new Date().toISOString(), checkpoint: "NOT_ATTESTED", programLearning: false })
-  return { status: "EXECUTED_CHECK_PENDING", ...report }
+  return yield* runAudit(root, p, rows)
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "prepare-controlled", "run", "develop", "worker", "check"].includes(command)) return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check"].includes(command))
+    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
   if (command === "prepare-controlled") {
@@ -417,9 +436,17 @@ const main = () => Effect.gen(function* () {
   }
   yield* need(!(yield* io(() => lstat(root))).isSymbolicLink(), "Use the physical study directory for the native store")
   if (command === "run") return yield* run(root)
-  if (command === "develop") return yield* run(root, true)
+  if (command === "develop") return yield* run(root, "DEVELOPMENT_ONLY")
+  if (command === "train") return yield* run(root, "TRAIN_ONLY")
   if (command === "worker") return yield* one(root, ...args)
-  const { check } = yield* io(() => import("./check.mjs"))
+  const { check, checkAuditPrefix } = yield* io(() => import("./check.mjs"))
+  if (command === "resume-audit") {
+    const p = yield* scope(root)
+    yield* need(p.contract === controlledProtocol.contract, "Audit resumption requires the v4 study")
+    const rows = yield* checkAuditPrefix(root)
+    yield* need(canonical(yield* scope(root)) === canonical(p), "Plan changed during audit verification")
+    return yield* runAudit(root, p, rows)
+  }
   return yield* check(root)
 })
 if (process.argv[1] && resolve(process.argv[1]) === self) {

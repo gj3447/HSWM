@@ -264,7 +264,7 @@ const ancestor = (atom: CanonicalAtomV2): SemanticProgramAncestor => Object.free
   key: Object.freeze({ ...atom.key }), owner: atom.responsibilityOwner, content: Object.freeze({ ...atom.content })
 })
 
-const planComposition = (
+export const planSemanticComposition = (
   runtime: CanonicalAtomV2DurableRuntime["Type"],
   state: CanonicalAtomV2DurableState,
   root: CanonicalAtomV2,
@@ -323,7 +323,7 @@ const prepareComposedDispatch = (runtime: CanonicalAtomV2DurableRuntime["Type"],
     }
     const state = yield* runtime.snapshot
     const root = yield* resolveCurrentSemanticAtom(state.canonical.atoms, programUid)
-    const plan = yield* planComposition(runtime, state, root, maximumDepth, maximumSteps)
+    const plan = yield* planSemanticComposition(runtime, state, root, maximumDepth, maximumSteps)
     const stateRevision = state.canonical.revision
     const bound = yield* Effect.forEach(plan, item => Effect.gen(function* () {
       const { kernelId, target, event: stepEvent } = item.step

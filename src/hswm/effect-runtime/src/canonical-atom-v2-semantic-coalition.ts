@@ -10,8 +10,10 @@ import {
 } from "./canonical-atom-v2-schema.js"
 import {
   HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE,
-  HSWM_SEMANTIC_PROGRAM_KIND, SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND, resolveCurrentSemanticAtom, SemanticProgramError
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH, HSWM_SEMANTIC_PROGRAM_MAX_STEPS, HSWM_SEMANTIC_PROGRAM_KIND,
+  SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND, resolveCurrentSemanticAtom, SemanticProgramError
 } from "./canonical-atom-v2-semantic-program.js"
+import { planSemanticComposition } from "./canonical-atom-v2-semantic-program-runtime.js"
 import { contextHash, contextJson } from "./semantic-context-domain.js"
 
 export const SEMANTIC_COALITION_OFFER_MEDIA = "application/vnd.hswm.semantic-coalition-offer-v1+json"
@@ -50,10 +52,12 @@ export const selectCoalitionMembers = <T extends CoalitionOption>(groups: Readon
 
 export const prepareSemanticCoalition = (runtime: Runtime, raw: unknown) => Effect.gen(function* () {
   const input = yield* Schema.decodeUnknown(FormationSchema)(raw, { onExcessProperty: "error" })
-  const state = (yield* runtime.snapshot).canonical
+  const snapshot = yield* runtime.snapshot
+  const state = snapshot.canonical
   const context = yield* resolveCurrentSemanticAtom(state.atoms, input.context.atomUid)
   if (!same(context.key, input.context)) return yield* Effect.fail(invalid("The coalition context revision is stale"))
   const offers: Offer[] = []
+  const available = new Map<string, boolean>()
   const contextRef = (ref: CanonicalAtomV2["references"][number]) =>
     ref.referenceType === SEMANTIC_COALITION_BINDING && ref.role === "context" && same(ref.target, context.key)
   const uids = [...new Set(state.atoms.filter(atom => atom.kind === SEMANTIC_COALITION_OFFER_KIND &&
@@ -77,7 +81,16 @@ export const prepareSemanticCoalition = (runtime: Runtime, raw: unknown) => Effe
     if (!same(member.key, memberRef.target)) continue
     if (member.kind !== HSWM_SEMANTIC_PROGRAM_KIND || member.responsibilityOwner !== atom.responsibilityOwner)
       return yield* Effect.fail(invalid("Coalition member must be offered by its program owner"))
-    offers.push({ atom, member, memberId: canonicalAtomV2KeyId(member.key), role: data.role, reservation: data.reservation })
+    const memberId = canonicalAtomV2KeyId(member.key)
+    if (!available.has(memberId)) {
+      const plan = yield* Effect.either(planSemanticComposition(runtime, snapshot, member,
+        HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH - 1, HSWM_SEMANTIC_PROGRAM_MAX_STEPS))
+      if (Either.isLeft(plan)) {
+        if (plan.left._tag !== "SemanticProgramError" || plan.left.code !== "TARGET_NOT_CURRENT") return yield* Effect.fail(plan.left)
+        available.set(memberId, false)
+      } else available.set(memberId, true)
+    }
+    if (available.get(memberId)) offers.push({ atom, member, memberId, role: data.role, reservation: data.reservation })
   }
   const groups = input.roles.map(role => offers.filter(offer => offer.role === role))
   const selected = selectCoalitionMembers(groups, input.maximumReservation)

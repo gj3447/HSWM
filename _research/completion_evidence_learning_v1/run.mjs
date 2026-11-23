@@ -17,17 +17,19 @@ export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(
 export const need = (ok, message) => ok ? Effect.void : Effect.fail(new Error(message))
 export const json = path => io(async () => JSON.parse(await readFile(path, "utf8")))
 export const save = (path, value) => io(() => writeFile(path, JSON.stringify(value, null, 2) + "\n", { flag: "wx", mode: 0o600 }))
-export const boundedJson = async (response, maximumBytes = 65536) => {
+export const boundedResponseBytes = async (response, maximumBytes, overflow = "HTTP response exceeds byte limit") => {
   if (!response.body) throw new Error("Empty HTTP response")
   const reader = response.body.getReader(), chunks = []; let count = 0
   try {
     while (true) { const next = await reader.read(); if (next.done) break; count += next.value.byteLength
-      if (count > maximumBytes) throw new Error("HTTP metadata response exceeds byte limit")
+      if (count > maximumBytes) throw new Error(overflow)
       chunks.push(next.value)
     }
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)))
+    return Buffer.concat(chunks)
   } finally { await reader.cancel(); reader.releaseLock() }
 }
+export const boundedJson = async (response, maximumBytes = 65536) => JSON.parse(
+  new TextDecoder("utf-8", { fatal: true }).decode(await boundedResponseBytes(response, maximumBytes, "HTTP metadata response exceeds byte limit")))
 export const unwrap = x => { if (Either.isLeft(x)) throw x.left; return x.right }
 const self = fileURLToPath(import.meta.url), dist = resolve("src/hswm/effect-runtime/dist")
 const runtimeNames = ["canonical-atom-v2-durable-runtime", "canonical-atom-v2-content-bound", "canonical-atom-v2-schema",

@@ -43,6 +43,7 @@ async function openComparisonJournal(directory, registration, ports) {
   const path = join(directory, 'wire')
   const initial = await inspectDocumentWire(path, registration)
   require(initial.unresolved === null && initial.budgetProblem === null, 'Comparison delivery or token usage remains unresolved')
+  require(!ports.replayOnly || initial.complete, 'Read-only comparison requires an existing complete ledger')
   const writer = initial.status === 'NO_COMPLETION_LEDGER' ? await createDocumentWireLedger(path, registration)
     : initial.complete ? null : await openDocumentWireContinuation(path, registration, initial)
   const observed = new Map(), saved = new Map(initial.attempts.map(row => [row.number, row]))
@@ -61,6 +62,7 @@ async function openComparisonJournal(directory, registration, ports) {
   })
   return {
     read: () => inspectDocumentWire(path, registration),
+    replayOnly: ports.replayOnly === true,
     hasSavedDependent: number => registration.skipDependencies.some((analysis, i) => analysis === number && saved.has(i + 1)),
     responseAt: number => observed.get(number),
     counts: () => ({ ordinal, sent, replayed }),
@@ -112,6 +114,7 @@ const checkpoint = (directory, registration, journal, number, native, rt) => {
       throw error
     }))
     if (!saved) {
+      require(!journal.replayOnly, 'Read-only audit requires the recorded native analysis checkpoint')
       require(!journal.hasSavedDependent(number), 'Dependent request is missing its original native analysis checkpoint')
       const encode = descriptor => rt.readContent(descriptor).pipe(Effect.map(bytes => Buffer.from(bytes).toString('base64')))
       const record = { ledgerPlanSha256: registration.planSha256, number, responseSha256, trace,
@@ -202,26 +205,35 @@ const runPairedCase = (native, store, item, row, stages, plan, expectedRequests,
     return { caseId: item.id, verdicts }
   }))
 
+/** Verify the exact sealed cohort and derive the ledger identity for this run. */
+export function validateRoutingComparison(sealedBytes, available, ports) {
+  require(sha256(sealedBytes) === ports.designSha256 && ['FIXTURE', 'MANAGED_PROVIDER'].includes(ports.kind),
+    'Comparison requires its exact sealed design')
+  const design = decode(sealedBytes)
+  require(same(design.study, planSharedRoutingComparison(available)) &&
+    design.rehearsal.rehearsedCases === design.study.plan.cases.length &&
+    design.rehearsal.requests.length === design.study.plan.schedule.length,
+  'Comparison differs from its exact screened cases or sealed rehearsal')
+  const registered = registerRoutingComparison(design.study, ports.maximumTotalTokens)
+  const analysisInputFloor = design.rehearsal.requests.filter(request => request.phase === 'ANALYZE')
+    .reduce((total, row) => total + row.promptTokens, 0)
+  require(Number.isSafeInteger(analysisInputFloor) && analysisInputFloor > 0 &&
+    registered.maximumTotalTokens >= analysisInputFloor, 'Token cap cannot cover the immutable analysis input floor')
+  const live = ports.kind === 'MANAGED_PROVIDER'
+  require(!live || /^[a-f0-9]{64}$/.test(ports.scopeRunSha256), 'Managed comparison requires an exact run scope')
+  const registration = { ...registered, planSha256: sha256(canonical({
+    policySha256: registered.planSha256, designSha256: ports.designSha256,
+    ...(live ? { measurementSource: ports.kind, scopeRunSha256: ports.scopeRunSha256 } : {})
+  })) }
+  return { design, registration, analysisInputFloor }
+}
+
 /** The caller supplies its registered scope check and transport. This module has no network entry point. */
 export const runRoutingComparison = (native, frozen, sealedBytes, available, directory, ports) => Effect.gen(function* () {
   const { design, registration, analysisInputFloor } = yield* check(() => {
-    require(sha256(sealedBytes) === ports.designSha256 && typeof ports.confirmScope === 'function' && typeof ports.send === 'function' && typeof ports.tokenize === 'function' &&
-      ['FIXTURE', 'MANAGED_PROVIDER'].includes(ports.kind),
-      'Comparison requires the exact design and a scoped transport')
-    const design = decode(sealedBytes)
-    require(same(design.study, planSharedRoutingComparison(available)) &&
-      design.rehearsal.rehearsedCases === design.study.plan.cases.length &&
-      design.rehearsal.requests.length === design.study.plan.schedule.length,
-    'Comparison differs from its exact screened cases or sealed rehearsal')
-    const registered = registerRoutingComparison(design.study, ports.maximumTotalTokens)
-    const analysisInputFloor = design.rehearsal.requests.filter(request => request.phase === 'ANALYZE')
-      .reduce((total, row) => total + row.promptTokens, 0)
-    require(Number.isSafeInteger(analysisInputFloor) && analysisInputFloor > 0 &&
-      registered.maximumTotalTokens >= analysisInputFloor, 'Token cap cannot cover the immutable analysis input floor')
-    const registration = { ...registered, planSha256: sha256(canonical({
-      policySha256: registered.planSha256, designSha256: ports.designSha256
-    })) }
-    return { design, registration, analysisInputFloor }
+    require(typeof ports.confirmScope === 'function' && typeof ports.send === 'function' && typeof ports.tokenize === 'function',
+      'Comparison requires a scoped transport')
+    return validateRoutingComparison(sealedBytes, available, ports)
   })
   const { plan } = design.study
   const stat = yield* io(() => lstat(directory).catch(error => {

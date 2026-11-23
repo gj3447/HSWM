@@ -121,15 +121,20 @@ const rehearseCase = (native, store, item, row, stages, tokenize) =>
     return records.map(({ analysis, ...entry }) => analysis === undefined ? entry : { ...entry, analysisTraceSha256: analysis.traceSha256 })
   }))
 
-const rehearseNativeBatch = (native, directory, study, selected, start, tokenize) => Effect.gen(function* () {
+export const seedNativeComparisonBatch = (native, directory, study, selected) => Effect.gen(function* () {
   yield* io(() => mkdir(directory, { mode: 0o700 }))
   yield* io(() => mkdir(join(directory, 'stores'), { mode: 0o700 }))
   const genesis = yield* inStore(native, directory, rt => seedQuality(native, rt, selected, programsFor(),
     { source: 'SCREENED_PUBLIC_SOURCE', planSha256: study.planSha256 }).pipe(
     Effect.zipRight(rt.snapshot), Effect.map(snapshot => stateHash(native, snapshot))))
+  return genesis.result
+})
+
+const rehearseNativeBatch = (native, directory, study, selected, start, tokenize) => Effect.gen(function* () {
+  const seeded = yield* seedNativeComparisonBatch(native, directory, study, selected)
   const observed = yield* inStore(native, directory, rt => Effect.gen(function* () {
     const before = stateHash(native, yield* rt.snapshot)
-    yield* need(before === genesis.result, 'Frozen comparison store differs from its seed')
+    yield* need(before === seeded, 'Frozen comparison store differs from its seed')
     const cases = yield* Effect.forEach(selected, (item, offset) => {
       const index = start + offset
       return rehearseCase(native, rt, item, study.plan.cases[index],

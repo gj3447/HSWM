@@ -85,7 +85,9 @@ export const makeLocalActivationPermitAdmission = (
     const executionIntentDigest = yield* canonicalJsonSha256({
       action: "native-activation-learn", proposalDigest, executionId: feedback.executionId,
       stepTraceSha256: feedback.traceContent.sha256, feedbackSha256: proposal.outcomeContent.sha256,
-      planSha256: plan.planSha256
+      planSha256: plan.planSha256,
+      authority: { owner: authority.owner, authorizationRef: authority.authorizationRef, scope: authority.scope,
+        authorizer: authority.authorizer, keyPolicyVersion: authority.keyPolicyVersion, revocationEpoch: authority.revocationEpoch }
     })
 
     const before = yield* runtime.snapshot
@@ -124,8 +126,19 @@ export const makeLocalActivationPermitAdmission = (
         expectedBindings: { ...claims, authorizer: authority.authorizer, keyPolicyVersion: authority.keyPolicyVersion,
           revocationEpoch: authority.revocationEpoch } }
     })
+  const requirePredecessor = (runtime: Runtime, prepared: Effect.Effect.Success<ReturnType<typeof prepare>>) =>
+    Effect.gen(function* () {
+      const current = yield* runtime.snapshot
+      if (current.journalHead.sha256 !== prepared.predecessor.recordDigest || current.schema.content.sha256 !== prepared.schemaContentSha256)
+        return yield* Effect.fail(invalid("Native predecessor changed before applying this exact Permit"))
+    })
   const prepareSignedRequest = (runtime: Runtime, plan: ContextPlan, proposal: ActivationProposal, sequence: number) =>
-    prepare(runtime, plan, proposal).pipe(Effect.flatMap(prepared => signPrepared(prepared, sequence)))
+    Effect.gen(function* () {
+      const prepared = yield* prepare(runtime, plan, proposal)
+      const signed = yield* signPrepared(prepared, sequence)
+      yield* requirePredecessor(runtime, prepared)
+      return signed
+    })
   const admit = (runtime: Runtime, plan: ContextPlan, proposal: ActivationProposal) => Effect.gen(function* () {
     const prepared = yield* prepare(runtime, plan, proposal)
     const { predecessor, successor, executionIntentDigest, expectedRecord, feedback } = prepared
@@ -139,8 +152,11 @@ export const makeLocalActivationPermitAdmission = (
       const sequence = history.head?.sequence ?? 0
       if (history.head !== null && !sameHead(history.head, { ...predecessor, sequence }))
         return yield* Effect.fail(invalid("Native head differs from the local Permit frontier for this exact intent"))
-      return yield* permits.commit(yield* signPrepared(prepared, sequence))
+      const signed = yield* signPrepared(prepared, sequence)
+      yield* requirePredecessor(runtime, prepared)
+      return yield* permits.commit(signed)
     })
+    yield* requirePredecessor(runtime, prepared)
     const committed = yield* runtime.submit(proposal.candidate)
     if (committed.receipt.record.sha256 !== expectedRecord.sha256 || committed.state.journalHead.sha256 !== expectedRecord.sha256)
       return yield* Effect.fail(invalid("Native commit does not match the exact Permit successor"))

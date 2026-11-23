@@ -699,6 +699,38 @@ it("signs the exact native Learn transition with its configured Permit scope in 
   const wrongScope = verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext(signed.envelopeBytes,
     { ...signed.expectedBindings, scope: "isolated-example:other" }, issuer.trustSnapshotBytes, clock().toISOString())
   expect(Either.isLeft(wrongScope)).toBe(true)
+  const revisedAuthorities = [
+    { ...owner, authorizer: "principal:permit-memory-other" },
+    { ...owner, keyPolicyVersion: "policy:permit-memory-next" },
+    { ...owner, revocationEpoch: owner.revocationEpoch + 1 }
+  ]
+  for (const revised of revisedAuthorities) {
+    const currentIssuer = yield* makeEphemeralLocalPermitIssuer({
+      keyId: "key:permit-memory-revised", authorizer: revised.authorizer, policyVersion: revised.keyPolicyVersion,
+      revocationEpoch: revised.revocationEpoch, clock
+    })
+    const currentTrust = yield* makeLocalPermitVerifierContext(currentIssuer.trustSnapshotBytes)
+    const current = makeLocalActivationPermitAdmission("/never-opened-permit-memory-fixture", currentTrust, currentIssuer, {
+      owner: target.owner, authorizationRef: target.authorizationRef, scope: target.scope, ...revised, lifetimeMilliseconds: 60_000
+    }, clock)
+    const renewed = yield* current.prepareSignedRequest(runtime, plan, proposal, 0)
+    expect(renewed.expectedBindings.proposalDigest).toBe(signed.expectedBindings.proposalDigest)
+    expect(renewed.expectedBindings.expectedNextHead).toEqual(signed.expectedBindings.expectedNextHead)
+    expect(renewed.expectedBindings.executionIntentDigest).not.toBe(signed.expectedBindings.executionIntentDigest)
+    const reused = verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext(
+      signed.envelopeBytes, { ...signed.expectedBindings, ...revised,
+        executionIntentDigest: renewed.expectedBindings.executionIntentDigest }, issuer.trustSnapshotBytes, clock().toISOString())
+    expect(Either.isLeft(reused)).toBe(true)
+  }
+  let moved = false
+  const driftingRuntime: Runtime = { ...runtime, snapshot: runtime.snapshot.pipe(Effect.map(snapshot => moved
+    ? { ...snapshot, journalHead: { ...snapshot.journalHead, sha256: "0".repeat(64) } } : snapshot)) }
+  const staleSignature = makeLocalActivationPermitAdmission("/never-opened-permit-memory-fixture", trust, {
+    mintNonce: issuer.mintNonce,
+    issue: (claims, lifetime) => { moved = true; return issuer.issue(claims, lifetime) }
+  }, { owner: target.owner, authorizationRef: target.authorizationRef, scope: target.scope, ...owner, lifetimeMilliseconds: 60_000 }, clock)
+  const stale = yield* staleSignature.prepareSignedRequest(driftingRuntime, plan, proposal, 0).pipe(Effect.either)
+  expect(stale).toMatchObject({ _tag: "Left", left: { detail: "Native predecessor changed before applying this exact Permit" } })
   expect(yield* runtime.snapshot).toEqual(initial)
   // Memory only: reproduce the predicted successor to check its exact head.
   const replay = yield* runtime.submit(proposal.candidate)
@@ -708,6 +740,7 @@ it("signs the exact native Learn transition with its configured Permit scope in 
     console.log(JSON.stringify({ evidence: "NATIVE_LEARN_PERMIT_PREPARED_IN_MEMORY", priorRevision: initial.canonical.revision,
       nextRevision: replay.state.canonical.revision, predictedHeadSha256: signed.expectedBindings.expectedNextHead.recordDigest,
       actualMemoryHeadSha256: replay.receipt.record.sha256, signedExecutionIntentSha256: signed.expectedBindings.executionIntentDigest,
-      signatureVerified: true, modifiedReadSetRejected: true, wrongScopeRejected: true, diskPermitConsumptions: 0, modelCalls: 0 }))
+      signatureVerified: true, modifiedReadSetRejected: true, wrongScopeRejected: true,
+      changedAuthorityBindingsRejected: revisedAuthorities.length, staleHeadAfterSignatureRejected: true, diskPermitConsumptions: 0, modelCalls: 0 }))
   }
 })), 25000)

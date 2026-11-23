@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
-import { buildResumeQueue, protocol } from './live-routing-resume.mjs'
+import { buildResumeQueue, protocol, verifyCompletedRoutingContinuation } from './live-routing-resume.mjs'
 import { client } from './quality-run.mjs'
 import {
   dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, observeProviderUsage, providerTimingContract, providerUsageContract, publishResumeRecord,
@@ -571,4 +571,25 @@ test('a verified raw response can restore only its envelope and retains direct t
   assert.deepEqual(exact.firstResponseCandidate.wire.responseBody, responseBytes)
   assert.equal(exact.events.length, 0)
   assert.equal(exact.byArm[next.arm].tokens, 7)
+})
+
+test('independent completion audit requires the exact durable suffix even after scope expiry', async t => {
+  const data = await fixture(t)
+  const audit = () => Effect.runPromise(verifyCompletedRoutingContinuation(data.root))
+  await assert.rejects(audit(), /incomplete durable suffix/)
+  const nextWire = Object.fromEntries(arms.map(arm => [arm, 1]))
+  for (const [sequence, item] of queue.entries()) {
+    const first = nextWire[item.arm]
+    await writeCommitted(data, sequence, [first, first + 1])
+    nextWire[item.arm] += 2
+  }
+  const result = await audit()
+  assert.equal(result.prefix.events.length, 21)
+  assert.deepEqual(result.combined, { calls: 120, tokens: protocol.prefix.tokens + 42 * 7 })
+  assert.match(result.boundarySha256, /^[0-9a-f]{64}$/)
+  const derived = join(data.root, 'run-events.json')
+  await save(derived, { events: result.prefix.events })
+  assert.notEqual((await audit()).boundarySha256, result.boundarySha256)
+  await save(derived, { events: result.prefix.events.slice(1) })
+  await assert.rejects(audit(), /event summary disagrees/)
 })

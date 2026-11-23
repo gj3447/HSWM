@@ -37,7 +37,7 @@ import { reassess } from "./routing-cost-response-assessment.mjs"
 import { boundRoutingPrefix, boundRoutingSuffix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
 import { replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
-import { buildResumeQueue, protocol as resumeProtocol } from "./live-routing-resume.mjs"
+import { buildResumeQueue, protocol as resumeProtocol, verifyCompletedRoutingContinuation } from "./live-routing-resume.mjs"
 import { checkFirstRequest, checkJudgmentRequest, interceptFirstRequest, rehearsalAnalysis, rehearsalResponses } from "./routing-cost-remaining-preview.mjs"
 import { loadRoutingTokenizer, remainingTokenThreshold, tokenizerIdentity, verifyObservedPromptTokens } from "./routing-cost-local-tokenizer.mjs"
 import { measuredProviderElapsed, providerTimingContract } from "./routing-cost-resume-prefix.mjs"
@@ -211,7 +211,7 @@ const recover = root => Effect.gen(function* () {
   const originalFixed = yield* validatePrefix(plan.original_root, "fixed_router", r), orphan = orphanGroup(originalFixed)
   yield* need(orphan !== null && orphan.label === plan.recovered.label && canonical(orphan.wires.map(wire => wire.number)) === canonical(plan.recovered.original_wire_ids), "archived orphan changed")
   const p = yield* json(join(fixedRoot, "plan.json")), model = yield* json(join(fixedRoot, "model.json")), frozen = yield* json(join(fixedRoot, "frozen.json")), caseId = orphan.label.slice(0, -"-direct".length), c = originalFixed.plan.cases.find(value => value.id === caseId)
-  yield* io(() => recoveryEvaluator(p))
+  yield* io(async () => recoveryEvaluator(p))
   yield* need(c !== undefined && route(c.question) === "direct", "orphan case is not frozen direct route")
   const started = performance.now(), session = yield* inStore(r, fixedRoot, rt =>
     replayRecordedTreatment(r, rt, fixedRoot, c, "direct", p, model.id, orphan.wires), false)
@@ -469,14 +469,23 @@ const verifyPrefix = (original, mode = "verify", calibration) => Effect.gen(func
 
 const joinAudit = (original, joined, resume) => Effect.gen(function* () {
   const plan = yield* json(join(joined, "recovery-plan.json")), r = yield* runtime(), originalPlan = yield* readOriginal(original), all = {}
-  const continuation = yield* json(join(resume, "resume-plan.json"))
-  yield* need(continuation.contract === "hswm-live-routing-resume/v1" && continuation.originalPlanSha256 === plan.original_plan_sha256, "resume plan is not bound to original plan")
+  const sealed = yield* verifyCompletedRoutingContinuation(resume)
+  const continuation = sealed.plan
+  yield* need(continuation.sourceRoot === joined && continuation.originalSourceRoot === original &&
+    continuation.originalPlanSha256 === plan.original_plan_sha256 &&
+    canonical(continuation.originalCases) === canonical(originalPlan.cases), "resume plan is not bound to the original cohort and recovery root")
   const total = { calls: 0, tokens: 0 }
   for (const arm of arms) {
     const prefix = yield* validatePrefix(original, arm, r)
     const mapping = continuation.children?.[arm]
     yield* need(mapping && typeof mapping.workRoot === "string" && typeof mapping.storeRoot === "string", `continuation mapping missing for ${arm}`)
-    const workRoot = resolve(mapping.workRoot), cloneRoot = resolve(mapping.storeRoot), p = yield* json(join(workRoot, "plan.json")), model = yield* json(join(workRoot, "model.json")), frozen = yield* json(join(cloneRoot, "frozen.json")), rows = yield* existingRows(workRoot), recoveredRows = []
+    const workRoot = resolve(mapping.workRoot), cloneRoot = resolve(mapping.storeRoot)
+    const childBytes = yield* io(() => readFile(join(workRoot, "plan.json")))
+    const sourceBytes = yield* io(() => readFile(join(cloneRoot, "plan.json")))
+    yield* need(sha256(childBytes) === mapping.resumePlanSha256 && sha256(sourceBytes) === mapping.sourceChildPlanSha256,
+      `continuation ${arm} child plan differs from its sealed digest`)
+    const p = JSON.parse(childBytes), model = yield* json(join(workRoot, "model.json"))
+    const frozen = yield* json(join(cloneRoot, "frozen.json")), rows = sealed.prefix.byArm[arm].rows, recoveredRows = []
     yield* need(p.contract === "hswm-live-routing-resume/v1" && p.originalPlanSha256 === plan.original_plan_sha256, `continuation ${arm} is not bound to original plan`)
     yield* need(cloneRoot === resolve(plan.children[arm].root), `continuation ${arm} clone root differs from prepared recovery store`)
     for (const name of yield* io(() => files(join(joined, arm, "recovered-rows"), /\.json$/))) recoveredRows.push(yield* json(join(joined, arm, "recovered-rows", name)))
@@ -510,6 +519,9 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
     all[arm] = { prefix_rows: prefix.rows.length, recovered_rows: recoveredRows.length, continuation_rows: rows.length, continuation_native_reads: reads, rows: detailed }
   }
   yield* io(async () => enforceCostBudget(total, originalPlan, "combined study"))
+  yield* need(canonical(total) === canonical(sealed.combined), "Joined usage differs from the durable continuation")
+  const verifiedAgain = yield* verifyCompletedRoutingContinuation(resume)
+  yield* need(verifiedAgain.boundarySha256 === sealed.boundarySha256, "Continuation changed during independent joined audit")
   const pairs = originalPlan.cases.map(c => ({ caseId: c.id, panel: c.panel, baseline: all.always_reasoned.rows.find(row => row.caseId === c.id), routed: all.fixed_router.rows.find(row => row.caseId === c.id) }))
   const summarize = rows => ({ calls: rows.reduce((sum, row) => sum + row.wireIds.length, 0), inputTokens: rows.reduce((sum, row) => sum + row.inputTokens, 0), outputTokens: rows.reduce((sum, row) => sum + row.outputTokens, 0), totalTokens: rows.reduce((sum, row) => sum + row.totalTokens, 0), grounded: rows.filter(row => row.assessment.correct).length, labelCorrect: rows.filter(row => row.assessment.labelCorrect).length, invalid: rows.filter(row => row.status !== "COMPLETE").length, providerElapsedMs: rows.reduce((sum, row) => sum + row.providerElapsedMs, 0) })
   const rowSummary = row => ({ panel: row.panel, operator: row.operator, grounded: row.assessment.correct === true, labelCorrect: row.assessment.labelCorrect === true, invalid: row.status !== "COMPLETE", totalTokens: row.totalTokens, wireCalls: row.wireIds.length, source_kind: row.source_kind })
@@ -525,7 +537,7 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
       baseline_only_grounded: pairs.filter(pair => pair.baseline.assessment.correct && !pair.routed.assessment.correct).map(pair => pair.caseId),
       routed_only_grounded: pairs.filter(pair => !pair.baseline.assessment.correct && pair.routed.assessment.correct).map(pair => pair.caseId),
     },
-    totalCalls: total.calls, totalTokens: total.tokens,
+    totalCalls: total.calls, totalTokens: total.tokens, continuationBoundarySha256: sealed.boundarySha256,
     inference: "JOINED_PREFIX_AND_CONTINUATION_AUDIT; ARCHIVED_REPLAY_HAS_NO_NEW_PROVIDER_OR_END_TO_END_TIME" }
   return summary
 })

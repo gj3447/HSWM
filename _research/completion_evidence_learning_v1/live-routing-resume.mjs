@@ -465,12 +465,31 @@ const run = root => Effect.gen(function* () {
   return { status: "RUN_COMPLETE_CHECK_PENDING", events: events.length }
 })
 
-const check = root => Effect.gen(function* () {
-  const plan = yield* freshScope(root), r = yield* runtime(), report = {}
+const completedRoutingPrefix = (root, plan) => Effect.gen(function* () {
   const queue = yield* io(async () => queueFor(plan))
   const prefix = yield* readPrefix(root, plan, queue)
   yield* need(prefix.events.length === queue.length, "Cannot finalize an incomplete durable suffix")
   const combined = yield* checkPrefixBudgets(plan, prefix)
+  const summary = yield* io(() => readJsonAsync(join(root, "run-events.json")).catch(error => {
+    if (error.code === "ENOENT") return null
+    throw error
+  }))
+  yield* need(summary === null || canonical(summary.events) === canonical(prefix.events),
+    "Completed event summary disagrees with the durable suffix")
+  const boundarySha256 = sha256(canonical({ plan, events: prefix.events, summary,
+    wires: Object.fromEntries(arms.map(arm => [arm, prefix.byArm[arm].wireDigests])) }))
+  return { plan, prefix, combined, boundarySha256 }
+})
+
+/** Read-only audit of the completed journal, including archived/expired scopes. */
+export const verifyCompletedRoutingContinuation = root => Effect.gen(function* () {
+  const { plan } = yield* boundScope(root)
+  return yield* completedRoutingPrefix(root, plan)
+})
+
+const check = root => Effect.gen(function* () {
+  const plan = yield* freshScope(root), r = yield* runtime(), report = {}
+  const { prefix, combined } = yield* completedRoutingPrefix(root, plan)
   const reads = yield* auditCompletedRows(plan, r, prefix)
   for (const arm of arms) {
     const { wires, tokens, rows } = prefix.byArm[arm]

@@ -9,7 +9,7 @@ import { expect, it } from "@effect/vitest"
 import { Effect, Either, Layer } from "effect"
 
 import { parseJson } from "../../src/hswm/effect-runtime/src/adaptive-domain.js"
-import { validateCanonicalAtomV2State } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-domain.js"
+import { validateCanonicalAtomV2State, validateHSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-domain.js"
 import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { NodePosixFileSystemLive } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
@@ -877,8 +877,10 @@ const rawComposedWitness = (runtime: CanonicalAtomV2DurableRuntime["Type"],
       posted: decoder.decode(postedBodies[index]!), storedRequest: decoder.decode(yield* runtime.readContent(trace.request)), storedTrace
     }
   }))
-  return { contract: "hswm-composed-semantic-raw-witness/v1", root: result.root.key,
-    graph: JSON.stringify(canonical), objects: [...objects.values()], observed, ...(inputEvent === undefined ? {} : { inputEvent }) }
+  const schemaSource = yield* read(runtime.schemaContent.content)
+  return { contract: "hswm-composed-semantic-raw-witness/v2", root: result.root.key,
+    graph: JSON.stringify(canonical), schema: schemaSource, objects: [...objects.values()], observed,
+    ...(inputEvent === undefined ? {} : { inputEvent }) }
 })
 type RawComposedObservation = Effect.Effect.Success<ReturnType<typeof rawComposedWitness>>["observed"][number]
 const bindRequest = (observation: RawComposedObservation, storedRequest: string, frameSha256?: string) => {
@@ -897,8 +899,9 @@ const changeFrame = (observation: RawComposedObservation, update: (frame: Semant
   request.frame = { ...bare, frameSha256 }
   return bindRequest(observation, JSON.stringify(request), frameSha256)
 }
-const invokeRawComposedText = (input: string) => spawnSync(composedLeanBinary,
-  { input, encoding: "utf8", timeout: 5_000 })
+const invokeRawComposedText = (input: string, schemaSha256: string | null = schemaContent.right.binding.content.sha256) =>
+  spawnSync(composedLeanBinary, schemaSha256 === null ? [] : ["--schema-sha256", schemaSha256],
+    { input, encoding: "utf8", timeout: 5_000 })
 const invokeRawComposed = (witness: unknown) => invokeRawComposedText(JSON.stringify(witness))
 const expectRawComposedRejection = (witness: unknown) => {
   const result = invokeRawComposed(witness)
@@ -1023,6 +1026,78 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         expect(JSON.parse(accepted.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
         const [primary, repeated] = raw.observed
         if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
+
+        const { schema: _schema, ...legacyFields } = raw
+        const legacy = { ...legacyFields, contract: "hswm-composed-semantic-raw-witness/v1" }
+        const oldVerdict = invokeRawComposedText(JSON.stringify(legacy), null)
+        expect(oldVerdict.status, oldVerdict.stderr).toBe(0)
+        expect(JSON.parse(oldVerdict.stdout)).toMatchObject({ contract: legacy.contract, accepted: true })
+        const downgrade = invokeRawComposed(legacy)
+        expect(downgrade.status).toBe(2)
+        expect(downgrade.stderr).toContain("expected schema-bound raw witness")
+        const unanchored = invokeRawComposedText(JSON.stringify(raw), null)
+        expect(unanchored.status).toBe(2)
+        expect(unanchored.stderr).toContain("requires --schema-sha256")
+
+        const substituteSchema = (value: HSWMCanonicalSchemaV2) => {
+          const body = JSON.stringify(value)
+          return { descriptor: { ...raw.schema.descriptor, byteLength: encoder.encode(body).byteLength,
+            sha256: createHash("sha256").update(body).digest("hex") }, body }
+        }
+        const alteredBytes = raw.schema.body.replace("Bounded graph-program", "Altered graph-program")
+        expect(alteredBytes).not.toBe(raw.schema.body)
+        expect(encoder.encode(alteredBytes).byteLength).toBe(raw.schema.descriptor.byteLength)
+        const schemaBytesTamper = invokeRawComposed({ ...raw, schema: { ...raw.schema, body: alteredBytes } })
+        expect(schemaBytesTamper.status).toBe(2)
+        expect(schemaBytesTamper.stderr).toContain("schema bytes differ from their descriptor")
+
+        const alternateSchema = substituteSchema({ ...schema, bootstrapTrustStatement: "Independent fixture schema description" })
+        const substituted = JSON.stringify({ ...raw, schema: alternateSchema })
+        const schemaPinTamper = invokeRawComposedText(substituted)
+        expect(schemaPinTamper.status).toBe(2)
+        expect(schemaPinTamper.stderr).toContain("schema descriptor differs from the trusted SHA-256")
+        const independentlyPinned = invokeRawComposedText(substituted, alternateSchema.descriptor.sha256)
+        expect(independentlyPinned.status, independentlyPinned.stderr).toBe(0)
+        expect(JSON.parse(independentlyPinned.stdout)).toMatchObject({ contract: raw.contract, accepted: true })
+
+        const malformedSchema = { ...schema, kinds: schema.kinds.map(kind => kind.kind === "semantic_relation"
+          ? { ...kind, allowedOwners: ["owner:missing"] } : kind) }
+        expect(Either.isLeft(validateHSWMCanonicalSchemaV2(malformedSchema))).toBe(true)
+        const malformedSource = substituteSchema(malformedSchema)
+        const schemaRule = invokeRawComposedText(JSON.stringify({ ...raw, schema: malformedSource }), malformedSource.descriptor.sha256)
+        expect(schemaRule.status).toBe(2)
+        expect(schemaRule.stderr).toContain("invalid canonical schema kind owners")
+
+        const replacementOnly = (updated: CanonicalAtomV2) => canonical.atoms.map(value =>
+          canonicalAtomV2KeyId(value.key) === canonicalAtomV2KeyId(replacement.key) ? updated : value)
+        const unrelated = atom("relation:unrelated", relation.kind, relation.content, relation.references, 0, true)
+        const a = atom("source:cycle-a", replacement.kind, replacement.content, [], 0, true)
+        const b = atom("source:cycle-b", replacement.kind, replacement.content, [], 0, true)
+        const schemaCases = [
+          ["disallowed-owner", replacementOnly({ ...replacement, responsibilityOwner: groupOwner }),
+            "canonical atom owner is outside the schema kind registry"],
+          ["missing-required-role", [...canonical.atoms, { ...unrelated, references: unrelated.references.filter(ref => ref.role !== "context") }],
+            "canonical role cardinality is outside schema bounds"],
+          ["forbidden-role-target", [...canonical.atoms, { ...unrelated, references: unrelated.references.map(ref =>
+            ref.role === "subject" ? { ...ref, target: top.key } : ref) }], "canonical role target kind is forbidden"],
+          ["skipped-revision", replacementOnly({ ...replacement, key: { ...replacement.key, revisionId: 2 } }),
+            "canonical revision has no immediate predecessor"],
+          ["wrong-predecessor", replacementOnly({ ...replacement, references: replacement.references.map(ref =>
+            ({ ...ref, target: a.key })) }).concat(a), "canonical revision must supersede its exact predecessor"],
+          ["cyclic-provenance", [...canonical.atoms, { ...a, provenance: { ...a.provenance, sourceRef: b.key } },
+            { ...b, provenance: { ...b.provenance, sourceRef: a.key } }], "canonical provenance contains a cycle"]
+        ] as const
+        for (const [, atoms, detail] of schemaCases) {
+          const state = { ...canonical, atoms }
+          expect(Either.isLeft(validateCanonicalAtomV2State(schema, state))).toBe(true)
+          const graph = JSON.stringify(state)
+          const previous = invokeRawComposedText(JSON.stringify({ ...legacy, graph }), null)
+          expect(previous.status, previous.stderr).toBe(0)
+          expect(JSON.parse(previous.stdout)).toMatchObject({ contract: legacy.contract, accepted: true })
+          const verdict = invokeRawComposed({ ...raw, graph })
+          expect(verdict.status, verdict.stderr).toBe(2)
+          expect(verdict.stderr).toContain(detail)
+        }
 
         const duplicateEnvelope = JSON.stringify(raw).replace('{"contract":', '{"contract":"ignored","contract":')
         const duplicateGraphField = raw.graph.replace(/"revision":(\d+)/, '"revision":0,"revi\\u0073ion":$1')

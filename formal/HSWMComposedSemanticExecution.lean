@@ -2,6 +2,7 @@ import Lean.Data.Json
 import HSWMSemanticLifecycleRefinement
 import HSWMSHA256
 import HSWMStrictJson
+import HSWMCanonicalStateStructural
 import Std.Data.HashSet.Lemmas
 
 /-!
@@ -23,8 +24,8 @@ namespace HSWM.ComposedSemanticExecution
 open Lean
 open HSWM.SemanticLifecycleRefinement (Key OrderedRole)
 
-deriving instance FromJson for Key, OrderedRole
-deriving instance BEq, ReflBEq, LawfulBEq, Hashable for Key
+open HSWM.CanonicalStateStructural (Reference Provenance)
+deriving instance FromJson for OrderedRole
 
 structure Binding where
   key : Key
@@ -173,19 +174,16 @@ theorem Content.binds_iff (descriptor : Content) (body : String) :
       body.utf8ByteSize = descriptor.byteLength ∧ SHA256.digestUtf8 body = descriptor.sha256 := by
   simp [Content.binds]
 
-structure Reference where
-  referenceType : String
-  role : String
-  target : Key
-deriving FromJson
-
 structure Atom where
   key : Key
   kind : String
   responsibilityOwner : String
   content : Content
   references : List Reference
-deriving FromJson
+  provenance : Provenance
+
+private def Atom.schemaView (atom : Atom) : CanonicalStateStructural.AtomView :=
+  ⟨atom.key, atom.kind, atom.responsibilityOwner, atom.references, atom.provenance⟩
 
 structure ObjectBody where
   descriptor : Content
@@ -207,16 +205,17 @@ structure BoundBody where
   body : String
   bound : descriptor.binds body = true
 
-private def checkRequest (descriptor : Content) (body : String) : Except String BoundBody :=
+private def checkBoundBody (descriptor : Content) (body error : String) : Except String BoundBody :=
   if bound : descriptor.binds body = true then
     .ok ⟨descriptor, body, bound⟩
   else
-    .error "stored request byte length or SHA-256 differs from trace descriptor"
+    .error error
 
 structure Graph where
   revision : Nat
   atoms : List Atom
   objects : BoundObjects
+  schemaVersion : String
 
 private def stringField (value : Json) (name : String) : Except String String :=
   field value name >>= Json.getStr?
@@ -288,14 +287,14 @@ private def decodeCanonicalContent (value : Json) : Except String Content := do
   expect (validMediaType mediaType && canonicalSha digest) "invalid canonical content descriptor"
   return ⟨mediaType, digest, ← safeNatural (← field value "byteLength")⟩
 
-private def checkCanonicalProvenance (value : Json) : Except String Unit := do
+private def decodeCanonicalProvenance (value : Json) : Except String Provenance := do
   exactFields value ["mode", "evidenceSha256", "sourceRef"]
   let mode ← stringField value "mode"
   expect (["BOOTSTRAP", "OBSERVATION", "DERIVATION", "MIGRATION"].contains mode &&
       canonicalSha (← stringField value "evidenceSha256")) "invalid canonical provenance"
   match ← field value "sourceRef" with
-  | .null => pure ()
-  | source => discard (decodeCanonicalKey source)
+  | .null => return ⟨mode, none⟩
+  | source => return ⟨mode, some (← decodeCanonicalKey source)⟩
 
 private def decodeCanonicalAtom (value : Json) : Except String Atom := do
   exactFields value ["_tag", "contractVersion", "key", "kind", "responsibilityOwner", "content",
@@ -303,12 +302,54 @@ private def decodeCanonicalAtom (value : Json) : Except String Atom := do
   expect ((← stringField value "_tag") == "CanonicalAtomV2" &&
     (← stringField value "contractVersion") == "hswm-canonical-atom/v2" &&
     (← stringField value "lifecycle") == "ADMITTED") "invalid canonical atom envelope"
-  checkCanonicalProvenance (← field value "provenance")
+  let provenance ← decodeCanonicalProvenance (← field value "provenance")
   let references ← (← field value "references").getArr?
   expect (references.size <= 256) "too many canonical atom references"
   return ⟨← decodeCanonicalKey (← field value "key"), ← identifierField value "kind",
     ← identifierField value "responsibilityOwner", ← decodeCanonicalContent (← field value "content"),
-    ← references.toList.mapM decodeCanonicalReference⟩
+    ← references.toList.mapM decodeCanonicalReference, provenance⟩
+
+private def schemaList (record : Json) (name : String) (minimum maximum : Nat)
+    (decode : Json → Except String α) : Except String (List α) := do
+  let values ← (← field record name).getArr?
+  expect (minimum <= values.size && values.size <= maximum) ("invalid canonical schema list: " ++ name)
+  values.toList.mapM decode
+
+private def schemaIdentifier (value : Json) : Except String String := do
+  let text ← value.getStr?
+  expect (canonicalIdentifier text) "invalid canonical schema identifier"
+  return text
+
+private def decodeSchemaRole (value : Json) : Except String CanonicalStateStructural.RoleContract := do
+  exactFields value ["role", "targetKinds", "minimum", "maximum"]
+  return ⟨← identifierField value "role", ← schemaList value "targetKinds" 1 128 schemaIdentifier,
+    ← safeNatural (← field value "minimum"), ← safeNatural (← field value "maximum")⟩
+
+private def decodeSchemaReference (value : Json) : Except String CanonicalStateStructural.ReferenceContract := do
+  exactFields value ["referenceType", "roles"]
+  return ⟨← identifierField value "referenceType", ← schemaList value "roles" 1 128 decodeSchemaRole⟩
+
+private def decodeSchemaKind (value : Json) : Except String CanonicalStateStructural.KindContract := do
+  exactFields value ["kind", "form", "revisionPolicy", "allowedOwners", "minimumArity", "referenceContracts"]
+  return ⟨← identifierField value "kind", ← stringField value "form", ← stringField value "revisionPolicy",
+    ← schemaList value "allowedOwners" 1 128 schemaIdentifier, ← safeNatural (← field value "minimumArity"),
+    ← schemaList value "referenceContracts" 0 128 decodeSchemaReference⟩
+
+private def decodeSchemaOwner (value : Json) : Except String String := do
+  exactFields value ["address", "obligation"]
+  discard (boundedTextField value "obligation")
+  identifierField value "address"
+
+def readSchemaContent (body : String) : Except String CanonicalStateStructural.Schema := do
+  let value ← StrictJson.parse body
+  exactFields value ["_tag", "contractVersion", "schemaVersion", "scientificStatus",
+    "bootstrapTrustStatement", "owners", "kinds"]
+  expect ((← stringField value "_tag") == "HSWMCanonicalSchemaV2" &&
+    (← stringField value "contractVersion") == "hswm-canonical-schema-contract/v2" &&
+    (← stringField value "scientificStatus") == "UNJUDGED") "invalid canonical schema envelope"
+  discard (boundedTextField value "bootstrapTrustStatement")
+  return ⟨← identifierField value "schemaVersion", ← schemaList value "owners" 1 256 decodeSchemaOwner,
+    ← schemaList value "kinds" 1 256 decodeSchemaKind⟩
 
 private def uniqueFrom [BEq α] [Hashable α] (seen : Std.HashSet α) : List α → Bool
   | [] => true
@@ -781,7 +822,7 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   let descriptor : Content ← fromJson? (← field storedTrace "request")
   expect (descriptor.mediaType ==
     "application/vnd.hswm.llm-semantic-request-v1+json") "trace does not name a prediction request"
-  let requestBody ← checkRequest descriptor body
+  let requestBody ← checkBoundBody descriptor body "stored request byte length or SHA-256 differs from trace descriptor"
   let frame ← checkFrame requestBody.body
   let native := frame.native
   let revision ← native.revision.getNat?
@@ -824,8 +865,9 @@ def RawProjection.observed (projection : RawProjection) : List Dispatch :=
 
 def rawContract := "hswm-composed-semantic-raw-witness/v1"
 
-def projectRawWitness (input : Json) : Except String RawProjection := do
-  expect ((← stringField input "contract") == rawContract) "invalid serialized witness contract"
+def schemaRawContract := "hswm-composed-semantic-raw-witness/v2"
+
+private def projectRawWitnessCore (input : Json) : Except String RawProjection := do
   let inputEvent ← match field input "inputEvent" with
     | .error _ => .ok none
     | .ok value => some <$> value.getStr?
@@ -842,7 +884,7 @@ def projectRawWitness (input : Json) : Except String RawProjection := do
   expect (atoms.all (fun atom => atom.key.schemaVersion == schemaVersion)) "canonical atom schema version mismatch"
   let distinct ← checkUnique (atoms.map (·.key)) "duplicate canonical graph key"
   let objects ← checkObjects (← fromJson? (← field input "objects"))
-  let graph : Graph := ⟨revision, atoms, objects⟩
+  let graph : Graph := ⟨revision, atoms, objects, schemaVersion⟩
   let key ← decodeCanonicalKey (← field input "root")
   let program ← decodeGraphProgram graph 5 key
   let dispatch := expected graph.revision program
@@ -850,6 +892,62 @@ def projectRawWitness (input : Json) : Except String RawProjection := do
   let observed := (← (← field input "observed").getArr?).toList
   expect (observed.length <= 16) "too many wire observations"
   return ⟨graph, program, ← observed.mapM (decodePosted graph inputEvent), distinct.property⟩
+
+def projectRawWitness (input : Json) : Except String RawProjection := do
+  expect ((← stringField input "contract") == rawContract) "invalid serialized witness contract"
+  projectRawWitnessCore input
+
+structure SchemaBoundProjection (expectedSha256 : String) where
+  raw : RawProjection
+  source : BoundBody
+  schema : CanonicalStateStructural.Schema
+  anchored : source.descriptor.sha256 = expectedSha256
+  parsed : readSchemaContent source.body = .ok schema
+  valid : CanonicalStateStructural.validateState schema raw.graph.schemaVersion
+    (raw.graph.atoms.map Atom.schemaView) = .ok ()
+
+def projectSchemaBoundWitness (expectedSha256 : String) (input : Json) :
+    Except String (SchemaBoundProjection expectedSha256) := do
+  expect ((← stringField input "contract") == schemaRawContract) "expected schema-bound raw witness"
+  expect (canonicalSha expectedSha256) "invalid trusted schema SHA-256"
+  let source ← field input "schema"
+  exactFields source ["descriptor", "body"]
+  let descriptor ← decodeCanonicalContent (← field source "descriptor")
+  expect (descriptor.mediaType == "application/vnd.hswm.canonical-schema-v2+json" &&
+    descriptor.byteLength <= 16777216) "invalid canonical schema content descriptor"
+  if anchored : descriptor.sha256 = expectedSha256 then
+    let body ← stringField source "body"
+    if bound : descriptor.binds body = true then
+      match parsed : readSchemaContent body with
+      | .error detail => throw detail
+      | .ok schema =>
+        let raw ← projectRawWitnessCore input
+        match valid : CanonicalStateStructural.validateState schema raw.graph.schemaVersion
+          (raw.graph.atoms.map Atom.schemaView) with
+        | .error detail => throw detail
+        | .ok () => return ⟨raw, ⟨descriptor, body, bound⟩, schema, anchored, parsed, valid⟩
+    else throw "schema bytes differ from their descriptor"
+  else throw "schema descriptor differs from the trusted SHA-256"
+
+def schemaRawAccepted (expectedSha256 : String) (input : Json) : Except String Bool :=
+  (projectSchemaBoundWitness expectedSha256 input).map fun projection =>
+    accepted projection.raw.revision projection.raw.program projection.raw.observed
+
+/-- A successful v2 verdict uses the same schema bytes that match the
+out-of-band digest, and runs the schema-dependent state checks on its graph. -/
+theorem schema_accepted_binds_valid_graph (expectedSha256 : String) (input : Json)
+    (ok : schemaRawAccepted expectedSha256 input = .ok true) :
+    ∃ projection, projectSchemaBoundWitness expectedSha256 input = .ok projection ∧
+      SHA256.digestUtf8 projection.source.body = expectedSha256 ∧
+      readSchemaContent projection.source.body = .ok projection.schema ∧
+      CanonicalStateStructural.validateState projection.schema projection.raw.graph.schemaVersion
+        (projection.raw.graph.atoms.map Atom.schemaView) = .ok () := by
+  unfold schemaRawAccepted at ok
+  cases targeted : projectSchemaBoundWitness expectedSha256 input with
+  | error detail => simp [targeted, Except.map] at ok
+  | ok projection =>
+    have digest := ((Content.binds_iff _ _).mp projection.source.bound).2
+    exact ⟨projection, rfl, digest.trans projection.anchored, projection.parsed, projection.valid⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -916,15 +1014,21 @@ theorem raw_accepted_refines_graph_selection (input : Json) (ok : rawAccepted in
 
 def contract := "hswm-composed-semantic-execution-witness/v1"
 
-private def inspect (text : String) : Except String Json := do
+private def renderRawVerdict (version : String) (projection : RawProjection) : Json :=
+  Json.mkObj [("contract", toJson version),
+    ("accepted", toJson (accepted projection.revision projection.program projection.observed)),
+    ("planned", toJson (expected projection.revision projection.program).length),
+    ("observed", toJson projection.observed.length)]
+
+private def inspect (text : String) (expectedSchema : Option String) : Except String Json := do
   let input ← StrictJson.parse text
   let version ← stringField input "contract"
+  if let some digest := expectedSchema then
+    let projection ← projectSchemaBoundWitness digest input
+    return renderRawVerdict version projection.raw
+  if version == schemaRawContract then throw "schema-bound raw witness requires --schema-sha256"
   if version == rawContract then
-    let projection ← projectRawWitness input
-    return Json.mkObj [("contract", toJson rawContract),
-      ("accepted", toJson (accepted projection.revision projection.program projection.observed)),
-      ("planned", toJson (expected projection.revision projection.program).length),
-      ("observed", toJson projection.observed.length)]
+    return renderRawVerdict version (← projectRawWitness input)
   if version != contract then throw "invalid witness contract"
   let revision ← (← field input "stateRevision").getNat?
   let program ← decodeProgram 5 (← field input "program")
@@ -936,9 +1040,15 @@ private def inspect (text : String) : Except String Json := do
 
 end HSWM.ComposedSemanticExecution
 
-def main : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
+  let expectedSchema ← match args with
+    | [] => pure none
+    | ["--schema-sha256", digest] => pure (some digest)
+    | _ =>
+      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256]"
+      return 2
   let input ← IO.getStdin >>= (·.readToEnd)
-  match HSWM.ComposedSemanticExecution.inspect input with
+  match HSWM.ComposedSemanticExecution.inspect input expectedSchema with
   | .ok result =>
     (← IO.getStdout).putStrLn result.compress
     return 0

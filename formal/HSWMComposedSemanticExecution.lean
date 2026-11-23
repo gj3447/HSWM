@@ -1529,6 +1529,7 @@ def capturedResponseContent (wire : String) : Except String String := do
 structure CheckedTransportResult where
   path : List String
   traceSha256 : String
+  prediction : String
   predictionSha256 : String
   captured : String
   responseWireSha256 : String
@@ -1568,12 +1569,23 @@ private def checkTransportResult (posted : BoundDispatch graph) (evidence body :
           uncertainty == (← stringField trace "uncertainty") &&
           predictionSha256 == (← checkedDigestField trace "predictionSha256"))
           "captured prediction differs from the exact trace"
-        return ⟨path, traceSha256, predictionSha256, captured, wireSha, bound, wireDigest, extracted⟩
+        return ⟨path, traceSha256, prediction, predictionSha256, captured, wireSha, bound, wireDigest, extracted⟩
       else throw "response bytes differ from the trace response descriptor"
   else throw "captured response differs from the independently pinned wire digest"
 
+structure NodeOutcomeComparison where
+  path : List String
+  traceSha256 : String
+  sourceSha256 : String
+  outcomeSha256 : String
+  prediction : String
+  observed : String
+
+def NodeOutcomeComparison.agrees (comparison : NodeOutcomeComparison) : Bool :=
+  comparison.prediction == comparison.observed
+
 private def verifyNodeOutcome (raw : RawProjection) (results : List CheckedTransportResult) (claim source : Json) :
-    Except String Unit := do
+    Except String NodeOutcomeComparison := do
   exactFields claim ["path", "sourceSha256", "exitCode", "outcomeSha256"]
   exactFields source ["descriptor", "body"]
   let path : List String ← fromJson? (← field claim "path")
@@ -1597,6 +1609,7 @@ private def verifyNodeOutcome (raw : RawProjection) (results : List CheckedTrans
     (← stringField outcome "source") == "node:--check:sha256:" ++ sourceSha &&
     (← stringField outcome "status") == priorStatus && (← stringField outcome "observed") == expected)
     "stored outcome differs from the independent Node result or exact trace"
+  return ⟨path, target.2.traceSha256, sourceSha, descriptor.sha256, target.2.prediction, expected⟩
 
 structure TransportBoundProjection (schema head grants evidence : String) where
   granted : GrantBoundProjection schema head grants
@@ -1606,8 +1619,9 @@ structure TransportBoundProjection (schema head grants evidence : String) where
   evidenceValue : Json
   observation : Json
   outcomeSource : Json
+  nodeComparison : NodeOutcomeComparison
   scopeChecked : checkTransportScope granted.replay.journalBound.schemaBound.raw evidenceValue = .ok ()
-  outcomeChecked : verifyNodeOutcome granted.replay.journalBound.schemaBound.raw responses observation outcomeSource = .ok ()
+  outcomeChecked : verifyNodeOutcome granted.replay.journalBound.schemaBound.raw responses observation outcomeSource = .ok nodeComparison
 
 def projectTransportBoundWitness (schema head grants digest : String) (input : Json) :
     Except String (TransportBoundProjection schema head grants digest) := do
@@ -1637,7 +1651,8 @@ def projectTransportBoundWitness (schema head grants digest : String) (input : J
       let outcomeSource ← field input "observedOutcome"
       match outcomeChecked : verifyNodeOutcome raw responses observation outcomeSource with
       | .error detail => throw detail
-      | .ok () => return ⟨result, body, pinned, responses, evidence, observation, outcomeSource, scopeChecked, outcomeChecked⟩
+      | .ok comparison => return ⟨result, body, pinned, responses, evidence, observation, outcomeSource, comparison,
+        scopeChecked, outcomeChecked⟩
   else throw "transport evidence differs from the trusted SHA-256"
 
 def transportRawAccepted (schema head grants evidence : String) (input : Json) : Except String Bool :=
@@ -1653,7 +1668,7 @@ theorem transport_accepted_binds_captured_responses (schema head grants evidence
       SHA256.digestUtf8 projection.body = evidence ∧
       checkTransportScope projection.granted.replay.journalBound.schemaBound.raw projection.evidenceValue = .ok () ∧
       verifyNodeOutcome projection.granted.replay.journalBound.schemaBound.raw
-        projection.responses projection.observation projection.outcomeSource = .ok () ∧
+        projection.responses projection.observation projection.outcomeSource = .ok projection.nodeComparison ∧
       (∀ response ∈ projection.responses,
         SHA256.digestUtf8 response.captured = response.responseWireSha256 ∧
         capturedResponseContent response.captured = .ok response.response.body ∧
@@ -1736,6 +1751,20 @@ private def renderRawVerdict (version : String) (projection : RawProjection) : J
     ("planned", toJson (expected projection.revision projection.program).length),
     ("observed", toJson projection.observed.length)]
 
+private def renderTransportVerdict (version : String) (projection : TransportBoundProjection schema head grants evidence) : Json :=
+  let raw := projection.granted.replay.journalBound.schemaBound.raw
+  let comparison := projection.nodeComparison
+  Json.mkObj [
+    ("contract", toJson version),
+    ("accepted", toJson (accepted raw.revision raw.program raw.observed)),
+    ("planned", toJson (expected raw.revision raw.program).length),
+    ("observed", toJson raw.observed.length),
+    ("nodeComparison", Json.mkObj [("path", toJson comparison.path), ("traceSha256", toJson comparison.traceSha256),
+      ("sourceSha256", toJson comparison.sourceSha256), ("outcomeSha256", toJson comparison.outcomeSha256),
+      ("prediction", toJson comparison.prediction), ("observed", toJson comparison.observed),
+      ("agrees", toJson comparison.agrees)])
+  ]
+
 private def inspect (text : String) (expectedSchema expectedHead : Option String) (requireReplay : Bool)
     (grantEvidenceSha256 transportEvidenceSha256 : Option String) :
     Except String Json := do
@@ -1745,8 +1774,7 @@ private def inspect (text : String) (expectedSchema expectedHead : Option String
     let some schema := expectedSchema | throw "journal-bound raw witness requires --schema-sha256"
     if let some evidence := grantEvidenceSha256 then
       if let some transport := transportEvidenceSha256 then
-        return renderRawVerdict version
-          (← projectTransportBoundWitness schema head evidence transport input).granted.replay.journalBound.schemaBound.raw
+        return renderTransportVerdict version (← projectTransportBoundWitness schema head evidence transport input)
       if version == transportRawContract then throw "transport-bound raw witness requires --transport-evidence-sha256"
       return renderRawVerdict version (← projectGrantBoundWitness schema head evidence input).replay.journalBound.schemaBound.raw
     if version == transportRawContract then throw "transport-bound raw witness requires --grant-evidence-sha256"

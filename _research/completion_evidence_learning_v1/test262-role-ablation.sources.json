@@ -1,0 +1,343 @@
+{
+  "contract": "hswm-test262-role-ablation/v1",
+  "source": "https://github.com/tc39/test262",
+  "revision": "ebf6ae620a0f292b4845cd4099cb9096735e64ae",
+  "selection": "up to 24 eligible direct files per directory, ranked by sha256(contract + NUL + path) before reading metadata or outcomes",
+  "directories": [
+    {
+      "directory": "test/language/module-code",
+      "requested": 24,
+      "eligible": 284,
+      "selected": 24,
+      "indexSha256": "95ca63ad75af8e1d25a15a664606c8a350963f1a92725f8cd82be263b033eb7a"
+    },
+    {
+      "directory": "test/language/statements/with",
+      "requested": 24,
+      "eligible": 181,
+      "selected": 24,
+      "indexSha256": "282c8a27ea9e70fb53c987d6dc973b9c221e9ae9f305d8b91c4dd74bf39336b2"
+    },
+    {
+      "directory": "test/language/expressions/import.meta",
+      "requested": 24,
+      "eligible": 4,
+      "selected": 4,
+      "indexSha256": "2cb049aeb468fa7aac44af83cd78eec53ceda32d98a8da169321b7416a8c33f4"
+    }
+  ],
+  "files": [
+    {
+      "path": "test/language/module-code/privatename-not-valid-earlyerr-module-8.js",
+      "sha256": "805d3b1fb876aa583553186f615c452bfdcfbbfe20e9f7abf714fd4dcb2ad7bd",
+      "gitBlobSha1": "6530c6ba2d1e499a0bd3d9a4c792458f91bc8a9b",
+      "bytes": 593
+    },
+    {
+      "path": "test/language/module-code/instn-resolve-empty-export.js",
+      "sha256": "bf31ec4c14ee0db34f218b4ab77af2efcbb96997a432b89fa6a5bdc8fdc31b6a",
+      "gitBlobSha1": "a9017ca11b1aa03357c68cfc1ca77dfa90fea023",
+      "bytes": 1157
+    },
+    {
+      "path": "test/language/module-code/instn-iee-trlng-comma.js",
+      "sha256": "7a2f3ff7e60f9eee3d9aa43185d09e182435a1ffd64368b2b74c4b95e342d8fe",
+      "gitBlobSha1": "34ffd266b2c9f9d6e8805dedc0c3adde31c861e6",
+      "bytes": 774
+    },
+    {
+      "path": "test/language/module-code/parse-err-invoke-anon-fun-decl.js",
+      "sha256": "2b2e40e0ef3ad446cd58b0bff201d510478fd84ab337be133037a4c53c83b8e4",
+      "gitBlobSha1": "6ea62527eb746ee75b73687950bd04a233aba7a2",
+      "bytes": 776
+    },
+    {
+      "path": "test/language/module-code/early-export-global.js",
+      "sha256": "93d50d0d347b0dc2c2e25a7d57a093b166b358f83da7afb36091cea3b73242c4",
+      "gitBlobSha1": "95cc27a9841612c027aad5fcc80d439b81015c9f",
+      "bytes": 580
+    },
+    {
+      "path": "test/language/module-code/instn-iee-iee-cycle.js",
+      "sha256": "bd5a9c80d5ca353ab9a83f74770abc3a429af9342aef594e5cd7a9795d63ffd5",
+      "gitBlobSha1": "8ca7a069485f063a1ae302bd0e825cc0a5f9d66c",
+      "bytes": 2459
+    },
+    {
+      "path": "test/language/module-code/parse-err-decl-pos-export-function-expr.js",
+      "sha256": "52cddc21d492109d11a1961ac45622bb334e7c0aeb03b6379c7e990b0ae8dc35",
+      "gitBlobSha1": "0aaac80c03effcaeb844657c32ad9cd2ee3c1098",
+      "bytes": 351
+    },
+    {
+      "path": "test/language/module-code/instn-iee-err-circular.js",
+      "sha256": "484faea3f4bd09e44ee0a1ad8457ddb2ffa441d774c53ba883bff00cabbabb97",
+      "gitBlobSha1": "d6985c048994142bf7856e508b93e84cea0b9fd3",
+      "bytes": 1031
+    },
+    {
+      "path": "test/language/module-code/early-export-unresolvable.js",
+      "sha256": "b1fd3fd7568179bb4dff65c65bab75feaac235b933ee0c048062c3091ca7df25",
+      "gitBlobSha1": "c829390b4bf15698b32a4ad64c59d6b3ce6a497c",
+      "bytes": 496
+    },
+    {
+      "path": "test/language/module-code/parse-err-decl-pos-export-for-in-let.js",
+      "sha256": "98b67cc4ea08693663dbbe67a5e0f60ee231932e7d95db251ec1e831032828bb",
+      "gitBlobSha1": "c8b226bf80d44c618f7025594a472bb12916dc2a",
+      "bytes": 352
+    },
+    {
+      "path": "test/language/module-code/invalid-private-names-member-expression-bad-reference.js",
+      "sha256": "e18e72f4788eb7c947f406b0ffffa0721d7fead71f87fffb418126e0a9854afb",
+      "gitBlobSha1": "698bee0b3422373db3a76598a69c22021e134d3c",
+      "bytes": 1231
+    },
+    {
+      "path": "test/language/module-code/parse-err-decl-pos-import-class-expr-meth-static.js",
+      "sha256": "bb141d26c7fa3a7a21566abe253b1420a563c08a93f244787d355d4b3fe3275b",
+      "gitBlobSha1": "ff2a060918cc6bef8d79ca76cea5c8c80891cd62",
+      "bytes": 406
+    },
+    {
+      "path": "test/language/module-code/instn-star-id-name.js",
+      "sha256": "ce5f3e8f8421103d0bb194288f5de2a400c415e6dd0f1329a5fdc8ac8d092983",
+      "gitBlobSha1": "8c83ddf21999eb2e58b3db92ae53a482bb05ec8d",
+      "bytes": 1265
+    },
+    {
+      "path": "test/language/module-code/privatename-not-valid-earlyerr-module-2.js",
+      "sha256": "7fff26410e5313daff92a4b0b3b749e835568697605310f0cf35eed765ef7dc9",
+      "gitBlobSha1": "72b2563842c4cce6c201671b1f1ce7622796282c",
+      "bytes": 619
+    },
+    {
+      "path": "test/language/module-code/instn-named-err-not-found-as.js",
+      "sha256": "d5d0d356a4e59467c920b06b7d6810e332646a80818efb669e80f302593674f5",
+      "gitBlobSha1": "632e11a6dece5f6201208769179f0175189f41d2",
+      "bytes": 1106
+    },
+    {
+      "path": "test/language/module-code/parse-err-semi-named-export.js",
+      "sha256": "d99ad4930ef415ca9a1b693cc4f1a48f415b4f63c4b4686f477398ba398a5b03",
+      "gitBlobSha1": "c8fd62dfaab14aa487c9d10b7c4c27b67e82ceb8",
+      "bytes": 775
+    },
+    {
+      "path": "test/language/module-code/export-expname-binding-index.js",
+      "sha256": "4f604e5c20cb0846d19341a08605d8543be8e20fa19909e2aac7948e9eb5947e",
+      "gitBlobSha1": "0280fe248e765af25661bf3cfb57a3b12240ca3f",
+      "bytes": 1237
+    },
+    {
+      "path": "test/language/module-code/instn-local-bndng-var-dup.js",
+      "sha256": "d0132370059e3243be23fc14db7bc39cb197628b6c256f2db53b30305a158f5f",
+      "gitBlobSha1": "c3fbf3ae7312e5c0e557b8df50ac2f485c672b0e",
+      "bytes": 791
+    },
+    {
+      "path": "test/language/module-code/instn-resolve-empty-import.js",
+      "sha256": "88161e79a99ef0372dddb122e6dc2e545961bf0d4775f53ba48531b3fcc3fadb",
+      "gitBlobSha1": "e1cbf1a8a4de285cbe0d50e3c7300adf7b1d4c88",
+      "bytes": 1353
+    },
+    {
+      "path": "test/language/module-code/privatename-not-valid-earlyerr-module-3.js",
+      "sha256": "bc319bfbdfd3a00186cf8038b04976cd9e84adc0f7c39ff61c7bbc2ddbde1950",
+      "gitBlobSha1": "36414c9006019b49d77781e801c3ae6a862a823d",
+      "bytes": 639
+    },
+    {
+      "path": "test/language/module-code/parse-err-decl-pos-import-class-expr-meth.js",
+      "sha256": "8fc56be322e4b8c550c80138e0c6f457cb076f085b2a92a3a2626cf116392987",
+      "gitBlobSha1": "d34d216087e57451a2e98aefdec0678a7d5ce096",
+      "bytes": 392
+    },
+    {
+      "path": "test/language/module-code/instn-iee-bndng-var.js",
+      "sha256": "937e7835d6b42aa29953e8799509945a564fea9a8b1ed37ad6f4c320ea04ed9a",
+      "gitBlobSha1": "9d601a2ea5d3b740f6c19efc661ba2eed00a93aa",
+      "bytes": 2221
+    },
+    {
+      "path": "test/language/module-code/early-dup-export-decl.js",
+      "sha256": "32ecbf5b749af83757b28c851d8f98ed9b9d014a2025eb5d200ba0525899e5af",
+      "gitBlobSha1": "93f0d1d83a716686c34533d688cec283baa03376",
+      "bytes": 432
+    },
+    {
+      "path": "test/language/module-code/parse-err-invoke-anon-gen-decl.js",
+      "sha256": "a52c94752e16f24ec162fc7faa7ebe1c52e82877667a340b6846528eb020be1e",
+      "gitBlobSha1": "aa61b9b701868bf73f9367c280d246940709fa1f",
+      "bytes": 816
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A3.10_T2.js",
+      "sha256": "e152911424fbcd45a5a182a0c04ff000dd350ab6360846c3f6c2b69d1189ffe7",
+      "gitBlobSha1": "8500a812f5050ec59a1f0a888f2a6c98796d0e51",
+      "bytes": 1510
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A3.11_T5.js",
+      "sha256": "2d1b1cc2044e20aae238e33c8802db6ef2c16464d3dd2187c36aef57c047a455",
+      "gitBlobSha1": "5d94ac31065ea30679e922732efbb957b80c9ae5",
+      "bytes": 1051
+    },
+    {
+      "path": "test/language/statements/with/unscopables-prop-get-err.js",
+      "sha256": "fea3b8721e7d0d8a469317d728c5b3156c9003bfd123d61d6629a147a362dae3",
+      "gitBlobSha1": "c83ab100865b4ea25cb138b8981aba473a068c7d",
+      "bytes": 1130
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A3.10_T1.js",
+      "sha256": "3eb39f1e1529391ad192db14ab0c5be1b468555fb9f81aa157bb5f9839aeaba6",
+      "gitBlobSha1": "5cf327686d00780df4cb20075e95fbf2db2ee25a",
+      "bytes": 1156
+    },
+    {
+      "path": "test/language/statements/with/binding-not-blocked-by-unscopables-falsey-prop.js",
+      "sha256": "a19c2c259807ec8612199ce9ecdfb2af372794f2a68ff242cf0ec0a0f23871b6",
+      "gitBlobSha1": "b5bcc3f6d962e92215c677e864505e41be5cb21b",
+      "bytes": 1503
+    },
+    {
+      "path": "test/language/statements/with/strict-fn-expr.js",
+      "sha256": "edea5c3316c305bd270e7ce99eca55692e9743341dfa01d610651bb777c4eefd",
+      "gitBlobSha1": "ad7d86d238119834c49aba435c26d22a6f93d5e4",
+      "bytes": 396
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A3.2_T2.js",
+      "sha256": "cd453895f46c19a8f645b04fc50606dbe2d2483c9c3aee9f8810380bdf03fa5d",
+      "gitBlobSha1": "120cd879e1b52bdc63d3fd95bc89640497a17513",
+      "bytes": 1202
+    },
+    {
+      "path": "test/language/statements/with/set-mutable-binding-binding-deleted-with-typed-array-in-proto-chain.js",
+      "sha256": "ee45a6317ace1932a3a0d965c6831f517b4d4b1960a449481a90e3a60a892d27",
+      "gitBlobSha1": "a3519982098cdd745d79d6d75e6b31d159bf943e",
+      "bytes": 865
+    },
+    {
+      "path": "test/language/statements/with/12.10-2-5.js",
+      "sha256": "48ee9134b2a911c66e650e241baded121166f76a3af0062e07c68b217af55851",
+      "gitBlobSha1": "3305d4b957902f006173093648b31d6fa8cee8c5",
+      "bytes": 570
+    },
+    {
+      "path": "test/language/statements/with/12.10-0-3.js",
+      "sha256": "74b9cbc531571d15b6009123955a92bf96332e3d351d4ef2faa769e0bf9b6e72",
+      "gitBlobSha1": "36be6a87a1293ae81a56375ff40c61b0c606a6f1",
+      "bytes": 443
+    },
+    {
+      "path": "test/language/statements/with/has-property-err.js",
+      "sha256": "ae8473811391405618f39c83e4707cc6e4c363890b3f3ce3e3850d9fc60496d3",
+      "gitBlobSha1": "8379b6d22cef3b0fb24e3399e1845216f5800415",
+      "bytes": 850
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A1.2_T1.js",
+      "sha256": "33e06900f037bac924101d2ea5d00dc726cb3883f8ad4dc885ec426f9b6a3531",
+      "gitBlobSha1": "4a0bd7a4586bea164f9343d6927f60754e28e5fa",
+      "bytes": 3622
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A5_T2.js",
+      "sha256": "3b34235404b72a9296c9597bfe1647308d909859ebf8402c8d2e254ab627c763",
+      "gitBlobSha1": "55ed58c95b9f2fcc88777467ccd1656a3e83dc5a",
+      "bytes": 1491
+    },
+    {
+      "path": "test/language/statements/with/12.10-2-3.js",
+      "sha256": "ec2a09ddd072d06a598978a204a790a4fccf221bbb9bfd81a3e02019edf53738",
+      "gitBlobSha1": "4b07ea5d0c9ee76908c309ab744f7920b644a5fa",
+      "bytes": 325
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A1.12_T1.js",
+      "sha256": "bfdb5e0bb533c2d266784d27c2862374a73945124ca116293d30ceb954563f6a",
+      "gitBlobSha1": "608963f0394e1b16e648823f35ac088d1a4daec9",
+      "bytes": 3592
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A1.10_T4.js",
+      "sha256": "350bdcdef625b948e888e8adae2c414bdda34147293b2cd5d17c8910f67de861",
+      "gitBlobSha1": "8192abcd1f675ecfcc653a07836ec0bab468ac22",
+      "bytes": 3666
+    },
+    {
+      "path": "test/language/statements/with/cptn-abrupt-empty.js",
+      "sha256": "70306dbbbc2f57a3b104c7c039e16e9f64491461c9c8a282a6d2213690c6f804",
+      "gitBlobSha1": "c6d379c5d33c9de250851542b03385f261e2c0b0",
+      "bytes": 934
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A3.7_T5.js",
+      "sha256": "a71b10feec7508f71df9b080cc12ed326a461856c3736231142bb5c6b1c1c675",
+      "gitBlobSha1": "be9ce0c531966627b3e35aa5ca3d9db026f0bb1e",
+      "bytes": 1518
+    },
+    {
+      "path": "test/language/statements/with/decl-cls.js",
+      "sha256": "4d9668e7e321f0db34d513df4d2e336fa696bd9d2493d5d0ed7a3fa493f22648",
+      "gitBlobSha1": "72f4cf262cbe241b666e4339684db98183a52ef5",
+      "bytes": 357
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A1.4_T1.js",
+      "sha256": "244fd59aeaa56d2eeafc7921b2747684dac2376f15cd6bdf56557cad439a0d19",
+      "gitBlobSha1": "c328a41c75f2af882a359bbad0b4d5036b2baf33",
+      "bytes": 3585
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A3.8_T1.js",
+      "sha256": "b0659fd85e3fe49546795a802e1b57c83360efbafd3da6a7d602406eae81717d",
+      "gitBlobSha1": "4f0c907dadcd54873f2a87e08979efc3f41c448c",
+      "bytes": 1199
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A1.3_T5.js",
+      "sha256": "49f7f94670e5a814cedcf03db1440646733b79eee3144fcaf2e32f51b08e5968",
+      "gitBlobSha1": "834ac9f28a35e01b31bd34e53c33bc259b3a0501",
+      "bytes": 4058
+    },
+    {
+      "path": "test/language/statements/with/12.10.1-4-s.js",
+      "sha256": "9bf81a852697a3871dfda0ea56af407694b4bede3148e32530473acdb664674d",
+      "gitBlobSha1": "04a25d49fbff038e56ee6c51cf1680d17abbc736",
+      "bytes": 472
+    },
+    {
+      "path": "test/language/statements/with/S12.10_A1.1_T3.js",
+      "sha256": "254c885011051721aaf6a2269b9ca73bc722374ead15b679c4ff86f3b3eb6c71",
+      "gitBlobSha1": "23c44c13ddb1f348bad13b0b0e735a7cb7171f7a",
+      "bytes": 4005
+    },
+    {
+      "path": "test/language/expressions/import.meta/same-object-returned.js",
+      "sha256": "0f34657774e235c23530da54eb56c87e3576e3744789ca7751965cb407f76a55",
+      "gitBlobSha1": "4bb52b5643ec302dee43b55e2805fe4562ae78f5",
+      "bytes": 1017
+    },
+    {
+      "path": "test/language/expressions/import.meta/import-meta-is-an-ordinary-object.js",
+      "sha256": "5a8e3d8ea43bc5bb8afd0f83a840342970bf9f8c946dd880eec29bace81bef91",
+      "gitBlobSha1": "121cf845211dd87987d50af832a77ad310a7c679",
+      "bytes": 2776
+    },
+    {
+      "path": "test/language/expressions/import.meta/distinct-for-each-module.js",
+      "sha256": "22972363efdffc5fdf15259186f9512509d5ebb4d18d67007c8535a3c5dbf0e9",
+      "gitBlobSha1": "e84c1e267b15d0695925500c2e841ff6ee45d880",
+      "bytes": 1277
+    },
+    {
+      "path": "test/language/expressions/import.meta/not-accessible-from-direct-eval.js",
+      "sha256": "211f92e37e1c87e80e68a289b00efa9f4e8369e5bd8ecb6df799d744009b0a43",
+      "gitBlobSha1": "299fd6dd90726b7c1ecf14107c8020191ceca35a",
+      "bytes": 477
+    }
+  ]
+}

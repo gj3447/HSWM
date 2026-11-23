@@ -16,13 +16,16 @@ import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-
 import { CanonicalAtomV2KeySchema } from "./canonical-atom-v2-schema.js"
 import { GuardSynthesisSchema, TopologyChangeSchema, proposeContextRetirements, prepareContextGuardSynthesis,
   prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
+import { prepareContextTopologyRetry, reprepareContextTopologyChange, TopologyRetrySchema } from "./semantic-context-topology-retry.js"
 import { ActivationDecisionSchema, ActivationFeedbackSchema, PairedActivationTrainingSchema, CoalitionActivationTrainingSchema,
   prepareActivationInitialization, prepareActivationLearning, preparePairedActivationLearning, prepareCoalitionActivationLearning,
   selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
-const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
-  journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown, spec: ContextSpecSchema }
-const pinned = { ...base, expectedPlanSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)) }
+const store = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
+  journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown }
+const base = { ...store, spec: ContextSpecSchema }
+const digest = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))
+const pinned = { ...base, expectedPlanSha256: digest }
 const Request = Schema.Union(
   Schema.Struct({ ...base, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
@@ -32,7 +35,8 @@ const Request = Schema.Union(
   Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationDecisionSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-propose"), basis: Schema.Unknown, maximumCandidates: Schema.Number }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-synthesize-guard"), synthesis: GuardSynthesisSchema }),
-  Schema.Struct({ ...pinned, action: Schema.Literal("topology-change"), change: TopologyChangeSchema }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("topology-change", "topology-prepare-retry"), change: TopologyChangeSchema }),
+  Schema.Struct({ ...store, action: Schema.Literal("topology-reprepare"), retry: TopologyRetrySchema, retrySha256: digest }),
   Schema.Struct({ ...base, action: Schema.Literal("topology-read"), topologyKey: CanonicalAtomV2KeySchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("execute"), decision: ActivationDecisionSchema, cell: Schema.Unknown, presentation: Schema.optional(ContextPresentationSchema), verification: Schema.optional(FiniteExecutionGuardSchema) })
 )
@@ -43,6 +47,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
   const schemaBytes = yield* canonicalJsonBytes(yield* decodeCanonicalJsonBytes(new TextEncoder().encode(contextJson(request.schema))))
   return yield* Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
+    if (request.action === "topology-reprepare") return yield* reprepareContextTopologyChange(runtime, request.retry, request.retrySha256)
     if (request.action === "topology-read") return yield* readContextTopology(runtime, request.topologyKey, request.spec.event)
     const plan = yield* prepareSemanticContext(runtime, request.spec)
     if (request.action === "prepare") return plan
@@ -57,6 +62,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
       case "topology-propose": return yield* proposeContextRetirements(runtime, plan, request.basis, request.maximumCandidates)
       case "topology-synthesize-guard": return yield* prepareContextGuardSynthesis(runtime, plan, request.synthesis)
       case "topology-change": return yield* prepareContextTopologyChange(runtime, plan, request.change)
+      case "topology-prepare-retry": return yield* prepareContextTopologyRetry(runtime, plan, request.change)
       case "execute": return yield* executeContextActivation(runtime, plan, request.decision, request.cell, NativeAdaptiveHttpClient, request.presentation, request.verification)
     }
   }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(request.durableRoot, request.journalLineageId, schemaBytes)))
@@ -95,6 +101,8 @@ Pass the admitted guard to topology-change REFINE. A generated condition still n
 topology-change + change {operation:RETIRE|REFINE|RESTORE|RECOVER,afterSpec,policyKey,basis,priorTopologyKey,topologyTarget,activationTarget} -> atomic scope and reset-W proposal.
 REFINE appends one admitted finite guard derived from the exact zero-reward execution. RESTORE uses basis:null and the exact predecessor scope.
 RECOVER uses basis:null and the exact predecessor scope when a REFINE guard has a newer revision. The retained source revisions must still match.
+topology-prepare-retry + change -> same proposal with its original journal and scope witness.
+topology-reprepare + retry + retrySha256 -> fresh proposal after disjoint journal commits. Use the original witness SHA. Omit spec and expectedPlanSha256.
 topology-read + topologyKey -> stored scope and latest policy for spec.event; no expectedPlanSha256 needed.
 target: {key:{schemaVersion,lineageId,atomUid,revisionId},owner,authorizationRef,scope,decidedAt}.
 All admission uses the existing owner writer; this CLI never submits a proposal.

@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFile, execFileSync, spawnSync } from "node:child_process"
 import { createHash, randomInt } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { promisify } from "node:util"
 import { Effect, Either } from "effect"
 import { expect, it } from "vitest"
 import { predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
@@ -18,6 +19,8 @@ import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActi
 import { coalitionAssessmentArms, coalitionAssessmentSpec, CoalitionActivationTrainingSchema, prepareCoalitionActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
+import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
+import { prepareContextTopologyRetry, reprepareContextTopologyChange } from "../../src/hswm/effect-runtime/src/semantic-context-topology-retry.js"
 import { reviewContextRetirement, synthesizeObservationGuard } from "../../src/hswm/effect-runtime/src/semantic-context-topology-domain.js"
 import { finiteProgramAccepts } from "../../src/hswm/effect-runtime/src/semantic-context-finite-domain.js"
 import { expandCompactFiniteContext } from "../../src/hswm/effect-runtime/src/semantic-context-finite-presentation-domain.js"
@@ -1286,3 +1289,146 @@ console.log(JSON.stringify(rows));`
     }
     expect((yield* runtime.snapshot).canonical.atoms.find(atom => atom.key.atomUid === "rule:cjs-export")).toEqual(generated.candidate.command.writes[0])
   }))), 120000)
+
+it("reprepares only a disjoint topology change and restores the original roles after competing owner commits", () =>
+  run(fixture((runtime, root) => Effect.gen(function* () {
+    const source = "export const scopeCheck = 1;\n"
+    const file = join(root, "scope-check.mjs")
+    writeFileSync(file, source, { flag: "wx", mode: 0o600 })
+    const observed = () => {
+      const node = spawnSync(process.execPath, ["--check", file], { env: {}, timeout: 3000, encoding: "utf8" })
+      expect(node.error).toBeUndefined()
+      expect(node.signal).toBeNull()
+      expect(readFileSync(file, "utf8")).toBe(source)
+      expect(node.status).toBe(0)
+      return { sourceSha256: createHash("sha256").update(source).digest("hex"), exit: node.status }
+    }
+    const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
+    const execute = promisify(execFile)
+    const worker = `
+import { Effect, Either } from "effect";
+import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "./dist/canonical-atom-v2-durable-runtime.js";
+import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "./dist/canonical-atom-v2-content-bound.js";
+import { NodePosixServicesLive } from "./dist/effect-posix-services.js";
+const p=JSON.parse(process.argv[1]);
+const output=await Effect.runPromise(Effect.either(Effect.gen(function* () {
+  const rt=yield* CanonicalAtomV2DurableRuntime;
+  if (p.candidate) return yield* rt.submit(p.candidate);
+  const snapshot=yield* rt.snapshot;
+  const content=yield* rt.stageContent("text/plain", new TextEncoder().encode("Separate local observation"));
+  const atom={ _tag:"CanonicalAtomV2", contractVersion:"hswm-canonical-atom/v2", key:p.key, kind:"semantic_participant",
+    responsibilityOwner:p.owner, content, lifecycle:"ADMITTED", references:[],
+    provenance:{mode:"OBSERVATION",sourceRef:null,evidenceSha256:content.sha256} };
+  const envelope=yield* describeCanonicalAtomV2Envelope(atom);
+  return yield* rt.submit(makeCanonicalAtomV2ContentBoundInput(rt.schemaContent.content.sha256, {
+    _tag:"CommitCanonicalAtomsV2",contractVersion:"hswm-canonical-transition/v2",transitionId:"separate-observation",
+    expectedStateRevision:snapshot.canonical.revision,schemaVersion:p.schema.schemaVersion,actorClaim:"separate-fixture-worker",
+    authorizationRef:p.authorizationRef,scope:p.scope,decidedAt:p.decidedAt,traceRef:null,readSet:[],writes:[atom],provenanceSha256:content.sha256
+  },[{key:atom.key,payload:content,envelope}]));
+}).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(p.root,"loop-test",
+  new Uint8Array(p.schemaBytes),[{authorizationRef:p.authorizationRef,schemaVersion:p.schema.schemaVersion,
+  schemaContentSha256:p.schemaHash,scopes:[p.scope]}])),Effect.provide(NodePosixServicesLive))));
+console.log(JSON.stringify(output._tag === "Left" ? {status:"REFUSED",error:String(output.left)} :
+  {status:"COMMITTED",head:output.right.receipt.record.sha256,revision:output.right.state.canonical.revision}));
+`
+    const childWrite = async (payload: object) => {
+      const frame = { root, schema, schemaBytes: [...schemaBytes], schemaHash, ...target("outside:context"), ...payload }
+      const result = await execute(process.execPath, ["--input-type=module", "-e", worker, JSON.stringify(frame)],
+        { cwd, timeout: 15000, maxBuffer: 1048576 })
+      return JSON.parse(result.stdout) as { status: "COMMITTED" | "REFUSED"; revision?: number; head?: string }
+    }
+    const cli = (request: object) => JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], {
+      cwd, timeout: 15000, maxBuffer: 1048576, encoding: "utf8", input: JSON.stringify({
+        contract: "hswm-context-activation-cli/v1", durableRoot: root, journalLineageId: "loop-test", schema, ...request
+      })
+    }))
+    const cell = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED", max_tokens: 32 }
+    const http = { postJson: () => Effect.succeed(new TextEncoder().encode(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ prediction: "1", uncertainty: "local comparison" }) } }]
+    }))) }
+    const initial = yield* prepareSemanticContext(runtime, spec)
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, initial, config, target("policy:w"))).candidate)
+    const training = yield* prepareSemanticContext(runtime, spec)
+    const trained = yield* executeActivationLoop(runtime, training, { mode: "TRAIN", cell, target: target("policy:w", 1),
+      decision: decision(training, 0) }, {
+      http, admit: proposal => runtime.submit(proposal.candidate),
+      evaluate: execution => Effect.sync(() => {
+        const measurement = observed()
+        return { reward: Number(execution.trace?.prediction === "1" && measurement.exit === 0),
+          observed: JSON.stringify(measurement), source: "local:node-syntax-exit/v1", continue: true }
+      })
+    })
+    if (!trained.proposal) return yield* Effect.fail("Expected admitted training outcome")
+    const original = yield* prepareSemanticContext(runtime, spec)
+    const change = { operation: "RETIRE", afterSpec, policyKey: key("policy:w", 1), priorTopologyKey: null,
+      basis: { policyKey: key("policy:w", 1), feedbackContent: trained.proposal.outcomeContent, partition: "TRAIN", minimumObservations: 1 },
+      topologyTarget: target("policy:retry"), activationTarget: target("policy:w", 2) }
+    const prepared = yield* prepareContextTopologyRetry(runtime, original, change)
+    const competitor = yield* prepareContextTopologyRetry(runtime, original,
+      { ...change, topologyTarget: target("policy:retry-alternative") })
+    const fromCli = yield* Effect.try(() => cli({ action: "topology-prepare-retry", spec: original.spec,
+      expectedPlanSha256: original.planSha256, change }))
+    expect(fromCli).toEqual(prepared)
+    const disjoint = yield* Effect.promise(() => childWrite({}))
+    expect(disjoint).toMatchObject({ status: "COMMITTED", revision: original.stateRevision + 1 })
+    expect((yield* Effect.either(runtime.submit(prepared.proposal.candidate)))._tag).toBe("Left")
+    const readback = (bound: typeof prepared): Effect.Effect.Success<ReturnType<typeof reprepareContextTopologyChange>> =>
+      cli({ action: "topology-reprepare", retry: bound.retry, retrySha256: bound.retrySha256 })
+    const first = yield* Effect.try(() => readback(prepared))
+    const second = yield* Effect.try(() => readback(competitor))
+    expect(first).toMatchObject({ fromRevision: original.stateRevision, preparedRevision: disjoint.revision,
+      intervening: [disjoint.head], canonicalWrite: false })
+    expect(first.proposal.candidate.command.expectedStateRevision).toBe(disjoint.revision)
+    expect(first.proposal.candidate.command.transitionId).not.toBe(prepared.proposal.candidate.command.transitionId)
+    const trespass = { ...first.proposal.candidate, command: { ...first.proposal.candidate.command, authorizationRef: "ungranted" } }
+    expect((yield* Effect.either(runtime.submit(trespass)))._tag).toBe("Left")
+    expect((yield* runtime.snapshot).canonical.revision).toBe(disjoint.revision)
+    const candidates = [first.proposal, second.proposal]
+    const outcomes = yield* Effect.promise(() => Promise.all(candidates.map(proposal => childWrite({ candidate: proposal.candidate }))))
+    expect(outcomes.map(item => item.status).sort()).toEqual(["COMMITTED", "REFUSED"])
+    const accepted = outcomes.findIndex(item => item.status === "COMMITTED")
+    const chosen = candidates[accepted]!
+    const priorRetry = [prepared, competitor][1 - accepted]!
+    const blocked = yield* Effect.either(reprepareContextTopologyChange(runtime, priorRetry.retry, priorRetry.retrySha256))
+    expect(blocked).toMatchObject({ _tag: "Left", left: { detail: "An intervening commit touched a topology dependency or target" } })
+    const invalid = yield* Effect.either(reprepareContextTopologyChange(runtime, priorRetry.retry, "0".repeat(64)))
+    expect(invalid).toMatchObject({ _tag: "Left", left: { detail: "Topology retry witness differs from its expected digest" } })
+    const foreign = { ...priorRetry.retry, headSha256: "f".repeat(64) }
+    expect(yield* Effect.either(reprepareContextTopologyChange(runtime, foreign, contextHash(foreign))))
+      .toMatchObject({ _tag: "Left", left: { detail: "Original topology head is not in the recovered history" } })
+    const history = yield* runtime.history
+    expect(history.at(-1)?.record.sha256).toBe(outcomes[accepted]?.head)
+    expect(history.at(-1)?.commit.writeBindings.map(binding => binding.key)).toEqual(
+      expect.arrayContaining([chosen.policyKey, chosen.topologyKey]))
+    expect(history.at(-1)?.commit.writeBindings).toHaveLength(2)
+
+    const retired = yield* readContextTopology(runtime, chosen.topologyKey, spec.event)
+    const predict = (phase: typeof retired) => executeContextActivation(runtime, phase.plan,
+      decision(phase.plan, phase.policyKey.revisionId), cell, http).pipe(Effect.map(step => ({
+        roots: step.assembly?.payload.frames.map(frame => frame.relation.key.atomUid),
+        observed: observed(), prediction: step.trace?.prediction
+      })))
+    const reduced = yield* predict(retired)
+    const restoration = yield* prepareContextTopologyChange(runtime, retired.plan, {
+      operation: "RESTORE", afterSpec: spec, policyKey: retired.policyKey, priorTopologyKey: retired.topologyKey, basis: null,
+      topologyTarget: target(chosen.topologyKey.atomUid, 1), activationTarget: target("policy:w", 3)
+    })
+    const after = yield* Effect.promise(() => childWrite({ candidate: restoration.candidate }))
+    expect(after.status).toBe("COMMITTED")
+    const restored = yield* readContextTopology(runtime, restoration.topologyKey, spec.event)
+    expect(restored.plan.spec).toEqual(spec)
+    const sameFiles = yield* predict(restored)
+    expect(reduced.roots).toEqual(["rule:mandatory", "rule:a"])
+    expect(sameFiles.roots).toEqual(["rule:mandatory", "rule:a", "rule:duplicate"])
+    expect(sameFiles.prediction).toBe(reduced.prediction)
+    expect(sameFiles.observed).toEqual(reduced.observed)
+    const reopened = yield* Effect.try(() => cli({ action: "topology-read", topologyKey: restoration.topologyKey, spec }))
+    expect(reopened).toEqual(restored)
+    expect((yield* runtime.snapshot).canonical.atoms.some(atom => atom.key.atomUid === "outside:context")).toBe(true)
+    if (process.env["HSWM_TOPOLOGY_RETRY_EVIDENCE"] === "1") {
+      console.log(JSON.stringify({ evidence: "TOPOLOGY_REPREPARE", initialRevision: original.stateRevision,
+        preparedRevision: first.preparedRevision, retirementRevision: outcomes[accepted]?.revision,
+        restoredRevision: after.revision, ungrantedRefused: true, competingCommitted: outcomes.filter(item => item.status === "COMMITTED").length,
+        nodeObservation: sameFiles.observed, retiredRoots: reduced.roots, restoredRoots: sameFiles.roots }))
+    }
+  }))), 90000)

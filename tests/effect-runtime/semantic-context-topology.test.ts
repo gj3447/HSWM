@@ -853,6 +853,28 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     const successor = target("policy:coalition-outcomes", 1)
     const wrong = { ...caseRecords[0]!, traces: { ...caseRecords[0]!.traces, ac: caseRecords[0]!.traces.ab } }
     expect(Either.isLeft(yield* Effect.either(prepareCoalitionActivationLearning(runtime, current, { ...training, cases: [wrong] }, successor)))).toBe(true)
+    const originalCase = caseRecords[0]!
+    const abTrace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(originalCase.traces.ab))) as { executionId: string }
+    const acTrace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(originalCase.traces.ac))) as {
+      executionId: string; requestContent: CanonicalAtomV2["content"]
+    }
+    expect(abTrace.executionId).not.toBe(acTrace.executionId)
+    const acRequest = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(acTrace.requestContent)))
+    // Keep the second intervention's request, role bindings and observed answer.
+    // Give both stored receipts the same execution identity.
+    const aliasedRequest = yield* runtime.stageContent(acTrace.requestContent.mediaType,
+      Buffer.from(JSON.stringify({ ...acRequest, executionId: abTrace.executionId })))
+    const aliasedTrace = yield* runtime.stageContent(originalCase.traces.ac.mediaType,
+      Buffer.from(JSON.stringify({ ...acTrace, executionId: abTrace.executionId, requestContent: aliasedRequest })))
+    expect(aliasedTrace.sha256).not.toBe(originalCase.traces.ab.sha256)
+    expect(aliasedTrace.sha256).not.toBe(originalCase.traces.ac.sha256)
+    const aliased = { ...originalCase, traces: { ...originalCase.traces, ac: aliasedTrace } }
+    const duplicateExecution = yield* Effect.either(prepareCoalitionActivationLearning(runtime, current,
+      { ...training, cases: [aliased] }, successor))
+    expect(duplicateExecution).toMatchObject({ _tag: "Left", left: {
+      code: "ACTIVATION_BINDING_INVALID", detail: "Matched training reused an execution identity"
+    } })
+    expect((yield* runtime.snapshot).canonical).toEqual(frozen)
     const learned = yield* prepareCoalitionActivationLearning(runtime, current, training, successor)
     expect(learned.policy.arms.map(arm => [arm.candidateId, arm.observations, arm.b[0]])).toEqual([["ab",8,5],["ac",8,7],["bc",8,6]])
     const receipt = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(learned.coalitionOutcomeEvidence)))
@@ -991,6 +1013,13 @@ console.log(JSON.stringify(result));`
     expect(activated.map(row => [row.id,row.sourceSha256,row.exit])).toEqual(additive.map(row => [row.id,row.sourceSha256,row.exit]))
     const count = (rows: Readback[]) => rows.filter(row => (row.prediction === "1") === (row.exit === 0)).length
     expect([count(activated), count(additive)]).toEqual([6,5])
+    if (process.env["HSWM_COALITION_EXECUTION_ID_EVIDENCE"] === "1") {
+      console.log(JSON.stringify({ evidence: "COALITION_EXECUTION_ID_BINDING", duplicatedExecutionIdRefused: true,
+        distinctReceiptHashes: [originalCase.traces.ab.sha256, aliasedTrace.sha256],
+        trainingExecutions: caseRecords.length * coalitionAssessmentArms.length,
+        trainingEvents: caseRecords.length, revision: learned.policyKey.revisionId, confirmedHoldout: count(activated),
+        controlHoldout: count(additive), holdoutCases: activated.length, modelCalls: 0 }))
+    }
     expect((yield* runtime.snapshot).canonical).toEqual(preAudit)
     yield* Effect.gen(function* () {
       const journal = yield* CanonicalAtomV2DurableRuntime

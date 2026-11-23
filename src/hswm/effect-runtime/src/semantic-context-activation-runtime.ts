@@ -286,7 +286,8 @@ const readMatchedExecution = (runtime: Runtime, plan: ContextPlan, arm: string, 
     return yield* Effect.fail(invalid("Paired prompt or answer differs from the stored wire"))
   }
   const { messages: _messages, ...parameters } = sentWire
-  return { prediction: trace.prediction, backend: contextHash([trace.backendConfigurationSha256, parameters]), rules: finite.guard.rules }
+  return { executionId: trace.executionId, prediction: trace.prediction,
+    backend: contextHash([trace.backendConfigurationSha256, parameters]), rules: finite.guard.rules }
 })
 
 const readFreshMatchedPolicy = (runtime: Runtime, plan: ContextPlan, policyKey: CanonicalAtomV2Key) => Effect.gen(function* () {
@@ -301,7 +302,7 @@ const readFreshMatchedPolicy = (runtime: Runtime, plan: ContextPlan, policyKey: 
 const readMatchedTraining = <K extends string>(runtime: Runtime, plan: ContextPlan, policy: ActivationPolicy,
   cases: readonly { readonly event: string; readonly observation: typeof Measurement.Type; readonly traces: Readonly<Record<K, CanonicalAtomV2Content>> }[],
   arms: readonly K[], specFor: (plan: ContextPlan, event: string) => Either.Either<ContextPlan["spec"], SemanticContextError>) => Effect.gen(function* () {
-  const events = new Set<string>(), artifacts = new Set<string>(), backends = new Set<string>()
+  const events = new Set<string>(), artifacts = new Set<string>(), executions = new Set<string>(), backends = new Set<string>()
   const roles = new Map<string, string>()
   const boundFields = new Set<string>()
   const measured = []
@@ -325,6 +326,8 @@ const readMatchedTraining = <K extends string>(runtime: Runtime, plan: ContextPl
     const outcomes = new Map<K, number>()
     for (const arm of arms) {
       const execution = yield* readMatchedExecution(runtime, assessment, arm, item.traces[arm])
+      if (executions.has(execution.executionId)) return yield* Effect.fail(invalid("Matched training reused an execution identity"))
+      executions.add(execution.executionId)
       backends.add(execution.backend)
       for (const rule of execution.rules) {
         const id = canonicalAtomV2KeyId(rule.relationKey), digest = contextHash(rule)

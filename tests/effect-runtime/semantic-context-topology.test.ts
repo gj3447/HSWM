@@ -8,13 +8,13 @@ import { Effect, Either } from "effect"
 import { expect, it } from "vitest"
 import { predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
-import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
-import { type CanonicalAtomV2, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
+import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
+import { HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
 import { readLlmSemanticFrame, type SemanticReadFrame } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { prepareSemanticContext, executeSelectedSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { contextHash, type ContextPlan, type ContextSpec } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
-import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
+import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, prepareActivationSourceRefresh, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { coalitionAssessmentArms, coalitionAssessmentSpec, CoalitionActivationTrainingSchema, prepareCoalitionActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
@@ -53,13 +53,16 @@ const program = (kind: string) => JSON.stringify({ contract: "hswm-finite-semant
   expressions: kind === "mandatory" ? [{ op: "is", variable: "x", value: "1" }, { op: "not", arg: 0 }, { op: "or", left: 0, right: 1 },
     { op: "is", variable: "e", value: "1" }, { op: "not", arg: 3 }, { op: "or", left: 3, right: 4 }, { op: "and", left: 2, right: 5 }] :
     [{ op: "is", variable: "x", value: kind === "b" ? "0" : "1" }, { op: "is", variable: "e", value: "1" }, { op: "or", left: 0, right: 1 }], clauses: [{ id: "c", expression: kind === "mandatory" ? 6 : 2 }] })
-const fixture = <A, E, R>(body: (runtime: CanonicalAtomV2DurableRuntime["Type"], root: string) => Effect.Effect<A, E, R>) => Effect.acquireUseRelease(
+const fixture = <A, E, R>(body: (runtime: CanonicalAtomV2DurableRuntime["Type"], root: string) => Effect.Effect<A, E, R>,
+  options: { readonly open?: typeof layer; readonly roleSources?: Readonly<Record<string, { owner: string; source: string }>>;
+    readonly bootstrapAuthorizationRef?: string } = {}) => Effect.acquireUseRelease(
   Effect.sync(() => mkdtempSync(join(tmpdir(), "hswm-topology-"))), root => Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const writes: CanonicalAtomV2[] = []
     for (const role of ["subject", "context", "evidence", "exception"]) {
-      writes.push({ _tag: "CanonicalAtomV2", contractVersion: "hswm-canonical-atom/v2", key: key(`shared:${role}`), kind: "semantic_participant", responsibilityOwner: target("x").owner,
-        content: yield* runtime.stageContent("text/plain", new TextEncoder().encode(`shared source ${role}`)), lifecycle: "ADMITTED", references: [], provenance: { mode: "BOOTSTRAP", sourceRef: null, evidenceSha256: "a".repeat(64) } })
+      const input = options.roleSources?.[role]
+      writes.push({ _tag: "CanonicalAtomV2", contractVersion: "hswm-canonical-atom/v2", key: key(`shared:${role}`), kind: "semantic_participant", responsibilityOwner: input?.owner ?? target("x").owner,
+        content: yield* runtime.stageContent("text/plain", new TextEncoder().encode(input?.source ?? `shared source ${role}`)), lifecycle: "ADMITTED", references: [], provenance: { mode: "BOOTSTRAP", sourceRef: null, evidenceSha256: "a".repeat(64) } })
     }
     for (const name of ["mandatory", "a", "duplicate", "b"]) {
       const content = yield* runtime.stageContent("application/vnd.hswm.llm-semantic-relation-v1+json", new TextEncoder().encode(JSON.stringify({ semanticText: program(name), disposition: "predict", uncertainty: "finite authored scope", exceptionRefs: ["shared:exception"], trace: null, outcome: null })))
@@ -67,11 +70,11 @@ const fixture = <A, E, R>(body: (runtime: CanonicalAtomV2DurableRuntime["Type"],
         content, lifecycle: "ADMITTED", provenance: { mode: "BOOTSTRAP", sourceRef: null, evidenceSha256: "a".repeat(64) },
         references: ["subject", "context", "evidence", "exception"].map(role => ({ referenceType: "hswm:semantic:role", role, target: key(`shared:${role}`) })) })
     }
-    yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(schemaHash, { _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2", transitionId: "seed-loop", expectedStateRevision: 0,
-      schemaVersion: schema.schemaVersion, actorClaim: "test-fixture", authorizationRef: "loop-test", scope: "loop-test", decidedAt: target("x").decidedAt,
+    yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, { _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2", transitionId: "seed-loop", expectedStateRevision: 0,
+      schemaVersion: schema.schemaVersion, actorClaim: "test-fixture", authorizationRef: options.bootstrapAuthorizationRef ?? "loop-test", scope: "loop-test", decidedAt: target("x").decidedAt,
       traceRef: null, readSet: [], writes, provenanceSha256: "a".repeat(64) }, writes.map(a => ({ key: a.key, payload: a.content, envelope: unwrap(describeCanonicalAtomV2Envelope(a)) }))))
     return yield* body(runtime, root)
-  }).pipe(Effect.provide(layer(root))), root => Effect.sync(() => rmSync(root, { recursive: true, force: true })))
+  }).pipe(Effect.provide((options.open ?? layer)(root))), root => Effect.sync(() => rmSync(root, { recursive: true, force: true })))
 const run = <A, E>(e: Effect.Effect<A, E, import("../../src/hswm/effect-runtime/src/effect-posix-filesystem.js").PosixFileSystem | import("../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js").BoundedSubprocess>) => Effect.runPromise(e.pipe(Effect.provide(NodePosixServicesLive)))
 const afterSpec = { ...spec, candidates: spec.candidates.map(c => c.id === "a" ? { ...c, relationUids: ["rule:a", "rule:mandatory"] } : c) }
 const frames = (runtime: CanonicalAtomV2DurableRuntime["Type"]) => Effect.forEach(["rule:mandatory", "rule:a", "rule:duplicate", "rule:b"], uid => readLlmSemanticFrame(runtime, uid, spec.event))
@@ -1432,3 +1435,180 @@ console.log(JSON.stringify(output._tag === "Left" ? {status:"REFUSED",error:Stri
         nodeObservation: sameFiles.observed, retiredRoots: reduced.roots, restoredRoots: sameFiles.roots }))
     }
   }))), 90000)
+
+it("refreshes the same policy only after owners publish and adopt exact newer role sources", () => {
+  const policyOwner = target("policy:w").owner
+  const sourceOwner = "owner:topology-source"
+  const sourceOwnerRef = "topology-source:write"
+  const sourceRoles = ["subject", "context"] as const
+  const oldSource = "export const scope = 1;\n"
+  const newSource = "export const scope = ;\n"
+  const supersedes = (previous: CanonicalAtomV2Key) => ({
+    referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: previous
+  })
+  const expandedSchema: HSWMCanonicalSchemaV2 = { ...schema, owners: [...schema.owners,
+    { address: sourceOwner, obligation: "Maintain the pinned observation inputs" }],
+    kinds: schema.kinds.map(kind => kind.kind === "semantic_participant" ? {
+      ...kind, revisionPolicy: "LINEAR", allowedOwners: [policyOwner, sourceOwner],
+      referenceContracts: [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{
+        role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: ["semantic_participant"], minimum: 0, maximum: 1
+      }] }]
+    } : kind) }
+  const bytes = unwrap(canonicalAtomV2SchemaContentBytes(expandedSchema))
+  const digest = unwrap(decodeCanonicalAtomV2SchemaContent(bytes)).binding.content.sha256
+  const grant = (authorizationRef: string, allowedWriteOwners: readonly string[]): CanonicalAtomV2ContentAuthorizationGrant =>
+    ({ authorizationRef, schemaVersion: schema.schemaVersion, schemaContentSha256: digest, scopes: ["loop-test"], allowedWriteOwners })
+  const own = grant("loop-test", [policyOwner])
+  const foreign = grant(sourceOwnerRef, [sourceOwner])
+  const bootstrap = grant("loop-bootstrap", [policyOwner, sourceOwner])
+  const open = (root: string, active: readonly CanonicalAtomV2ContentAuthorizationGrant[]) =>
+    makeCanonicalAtomV2DurableRuntimeFileLayer(root, "loop-test", bytes, active)
+  const roleSources = { subject: { owner: sourceOwner, source: oldSource }, context: { owner: sourceOwner, source: "pinned source context v0" } }
+  const candidateFor = (writes: readonly CanonicalAtomV2[], prior: number, authorizationRef: string) => {
+    const reads = writes.flatMap(atom => atom.references.map(ref => ref.target))
+    return makeCanonicalAtomV2ContentBoundInput(digest, { _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2",
+      transitionId: `test-owner-roles:${contextHash([prior, writes])}`, expectedStateRevision: prior, schemaVersion: schema.schemaVersion,
+      actorClaim: "local:owner-role-test", authorizationRef, scope: "loop-test", decidedAt: target("x").decidedAt, traceRef: null,
+      readSet: [...new Map(reads.map(read => [contextHash(read), read])).values()], writes, provenanceSha256: contextHash(writes)
+    }, writes.map(atom => ({ key: atom.key, payload: atom.content, envelope: unwrap(describeCanonicalAtomV2Envelope(atom)) })))
+  }
+  return run(fixture((runtime, root) => Effect.gen(function* () {
+    const cli = (request: object) => {
+      const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
+      return JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], { cwd, timeout: 15000, encoding: "utf8",
+        input: JSON.stringify({ contract: "hswm-context-activation-cli/v1", durableRoot: root, journalLineageId: "loop-test",
+          schema: expandedSchema, spec, ...request }) }))
+    }
+    const initial = yield* prepareSemanticContext(runtime, spec)
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, initial, config, target("policy:w"))).candidate)
+    let requests = 0
+    const http = { postJson: () => Effect.sync(() => {
+      requests += 1
+      return new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+        prediction: "1", uncertainty: "fixed fixture response"
+      }) } }] }))
+    }) }
+    const train = (rt: typeof runtime, plan: ContextPlan, revision: number, source: string, expectedExit: number) =>
+      executeActivationLoop(rt, plan, { mode: "TRAIN", decision: decision(plan, revision), target: target("policy:w", revision + 1),
+        cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED", max_tokens: 32 } }, {
+        http, admit: proposal => rt.submit(proposal.candidate), evaluate: execution => Effect.sync(() => {
+          const subject = execution.assembly?.payload.frames[0]?.roles.find(role => role.role === "subject")
+          expect(subject).toMatchObject({ owner: sourceOwner, contentUtf8: source })
+          const file = join(root, `observed-${revision}.mjs`)
+          writeFileSync(file, source, { flag: "wx", mode: 0o600 })
+          const observation = spawnSync(process.execPath, ["--check", file], { env: {}, timeout: 3000, encoding: "utf8" })
+          expect(observation.error).toBeUndefined()
+          expect(observation.signal).toBeNull()
+          expect(observation.status).toBe(expectedExit)
+          const sourceSha256 = createHash("sha256").update(readFileSync(file)).digest("hex")
+          expect(subject?.contentSha256).toBe(sourceSha256)
+          return { reward: Number(observation.status === 0 && execution.trace?.prediction === "1"),
+            observed: JSON.stringify({ exit: observation.status, sourceSha256 }), source: "local:node-syntax-exit/v1", continue: true }
+        })
+      })
+    const baseline = yield* train(runtime, yield* prepareSemanticContext(runtime, spec), 0, oldSource, 0)
+    if (!baseline.proposal) return yield* Effect.fail("Expected initial observation follow-through")
+    const before = yield* prepareSemanticContext(runtime, spec)
+    const retire = { operation: "RETIRE", afterSpec, policyKey: key("policy:w", 1), priorTopologyKey: null,
+      basis: { policyKey: key("policy:w", 1), feedbackContent: baseline.proposal.outcomeContent, partition: "TRAIN", minimumObservations: 1 },
+      topologyTarget: target("policy:source-refresh"), activationTarget: target("policy:w", 2) }
+    const retry = yield* prepareContextTopologyRetry(runtime, before, retire)
+    const original = (yield* runtime.snapshot).canonical
+    const publish = yield* Effect.gen(function* () {
+      const sourceRuntime = yield* CanonicalAtomV2DurableRuntime
+      const updated = yield* Effect.forEach(sourceRoles, role => Effect.gen(function* () {
+        const atom = original.atoms.find(item => item.key.atomUid === `shared:${role}`)
+        if (!atom) return yield* Effect.fail("Missing foreign source")
+        const content = yield* sourceRuntime.stageContent("text/plain",
+          new TextEncoder().encode(role === "subject" ? newSource : "pinned source context v1"))
+        return { ...atom, key: key(atom.key.atomUid, 1), content, references: [supersedes(atom.key)],
+          provenance: { mode: "DERIVATION" as const, sourceRef: atom.key, evidenceSha256: content.sha256 } }
+      }))
+      const unauthorized = yield* sourceRuntime.submit(retry.proposal.candidate).pipe(Effect.either)
+      expect(unauthorized).toMatchObject({ _tag: "Left", left: { reason: "NOT_GRANTED" } })
+      return yield* sourceRuntime.submit(candidateFor(updated, original.revision, sourceOwnerRef))
+    }).pipe(Effect.provide(open(root, [foreign])))
+    expect(publish.state.canonical.revision).toBe(4)
+    const stillPinned = yield* prepareSemanticContext(runtime, spec)
+    expect(stillPinned.bindings).toEqual(before.bindings)
+    expect(yield* reprepareContextTopologyChange(runtime, retry.retry, retry.retrySha256).pipe(Effect.either))
+      .toMatchObject({ _tag: "Left", left: { detail: "An intervening commit touched a topology dependency or target" } })
+    expect(yield* prepareActivationSourceRefresh(runtime, stillPinned, key("policy:w", 1), target("policy:w", 2)).pipe(Effect.either))
+      .toMatchObject({ _tag: "Left", left: { detail: "No newer role source was adopted" } })
+
+    const owner = yield* Effect.gen(function* () {
+      const ownerRuntime = yield* CanonicalAtomV2DurableRuntime
+      const successors = original.atoms.filter(atom => atom.kind === "semantic_relation").map(atom => ({
+        ...atom, key: key(atom.key.atomUid, 1), references: [supersedes(atom.key), ...atom.references.map(ref =>
+          ref.role === "subject" || ref.role === "context" ? { ...ref, target: key(ref.target.atomUid, 1) } : ref)],
+        provenance: { mode: "DERIVATION" as const, sourceRef: atom.key, evidenceSha256: publish.receipt.record.sha256 }
+      }))
+      const ordered = successors.find(atom => atom.key.atomUid === "rule:a")
+      if (!ordered) return yield* Effect.fail("Missing relation whose ordered roles are checked")
+      const reordered = { ...ordered, references: [...ordered.references].reverse() }
+      const intermediate = yield* ownerRuntime.submit(candidateFor([reordered], publish.state.canonical.revision, own.authorizationRef))
+      const wrongOrder = yield* prepareSemanticContext(ownerRuntime, spec)
+      expect(yield* prepareActivationSourceRefresh(ownerRuntime, wrongOrder, key("policy:w", 1), target("policy:w", 2)).pipe(Effect.either))
+        .toMatchObject({ _tag: "Left", left: { detail: "Source refresh preserves ordered role identity and advances only within its source lineage" } })
+      const repaired = successors.map(atom => atom !== ordered ? atom : {
+        ...atom, key: key(atom.key.atomUid, 2), references: [supersedes(reordered.key), ...atom.references.slice(1)],
+        provenance: { ...atom.provenance, sourceRef: reordered.key }
+      })
+      const adoption = candidateFor(repaired, intermediate.state.canonical.revision, own.authorizationRef)
+      const accepted = yield* ownerRuntime.submit(adoption)
+      const adopted = yield* prepareSemanticContext(ownerRuntime, spec)
+      expect(yield* selectContextActivation(ownerRuntime, adopted, decision(adopted, 1)).pipe(Effect.either))
+        .toMatchObject({ _tag: "Left", left: { detail: "Rule/source revision, role or activation scope changed" } })
+      const proposed = yield* prepareActivationSourceRefresh(ownerRuntime, adopted, key("policy:w", 1), target("policy:w", 2))
+      expect(cli({ action: "refresh-sources", expectedPlanSha256: adopted.planSha256, priorPolicyKey: key("policy:w", 1), target: target("policy:w", 2) }))
+        .toEqual(proposed)
+      expect(proposed.sourceRefresh.adopted.map(change => [change.role, change.previousSource.revisionId, change.source.revisionId]))
+        .toEqual(adopted.bindings.flatMap(() => [["subject", 0, 1], ["context", 0, 1]]))
+      expect(proposed.policy.arms.map(arm => arm.observations)).toEqual([0, 0])
+      expect(proposed.candidate.command.readSet).toEqual(expect.arrayContaining([
+        ...sourceRoles.flatMap(role => [key(`shared:${role}`), key(`shared:${role}`, 1)]),
+        key("rule:a"), key("rule:a", 2), key("policy:w", 1)
+      ]))
+      expect((yield* ownerRuntime.snapshot).canonical.revision).toBe(accepted.state.canonical.revision)
+      const refreshed = yield* ownerRuntime.submit(proposed.candidate)
+      return { refreshed, proposed }
+    }).pipe(Effect.provide(open(root, [own])))
+    expect(owner.refreshed.state.canonical.revision).toBe(7)
+
+    yield* Effect.gen(function* () {
+      const reopened = yield* CanonicalAtomV2DurableRuntime
+      const current = yield* prepareSemanticContext(reopened, spec)
+      const assembled = cli({ action: "assemble", expectedPlanSha256: current.planSha256, decision: decision(current, 2) })
+      expect(assembled.selection.policyKey).toEqual(owner.proposed.policyKey)
+      expect(assembled.assembly.payload.frames[0].roles.find((role: { role: string }) => role.role === "subject"))
+        .toMatchObject({ key: key("shared:subject", 1), owner: sourceOwner, contentUtf8: newSource })
+      const oldTrace = baseline.execution.trace
+      if (!oldTrace) return yield* Effect.fail("Missing baseline trace")
+      expect((yield* prepareActivationLearning(reopened, current, { traceContent: oldTrace.traceContent, reward: 1,
+        observed: baseline.assessment.observed, source: baseline.assessment.source }, target("policy:w", 3)).pipe(Effect.either))._tag).toBe("Left")
+      const trained = yield* train(reopened, current, 2, newSource, 1)
+      if (!trained.proposal) return yield* Effect.fail("Expected learning from a separately measured new source")
+      expect(trained.assessment.reward).toBe(0)
+      const learned = yield* prepareSemanticContext(reopened, spec)
+      const refreshedRetire = yield* prepareContextTopologyChange(reopened, learned, {
+        ...retire, policyKey: key("policy:w", 3), basis: { ...retire.basis, policyKey: key("policy:w", 3),
+          feedbackContent: trained.proposal.outcomeContent }, activationTarget: target("policy:w", 4)
+      })
+      const final = yield* reopened.submit(refreshedRetire.candidate)
+      const retired = yield* readContextTopology(reopened, refreshedRetire.topologyKey, spec.event)
+      expect(retired.plan.spec).toEqual(afterSpec)
+      expect(retired.policyKey).toEqual(key("policy:w", 4))
+      expect(requests).toBe(2)
+      expect(final.state.canonical.revision).toBe(9)
+      if (process.env["HSWM_SOURCE_REFRESH_EVIDENCE"] === "1") {
+        const history = yield* reopened.history
+        console.log(JSON.stringify({ evidence: "OWNER_SOURCE_REFRESH", revisions: history.slice(2).map(receipt => receipt.commit.stateRevision),
+          reorderedRolesRefused: true, oldFeedbackRefused: true,
+          subjectOwner: sourceOwner, adoptedRoleOccurrences: owner.proposed.sourceRefresh.adopted.length,
+          priorObservation: JSON.parse(baseline.assessment.observed), newObservation: JSON.parse(trained.assessment.observed),
+          priorReward: baseline.assessment.reward, newReward: trained.assessment.reward,
+          policyReopenedAt: 2, topologyPolicyRevision: retired.policyKey.revisionId, providerCalls: 0, scriptedCalls: requests }))
+      }
+    }).pipe(Effect.provide(open(root, [own])))
+  }), { open: root => open(root, [bootstrap, own]), roleSources, bootstrapAuthorizationRef: bootstrap.authorizationRef }))
+}, 90000)

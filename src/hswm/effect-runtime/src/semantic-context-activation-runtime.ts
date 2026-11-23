@@ -5,7 +5,7 @@ import { type AdaptiveHttpClientShape } from "./adaptive-executor.js"
 import { type CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "./canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Content } from "./canonical-atom-v2-schema.js"
-import { contextError, contextHash, contextJson, type ContextPlan, type SemanticContextError } from "./semantic-context-domain.js"
+import { buildContextPlan, contextError, contextHash, contextJson, type ContextPlan, type SemanticContextError } from "./semantic-context-domain.js"
 import { assembleSelectedSemanticContext, checkSemanticContextPlan, executeSelectedSemanticContext, prepareSemanticContext, semanticContextRequestMedia } from "./semantic-context-runtime.js"
 import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, PAIRED_ACTIVATION_CREDIT_MEDIA, COALITION_ACTIVATION_OUTCOME_MEDIA, ActivationFeaturesSchema, ActivationModeSchema,
   activationScopeHash, allocatePairedContrast, chooseActivation, decodeActivationPolicy, encodePairedActivationFeatures, initializeActivation,
@@ -78,7 +78,8 @@ export const assembleContextActivation = (runtime: Runtime, plan: ContextPlan, r
 export const executeContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown, cell: unknown, http: AdaptiveHttpClientShape, presentation: ContextPresentation = "canonical_json", verification?: unknown) => selectContextActivation(runtime, plan, raw).pipe(
   Effect.flatMap(selection => executeSelectedSemanticContext(runtime, plan, selection, cell, http, presentation, verification)))
 
-const prepareWrite = (runtime: Runtime, plan: ContextPlan, policy: ActivationPolicy, rawTarget: unknown, prior: CanonicalAtomV2 | null) => Effect.gen(function* () {
+const prepareWrite = (runtime: Runtime, plan: ContextPlan, policy: ActivationPolicy, rawTarget: unknown,
+  prior: CanonicalAtomV2 | null, historicalKeys: readonly CanonicalAtomV2Key[] = []) => Effect.gen(function* () {
   const target = yield* decode(ActivationTargetSchema, rawTarget)
   yield* checkSemanticContextPlan(runtime, plan)
   const snapshot = yield* runtime.snapshot
@@ -94,7 +95,8 @@ const prepareWrite = (runtime: Runtime, plan: ContextPlan, policy: ActivationPol
     provenance: { mode: "DERIVATION", sourceRef: prior?.key ?? first.key, evidenceSha256: policy.feedbackSha256 ?? content.sha256 },
     references: [...(prior ? [{ referenceType: "hswm:reference:supersedes", role: "hswm:role:predecessor", target: prior.key }] : []), ...roots(plan)] }
   const envelope = yield* describeCanonicalAtomV2Envelope(atom)
-  const keys = [...(prior ? [prior.key] : []), ...plan.bindings.flatMap(b => [b.key, ...b.participants.map(p => p.key)])]
+  const keys = [...(prior ? [prior.key] : []), ...historicalKeys,
+    ...plan.bindings.flatMap(b => [b.key, ...b.participants.map(p => p.key)])]
   yield* checkSemanticContextPlan(runtime, plan)
   const candidate = makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
     _tag: "CommitCanonicalAtomsV2", contractVersion: HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION,
@@ -114,6 +116,45 @@ export const prepareActivationRebinding = (runtime: Runtime, before: ContextPlan
   const { atom, policy } = yield* readActivationPolicy(runtime, before, priorKey)
   if (activationScopeHash(before) === activationScopeHash(after)) return yield* Effect.fail(invalid("Rebinding requires a changed source/candidate scope"))
   return yield* prepareWrite(runtime, after, yield* initializeActivation(after, policy.config), target, atom)
+})
+
+/** Refresh one policy lineage after its relations explicitly adopt newer role sources. */
+export const prepareActivationSourceRefresh = (runtime: Runtime, plan: ContextPlan, priorKey: CanonicalAtomV2Key,
+  target: unknown) => Effect.gen(function* () {
+  const { atom, policy } = yield* readStoredActivationPolicy(runtime, priorKey, true)
+  const { canonical } = yield* runtime.snapshot
+  const after = yield* buildContextPlan(plan.spec, canonical)
+  if (after.planSha256 !== plan.planSha256) return yield* Effect.fail(invalid("Source refresh requires the exact current plan"))
+  const originalRoots = new Map(scopeReferences(atom).map(ref => [ref.target.atomUid, ref.target]))
+  const before = yield* buildContextPlan(after.spec, canonical, originalRoots)
+  if (!matchesActivationScope(before, atom, policy)) {
+    return yield* Effect.fail(invalid("Previous policy scope does not match the retained source bindings"))
+  }
+  const adopted: Array<{ previousRelation: CanonicalAtomV2Key; relation: CanonicalAtomV2Key;
+    role: string; ordinal: number; owner: string; previousSource: CanonicalAtomV2Key; source: CanonicalAtomV2Key }> = []
+  for (const [index, prior] of before.bindings.entries()) {
+    const current = after.bindings[index]
+    if (!current || !lineage(prior.key, current.key) || prior.owner !== current.owner ||
+        prior.key.revisionId > current.key.revisionId || contextHash(prior.content) !== contextHash(current.content) ||
+        prior.participants.length !== current.participants.length) {
+      return yield* Effect.fail(invalid("Source refresh preserves relation identity, content and role count"))
+    }
+    for (const [ordinal, previous] of prior.participants.entries()) {
+      const next = current.participants[ordinal]
+      if (!next || previous.referenceType !== next.referenceType || previous.role !== next.role ||
+          previous.owner !== next.owner || !lineage(previous.key, next.key) || previous.key.revisionId > next.key.revisionId) {
+        return yield* Effect.fail(invalid("Source refresh preserves ordered role identity and advances only within its source lineage"))
+      }
+      if (previous.key.revisionId < next.key.revisionId) {
+        adopted.push({ previousRelation: prior.key, relation: current.key, role: next.role, ordinal,
+          owner: next.owner, previousSource: previous.key, source: next.key })
+      }
+    }
+  }
+  if (adopted.length === 0) return yield* Effect.fail(invalid("No newer role source was adopted"))
+  const historicalKeys = before.bindings.flatMap(binding => [binding.key, ...binding.participants.map(role => role.key)])
+  const proposal = yield* prepareWrite(runtime, after, yield* initializeActivation(after, policy.config), target, atom, historicalKeys)
+  return { ...proposal, sourceRefresh: { previousScopeSha256: policy.scopeSha256, adopted, statistics: "RESET_NOT_TRANSFERRED" as const } }
 })
 
 /** Reset the current lineage to an intact historical scope when only its extra guard has advanced. */

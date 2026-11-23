@@ -18,7 +18,7 @@ import { GuardSynthesisSchema, TopologyChangeSchema, proposeContextRetirements, 
   prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
 import { prepareContextTopologyRetry, reprepareContextTopologyChange, TopologyRetrySchema } from "./semantic-context-topology-retry.js"
 import { ActivationDecisionSchema, ActivationFeedbackSchema, PairedActivationTrainingSchema, CoalitionActivationTrainingSchema,
-  prepareActivationInitialization, prepareActivationLearning, preparePairedActivationLearning, prepareCoalitionActivationLearning,
+  prepareActivationInitialization, prepareActivationLearning, preparePairedActivationLearning, prepareCoalitionActivationLearning, prepareActivationSourceRefresh,
   selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
 const store = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
@@ -29,6 +29,7 @@ const pinned = { ...base, expectedPlanSha256: digest }
 const Request = Schema.Union(
   Schema.Struct({ ...base, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("refresh-sources"), priorPolicyKey: CanonicalAtomV2KeySchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn"), feedback: ActivationFeedbackSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn-paired-credit"), training: PairedActivationTrainingSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn-coalition-outcomes"), training: CoalitionActivationTrainingSchema, target: Schema.Unknown }),
@@ -54,6 +55,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
     if (request.expectedPlanSha256 !== plan.planSha256) return yield* Effect.fail(refuse("Stale activation plan"))
     switch (request.action) {
       case "initialize": return yield* prepareActivationInitialization(runtime, plan, request.config, request.target)
+      case "refresh-sources": return yield* prepareActivationSourceRefresh(runtime, plan, request.priorPolicyKey, request.target)
       case "learn": return yield* prepareActivationLearning(runtime, plan, request.feedback, request.target)
       case "learn-paired-credit": return yield* preparePairedActivationLearning(runtime, plan, request.training, request.target)
       case "learn-coalition-outcomes": return yield* prepareCoalitionActivationLearning(runtime, plan, request.training, request.target)
@@ -76,6 +78,8 @@ const help = `hswm-activation --help | < request.json
 Contract hswm-context-activation-cli/v1. Common fields: action, durableRoot (existing absolute directory), journalLineageId, full native schema, spec.
 prepare -> plan. Other actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
+refresh-sources + priorPolicyKey + target -> same policy lineage, reset statistics, exact old and new role source revisions.
+The current relations must retain their semantic content and ordered roles and explicitly reference newer revisions in those source lineages.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
 Optional presentation: canonical_json (default) | execution_tail | finite_table_tail | finite_table_compact | pooled_context_v1 | source_evidence_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning.

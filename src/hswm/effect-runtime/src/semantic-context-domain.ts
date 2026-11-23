@@ -1,7 +1,7 @@
 /** Pure, bounded context selection. Scores are observations, never Semantic Weight. */
 import { createHash } from "node:crypto"
 import { Data, Either, Schema } from "effect"
-import { canonicalAtomV2KeyId } from "./canonical-atom-v2-schema.js"
+import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 import { type CanonicalAtomV2State } from "./canonical-atom-v2-domain.js"
 
 export class SemanticContextError extends Data.TaggedError("SemanticContextError")<{
@@ -32,12 +32,19 @@ export type ContextSpec = typeof ContextSpecSchema.Type
 export const decodeContextSpec = (raw: unknown) => Schema.decodeUnknownEither(ContextSpecSchema)(raw, { onExcessProperty: "error" }).pipe(
   Either.mapLeft(() => contextError("SPEC_INVALID", "Expected bounded task, distinct candidates, exact roots and explicit byte/decision policy")))
 
-export const buildContextPlan = (raw: unknown, state: CanonicalAtomV2State) => Either.gen(function* () {
+/** An exact root map reconstructs historical scope. Normal plans use current roots. */
+export const buildContextPlan = (raw: unknown, state: CanonicalAtomV2State,
+  exactRoots?: ReadonlyMap<string, CanonicalAtomV2Key>) => Either.gen(function* () {
   const spec = yield* decodeContextSpec(raw)
   const roots = [...new Set([...spec.mandatoryRelationUids, ...spec.candidates.flatMap(c => c.relationUids)])].sort()
+  if (exactRoots && (exactRoots.size !== roots.length || roots.some(root => !exactRoots.has(root)))) {
+    return yield* Either.left(contextError("ROOT_UNRESOLVED", "Exact roots must cover the specified context"))
+  }
   const bindings = []
   for (const root of roots) {
-    const versions = state.atoms.filter(a => a.key.atomUid === root)
+    const pinned = exactRoots?.get(root)
+    const versions = state.atoms.filter(a => a.key.atomUid === root &&
+      (pinned === undefined || canonicalAtomV2KeyId(a.key) === canonicalAtomV2KeyId(pinned)))
     if (versions.length === 0 || new Set(versions.map(a => contextJson([a.key.schemaVersion, a.key.lineageId]))).size !== 1) {
       return yield* Either.left(contextError("ROOT_UNRESOLVED", "Every root must resolve uniquely within schema and lineage"))
     }

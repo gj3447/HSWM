@@ -19,6 +19,7 @@ import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/sema
 import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixture.js"
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { projectDormantActivationFeatures, projectDormantActivationPolicy } from "../../_research/cross_layer_map_v1/dormant-activation-map.mjs"
+import { checkSchurActivation, projectSchurActivationPolicy } from "../../_research/cross_layer_map_v1/schur-activation-map.mjs"
 
 const policySchema: HSWMCanonicalSchemaV2 = { ...schema, kinds: [...schema.kinds, {
   kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
@@ -332,4 +333,141 @@ it("refuses a projected event or policy when the omitted coordinate changes nati
   expect((yield* chooseActivation(plan, low, active, "EXPLOIT")).candidateId).toBe("calendar")
   for (const policy of [high, low]) expect(projectDormantActivationPolicy(policy, "compact/v1")).toMatchObject({ _tag: "Left" })
   expect(projectDormantActivationPolicy(initial, config.encoderRevision)).toMatchObject({ _tag: "Left" })
+})))
+
+it("uses a Schur map after observing correlated native statistics and checks each retained update", () => fixture((runtime, root) => Effect.gen(function* () {
+  const fullConfig = { encoderRevision: "schur-full/v1", featureNames: ["signal", "context", "dormant"], alpha: 0.6 }
+  const compactEncoder = "schur-retained/v1"
+  const initial = yield* prepareSemanticContext(runtime, spec)
+  yield* runtime.submit((yield* prepareActivationInitialization(runtime, initial, fullConfig, target(0))).candidate)
+  const cases = [
+    { values: [1, 0.5, 1], valid: true }, { values: [-1, 1, -1], valid: true }, { values: [1, 0, 1], valid: false },
+    { values: [1, 0.5, 0], valid: true }, { values: [-1, 0.75, 0], valid: false },
+    { values: [0.5, -1, 0], valid: true }, { values: [1, 0.25, 0], valid: false }
+  ]
+  const observedNode = (id: string, valid: boolean) => {
+    const path = join(root, id + ".mjs")
+    const statement = valid ? "export const valid = 1;\n" : "export const invalid = ;\n"
+    const source = "// " + id + "\n" + statement
+    writeFileSync(path, source, { flag: "wx", mode: 0o600 })
+    return { source, evaluate: () => Effect.sync(() => {
+      expect(readFileSync(path, "utf8")).toBe(source)
+      const result = spawnSync(process.execPath, ["--check", path], { encoding: "utf8", timeout: 3000, env: {} })
+      expect(result.error).toBeUndefined()
+      expect(result.signal).toBeNull()
+      expect(result.status).toBe(valid ? 0 : 1)
+      return { exit: result.status!, sourceSha256: contextHash(source) }
+    }) }
+  }
+  const predictionHttp = { postJson: () => Effect.succeed(new TextEncoder().encode(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify({ prediction: "PASSED", uncertainty: "test prediction" }) } }]
+  }))) }
+  const decisionAt = (plan: ContextPlan, revision: number, values: number[], mode: "EXPLOIT" | "EXPLORE") => ({
+    policyKey: target(revision).key, mode, features: {
+      encoderRevision: fullConfig.encoderRevision, values, eventSha256: contextHash(plan.spec.event)
+    }
+  })
+  const compare = (a: readonly number[], b: readonly number[]) => {
+    expect(a).toHaveLength(b.length)
+    const error = Math.max(0, ...a.map((value, index) => Math.abs(value - b[index]!)))
+    expect(error).toBeLessThan(1e-12)
+    return error
+  }
+  const scoreValues = (scores: readonly { mean: number; score: number; uncertaintyRadius: number }[]) =>
+    scores.flatMap(row => [row.mean, row.score, row.uncertaintyRadius])
+  let largestError = 0
+  for (const [revision, scenario] of cases.entries()) {
+    const id = "schur-train-" + revision
+    const node = observedNode(id, scenario.valid)
+    const plan = yield* prepareSemanticContext(runtime, { ...spec, event: JSON.stringify({ id, sourceSha256: contextHash(node.source) }) })
+    const { policy } = yield* readActivationPolicy(runtime, plan, target(revision).key)
+    const decision = decisionAt(plan, revision, scenario.values, "EXPLORE")
+    const retained = revision < 3 ? null : yield* checkSchurActivation(plan, policy, decision.features, decision.mode, compactEncoder)
+    if (revision === 3) {
+      expect(policy.arms.every(arm => arm.a[0]![2] !== 0)).toBe(true)
+      expect(retained?.policy.arms[0]?.a[0]?.[0]).not.toBe(policy.arms[0]?.a[0]?.[0])
+      expect(retained?.policy.arms[0]?.b[0]).not.toBe(policy.arms[0]?.b[0])
+    }
+    const learned = yield* executeActivationLoop(runtime, plan, { mode: "TRAIN", target: target(revision + 1), decision, cell }, {
+      http: predictionHttp, admit: proposal => runtime.submit(proposal.candidate),
+      evaluate: execution => node.evaluate().pipe(Effect.map(outcome => ({
+        reward: Number(execution.trace?.prediction === (outcome.exit === 0 ? "PASSED" : "FAILED")),
+        observed: JSON.stringify(outcome), source: "local:node-syntax-exit/v1", continue: true
+      })))
+    })
+    expect(learned.status).toBe("UPDATED")
+    if (!learned.readback || !learned.proposal) return yield* Effect.fail("Expected admitted full policy update")
+    expect(learned.readback.atom.key).toEqual(target(revision + 1).key)
+    expect(learned.readback.policy.feedbackSha256).toBe(learned.proposal.outcomeContent.sha256)
+    if (retained) {
+      const reference = learned.execution.selection
+      expect(reference.candidateId).toBe(retained.selection.candidateId)
+      largestError = Math.max(largestError, compare(scoreValues(reference.scores), scoreValues(retained.selection.scores)))
+      const actual = yield* projectSchurActivationPolicy(learned.readback.policy, compactEncoder)
+      const expected = yield* updateActivation(retained.policy, retained.selection.candidateId, retained.features,
+        learned.assessment.reward, learned.proposal.outcomeContent.sha256)
+      expect(actual.arms.map(arm => [arm.candidateId, arm.observations])).toEqual(expected.arms.map(arm => [arm.candidateId, arm.observations]))
+      expect(actual.feedbackSha256).toBe(expected.feedbackSha256)
+      expect(actual.scopeSha256).toBe(expected.scopeSha256)
+      const statistics = (value: typeof actual) => value.arms.flatMap(arm => [...arm.a.flat(), ...arm.b])
+      largestError = Math.max(largestError, compare(statistics(actual), statistics(expected)))
+    }
+  }
+  const reopenedEvidence = yield* Effect.gen(function* () {
+    const reopened = yield* CanonicalAtomV2DurableRuntime
+    const outcomes = []
+    for (const [index, values] of [[0.5, 1, 0], [-1, 0.5, 0]].entries()) {
+      const id = "schur-held-" + index
+      const node = observedNode(id, index === 0)
+      const plan = yield* prepareSemanticContext(reopened, { ...spec, event: JSON.stringify({ id, sourceSha256: contextHash(node.source) }) })
+      const decision = decisionAt(plan, cases.length, values, "EXPLOIT")
+      const { policy, atom } = yield* readActivationPolicy(reopened, plan, decision.policyKey)
+      expect(atom.key.revisionId).toBe(7)
+      const retained = yield* checkSchurActivation(plan, policy, decision.features, decision.mode, compactEncoder)
+      if (process.env["HSWM_RUN_LAYER_MAP_PROCESS"] === "1") {
+        const cli = resolve(import.meta.dirname, "../../src/hswm/effect-runtime/dist/semantic-context-activation-process.js")
+        const child = spawnSync(process.execPath, [cli], { input: JSON.stringify({
+          contract: "hswm-context-activation-cli/v1", action: "assemble", durableRoot: root,
+          journalLineageId: "activation-test-journal", schema: policySchema, spec: plan.spec,
+          expectedPlanSha256: plan.planSha256, decision
+        }), encoding: "utf8", timeout: 5000 })
+        expect(child.status, child.stderr).toBe(0)
+        expect(JSON.parse(child.stdout)).toEqual(yield* assembleContextActivation(reopened, plan, decision))
+      }
+      const audited = yield* executeActivationLoop(reopened, plan, { decision, cell, mode: "AUDIT", target: target(8) }, {
+        http: predictionHttp, admit: () => Effect.die("AUDIT cannot write"),
+        evaluate: () => node.evaluate().pipe(Effect.map(outcome => ({
+          reward: null, observed: JSON.stringify(outcome), source: "local:node-syntax-exit/v1", continue: true
+        })))
+      })
+      expect(audited.status).toBe("AUDITED")
+      expect(audited.execution.selection.candidateId).toBe(retained.selection.candidateId)
+      largestError = Math.max(largestError, compare(scoreValues(audited.execution.selection.scores), scoreValues(retained.selection.scores)))
+      outcomes.push({ id, output: JSON.parse(audited.assessment.observed), selection: retained.selection.candidateId })
+    }
+    return outcomes
+  }).pipe(Effect.provide(layer(root)))
+  if (process.env["HSWM_RUN_LAYER_MAP_PROCESS"] === "1") {
+    console.log(JSON.stringify({ evidence: "NATIVE_SCHUR_MAP_AUDIT", largestError, outcomes: reopenedEvidence }))
+  }
+})), 120000)
+
+it("rejects a Schur projection that changes the native floating-point choice", () => fixture(runtime => Effect.gen(function* () {
+  const plan = yield* prepareSemanticContext(runtime, spec)
+  const initial = yield* initializeActivation(plan, config)
+  const policy = { ...initial, arms: [
+    { ...initial.arms[0]!, observations: 8, a: [[1.25, 0], [0, 1]], b: [0.25, 0] },
+    { ...initial.arms[1]!, observations: 8, a: [[1.2578125, 0.125], [0.125, 2]], b: [0.375, 2] }
+  ] }
+  const event = features(plan, 0)
+  const encoder = "tie-retained/v1"
+  const projected = yield* projectSchurActivationPolicy(policy, encoder)
+  expect(projected.arms.map(arm => [arm.a, arm.b])).toEqual([[[[1.25]], [0.25]], [[[1.25]], [0.25]]])
+  expect((yield* chooseActivation(plan, policy, event, "EXPLOIT")).candidateId).toBe("calendar")
+  const compact = yield* projectDormantActivationFeatures(event, config.encoderRevision, encoder)
+  expect((yield* chooseActivation(plan, projected, compact, "EXPLOIT")).candidateId).toBe("door")
+  expect(checkSchurActivation(plan, policy, event, "EXPLOIT", encoder)).toMatchObject({
+    _tag: "Left", left: { detail: "Native floating-point selection changes under Schur projection" }
+  })
+  expect(checkSchurActivation(plan, policy, features(plan, 1), "EXPLOIT", encoder)).toMatchObject({ _tag: "Left" })
 })))

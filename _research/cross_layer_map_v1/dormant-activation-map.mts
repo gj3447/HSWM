@@ -24,13 +24,15 @@ export const projectDormantActivationPolicy = (raw: unknown, encoderRevision: st
   })
 })
 
-export const projectDormantActivationFeatures = (raw: unknown, sourceEncoder: string, encoderRevision: string) =>
+export const projectDormantActivationFeatures = (raw: unknown, sourceEncoder: string, encoderRevision: string, dimension = 2) =>
   Either.gen(function* () {
     const full = yield* Schema.decodeUnknownEither(ActivationFeaturesSchema)(raw, { onExcessProperty: "error" }).pipe(
       Either.mapLeft(() => contextError("ACTIVATION_INVALID", "Invalid activation features for projection")))
+    const retained = full.values.slice(0, -1)
     if (!encoderRevision || encoderRevision === sourceEncoder || full.encoderRevision !== sourceEncoder ||
-        full.values.length !== 2 || full.values[0] === 0 || full.values[1] !== 0) {
+        !Number.isInteger(dimension) || dimension < 2 || full.values.length !== dimension ||
+        retained.every(value => value === 0) || full.values[dimension - 1] !== 0) {
       return yield* outsideScope("Projection requires this encoder and a zero dormant coordinate")
     }
-    return { ...full, encoderRevision, values: full.values.slice(0, 1) }
+    return { ...full, encoderRevision, values: retained }
   })

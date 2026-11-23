@@ -275,6 +275,11 @@ export const matchedStudyQuestion = (runtime, originalQuestion, content) => Effe
   const observations = yield* readMatchedObservations(runtime, content)
   return yield* io(async () => questionWithTrainingObservations(originalQuestion, observations))
 })
+const registeredEpisodeQuestion = (runtime, root, p, c, arm) => Effect.gen(function* () {
+  if (!usesMatchedObservations(p, arm, c.split)) return c.question
+  const pre = yield* json(join(root, "pre-evaluation.json"))
+  return yield* matchedStudyQuestion(runtime, c.question, pre.matchedObservationContent)
+})
 const traversalInput = (p, c, question, mode, cell) => ({
   entry: key("step:root"), question, mode, cell, allowedResources: allowedResources(c),
   maximumHops: p.maximumHops, maximumEvidenceBytes: p.maximumEvidenceBytes, maximumWireBytes: p.maximumWireBytes
@@ -365,7 +370,8 @@ const stoppedArchive = (root, p, ordinal) => Effect.gen(function* () {
 })
 
 const replayProofName = (ordinal, outcomeSha256) => `${ordinal}-${outcomeSha256}.json`
-const writeReplayProof = (root, entry, planSha256, prepared) => io(async () => {
+const auditReplayProofName = ordinal => ordinal + "-audit.json"
+const writeReplayProof = (root, entry, planSha256, prepared, name) => io(async () => {
   const directory = join(root, "replay-proofs")
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const info = await lstat(directory)
@@ -374,7 +380,7 @@ const writeReplayProof = (root, entry, planSha256, prepared) => io(async () => {
   const proof = { contract: "hswm-evidence-replay-proof/v1", planSha256, ordinal: entry.ordinal,
     checkpoint: entry.checkpoint, responseSha256: entry.responseSha256, ...prepared }
   if (Buffer.byteLength(JSON.stringify(proof)) > 2097152) throw new Error("Replay proof exceeds the archive record limit")
-  await publishCompletionRecord(directory, replayProofName(entry.ordinal, prepared.proposal.outcomeContent.sha256), proof)
+  await publishCompletionRecord(directory, name ?? replayProofName(entry.ordinal, prepared.proposal.outcomeContent.sha256), proof)
 })
 
 const replayArchivedHop = (root, ordinal) => Effect.gen(function* () {
@@ -400,6 +406,42 @@ const replayArchivedHop = (root, ordinal) => Effect.gen(function* () {
       prior: replay.prior, trace: replay.result.execution.trace?.traceContent ?? null, policyAfter: replay.result.readback?.atom.key ?? null,
       score: replay.result.assessment.reward, providerCalls: 0 }
   }))
+})
+
+// Replay creates a new trace ID. Keep the first verified replay so another
+// finalizer can publish the same row after a crash without another transport.
+const auditFinalHop = (root, r, runtime, p, c, entry, response, planSha256) => Effect.gen(function* () {
+  const name = auditReplayProofName(entry.ordinal)
+  const directory = join(root, "replay-proofs")
+  const previous = yield* io(async () => {
+    try {
+      const info = await lstat(directory)
+      if (!info.isDirectory() || (info.mode & 0o077)) throw new Error("Replay proof directory must be private")
+      return await readCompletionRecord(join(directory, name))
+    } catch (error) { if (error.code === "ENOENT") return null; throw error }
+  })
+  const head = yield* runtime.snapshot
+  if (previous !== null) {
+    yield* need(previous.contract === "hswm-evidence-replay-proof/v1" &&
+      previous.planSha256 === planSha256 && previous.ordinal === entry.ordinal &&
+      canonical(previous.checkpoint) === canonical(entry.checkpoint) && previous.responseSha256 === entry.responseSha256 &&
+      previous.headSha256 === head.journalHead.sha256 &&
+      previous.result?.status === "AUDITED" && previous.result.proposal === null && previous.result.readback === null,
+    "Saved AUDIT replay differs from the exact archived response or native head")
+    yield* io(() => syncDirectory(directory))
+    return previous.result
+  }
+  const sources = Object.fromEntries(p.nodes.map(node => [node.id, node.source]))
+  const { result } = yield* r.replayArchivedEvidenceHop(runtime, entry.checkpoint, {
+    requestSha256: entry.requestSha256, response, mode: "AUDIT"
+  }, {
+    target: key => target(key.atomUid, key.revisionId + 1), evaluate: evaluateEpisode(p, c, sources),
+    admit: () => Effect.fail(new Error("AUDIT attempted canonical admission"))
+  })
+  yield* need(result.status === "AUDITED" && result.proposal === null && result.readback === null &&
+    (yield* runtime.snapshot).journalHead.sha256 === head.journalHead.sha256, "AUDIT replay changed the native head")
+  yield* writeReplayProof(root, entry, planSha256, { headSha256: head.journalHead.sha256, result }, name)
+  return result
 })
 
 const terminalStatus = (decision, rejection, proceed, exhausted) => {
@@ -456,15 +498,16 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
   if (existing !== null) {
     yield* io(async () => validateEpisode(existing.episode))
     yield* need(existing.contract === episodeHandoffContract && existing.planSha256 === registeredPlan &&
-      existing.ordinal === ordinal && existing.episode.mode === "TRAIN" && existing.worker?.host === hostname() &&
+      existing.ordinal === ordinal && existing.worker?.host === hostname() &&
       Number.isSafeInteger(existing.worker?.pid) && existing.worker.pid > 1 &&
       digest(existing.rowSha256) && digest(existing.headSha256), "Episode handoff identity differs from the registered plan")
     const row = yield* io(() => readPublishedEpisode(root, existing.episode.label))
     if (row !== null) return yield* finishPublishedHandoff(root, p, existing, row, false)
   }
-  const { entry, planSha256, pid } = yield* stoppedArchive(root, p, ordinal)
+  const { entry, response, planSha256, pid } = yield* stoppedArchive(root, p, ordinal)
   const { episode } = entry
-  yield* need(episode.mode === "TRAIN", "Episode finalization requires an admitted TRAIN successor")
+  const train = episode.mode === "TRAIN"
+  const c = p.cases.find(candidate => candidate.id === episode.caseId)
   const labels = yield* io(() => readdir(join(root, "rows")))
   const filename = `${episode.label}.json`, published = labels.includes(filename)
   const expectedLabels = schedule().slice(0, schedule().findIndex(row => row.label === episode.label)).map(row => `${row.label}.json`)
@@ -475,7 +518,7 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
   const frozenLedger = yield* ledger(root, p)
   const dispatch = yield* dispatchSnapshot(root, p)
   const archived = dispatch.completed.filter(row => row.episode.label === episode.label)
-  yield* need(archived.length > 0 && archived.at(-1).ordinal === ordinal && archived.every((row, index) =>
+  yield* need(frozenLedger.calls === ordinal && archived.length > 0 && archived.at(-1).ordinal === ordinal && archived.every((row, index) =>
     row.ordinal === ordinal - archived.length + index + 1), "Recovered episode wire is not a contiguous settled suffix")
   const wireIds = archived.map(row => row.ordinal), tokens = archived.reduce((sum, row) => sum + row.tokens, 0)
   const verified = yield* withStore(r, root, episode.arm, Effect.gen(function* () {
@@ -487,26 +530,35 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
     const prefix = yield* native(checkpoint.episodePrefix)
     const head = yield* runtime.snapshot
     const history = yield* runtime.history
-    const last = history.at(-1)
-    yield* need(head.journalLineageId === checkpoint.journalLineageId && head.canonical.revision === checkpoint.stateRevision + 1 &&
-      last?.record.sha256 === head.journalHead.sha256 && last.commit.predecessor.sha256 === checkpoint.headSha256 &&
-      last.commit.writeBindings.length === 1, "Replay successor is not the only write at the archived head")
-    const binding = last.commit.writeBindings[0]
-    const atom = head.canonical.atoms.find(item => canonical(item.key) === canonical(binding.key))
-    yield* need(atom?.kind === "semantic_context_policy" && canonical(atom.content) === canonical(binding.payload),
-      "Journal did not settle the replay activation proposal")
-    const proof = yield* io(() => readCompletionRecord(join(root, "replay-proofs", replayProofName(ordinal, atom.provenance.evidenceSha256))))
-    yield* need(proof.contract === "hswm-evidence-replay-proof/v1" && proof.planSha256 === planSha256 && proof.ordinal === ordinal &&
-      canonical(proof.checkpoint) === canonical(entry.checkpoint) && proof.responseSha256 === entry.responseSha256 &&
-      canonical(proof.proposal.policyKey) === canonical(atom.key) &&
-      proof.proposal.outcomeContent.sha256 === atom.provenance.evidenceSha256 &&
-      proof.proposal.candidate.command.transitionId === last.commit.receipt.transitionId &&
-      canonical(proof.proposal.candidate.writeBindings) === canonical(last.commit.writeBindings),
-    "Replay proof does not identify the committed successor")
-    const feedback = yield* native(proof.proposal.outcomeContent)
-    yield* need(feedback.reward === proof.assessment.reward && feedback.observed === proof.assessment.observed &&
-      feedback.source === proof.assessment.source && canonical(feedback.traceContent) === canonical(proof.execution.trace.traceContent),
-    "Replay assessment differs from committed feedback")
+    const result = train ? yield* Effect.gen(function* () {
+      const last = history.at(-1)
+      yield* need(head.journalLineageId === checkpoint.journalLineageId && head.canonical.revision === checkpoint.stateRevision + 1 &&
+        last?.record.sha256 === head.journalHead.sha256 && last.commit.predecessor.sha256 === checkpoint.headSha256 &&
+        last.commit.writeBindings.length === 1, "Replay successor is not the only write at the archived head")
+      const binding = last.commit.writeBindings[0]
+      const atom = head.canonical.atoms.find(item => canonical(item.key) === canonical(binding.key))
+      yield* need(atom?.kind === "semantic_context_policy" && canonical(atom.content) === canonical(binding.payload),
+        "Journal did not settle the replay activation proposal")
+      const proof = yield* io(() => readCompletionRecord(join(root, "replay-proofs", replayProofName(ordinal, atom.provenance.evidenceSha256))))
+      yield* need(proof.contract === "hswm-evidence-replay-proof/v1" && proof.planSha256 === planSha256 && proof.ordinal === ordinal &&
+        canonical(proof.checkpoint) === canonical(entry.checkpoint) && proof.responseSha256 === entry.responseSha256 &&
+        canonical(proof.proposal.policyKey) === canonical(atom.key) &&
+        proof.proposal.outcomeContent.sha256 === atom.provenance.evidenceSha256 &&
+        proof.proposal.candidate.command.transitionId === last.commit.receipt.transitionId &&
+        canonical(proof.proposal.candidate.writeBindings) === canonical(last.commit.writeBindings),
+      "Replay proof does not identify the committed successor")
+      const feedback = yield* native(proof.proposal.outcomeContent)
+      yield* need(feedback.reward === proof.assessment.reward && feedback.observed === proof.assessment.observed &&
+        feedback.source === proof.assessment.source && canonical(feedback.traceContent) === canonical(proof.execution.trace.traceContent),
+      "Replay assessment differs from committed feedback")
+      const policy = yield* native(atom.content)
+      return { status: "UPDATED", execution: proof.execution, assessment: proof.assessment, proposal: proof.proposal,
+        readback: { atom, policy } }
+    }) : yield* Effect.gen(function* () {
+      yield* need(head.journalLineageId === checkpoint.journalLineageId && head.canonical.revision === checkpoint.stateRevision &&
+        head.journalHead.sha256 === checkpoint.headSha256, "AUDIT journal differs from the archived checkpoint")
+      return yield* auditFinalHop(root, r, runtime, p, c, entry, response, planSha256)
+    })
     yield* need(prefix.contract === "hswm-evidence-episode-prefix/v1" && prefix.maximumHops === p.maximumHops &&
       Array.isArray(prefix.hops) && prefix.hops.length === wireIds.length - 1 &&
       (prefix.hops.at(-1)?.result.execution.trace.traceContent.sha256 ?? null) === (checkpoint.previous?.trace.sha256 ?? null),
@@ -517,17 +569,12 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
       yield* need(article?.content.sha256 === source.sha256, "Archived source differs from the reopened native record")
       return { ...source, text: new TextDecoder("utf-8", { fatal: true }).decode(yield* runtime.readContent(article.content)) }
     }))
-    const c = p.cases.find(candidate => candidate.id === episode.caseId)
-    const integrity = r.inspectEvidenceAction(proof.execution.trace.prediction, step.step, visited, allowedResources(c))
+    const integrity = r.inspectEvidenceAction(result.execution.trace.prediction, step.step, visited, allowedResources(c))
     const decision = Either.isRight(integrity) ? integrity.right.action : null
     const rejection = Either.isLeft(integrity) ? integrity.left.code : null
-    const status = terminalStatus(decision, rejection, proof.assessment.continue, wireIds.length === p.maximumHops)
+    const status = terminalStatus(decision, rejection, result.assessment.continue, wireIds.length === p.maximumHops)
     yield* need(status !== null, "Archived response does not end the episode")
-    const policy = yield* native(atom.content)
-    const hops = [...prefix.hops, { stepKey: checkpoint.stepKey, decision, rejection, result: {
-      status: "UPDATED", execution: proof.execution, assessment: proof.assessment, proposal: proof.proposal,
-      readback: { atom, policy }
-    } }]
+    const hops = [...prefix.hops, { stepKey: checkpoint.stepKey, decision, rejection, result }]
     yield* need(canonical(visited.map(source => source.sourceId)) === canonical(hops.map(hop => hop.stepKey.atomUid.slice(5))) &&
       prefix.evidenceBytes === visited.reduce((sum, source) => sum + Buffer.byteLength(source.text), 0) &&
       prefix.wireBytes === archived.reduce((sum, row) => sum + row.requestBytes, 0) &&
@@ -540,25 +587,29 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
         canonical(edge.next) === canonical(hops[index + 1].stepKey), "Recovered episode dropped its admitted continuation")
     }
     const beforeRevision = hops[0].result.execution.assembly.payload.frames[0].stateRevision
+    const matchedCommits = train ? hops.every((hop, index) => {
+      const receipt = history[beforeRevision + index]?.commit
+      return receipt?.writeBindings.length === 1 && canonical(receipt.writeBindings[0].key) === canonical(hop.result.readback?.atom.key)
+    }) : hops.every(hop => hop.result.status === "AUDITED" && hop.result.proposal === null && hop.result.readback === null &&
+      hop.result.execution.assembly.payload.frames.every(frame => frame.stateRevision === beforeRevision))
     yield* need(Number.isSafeInteger(beforeRevision) && beforeRevision >= 1 &&
-      head.canonical.revision === beforeRevision + hops.length && hops.every((hop, index) => {
-        const receipt = history[beforeRevision + index]?.commit
-        return receipt?.writeBindings.length === 1 && canonical(receipt.writeBindings[0].key) === canonical(hop.result.readback?.atom.key)
-      }), "Recovered episode does not match the ordered native commits")
+      head.canonical.revision === beforeRevision + (train ? hops.length : 0) && matchedCommits,
+    "Recovered episode does not match the ordered native commits")
     const keys = new Set(history.slice(0, beforeRevision).flatMap(receipt => receipt.commit.writeBindings.map(write => r.canonicalAtomV2KeyId(write.key))))
     const before = yield* policyRows(runtime, head.canonical.atoms.filter(item => keys.has(r.canonicalAtomV2KeyId(item.key))))
     const after = yield* policyRows(runtime, head.canonical.atoms)
     const answer = status === "ANSWERED" ? decision.answer : null
-    const receipt = { contract: "hswm-evidence-traversal/v1", questionSha256: r.contextHash(c.question), mode: episode.mode, status, answer,
+    const question = yield* registeredEpisodeQuestion(runtime, root, p, c, episode.arm)
+    const receipt = { contract: "hswm-evidence-traversal/v1", questionSha256: r.contextHash(question), mode: episode.mode, status, answer,
       evidenceBytes: prefix.evidenceBytes, wireBytes: prefix.wireBytes, maximumHops: p.maximumHops, allowedResources: allowedResources(c),
       ...(rejection === "RESOURCE_OUTSIDE_SCOPE" ? { withheld: { reason: rejection } } : {}), visited: checkpoint.visited,
       hops: hops.map(hop => ({ stepKey: hop.stepKey, decision: hop.decision, rejection: hop.rejection, trace: hop.result.execution.trace.traceContent,
         assessment: hop.result.assessment, policyBefore: hop.result.execution.selection.policyKey, policyAfter: hop.result.readback?.atom.key ?? null })) }
     const receiptContent = yield* runtime.stageContent("application/vnd.hswm.evidence-traversal-v1+json", new TextEncoder().encode(r.contextJson(receipt)))
-    const result = { ...receipt, hops, receiptContent }
+    const traversal = { ...receipt, hops, receiptContent }
     const sources = Object.fromEntries(p.nodes.map(node => [node.id, node.source]))
     const correct = ["ANSWERED", "ABSTAINED"].includes(status) && assess(c, checkpoint.stepKey.atomUid.slice(5), decision, sources).correct
-    const row = { ...episode, pid, freshProcess: true, correct, status, result, wireIds, calls: wireIds.length, tokens,
+    const row = { ...episode, pid, freshProcess: true, correct, status, result: traversal, wireIds, calls: wireIds.length, tokens,
       policyBefore: policyHash(before), policyAfter: policyHash(after), before, after, beforeRevision, afterRevision: head.canonical.revision }
     yield* verifyRecoveredEpisode({ root, r, p, row, c, tokensBefore: frozenLedger.tokens - tokens })
     yield* need((yield* runtime.snapshot).journalHead.sha256 === head.journalHead.sha256, "Native head changed during episode verification")
@@ -596,11 +647,7 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   const row = yield* withStore(r, root, arm, Effect.gen(function* () {
     const runtime = yield* r.CanonicalAtomV2DurableRuntime, before = yield* policies(runtime), beforeRevision = (yield* runtime.snapshot).canonical.revision
     const http = measuredHttp(root, p, r, selectedModel, episode, wireIds)
-    let question = c.question
-    if (usesMatchedObservations(p, arm, c.split)) {
-      const pre = yield* json(join(root, "pre-evaluation.json"))
-      question = yield* matchedStudyQuestion(runtime, c.question, pre.matchedObservationContent)
-    }
+    const question = yield* registeredEpisodeQuestion(runtime, root, p, c, arm)
     const input = traversalInput(p, c, question, mode, { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens })
     const result = yield* r.executeEvidenceTraversal(runtime, input, {
       http, ...(p.dispatchJournal === evidenceDispatchContract ? { checkpointedHttp: http.postJson } : {}),

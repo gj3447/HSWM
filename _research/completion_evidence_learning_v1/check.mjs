@@ -110,10 +110,12 @@ const verifyNativeEpisode = ({ root, r, p, row, c, model, question, sources, see
   return { rowTokens, updates, duplicate }
 })
 
-/** A recovered TRAIN row must pass the same trace, assessment and W checks as an ordinary row. */
+/** A recovered row passes the normal checks against the wire, evaluator and admitted W. */
 export const verifyRecoveredEpisode = ({ root, r, p, row, c, tokensBefore }) => Effect.gen(function* () {
-  yield* need(row.mode === "TRAIN" && row.wireIds.length > 0 && row.wireIds.length <= p.maximumHops &&
-    row.wireIds.length === row.result.hops.length && row.wireIds[0] >= 1 && Number.isSafeInteger(tokensBefore) && tokensBefore >= 0,
+  const train = row.mode === "TRAIN"
+  yield* need((train || row.mode === "AUDIT") && row.wireIds.length > 0 && row.wireIds.length <= p.maximumHops &&
+    row.wireIds.length === row.result.hops.length && Number.isSafeInteger(row.wireIds[0]) &&
+    row.wireIds[0] >= 1 && row.wireIds[0] <= p.maximumCalls && Number.isSafeInteger(tokensBefore) && tokensBefore >= 0,
     "Invalid recovered row verification boundary")
   const model = yield* json(join(root, "model.json"))
   yield* need(typeof model.id === "string" && (p.model === "UNIQUE_REGISTERED_MODEL" || model.id === p.model),
@@ -122,9 +124,31 @@ export const verifyRecoveredEpisode = ({ root, r, p, row, c, tokensBefore }) => 
   const seenWire = new Set(Array.from({ length: row.wireIds[0] - 1 }, (_, index) => index + 1))
   const verified = yield* withStore(r, root, row.arm, Effect.gen(function* () {
     const runtime = yield* r.CanonicalAtomV2DurableRuntime
-    return yield* verifyNativeEpisode({ root, r, p, row, c, model, question: c.question, sources, seenWire, tokens: tokensBefore, runtime })
+    let question = c.question
+    if (!train) {
+      const state = yield* runtime.snapshot
+      yield* need(row.beforeRevision === row.afterRevision && row.afterRevision === state.canonical.revision &&
+        same(row.before, row.after) && row.policyBefore === row.policyAfter &&
+        row.policyAfter === policyHash(yield* policies(runtime)), "Recovered AUDIT changed or misidentified the frozen W")
+      const pre = c.split !== "dev" ? yield* json(join(root, "pre-evaluation.json")) : null
+      yield* need(pre === null || Array.isArray(pre.snapshots?.[row.arm]) && row.policyAfter === policyHash(pre.snapshots[row.arm]),
+        "Recovered AUDIT did not consume its registered frozen arm")
+      if (usesMatchedObservations(p, row.arm, c.split)) {
+        const expected = pre?.entryContrast?.rows.find(item => item.caseId === c.id)
+        const selection = row.result.hops[0]?.result.execution.selection
+        yield* need(!!expected && !!selection && same(selection.features, expected.features),
+          "Recovered AUDIT does not match its registered first-hop features")
+        const { candidateId, policyKey, policyContent, policySha256 } = selection
+        yield* need(same({ candidateId, policyKey, policyContent, policySha256 }, expected.arms[row.arm]),
+          "Recovered AUDIT does not match its registered first-hop selection")
+        const observation = yield* readMatchedObservations(runtime, pre.matchedObservationContent)
+        question = yield* io(async () => questionWithTrainingObservations(c.question, observation))
+      }
+    }
+    return yield* verifyNativeEpisode({ root, r, p, row, c, model, question, sources, seenWire, tokens: tokensBefore, runtime })
   }), true)
-  yield* need(verified.rowTokens === row.tokens && verified.updates === row.result.hops.length, "Recovered episode costs or writes differ")
+  yield* need(verified.rowTokens === row.tokens && verified.updates === (train ? row.result.hops.length : 0),
+    "Recovered episode costs or writes differ")
 })
 
 const checkStudy = (root, resume) => Effect.gen(function* () {

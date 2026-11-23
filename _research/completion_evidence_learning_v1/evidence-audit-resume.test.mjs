@@ -12,10 +12,10 @@ import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effec
 import { readAuditResumeRows } from "./check.mjs"
 import { cases, protocol, sha256 } from "./domain.mts"
 import { schedule } from "./guards.mts"
-import { controlledProtocol } from "./matched-observations.mts"
-import { claimEpisode, inventory, releaseEpisode, loadRuntime, policies, withStore, ledger } from "./run.mjs"
+import { controlledProtocol, projectTrainingObservations, sharedObservationArms } from "./matched-observations.mts"
+import { claimEpisode, inventory, releaseEpisode, loadRuntime, policies, withStore, ledger, matchedEntryContrast } from "./run.mjs"
 import { sourceIds } from "./corpus.mjs"
-import { seed, target } from "./bootstrap.mjs"
+import { config, seed, target } from "./bootstrap.mjs"
 import { evidenceDispatchContract, evidenceDispatchDirectory } from "./evidence-dispatch-journal.mjs"
 
 const run = Effect.runPromise
@@ -116,15 +116,21 @@ test("the resume-audit CLI checks disclosure and an outstanding worker before an
 
 const crashCases = [
   { archived: false, name: "inspects the durable TRAIN prefix after the worker is killed with a second request in flight" },
-  { archived: true, name: "rebuilds exact response files after the worker is killed following response publication" }
+  { archived: true, name: "rebuilds exact response files after the worker is killed following response publication" },
+  { archived: true, audit: true, name: "finalizes a killed AUDIT from its stored response without writing W" },
+  { archived: true, audit: true, matched: true, name: "finalizes a killed matched AUDIT across publication interruptions" }
 ]
-for (const { archived, name } of crashCases) test(name, { timeout: 80000 }, async t => {
+for (const { archived, audit = false, matched = false, name } of crashCases) test(name, { timeout: 80000 }, async t => {
   const { root, write } = await fixture(t, 0)
-  const index = order.findIndex(episode => episode.mode === "TRAIN"), episode = order[index]
+  const index = order.findIndex(episode => matched ? episode.arm === "observations" : episode.mode === (audit ? "AUDIT" : "TRAIN"))
+  const episode = order[index]
   const firstCase = cases.find(candidate => candidate.id === episode.caseId)
   assert.ok(firstCase?.sourceId)
   for (const item of order.slice(0, index)) await write(`rows/${item.label}.json`, item)
-  for (const directory of ["stores", "stores/learned", evidenceDispatchDirectory]) await mkdir(join(root, directory), { mode: 0o700 })
+  const arms = matched ? sharedObservationArms : [episode.arm]
+  for (const directory of ["stores", ...arms.map(arm => "stores/" + arm), evidenceDispatchDirectory]) {
+    await mkdir(join(root, directory), { mode: 0o700 })
+  }
   const nodes = ["root", ...sourceIds].map(id => {
     const edges = id === "root" ? sourceIds.map(next => ({
       id: next, link: `root_${next}`, resource: next, enteredRole: "from", exitedRole: "to", next
@@ -141,16 +147,31 @@ for (const { archived, name } of crashCases) test(name, { timeout: 80000 }, asyn
   const model = "LOCAL_CRASH_FIXTURE", expiresAt = new Date(Date.now() + 120000).toISOString()
   const cli = fileURLToPath(new URL("./run.mjs", import.meta.url))
   const pins = [cli, fileURLToPath(new URL("./evidence-dispatch-journal.mjs", import.meta.url))]
-  const plan = { ...protocol, cases, schedule: order, root, expiresAt, model, nodes, dispatchJournal: evidenceDispatchContract,
+  const plan = { ...(matched ? controlledProtocol : protocol), cases, schedule: order, root, expiresAt, model, nodes, dispatchJournal: evidenceDispatchContract,
     pins: await Promise.all(pins.map(async path => ({ path, sha256: sha256(await readFile(path)) }))) }
   await write("plan.json", plan)
   const planSha256 = sha256(await readFile(join(root, "plan.json")))
-  await write("access.json", { revoked: false, expiresAt, planSha256 })
+  await write("access.json", { revoked: false, expiresAt, planSha256, approvalBasis: "Isolated local transport fixture" })
   await write("model.json", { id: model })
   const r = await run(loadRuntime())
-  await run(withStore(r, root, "learned", Effect.gen(function* () {
-    yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, nodes)
-  })))
+  const observations = matched ? Buffer.from(projectTrainingObservations(order.filter(row => row.mode === "TRAIN").map(row => ({
+    caseId: row.caseId, question: cases.find(c => c.id === row.caseId).question,
+    hops: [{ step: { atomUid: "step:root" }, selectedOperator: "direct", action: { action: "ABSTAIN" }, assessment: { reward: 0 } }]
+  })))) : null
+  const snapshots = {}
+  let matchedObservationContent
+  for (const arm of arms) {
+    snapshots[arm] = await run(withStore(r, root, arm, Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      yield* seed(r, runtime, nodes, matched ? { ...config, alpha: plan.explorationAlpha } : config)
+      if (observations !== null) {
+        matchedObservationContent = yield* runtime.stageContent("application/vnd.hswm.matched-train-observations-v1+json", observations)
+      }
+      return yield* policies(runtime)
+    })))
+  }
+  if (matched) await write("pre-evaluation.json", { snapshots, matchedObservationContent,
+    entryContrast: await run(matchedEntryContrast(r, root, { ...plan, cases: [firstCase] }, matchedObservationContent, snapshots)) })
 
   const received = []
   let signalNextRequest
@@ -232,10 +253,10 @@ for (const { archived, name } of crashCases) test(name, { timeout: 80000 }, asyn
   const recover = () => promisify(execFile)(process.execPath, ["--import", storageOnly, cli, "recover-dispatch", root, "2"], { timeout: 10000 })
   const checked = JSON.parse((await inspect()).stdout)
   assert.equal(checked.completed[0].requestSha256, sha256(received[0]))
-  const after = await run(withStore(r, root, "learned", Effect.gen(function* () {
+  const after = await run(withStore(r, root, episode.arm, Effect.gen(function* () {
     return yield* policies(yield* r.CanonicalAtomV2DurableRuntime)
   }), true))
-  assert.equal(after.find(atom => atom.key.atomUid === "policy:root").key.revisionId, 1)
+  assert.equal(after.find(atom => atom.key.atomUid === "policy:root").key.revisionId, audit ? 0 : 1)
   assert.equal(after.find(atom => atom.key.atomUid === `policy:${firstCase.sourceId}`).key.revisionId, 0)
   assert.deepEqual(await inventory(root), snapshot)
   if (archived) {
@@ -286,6 +307,95 @@ for (const { archived, name } of crashCases) test(name, { timeout: 80000 }, asyn
     await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, ...args], { timeout: 10000 }),
       error => error.code === 1 && /EEXIST/.test(error.stderr))
     assert.equal(received.length, 2)
+    if (audit) {
+      const native = () => run(withStore(r, root, episode.arm, Effect.gen(function* () {
+        const runtime = yield* r.CanonicalAtomV2DurableRuntime
+        return { snapshot: yield* runtime.snapshot, history: yield* runtime.history, policies: yield* policies(runtime) }
+      }), true))
+      const before = await native()
+      const command = (preload = storageOnly) => promisify(execFile)(process.execPath,
+        ["--import", preload, cli, "finalize-archived-episode", root, "2"], { timeout: 20000 })
+      const rowPath = join(root, "rows", episode.label + ".json"), lockPath = join(root, "worker.lock")
+      const proofPath = join(root, "replay-proofs", "2-audit.json")
+      const interrupt = (method, argument, path) => "data:text/javascript," + encodeURIComponent(`
+        import fs from "node:fs/promises";
+        import { syncBuiltinESMExports } from "node:module";
+        const replace=fs[${JSON.stringify(method)}];
+        fs[${JSON.stringify(method)}]=(...args)=>{
+          if(args[${argument}]===${JSON.stringify(path)}) process.kill(process.pid,"SIGKILL");
+          return replace(...args);
+        };
+        globalThis.fetch=()=>{throw new Error("unexpected network")};
+        syncBuiltinESMExports();
+      `)
+      await assert.rejects(command(interrupt("link", 1, rowPath)), error => error.signal === "SIGKILL" && !error.killed)
+      assert.deepEqual(await readFile(lockPath), originalClaim)
+      await assert.rejects(readFile(rowPath), { code: "ENOENT" })
+      const saved = await readFile(proofPath), proof = JSON.parse(saved)
+      assert.equal(proof.result.status, "AUDITED")
+      await chmod(proofPath, 0o600)
+      await writeFile(proofPath, JSON.stringify({ ...proof, responseSha256: "0".repeat(64) }))
+      await chmod(proofPath, 0o400)
+      await assert.rejects(command(), error => error.code === 1 && /Saved AUDIT replay differs/.test(error.stderr))
+      assert.deepEqual(await readFile(lockPath), originalClaim)
+      await chmod(proofPath, 0o600)
+      await writeFile(proofPath, saved)
+      await chmod(proofPath, 0o400)
+      if (matched) {
+        const path = join(root, "pre-evaluation.json"), original = await readFile(path)
+        const changed = JSON.parse(original)
+        changed.entryContrast.rows[0].arms[episode.arm].candidateId = "not-the-frozen-candidate"
+        await writeFile(path, JSON.stringify(changed))
+        await assert.rejects(command(), error => error.code === 1 && /registered first-hop selection/.test(error.stderr))
+        assert.deepEqual(await readFile(lockPath), originalClaim)
+        await assert.rejects(readFile(rowPath), { code: "ENOENT" })
+        await writeFile(path, original)
+      }
+      await assert.rejects(command(interrupt("unlink", 0, lockPath)), error => error.signal === "SIGKILL" && !error.killed)
+      const published = await readFile(rowPath)
+      assert.deepEqual(await readFile(lockPath), originalClaim)
+      const closed = (await Promise.all([command(), command()])).map(result => JSON.parse(result.stdout))
+      assert.equal(closed.filter(result => result.workerClaimReleased).length, 1)
+      assert.equal(closed.filter(result => result.alreadyFinalized).length, 1)
+      assert.ok(closed.every(result => result.providerCalls === 0 && result.calls === 2 && result.tokens === 51))
+      await assert.rejects(readFile(lockPath), { code: "ENOENT" })
+      assert.deepEqual(await readFile(rowPath), published)
+      assert.deepEqual(await readFile(proofPath), saved)
+      const row = JSON.parse(published)
+      assert.equal(row.status, "ANSWERED")
+      assert.deepEqual(row.wireIds, [1, 2])
+      assert.deepEqual(row.result.hops.at(-1).result.execution.trace.traceContent, proof.result.execution.trace.traceContent)
+      assert.ok(row.result.hops.every(hop => hop.result.proposal === null && hop.result.readback === null))
+      assert.equal(row.beforeRevision, row.afterRevision)
+      assert.equal(row.policyBefore, row.policyAfter)
+      assert.deepEqual(await native(), before)
+      assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
+      assert.equal(received.length, 2)
+      const next = order[index + 1]
+      allowFollowup = true
+      const followup = promisify(execFile)(process.execPath,
+        ["--import", loopbackImport(""), cli, "worker", root, next.arm, next.caseId, next.label, next.mode], { timeout: 20000 })
+      const send = await Promise.race([nextRequest, followup.then(() => { throw new Error("Worker completed before reaching transport") })])
+      send()
+      const nextSummary = JSON.parse((await followup).stdout)
+      assert.equal(nextSummary.status, "ANSWERED")
+      const nextRow = JSON.parse(await readFile(join(root, "rows", next.label + ".json")))
+      assert.deepEqual(nextRow.wireIds, [3, 4])
+      assert.equal(nextRow.policyBefore, row.policyAfter)
+      assert.deepEqual(await native(), before)
+      assert.deepEqual(await run(ledger(root, plan)), { calls: 4, tokens: 102 })
+      assert.equal(received.length, 4)
+      if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") console.log(JSON.stringify({
+        evidence: "EVIDENCE_ARCHIVED_AUDIT_FINALIZED", matched, episode, wireIds: row.wireIds,
+        rowSha256: sha256(published), traceSha256: proof.result.execution.trace.traceContent.sha256,
+        policySha256: row.policyAfter, nativeHeadSha256: before.snapshot.journalHead.sha256,
+        beforeRevision: row.beforeRevision, afterRevision: row.afterRevision,
+        checkedTokens: row.tokens, finalizationProviderCalls: 0, concurrentSuccessfulReleases: 1,
+        changedProofRejected: true, changedMatchedSelectionRejected: matched, rowPreservedAfterBothPublicationCrashes: true, nextWireIds: nextRow.wireIds,
+        nextPolicyChainMatched: nextRow.policyBefore === row.policyAfter, localHttpRequests: received.length, modelCalls: 0,
+      }))
+      return
+    }
     const beforeReplay = await run(withStore(r, root, "learned", Effect.gen(function* () {
       const runtime = yield* r.CanonicalAtomV2DurableRuntime
       const saved = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(response.checkpoint)))

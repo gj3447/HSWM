@@ -14,7 +14,8 @@ import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, type LlmSemanticCell } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
 import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
-  runComposedSemanticProgram, runComposedSemanticProgramWithEvidence, runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
+  describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
+  runScopedComposedSemanticProgram, runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
 import { HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_SCHEMA_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Reference, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 
 const encoder = new TextEncoder()
@@ -435,5 +436,80 @@ it.effect("marks the next leaf undispatched when an earlier response advances th
       failedLeaf: { path: ["group","leaf","b"], transport: "NOT_HANDED_TO_TRANSPORT" } })
     expect(result.left.record.completed.map(item => item.path)).toEqual([["group","leaf","a"]])
     expect(calls).toBe(1)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("requires each composed path's owner grants before an actual Node fixture dispatch", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const before = (yield* runtime.snapshot).canonical
+    const files = { a: join(root, "valid.mjs"), b: join(root, "invalid.mjs") }
+    writeFileSync(files.a, "export const valid = 5;\n", { flag: "wx", mode: 0o600 })
+    writeFileSync(files.b, "export const invalid = ;\n", { flag: "wx", mode: 0o600 })
+    const nodeExits: number[] = []
+    const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+      const wire = JSON.parse(new TextDecoder().decode(request.body))
+      expect(wire.max_tokens).toBe(64)
+      const body = JSON.parse(wire.messages[0].content)
+      const event = JSON.parse(body.frame.event)
+      expect(event.inputEvent).toBe("approved source check")
+      const path = event.stepEvent === "event:a" ? files.a : files.b
+      const result = spawnSync(process.execPath, ["--check", path], { env: {}, timeout: 3000, encoding: "utf8" })
+      expect(result.error).toBeUndefined()
+      expect(result.signal).toBeNull()
+      expect(result.status).toBe(event.stepEvent === "event:a" ? 0 : 1)
+      nodeExits.push(result.status!)
+      return encoder.encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+        prediction: result.status === 0 ? "valid" : "invalid", uncertainty: "local Node fixture"
+      }) } }] }))
+    }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4, inputEvent: "approved source check",
+      kernels: { "kernel:fixture": cell }, http }
+    const planned = yield* describeComposedSemanticProgramScope(input)
+    expect(nodeExits).toEqual([])
+    expect(planned.scope.leaves.map(item => [item.path,item.owners])).toEqual([
+      [["group","leaf","a"],[owner,groupOwner]], [["group","leaf","b"],[owner,groupOwner]],
+      [["copy","a"],[owner]], [["copy","b"],[owner]]
+    ])
+    const grants = planned.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
+      owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
+    })))
+    const authorization = { scopeSha256: planned.scopeSha256, grants }
+    const withoutGroup = { ...authorization, grants: grants.filter(grant => grant.owner !== groupOwner) }
+    const movedGrant = { ...authorization, grants: grants.map(grant =>
+      grant.owner === groupOwner && grant.path.at(-1) === "a" ? { ...grant, path: ["copy","a"] } : grant) }
+    const lowerBudget = { ...authorization, grants: grants.map(grant =>
+      grant.path[0] === "copy" && grant.path[1] === "b" ? { ...grant, maximumOutputTokens: 63 } : grant) }
+    const extraGrant = { ...authorization, grants: [...grants, { owner: groupOwner, path: ["copy","b"], maximumOutputTokens: 64 }] }
+    const duplicateGrant = { ...authorization, grants: [...grants, grants[0]!] }
+    const denied = [
+      yield* runScopedComposedSemanticProgram({ ...input, authorization: withoutGroup }).pipe(Effect.either),
+      yield* runScopedComposedSemanticProgram({ ...input, authorization: movedGrant }).pipe(Effect.either),
+      yield* runScopedComposedSemanticProgram({ ...input, authorization: lowerBudget }).pipe(Effect.either),
+      yield* runScopedComposedSemanticProgram({ ...input, authorization: extraGrant }).pipe(Effect.either),
+      yield* runScopedComposedSemanticProgram({ ...input, authorization: duplicateGrant }).pipe(Effect.either),
+      yield* runScopedComposedSemanticProgram({ ...input, authorization, inputEvent: "other source check" }).pipe(Effect.either),
+      yield* runScopedComposedSemanticProgram({ ...input, authorization, kernels: {
+        "kernel:fixture": { ...cell, model: "different registered model" }
+      } }).pipe(Effect.either)
+    ]
+    expect(denied.map(result => Either.isLeft(result) && "code" in result.left ? result.left.code : null))
+      .toEqual(Array(7).fill("COMPOSITION_SCOPE_DENIED"))
+    expect(nodeExits).toEqual([])
+    const pending = runScopedComposedSemanticProgram({ ...input, authorization })
+    const intact = { ...authorization, grants: [...grants] }
+    grants.pop()
+    const completed = yield* pending
+    expect(nodeExits).toEqual([0,1,0,1])
+    expect(completed.traces.map(row => [row.path,row.trace.prediction])).toEqual([
+      [["group","leaf","a"],"valid"], [["group","leaf","b"],"invalid"], [["copy","a"],"valid"], [["copy","b"],"invalid"]
+    ])
+    expect((yield* runtime.snapshot).canonical).toEqual(before)
+    const newObservation = atom("other:observation", "semantic_participant",
+      yield* runtime.stageContent("text/plain", encoder.encode("independent snapshot advance")), [], 0, true)
+    yield* submit(runtime, [newObservation], "advance:scope-snapshot")
+    const stale = yield* runScopedComposedSemanticProgram({ ...input, authorization: intact }).pipe(Effect.either)
+    expect(Either.isLeft(stale) && "code" in stale.left && stale.left.code).toBe("COMPOSITION_SCOPE_DENIED")
+    expect(nodeExits).toEqual([0,1,0,1])
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))

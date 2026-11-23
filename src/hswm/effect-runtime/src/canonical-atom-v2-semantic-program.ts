@@ -60,6 +60,7 @@ export class SemanticProgramError extends Data.TaggedError("SemanticProgramError
     | "TARGET_WRONG_KIND"
     | "COMPOSITION_CYCLE"
     | "COMPOSITION_LIMIT"
+    | "COMPOSITION_SCOPE_DENIED"
   readonly detail: string
 }> {}
 

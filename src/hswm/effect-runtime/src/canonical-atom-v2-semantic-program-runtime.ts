@@ -2,6 +2,7 @@
 import { Data, Effect, Either } from "effect"
 
 import type { AdaptiveHttpClientShape } from "./adaptive-executor.js"
+import { contextHash } from "./semantic-context-domain.js"
 import { CanonicalAtomV2DurableRuntime, type CanonicalAtomV2DurableState } from "./canonical-atom-v2-durable-runtime.js"
 import {
   executeLlmSemanticRelation, LlmSemanticRuntimeError, readLlmSemanticFrame,
@@ -122,6 +123,35 @@ export interface RunComposedSemanticProgramInput extends RunSemanticProgramInput
   /** Episode input shared by every leaf, with its declared step event retained. */
   readonly inputEvent?: string
 }
+export type ComposedScopeInput = Omit<RunComposedSemanticProgramInput, "http">
+
+export interface ComposedSemanticLeafScope {
+  readonly path: readonly string[]
+  readonly ancestry: readonly SemanticProgramAncestor[]
+  readonly owners: readonly string[]
+  readonly target: CanonicalAtomV2Key
+  readonly frameSha256: string
+  readonly kernelId: string
+  readonly kernelSha256: string
+  readonly requestedOutputTokens: number
+}
+
+export interface ComposedSemanticProgramScope {
+  readonly contract: "hswm-composed-program-scope/v1"
+  readonly root: SemanticProgramAncestor
+  readonly stateRevision: number
+  readonly leaves: readonly ComposedSemanticLeafScope[]
+}
+
+/** Authorization passed by the trusted host that owns the kernel registry. */
+export interface ComposedSemanticProgramAuthorization {
+  readonly scopeSha256: string
+  readonly grants: readonly { readonly owner: string; readonly path: readonly string[]; readonly maximumOutputTokens: number }[]
+}
+
+export interface RunScopedComposedSemanticProgramInput extends RunComposedSemanticProgramInput {
+  readonly authorization: ComposedSemanticProgramAuthorization
+}
 
 export interface SemanticProgramAncestor {
   readonly key: CanonicalAtomV2Key
@@ -228,16 +258,15 @@ const planComposition = (
   return Object.freeze(steps)
 })
 
-/**
- * Resolve all composed and ordinary program revisions against one canonical
- * snapshot before dispatch. Every leaf uses the same semantic prediction
- * primitive and host registry as an ordinary program. Role paths and exact
- * ancestor descriptors distinguish repeated uses of one member program.
- */
-const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean) => {
-  const { programUid, maximumDepth, maximumSteps, http, inputEvent } = input
-  const kernels = snapshotKernels(input.kernels)
-  return Effect.gen(function* () {
+const captureComposedScope = (input: ComposedScopeInput) => ({
+  programUid: input.programUid, maximumDepth: input.maximumDepth, maximumSteps: input.maximumSteps,
+  inputEvent: input.inputEvent, kernels: snapshotKernels(input.kernels)
+})
+
+/** Resolve every descendant against one snapshot before the first dispatch. */
+const prepareComposedDispatch = (runtime: CanonicalAtomV2DurableRuntime["Type"], captured: ReturnType<typeof captureComposedScope>) =>
+  Effect.gen(function* () {
+    const { programUid, maximumDepth, maximumSteps, inputEvent, kernels } = captured
     if (!Number.isSafeInteger(maximumDepth) || maximumDepth < 0 || maximumDepth > HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH ||
       !Number.isSafeInteger(maximumSteps) || maximumSteps < 1 || maximumSteps > HSWM_SEMANTIC_PROGRAM_MAX_STEPS) {
       return yield* Effect.fail(failure("COMPOSITION_LIMIT", "invalid host depth or dispatch budget"))
@@ -245,7 +274,6 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
     if (inputEvent !== undefined && (typeof inputEvent !== "string" || inputEvent.length < 1 || inputEvent.length > 8_192)) {
       return yield* Effect.fail(failure("CONTENT_INVALID", "composed episode input is outside the event bound"))
     }
-    const runtime = yield* CanonicalAtomV2DurableRuntime
     const state = yield* runtime.snapshot
     const root = yield* resolveCurrentSemanticAtom(state.canonical.atoms, programUid)
     const plan = yield* planComposition(runtime, state, root, maximumDepth, maximumSteps)
@@ -262,17 +290,77 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
       if (!sameKey(frame.relation.key, target) || frame.stateRevision !== stateRevision) {
         return yield* Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed while preparing composed execution"))
       }
-      return { ...item, cell, event, frameSha256: frame.frameSha256 }
+      const owners = Object.freeze([...new Set([...item.ancestry.map(entry => entry.owner), frame.relation.owner, ...frame.roles.map(role => role.owner)])])
+      return { ...item, cell, event, owners, frameSha256: frame.frameSha256 }
     }))
-    const stableState = runtime.snapshot.pipe(Effect.flatMap(actual => actual.canonical.revision === stateRevision
+    return { root: ancestor(root), stateRevision, bound }
+  })
+
+const checkComposedSnapshot = (runtime: CanonicalAtomV2DurableRuntime["Type"], stateRevision: number) =>
+  runtime.snapshot.pipe(Effect.flatMap(actual => actual.canonical.revision === stateRevision
       ? Effect.void
       : Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed during composed execution"))))
+
+type PreparedComposedDispatch = Effect.Effect.Success<ReturnType<typeof prepareComposedDispatch>>
+const projectComposedScope = ({ root, stateRevision, bound }: PreparedComposedDispatch) => {
+  const scope = Object.freeze({
+    contract: "hswm-composed-program-scope/v1" as const, root, stateRevision,
+    leaves: Object.freeze(bound.map(({ path, ancestry, owners, step, frameSha256, cell }) => Object.freeze({
+      path, ancestry, owners, target: step.target, frameSha256, kernelId: step.kernelId,
+      kernelSha256: contextHash(cell), requestedOutputTokens: cell.max_tokens
+    })))
+  }) satisfies ComposedSemanticProgramScope
+  return { scope, scopeSha256: contextHash(scope) }
+}
+
+/** Describe the exact paths and participants without dispatching any leaf. */
+export const describeComposedSemanticProgramScope = (input: ComposedScopeInput) => {
+  const captured = captureComposedScope(input)
+  return Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const prepared = yield* prepareComposedDispatch(runtime, captured)
+    yield* checkComposedSnapshot(runtime, prepared.stateRevision)
+    return projectComposedScope(prepared)
+  })
+}
+
+const checkComposedAuthorization = (prepared: PreparedComposedDispatch, authorization: ComposedSemanticProgramAuthorization) =>
+  Either.gen(function* () {
+    const { scope, scopeSha256 } = projectComposedScope(prepared)
+    const deny = (detail: string) => Either.left(failure("COMPOSITION_SCOPE_DENIED", detail))
+    if (authorization.scopeSha256 !== scopeSha256) return yield* deny("Host authorization differs from the exact composed scope")
+    const grantKey = (owner: string, path: readonly string[]) => JSON.stringify([owner, path])
+    const grants = new Map(authorization.grants.map(grant => [grantKey(grant.owner, grant.path), grant.maximumOutputTokens]))
+    if (grants.size !== authorization.grants.length) return yield* deny("Duplicate owner and leaf path grant")
+    for (const leaf of scope.leaves) {
+      for (const owner of leaf.owners) {
+        const key = grantKey(owner, leaf.path)
+        const budget = grants.get(key)
+        if (budget === undefined || !Number.isSafeInteger(budget) || budget < 1 ||
+            !Number.isSafeInteger(leaf.requestedOutputTokens) || leaf.requestedOutputTokens < 1 || budget < leaf.requestedOutputTokens) {
+          return yield* deny("A leaf is outside its owner and path grant or output budget")
+        }
+        grants.delete(key)
+      }
+    }
+    if (grants.size > 0) return yield* deny("Host grants contain paths outside the composed scope")
+  })
+
+const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean, authorization?: ComposedSemanticProgramAuthorization) => {
+  const captured = captureComposedScope(input)
+  const { http } = input
+  return Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const prepared = yield* prepareComposedDispatch(runtime, captured)
+    const { root, stateRevision, bound } = prepared
+    if (authorization) yield* checkComposedAuthorization(prepared, authorization)
+    const stableState = checkComposedSnapshot(runtime, stateRevision)
     const traces: Array<ComposedSemanticProgramTrace> = []
     const failExecution = (original: ComposedLeafFailure, failedLeaf: ComposedFailedLeaf | null) => Effect.gen(function* () {
       if (!retainFailure) return yield* Effect.fail(original)
       const record = Object.freeze({
         contract: "hswm-composed-program-failure/v1" as const,
-        root: ancestor(root), stateRevision, plannedLeaves: bound.length,
+        root, stateRevision, plannedLeaves: bound.length,
         completed: Object.freeze(traces.map(({ path, ancestry, target, trace }) =>
           Object.freeze({ path, ancestry, target, traceContent: Object.freeze({ ...trace.traceContent }) }))),
         phase: failedLeaf === null ? "FINAL_STATE_CHECK" as const : "LEAF" as const, failedLeaf,
@@ -302,7 +390,7 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
     }
     const final = yield* Effect.either(stableState)
     if (Either.isLeft(final)) return yield* failExecution(final.left, null)
-    return Object.freeze({ root: ancestor(root), stateRevision, traces: Object.freeze(traces),
+    return Object.freeze({ root, stateRevision, traces: Object.freeze(traces),
       completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT" as const }) satisfies ComposedSemanticProgramExecution
   })
 }
@@ -313,3 +401,10 @@ export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInpu
 
 /** Retain the completed trace prefix and the local transport boundary of a typed run failure. */
 export const runComposedSemanticProgramWithEvidence = (input: RunComposedSemanticProgramInput) => runComposed(input, true)
+
+/** Dispatch only after all host-supplied owner and leaf-path grants validate. */
+export const runScopedComposedSemanticProgram = (input: RunScopedComposedSemanticProgramInput) =>
+  runComposed(input, true, {
+    scopeSha256: input.authorization.scopeSha256,
+    grants: input.authorization.grants.map(grant => ({ ...grant, path: [...grant.path] }))
+  })

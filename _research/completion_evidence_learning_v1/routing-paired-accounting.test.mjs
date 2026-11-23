@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { test } from "node:test"
 import { Effect } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
 import { canonical, sha256 } from "./domain.mts"
@@ -11,6 +12,8 @@ import { planSharedRoutingComparison, verifyNativeDesign } from "./routing-share
 import { loadRoutingTokenizer } from "./routing-cost-local-tokenizer.mjs"
 import { loadAvailableSciFact } from "./scifact-availability.mjs"
 import { runtime } from "./quality-native.mjs"
+import { inventory } from "./run.mjs"
+import { auditPreparedAccounting, comparePairedReplayTotals } from "./routing-paired-postrun-audit.mjs"
 import { createDocumentWireLedger, inspectDocumentWire } from "./scifact-wire-ledger.mjs"
 
 const makeSchedule = caseId => [
@@ -147,7 +150,7 @@ test("native comparison reports valid, skipped and invalid-response costs withou
   const rehearsal = await Effect.runPromise(verifyNativeDesign(frozen, study, selected, tokenize))
   const sealed = Buffer.from(JSON.stringify({ study, rehearsal }))
   const native = await Effect.runPromise(runtime())
-  const ledger = join(root, "live-fixture")
+  const ledger = join(root, "live")
   const used = []
   const scopeCheck = async () => {}
   const report = await Effect.runPromise(runRoutingComparison(native, frozen, sealed, scoped, ledger, {
@@ -186,4 +189,49 @@ test("native comparison reports valid, skipped and invalid-response costs withou
     observedResponses: report.observedResponses, skipped: report.skippedDependencies.length, validCases: accounting.cohorts.allJudgmentsValid.cases,
     recordedInvalidCases: accounting.cohorts.recordedInvalid.cases, skippedCases: accounting.cohorts.dependencySkipped.cases,
     originalFiniteGatePreserved: true, modelCalls: 0 }))
+  if (process.env.HSWM_PAIRED_REFERENCE_RUNNER) {
+    const { runRoutingComparison: original } = await import(pathToFileURL(process.env.HSWM_PAIRED_REFERENCE_RUNNER).href)
+    const deny = async () => assert.fail("Settled comparison audits cannot dispatch or confirm scope")
+    const options = { kind: "FIXTURE", designSha256: sha256(sealed), maximumTotalTokens: study.plan.budget.fullContextTokenCeiling,
+      tokenize, replayOnly: true, confirmScope: deny, send: deny }
+    const plan = { maximumCalls: study.plan.schedule.length }, planBytes = Buffer.from(JSON.stringify(plan))
+    const access = Buffer.from('{"revoked":true}')
+    for (const [filename, bytes] of [["plan.json", planBytes], ["design.json", sealed], ["access.json", access]]) {
+      await writeFile(join(root, filename), bytes, { mode: 0o400 })
+    }
+    const unchanged = await inventory(root)
+    let reference, supplemental
+    const audit = await auditPreparedAccounting({
+      root, plan, planBytes, sealed, access,
+      baseline: { complete: true, unresolved: null, budgetProblem: null, planSha256: sha256(planBytes) },
+      invoke: async command => {
+        assert.equal(command, "check")
+        reference = await Effect.runPromise(original(native, frozen, sealed, scoped, ledger, options))
+        return reference
+      }
+    }, async directory => {
+      supplemental = await Effect.runPromise(runRoutingComparison(native, frozen, sealed, scoped, directory, options))
+      return supplemental
+    })
+    assert.equal(Object.hasOwn(reference, "pairedAccounting"), false)
+    assert.equal(audit.status, "PAIRED_POSTRUN_ACCOUNTING_VERIFIED")
+    assert.equal(audit.originalMeasuredTokens, reference.observedTokens)
+    assert.equal(audit.accessUnchanged, true)
+    assert.match(audit.ledgerSha256, /^[a-f0-9]{64}$/)
+    assert.deepEqual(audit.pairedAccounting, accounting)
+    assert.deepEqual(await inventory(root), unchanged)
+    for (const change of [
+      { observedTokens: reference.observedTokens + 1 },
+      { ledgerPlanSha256: "0".repeat(64) },
+      { comparisons: [] },
+      { newDispatches: 1 }
+    ]) assert.throws(() => comparePairedReplayTotals({ ...reference, ...change }, supplemental), /must consume|audits differ/)
+    const missing = join(root, "missing-ledger")
+    await assert.rejects(Effect.runPromise(runRoutingComparison(native, frozen, sealed, scoped, missing, options)), /existing journal directory/)
+    await assert.rejects(lstat(missing), { code: "ENOENT" })
+    assert.deepEqual(await inventory(root), unchanged)
+    console.log(JSON.stringify({ evidence: "PAIRED_POSTRUN_ARCHIVED_PARITY", cases: reference.cases, settledResponses: reference.observedResponses,
+      ledgerTokens: reference.observedTokens, originalHadNoSupplementalAccounting: true, archivesUnchanged: true,
+      exactLedgerFingerprint: true, refusedMissingWithoutWrites: true, mismatchedTotalsRefused: true, modelCalls: 0 }))
+  }
 })

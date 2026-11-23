@@ -242,11 +242,17 @@ export const runRoutingComparison = (native, frozen, sealedBytes, available, dir
     if (error.code === 'ENOENT') return null
     throw error
   }))
-  if (!stat) yield* io(() => mkdir(directory, { mode: 0o700 }))
-  else require(stat.isDirectory(), 'Comparison journal root must be a plain directory')
-  yield* io(() => mkdir(join(directory, 'analysis'), { mode: 0o700 }).catch(async error => {
-    if (error.code !== 'EEXIST' || !(await lstat(join(directory, 'analysis'))).isDirectory()) throw error
-  }))
+  const analysisDirectory = join(directory, 'analysis')
+  if (ports.replayOnly) {
+    require(stat?.isDirectory(), 'Read-only comparison requires an existing journal directory')
+    require((yield* io(() => lstat(analysisDirectory))).isDirectory(), 'Read-only comparison requires its analysis directory')
+  } else {
+    if (!stat) yield* io(() => mkdir(directory, { mode: 0o700 }))
+    else require(stat.isDirectory(), 'Comparison journal root must be a plain directory')
+    yield* io(() => mkdir(analysisDirectory, { mode: 0o700 }).catch(async error => {
+      if (error.code !== 'EEXIST' || !(await lstat(analysisDirectory)).isDirectory()) throw error
+    }))
+  }
   const journal = yield* io(() => openComparisonJournal(directory, registration, ports))
   const rows = []
   for (const { start, cases, stateSha256 } of design.rehearsal.batches) {

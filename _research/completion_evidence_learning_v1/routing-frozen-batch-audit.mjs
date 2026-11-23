@@ -59,7 +59,7 @@ export async function auditFrozenRoutingBatches(directory, design, readBatch) {
     atoms: verified.reduce((sum, row) => sum + row.atoms, 0), nativeSubmissions: 0 }
 }
 
-async function sealedFile(path, maximum = 2097152) {
+export async function sealedFile(path, maximum = 2097152) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = await handle.stat()
@@ -73,8 +73,8 @@ async function sealedFile(path, maximum = 2097152) {
 const noNetwork = "data:text/javascript," + encodeURIComponent(
   "import {Socket} from 'node:net'; const deny=()=>{throw new Error('Network disabled for frozen audit')}; globalThis.fetch=deny; Socket.prototype.connect=deny")
 
-/** Inspect an existing preparation using its original verified code and runtime. */
-async function auditPreparedRoot(input, expectedPlanSha256) {
+/** Read an existing preparation through its original pinned inspection entry. */
+export async function inspectPinnedPrepared(input, expectedPlanSha256) {
   require(digest(expectedPlanSha256), "Supply the trusted prepared plan SHA-256")
   const root = await realpath(input)
   require(root === resolve(input) && basename(dirname(root)) === "artifacts", "Expected a physical managed artifact child")
@@ -99,11 +99,21 @@ async function auditPreparedRoot(input, expectedPlanSha256) {
   const accessPath = join(root, "access.json")
   const access = await sealedFile(accessPath, 16384)
   require(JSON.parse(access).planSha256 === expectedPlanSha256, "Scope does not bind the prepared plan")
-  const { stdout } = await execute(process.execPath, ["--import", noNetwork, cli, "inspect", root], {
-    cwd: workspace, timeout: 110000, maxBuffer: 65536
-  })
-  const baseline = JSON.parse(stdout)
+  const invoke = async (command, timeout = 110000) => {
+    require(command === "inspect" || command === "check", "Pinned audit may only invoke read-only commands")
+    const { stdout } = await execute(process.execPath, ["--import", noNetwork, cli, command, root], {
+      cwd: workspace, timeout, maxBuffer: 2097152
+    })
+    return JSON.parse(stdout)
+  }
+  const baseline = await invoke("inspect")
   require(baseline.planSha256 === expectedPlanSha256 && baseline.modelCalls === 0, "Pinned inspection did not verify the expected plan")
+  return { root, workspace, qualityPath, effectPath, plan, planBytes, sealed, access, baseline, invoke }
+}
+
+async function auditPreparedRoot(input, expectedPlanSha256) {
+  const { root, workspace, qualityPath, effectPath, plan, planBytes, sealed, access, baseline } =
+    await inspectPinnedPrepared(input, expectedPlanSha256)
   process.chdir(workspace)
   const deny = () => { throw new Error("Network disabled for frozen audit") }
   globalThis.fetch = deny
@@ -112,11 +122,11 @@ async function auditPreparedRoot(input, expectedPlanSha256) {
   const native = await Effect.runPromise(quality.runtime())
   const audit = await auditFrozenRoutingBatches(join(root, "frozen"), JSON.parse(sealed),
     nativeBatchReader(native, quality.inStore, quality.stateHash, Effect))
-  const unchanged = [await sealedFile(planPath), await sealedFile(sealedPath)]
+  const unchanged = [await sealedFile(join(root, "plan.json")), await sealedFile(join(root, "design.json"))]
   require(unchanged[0].equals(planBytes) && unchanged[1].equals(sealed), "Prepared plan or design changed during the audit")
   return { ...audit, planSha256: expectedPlanSha256, designSha256: plan.designSha256, pins: plan.pins.length,
     ledgerStatus: baseline.status, observedResponses: baseline.responses,
-    accessUnchanged: (await sealedFile(accessPath, 16384)).equals(access), modelCalls: 0 }
+    accessUnchanged: (await sealedFile(join(root, "access.json"), 16384)).equals(access), modelCalls: 0 }
 }
 
 if (import.meta.main) {

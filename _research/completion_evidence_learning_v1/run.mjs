@@ -210,6 +210,69 @@ export const matchedStudyQuestion = (runtime, originalQuestion, content) => Effe
   const observations = yield* readMatchedObservations(runtime, content)
   return yield* io(async () => questionWithTrainingObservations(originalQuestion, observations))
 })
+const traversalInput = (p, c, question, mode, cell) => ({
+  entry: key("step:root"), question, mode, cell, allowedResources: allowedResources(c),
+  maximumHops: p.maximumHops, maximumEvidenceBytes: p.maximumEvidenceBytes, maximumWireBytes: p.maximumWireBytes
+})
+const traversalFeatures = (r, c) => (plan, step) => Effect.gen(function* () {
+  yield* need(permittedStep(c, step.resource), "HOLDOUT_SOURCE_LEAK: refused before provider input and W feedback")
+  return { encoderRevision: config.encoderRevision, eventSha256: r.contextHash(plan.spec.event),
+    values: features(c.question, JSON.parse(plan.spec.event).hop, step.edges.length) }
+})
+
+const previewTraversalEntry = (r, runtime, request, encodeFeatures, policyKey) => Effect.gen(function* () {
+  // Stop at the native first-hop feature boundary, before request staging or execution.
+  const stop = new Error("First native AUDIT activation observed")
+  const unexpected = () => { throw new Error("Entry preview proceeded past the feature boundary") }
+  let entry
+  yield* need(request.mode === "AUDIT", "Entry preview requires EXPLOIT mode")
+  const result = yield* Effect.either(r.executeEvidenceTraversal(runtime, request, {
+    http: { postJson: unexpected }, admit: unexpected, target: unexpected, evaluate: unexpected,
+    features: (plan, step) => Effect.gen(function* () {
+      yield* need(JSON.parse(plan.spec.event).hop === 0 && policyKey?.atomUid === step.policyUid, "Unexpected native first hop or policy")
+      const features = yield* encodeFeatures(plan, step)
+      const selection = yield* r.selectContextActivation(runtime, plan, { policyKey, features, mode: "EXPLOIT" })
+      const event = JSON.parse(plan.spec.event)
+      entry = { event: plan.spec.event, selection, allowedResources: event.allowedResources ?? null }
+      return yield* Effect.fail(stop)
+    })
+  }))
+  if (Either.isLeft(result) && result.left !== stop) return yield* Effect.fail(result.left)
+  yield* need(Either.isLeft(result) && !!entry, "No native first-hop activation reached")
+  return entry
+})
+
+export const matchedEntryContrast = (r, root, p, content, snapshots) => Effect.gen(function* () {
+  const evaluation = p.cases.filter(c => c.split === "test")
+  const byArm = {}
+  for (const arm of sharedObservationArms) {
+    byArm[arm] = yield* withStore(r, root, arm, Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      const policyKey = snapshots[arm].find(row => row.key.atomUid === "policy:root")?.key
+      return yield* Effect.forEach(evaluation, c => Effect.gen(function* () {
+        const question = yield* matchedStudyQuestion(runtime, c.question, content)
+        return yield* previewTraversalEntry(r, runtime, traversalInput(p, c, question, "AUDIT", {}), traversalFeatures(r, c), policyKey)
+      }))
+    }), true)
+  }
+  const rows = []
+  for (const [index, c] of evaluation.entries()) {
+    const reference = byArm.observations[index]
+    const arms = {}
+    for (const arm of sharedObservationArms) {
+      const { event, selection } = byArm[arm][index]
+      yield* need(event === reference.event && canonical(selection.features) === canonical(reference.selection.features),
+        "Matched AUDIT entry has different native input")
+      const { candidateId, policyKey, policyContent, policySha256 } = selection
+      arms[arm] = { candidateId, policyKey, policyContent, policySha256 }
+    }
+    rows.push({ caseId: c.id, features: reference.selection.features, arms,
+      scopeBound: canonical(reference.allowedResources) === canonical(allowedResources(c)),
+      operatorChanged: arms.observations.candidateId !== arms.learned.candidateId })
+  }
+  return { observationSha256: content.sha256, rows, firstOperatorChanges: rows.filter(row => row.operatorChanged).length }
+})
+
 const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   const p = yield* scope(root), episode = { arm, caseId, label, mode }
   yield* claimEpisode(root, episode)
@@ -223,16 +286,11 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
       const pre = yield* json(join(root, "pre-evaluation.json"))
       question = yield* matchedStudyQuestion(runtime, c.question, pre.matchedObservationContent)
     }
-    const result = yield* r.executeEvidenceTraversal(runtime, { entry: key("step:root"), question, mode,
-      allowedResources: allowedResources(c),
-      maximumHops: p.maximumHops, maximumEvidenceBytes: p.maximumEvidenceBytes, maximumWireBytes: p.maximumWireBytes,
-      cell: { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens } }, {
+    const input = traversalInput(p, c, question, mode, { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens })
+    const result = yield* r.executeEvidenceTraversal(runtime, input, {
       http, admit: proposal => runtime.submit(proposal.candidate), target: k => target(k.atomUid, k.revisionId + 1),
       predictionOptions: (_plan, step) => io(async () => evidenceChoices(step, sources, allowedResources(c))),
-      features: (plan, step) => Effect.gen(function* () {
-        yield* need(permittedStep(c, step.resource), "HOLDOUT_SOURCE_LEAK: refused before provider input and W feedback")
-        return { encoderRevision: config.encoderRevision, eventSha256: r.contextHash(plan.spec.event), values: features(c.question, JSON.parse(plan.spec.event).hop, step.edges.length) }
-      }),
+      features: traversalFeatures(r, c),
       evaluate: execution => Effect.sync(() => {
         const judged = assess(c, execution.selection.policyKey.atomUid.slice("policy:".length), parseAction(execution.trace?.prediction ?? ""), sources)
         return { reward: Number(judged.correct), observed: JSON.stringify({ caseId, ...judged }), source: p.evaluator, continue: true }
@@ -333,7 +391,10 @@ const run = (root, developmentOnly = false) => Effect.gen(function* () {
   copies.push(yield* copyStore(root, "learned", "restored"))
   const snapshots = {}
   for (const arm of p.arms) snapshots[arm] = yield* withStore(r, root, arm, Effect.gen(function* () { return yield* policies(yield* r.CanonicalAtomV2DurableRuntime) }), true)
-  yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots, ...(matchedObservationContent ? { matchedObservationContent } : {}) })
+  const matched = matchedObservationContent ? {
+    matchedObservationContent, entryContrast: yield* matchedEntryContrast(r, root, p, matchedObservationContent, snapshots)
+  } : {}
+  yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots, ...matched })
   const tests = p.cases.filter(c => c.split === "test")
   for (let index = 0; index < tests.length; index++) {
     const order = [...p.arms.slice(index % p.arms.length), ...p.arms.slice(0, index % p.arms.length)]

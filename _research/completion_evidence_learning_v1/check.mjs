@@ -2,7 +2,7 @@
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
-import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations } from "./run.mjs"
+import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations, matchedEntryContrast } from "./run.mjs"
 import { assess, parseAction, canonical, sha256, permittedStep, features, replayLinear, summarize, cases, protocol, allowedResources, evidenceChoices } from "./domain.mts"
 import { stepFor, target } from "./bootstrap.mjs"
 import { schedule, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
@@ -22,6 +22,8 @@ export const check = root => Effect.gen(function* () {
   if (p.contract === controlledProtocol.contract) {
     yield* need(Object.values(pre.snapshots).flat().every(snapshot => snapshot.policy.config.alpha === p.explorationAlpha),
       "Paired arms did not share the registered exploration configuration")
+    const contrast = yield* matchedEntryContrast(r, root, p, pre.matchedObservationContent, pre.snapshots)
+    yield* need(same(contrast, pre.entryContrast), "Stored first-operator comparison differs from native AUDIT selection")
   }
   let updates = 0, tokens = 0, duplicate = null
   const replayRows = [], expectedObservations = []
@@ -33,6 +35,14 @@ export const check = root => Effect.gen(function* () {
     yield* need(row.policyBefore === policyHash(row.before) && row.policyAfter === policyHash(row.after), "Row policy hash mismatch")
     if (row.mode === "AUDIT") yield* need(row.beforeRevision === row.afterRevision && row.policyBefore === row.policyAfter &&
       (c.split === "dev" || row.policyBefore === policyHash(pre.snapshots[row.arm])), "AUDIT did not consume exact frozen arm")
+    if (usesMatchedObservations(p, row.arm, c.split)) {
+      const expected = pre.entryContrast.rows.find(item => item.caseId === c.id)
+      const selection = row.result.hops[0]?.result.execution.selection
+      yield* need(!!selection && !!expected && same(selection.features, expected.features), "AUDIT used different first-hop features")
+      const { candidateId, policyKey, policyContent, policySha256 } = selection
+      yield* need(same({ candidateId, policyKey, policyContent, policySha256 }, expected.arms[row.arm]),
+        "AUDIT first choice differs from the pre-evaluation comparison")
+    }
     const last = row.result.hops.at(-1), judged = assess(c, last?.stepKey.atomUid.slice(5) ?? "root", last?.decision ?? null, sources)
     const correct = ["ANSWERED", "ABSTAINED"].includes(row.status) && judged.correct
     yield* need(correct === short.correct && correct === row.correct && row.status === row.result.status, "Outcome recomputation mismatch")

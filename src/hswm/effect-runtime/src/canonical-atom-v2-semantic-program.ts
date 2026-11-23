@@ -61,6 +61,7 @@ export class SemanticProgramError extends Data.TaggedError("SemanticProgramError
     | "COMPOSITION_CYCLE"
     | "COMPOSITION_LIMIT"
     | "COMPOSITION_SCOPE_DENIED"
+    | "COMPOSITION_CONTINUATION_REFUSED"
   readonly detail: string
 }> {}
 

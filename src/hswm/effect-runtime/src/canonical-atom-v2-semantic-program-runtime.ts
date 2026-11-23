@@ -1,14 +1,16 @@
 /** Effect shell for the bounded semantic-program data contract. */
-import { Data, Effect, Either } from "effect"
+import { Data, Effect, Either, Schema } from "effect"
 
 import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "./adaptive-executor.js"
+import { parseJson } from "./adaptive-domain.js"
 import { contextHash } from "./semantic-context-domain.js"
 import { CanonicalAtomV2DurableRuntime, type CanonicalAtomV2DurableState } from "./canonical-atom-v2-durable-runtime.js"
 import {
-  executeLlmSemanticRelation, LlmSemanticRuntimeError, readLlmSemanticFrame,
+  executeLlmSemanticRelation, LlmSemanticRuntimeError, readLlmSemanticFrame, readLlmSemanticTraceForFrame,
   type LlmSemanticCell, type SemanticTrace
 } from "./canonical-atom-v2-llm-semantic-runtime.js"
-import { canonicalAtomV2KeyId, type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId,
+  type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 import {
   HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_KIND,
   HSWM_SEMANTIC_PROGRAM_MAX_BYTES, HSWM_SEMANTIC_PROGRAM_MAX_STEPS, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE,
@@ -160,6 +162,17 @@ export type ComposedLeafAuthorizationCheck = (input: {
   readonly leaf: ComposedSemanticLeafScope
 }) => Effect.Effect<boolean, unknown>
 
+/** The host must grant this claim atomically and durably at most once per receipt. */
+export type ComposedContinuationClaim = (input: {
+  readonly scopeSha256: string
+  readonly receipt: CanonicalAtomV2["content"]
+}) => Effect.Effect<boolean, unknown>
+
+export interface ContinueScopedComposedSemanticProgramInput extends RunScopedComposedSemanticProgramInput {
+  readonly priorFailureReceipt: CanonicalAtomV2["content"]
+  readonly claimContinuation: ComposedContinuationClaim
+}
+
 export interface SemanticProgramAncestor {
   readonly key: CanonicalAtomV2Key
   readonly owner: string
@@ -177,6 +190,7 @@ export interface ComposedSemanticProgramExecution {
   readonly root: SemanticProgramAncestor
   readonly stateRevision: number
   readonly traces: ReadonlyArray<ComposedSemanticProgramTrace>
+  readonly continuedFrom?: string
   readonly completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT"
 }
 
@@ -195,6 +209,8 @@ export interface ComposedProgramFailureRecord {
   readonly root: SemanticProgramAncestor
   readonly stateRevision: number
   readonly plannedLeaves: number
+  readonly scopeSha256?: string
+  readonly continuedFrom?: string
   readonly completed: ReadonlyArray<Readonly<{
     readonly path: readonly string[]
     readonly ancestry: readonly SemanticProgramAncestor[]
@@ -298,7 +314,7 @@ const prepareComposedDispatch = (runtime: CanonicalAtomV2DurableRuntime["Type"],
         return yield* Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed while preparing composed execution"))
       }
       const owners = Object.freeze([...new Set([...item.ancestry.map(entry => entry.owner), frame.relation.owner, ...frame.roles.map(role => role.owner)])])
-      return { ...item, cell, event, owners, frameSha256: frame.frameSha256 }
+      return { ...item, cell, event, owners, frameSha256: frame.frameSha256, frameContentSha256: contextHash(frame) }
     }))
     return { root: ancestor(root), stateRevision, bound }
   })
@@ -354,8 +370,61 @@ const checkComposedAuthorization = (prepared: PreparedComposedDispatch, authoriz
     return { scope, scopeSha256 }
   })
 
+const ancestorSchema = Schema.Struct({ key: CanonicalAtomV2KeySchema, owner: Schema.NonEmptyString, content: CanonicalAtomV2ContentSchema })
+const leafReceiptFields = {
+  path: Schema.Array(Schema.NonEmptyString).pipe(Schema.minItems(1), Schema.maxItems(HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH + 1)),
+  ancestry: Schema.Array(ancestorSchema).pipe(Schema.minItems(1), Schema.maxItems(HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH + 1)),
+  target: CanonicalAtomV2KeySchema
+}
+const continuationReceipt = Schema.Struct({
+  contract: Schema.Literal("hswm-composed-program-failure/v1"), phase: Schema.Literal("LEAF"),
+  root: ancestorSchema, stateRevision: Schema.Number, plannedLeaves: Schema.Number, scopeSha256: Schema.String,
+  completed: Schema.Array(Schema.Struct({ ...leafReceiptFields, traceContent: CanonicalAtomV2ContentSchema })).pipe(Schema.maxItems(HSWM_SEMANTIC_PROGRAM_MAX_STEPS)),
+  failedLeaf: Schema.Struct({ ...leafReceiptFields, transport: Schema.Literal("NOT_HANDED_TO_TRANSPORT") })
+})
+type LeafAddress = Pick<ComposedSemanticProgramTrace, "path" | "ancestry" | "target">
+const sameAncestor = (a: SemanticProgramAncestor, b: SemanticProgramAncestor) =>
+  sameKey(a.key, b.key) && a.owner === b.owner && a.content.mediaType === b.content.mediaType &&
+  a.content.byteLength === b.content.byteLength && a.content.sha256 === b.content.sha256
+const matchesLeaf = (recorded: LeafAddress, planned: PreparedComposedDispatch["bound"][number]) =>
+  contextHash(recorded.path) === contextHash(planned.path) && sameKey(recorded.target, planned.step.target) &&
+  recorded.ancestry.length === planned.ancestry.length &&
+  recorded.ancestry.every((entry, index) => sameAncestor(entry, planned.ancestry[index]!))
+
+const refuseContinuation = (detail: string) => failure("COMPOSITION_CONTINUATION_REFUSED", detail)
+const restoreCompleted = (runtime: CanonicalAtomV2DurableRuntime["Type"], prepared: PreparedComposedDispatch,
+  scopeSha256: string, receipt: CanonicalAtomV2["content"]) => Effect.gen(function* () {
+  if (receipt.mediaType !== HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE || receipt.byteLength < 1 || receipt.byteLength > 262144) {
+    return yield* Effect.fail(refuseContinuation("Expected a bounded stored composition failure receipt"))
+  }
+  const raw = yield* runtime.readContent(receipt)
+  const parsed = yield* parseJson(new TextDecoder().decode(raw)).pipe(
+    Effect.mapError(() => refuseContinuation("Invalid composition failure receipt JSON")))
+  const record = yield* Schema.decodeUnknownEither(continuationReceipt)(parsed).pipe(
+    Either.mapLeft(() => refuseContinuation("Continuation requires a scoped failure before the next transport handoff")))
+  const next = prepared.bound[record.completed.length]
+  if (record.scopeSha256 !== scopeSha256 || record.stateRevision !== prepared.stateRevision ||
+      record.plannedLeaves !== prepared.bound.length || !sameAncestor(record.root, prepared.root) ||
+      !next || !matchesLeaf(record.failedLeaf, next)) {
+    return yield* Effect.fail(refuseContinuation("Stored failure does not bind the current scope and next leaf"))
+  }
+  const seen = new Set<string>()
+  return yield* Effect.forEach(record.completed, (item, index) => Effect.gen(function* () {
+    const planned = prepared.bound[index]!
+    if (!matchesLeaf(item, planned) || seen.has(item.traceContent.sha256)) {
+      return yield* Effect.fail(refuseContinuation("Stored completion prefix changed order, scope or trace identity"))
+    }
+    seen.add(item.traceContent.sha256)
+    const trace = yield* readLlmSemanticTraceForFrame(runtime, item.traceContent, {
+      target: planned.step.target, event: planned.event, cell: planned.cell,
+      frameSha256: planned.frameSha256, frameContentSha256: planned.frameContentSha256
+    }).pipe(Effect.mapError(() => refuseContinuation("Stored leaf trace does not verify against the current plan")))
+    return Object.freeze({ path: planned.path, ancestry: planned.ancestry, target: planned.step.target, trace })
+  }))
+})
+
 const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean, authorization?: ComposedSemanticProgramAuthorization,
-  revalidateLeaf?: ComposedLeafAuthorizationCheck) => {
+  revalidateLeaf?: ComposedLeafAuthorizationCheck, continuation?: { readonly receipt: CanonicalAtomV2["content"]; readonly claim: ComposedContinuationClaim }) => {
   const captured = captureComposedScope(input)
   const { http } = input
   return Effect.gen(function* () {
@@ -365,11 +434,25 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
     const approved = authorization ? yield* checkComposedAuthorization(prepared, authorization) : null
     const stableState = checkComposedSnapshot(runtime, stateRevision)
     const traces: Array<ComposedSemanticProgramTrace> = []
+    if (continuation) {
+      if (approved === null) return yield* Effect.fail(refuseContinuation("Continuation requires the current scoped authorization"))
+      const prefix = yield* restoreCompleted(runtime, prepared, approved.scopeSha256, continuation.receipt)
+      const claimed = yield* Effect.either(Effect.try(() => continuation.claim({
+        scopeSha256: approved.scopeSha256, receipt: continuation.receipt
+      })).pipe(Effect.flatten))
+      if (Either.isLeft(claimed) || claimed.right !== true) {
+        return yield* Effect.fail(refuseContinuation("Host did not grant the single continuation claim"))
+      }
+      traces.push(...prefix)
+    }
+    const startingLeaf = traces.length
     const failExecution = (original: ComposedLeafFailure, failedLeaf: ComposedFailedLeaf | null) => Effect.gen(function* () {
       if (!retainFailure) return yield* Effect.fail(original)
       const record = Object.freeze({
         contract: "hswm-composed-program-failure/v1" as const,
         root, stateRevision, plannedLeaves: bound.length,
+        ...(approved ? { scopeSha256: approved.scopeSha256 } : {}),
+        ...(continuation ? { continuedFrom: continuation.receipt.sha256 } : {}),
         completed: Object.freeze(traces.map(({ path, ancestry, target, trace }) =>
           Object.freeze({ path, ancestry, target, traceContent: Object.freeze({ ...trace.traceContent }) }))),
         phase: failedLeaf === null ? "FINAL_STATE_CHECK" as const : "LEAF" as const, failedLeaf,
@@ -382,6 +465,7 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
       }))
     })
     for (const [index, { path, ancestry, step, cell, event, frameSha256 }] of bound.entries()) {
+      if (index < startingLeaf) continue
       let transport: ComposedLeafTransportState = "NOT_HANDED_TO_TRANSPORT"
       let handoffFailure: ComposedLeafFailure | undefined
       const stopAtHandoff = (original: ComposedLeafFailure) => {
@@ -415,6 +499,7 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
     const final = yield* Effect.either(stableState)
     if (Either.isLeft(final)) return yield* failExecution(final.left, null)
     return Object.freeze({ root, stateRevision, traces: Object.freeze(traces),
+      ...(continuation ? { continuedFrom: continuation.receipt.sha256 } : {}),
       completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT" as const }) satisfies ComposedSemanticProgramExecution
   })
 }
@@ -426,9 +511,16 @@ export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInpu
 /** Retain the completed trace prefix and the local transport boundary of a typed run failure. */
 export const runComposedSemanticProgramWithEvidence = (input: RunComposedSemanticProgramInput) => runComposed(input, true)
 
+const captureAuthorization = (authorization: ComposedSemanticProgramAuthorization) => ({
+  scopeSha256: authorization.scopeSha256,
+  grants: authorization.grants.map(grant => ({ ...grant, path: [...grant.path] }))
+})
 /** Dispatch only after all host-supplied owner and leaf-path grants validate. */
 export const runScopedComposedSemanticProgram = (input: RunScopedComposedSemanticProgramInput) =>
-  runComposed(input, true, {
-    scopeSha256: input.authorization.scopeSha256,
-    grants: input.authorization.grants.map(grant => ({ ...grant, path: [...grant.path] }))
-  }, input.revalidateLeaf)
+  runComposed(input, true, captureAuthorization(input.authorization), input.revalidateLeaf)
+
+/** Continue the untouched suffix under the identical scope and a one-use host claim. */
+export const continueScopedComposedSemanticProgram = (input: ContinueScopedComposedSemanticProgramInput) =>
+  runComposed(input, true, captureAuthorization(input.authorization), input.revalidateLeaf, {
+    receipt: Object.freeze({ ...input.priorFailureReceipt }), claim: input.claimContinuation
+  })

@@ -188,6 +188,40 @@ const strictPrediction = (raw: string): Either.Either<{ prediction: string; unce
     ? Either.right({ prediction: value["prediction"], uncertainty: value["uncertainty"] })
     : Either.left(fail("LLM_OUTPUT_INVALID", "prediction must contain exactly prediction and uncertainty"))
 }
+const semanticKernelSha256 = (cell: LlmSemanticCell): string =>
+  sha(bytes({ baseUrl: cell.base_url, model: cell.model, apiKeyEnvironment: cell.api_key_env ?? null, maxTokens: cell.max_tokens }))
+
+/** Read a stored response only within the exact current frame and kernel scope. */
+export const readLlmSemanticTraceForFrame = (runtime: CanonicalAtomV2DurableRuntime["Type"], content: ContentDescriptor,
+  expected: { readonly target: CanonicalAtomV2Key; readonly event: string; readonly frameSha256: string;
+    readonly frameContentSha256: string; readonly cell: LlmSemanticCell }) => Effect.gen(function* () {
+  const trace = yield* readRecord(runtime, content, HSWM_LLM_SEMANTIC_TRACE_MEDIA_TYPE)
+  const executionId = trace["executionId"], request = trace["request"], response = trace["response"]
+  const backendConfigurationSha256 = semanticKernelSha256(expected.cell)
+  if (trace["contract"] !== "hswm-llm-semantic-trace/v1" || !text(executionId) ||
+      trace["event"] !== expected.event || trace["frameSha256"] !== expected.frameSha256 ||
+      sha(bytes(trace["relationKey"])) !== sha(bytes(expected.target)) || trace["backendConfigurationSha256"] !== backendConfigurationSha256 ||
+      !descriptor(request, "application/vnd.hswm.llm-semantic-request-v1+json") ||
+      !descriptor(response, "application/vnd.hswm.llm-semantic-response-v1+json")) {
+    return yield* Effect.fail(fail("FRAME_STALE", "Stored leaf trace differs from the exact current frame or kernel"))
+  }
+  const wire = yield* readRecord(runtime, request, "application/vnd.hswm.llm-semantic-request-v1+json")
+  if (wire["contract"] !== "hswm-llm-semantic-predict/v1" || wire["executionId"] !== executionId ||
+      sha(bytes(wire["frame"])) !== expected.frameContentSha256 ||
+      sha(bytes(wire["requiredOutput"])) !== sha(bytes({ prediction: "string", uncertainty: "string" }))) {
+    return yield* Effect.fail(fail("FRAME_STALE", "Stored leaf request differs from its trace and current frame"))
+  }
+  const answer = yield* readRecord(runtime, response, "application/vnd.hswm.llm-semantic-response-v1+json")
+  const { prediction, uncertainty } = yield* strictPrediction(JSON.stringify(answer))
+  const predictionSha256 = sha(prediction)
+  if (prediction !== trace["prediction"] || uncertainty !== trace["uncertainty"] || predictionSha256 !== trace["predictionSha256"]) {
+    return yield* Effect.fail(fail("OUTCOME_INVALID", "Stored leaf response differs from its trace"))
+  }
+  return Object.freeze({ executionId, traceSha256: content.sha256, traceContent: Object.freeze({ ...content }),
+    frameSha256: expected.frameSha256, event: expected.event, relationKey: expected.target, prediction,
+    predictionSha256, uncertainty, backendConfigurationSha256 }) satisfies SemanticTrace
+})
+
 const strictRevision = (raw: string, prior: SemanticRelationContent): Either.Either<Pick<SemanticRelationContent, "semanticText" | "disposition" | "uncertainty" | "exceptionRefs">, LlmSemanticRuntimeError> => {
   const parsed = strictJson(raw)
   if (Either.isLeft(parsed)) return Either.left(fail("LLM_OUTPUT_INVALID", parsed.left.detail))
@@ -211,7 +245,7 @@ export const executeLlmSemanticRelation = (runtime: CanonicalAtomV2DurableRuntim
   const output = yield* invoke(cell, request, http)
   const prediction = strictPrediction(output); if (Either.isLeft(prediction)) return yield* Effect.fail(prediction.left)
   const responseContent = yield* runtime.stageContent("application/vnd.hswm.llm-semantic-response-v1+json", new TextEncoder().encode(output))
-  const backendConfigurationSha256 = sha(bytes({ baseUrl: cell.base_url, model: cell.model, apiKeyEnvironment: cell.api_key_env ?? null, maxTokens: cell.max_tokens }))
+  const backendConfigurationSha256 = semanticKernelSha256(cell)
   const tracePayload = { contract: "hswm-llm-semantic-trace/v1", executionId, frameSha256: frame.frameSha256, event: frame.event, relationKey: frame.relation.key, prediction: prediction.right.prediction, predictionSha256: sha(prediction.right.prediction), uncertainty: prediction.right.uncertainty, request: requestContent, response: responseContent, backendConfigurationSha256 }
   const staged = yield* runtime.stageContent(HSWM_LLM_SEMANTIC_TRACE_MEDIA_TYPE, bytes(tracePayload))
   return Object.freeze({ executionId, traceSha256: staged.sha256, traceContent: { sha256: staged.sha256, mediaType: staged.mediaType, byteLength: staged.byteLength }, frameSha256: frame.frameSha256, event: frame.event, relationKey: frame.relation.key, prediction: prediction.right.prediction, predictionSha256: tracePayload.predictionSha256, uncertainty: prediction.right.uncertainty, backendConfigurationSha256 }) satisfies SemanticTrace
@@ -231,7 +265,7 @@ export const prepareLlmSemanticRelationRevision = (runtime: CanonicalAtomV2Durab
   const outcome = yield* snapshotInput(outcomeInput)
   const cell = yield* snapshotInput(cellInput)
   if (trace.traceSha256 !== outcome.traceSha256 || trace.predictionSha256 !== outcome.predictionSha256) return yield* Effect.fail(fail("OUTCOME_INVALID", "outcome does not bind the exact trace and prediction"))
-  const backendConfigurationSha256 = sha(bytes({ baseUrl: cell.base_url, model: cell.model, apiKeyEnvironment: cell.api_key_env ?? null, maxTokens: cell.max_tokens }))
+  const backendConfigurationSha256 = semanticKernelSha256(cell)
   if (trace.backendConfigurationSha256 !== backendConfigurationSha256) return yield* Effect.fail(fail("FRAME_STALE", "learning must use the declared execution backend configuration"))
   if (trace.traceSha256 !== trace.traceContent.sha256 || outcome.status !== outcomeStatus) return yield* Effect.fail(fail("OUTCOME_INVALID", "receipt descriptor or observation status mismatch"))
   const traceRecord = yield* readRecord(runtime, trace.traceContent, HSWM_LLM_SEMANTIC_TRACE_MEDIA_TYPE)

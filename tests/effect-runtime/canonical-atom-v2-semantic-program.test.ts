@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { closeSync, fsyncSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -14,8 +14,8 @@ import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, type LlmSemanticCell } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
 import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
-  describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
-  runScopedComposedSemanticProgram, runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
+  continueScopedComposedSemanticProgram, describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
+  runScopedComposedSemanticProgram, runSemanticProgram, type ComposedContinuationClaim } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
 import { HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_SCHEMA_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Reference, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 
 const encoder = new TextEncoder()
@@ -600,5 +600,110 @@ it.effect("rechecks the canonical snapshot after an asynchronous leaf approval",
     expect(stopped.left.record).toMatchObject({ failureCode: "PROGRAM_NOT_CURRENT", completed: [],
       failedLeaf: { path: ["group","leaf","a"], transport: "NOT_HANDED_TO_TRANSPORT" } })
     expect(calls).toBe(0)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("continues only the untouched suffix after reopening and admits one concurrent claimant", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const before = (yield* runtime.snapshot).canonical
+    const files = { a: join(root, "before.mjs"), b: join(root, "remaining.mjs") }
+    writeFileSync(files.a, "export const first = 9;\n", { flag: "wx", mode: 0o600 })
+    writeFileSync(files.b, "export const later = ;\n", { flag: "wx", mode: 0o600 })
+    const deliveries: Array<[string, number]> = []
+    const authorizedPaths: string[][] = []
+    let restored = false
+    const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+      const { messages: [{ content }] } = JSON.parse(new TextDecoder().decode(request.body))
+      const event = JSON.parse(content).frame.event
+      expect(event).toMatch(/^event:[ab]$/)
+      const result = spawnSync(process.execPath, ["--check", event === "event:a" ? files.a : files.b],
+        { env: {}, timeout: 3000, encoding: "utf8" })
+      expect(result.error).toBeUndefined()
+      expect(result.signal).toBeNull()
+      expect(result.status).toBe(event === "event:a" ? 0 : 1)
+      deliveries.push([event, result.status!])
+      return encoder.encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+        prediction: result.status === 0 ? "valid" : "invalid", uncertainty: "local Node fixture"
+      }) } }] }))
+    }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http }
+    const planned = yield* describeComposedSemanticProgramScope(input)
+    const authorization = { scopeSha256: planned.scopeSha256,
+      grants: planned.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
+        owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
+      }))) }
+    const scoped = { ...input, authorization, revalidateLeaf: ({ leaf }: { leaf: { path: readonly string[] } }) => Effect.sync(() => {
+      const allowed = restored || leaf.path.at(-1) === "a"
+      if (allowed) authorizedPaths.push([...leaf.path])
+      return allowed
+    }) }
+    const stopped = yield* runScopedComposedSemanticProgram(scoped).pipe(Effect.either)
+    if (!Either.isLeft(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure) || !stopped.left.receipt) {
+      return yield* Effect.fail("Expected an eligible pre-handoff receipt")
+    }
+    const { receipt, record } = stopped.left
+    expect(record.scopeSha256).toBe(planned.scopeSha256)
+    expect(record.failedLeaf?.transport).toBe("NOT_HANDED_TO_TRANSPORT")
+    expect(deliveries).toEqual([["event:a",0]])
+    let claims = 0, granted = 0
+    const claimContinuation: ComposedContinuationClaim = ({ scopeSha256, receipt: presented }) => Effect.try(() => {
+      claims += 1
+      expect(scopeSha256).toBe(planned.scopeSha256)
+      expect(presented).toEqual(receipt)
+      try {
+        writeFileSync(join(root, "claim-" + presented.sha256), "claimed\n", { flag: "wx", mode: 0o600, flush: true })
+        const parent = openSync(root, "r")
+        try { fsyncSync(parent) } finally { closeSync(parent) }
+        granted += 1
+        return true
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "EEXIST") return false
+        throw error
+      }
+    })
+    const unknown = yield* runScopedComposedSemanticProgram({ ...input, authorization, http: {
+      postJson: () => Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "fixture delivery unknown" }))
+    } }).pipe(Effect.either)
+    if (!Either.isLeft(unknown) || !(unknown.left instanceof ComposedSemanticProgramFailure) || !unknown.left.receipt) {
+      return yield* Effect.fail("Expected an unknown delivery receipt")
+    }
+    expect(unknown.left.record.failedLeaf?.transport).toBe("HANDED_TO_TRANSPORT")
+    const rejected = yield* continueScopedComposedSemanticProgram({
+      ...scoped, priorFailureReceipt: unknown.left.receipt, claimContinuation
+    }).pipe(Effect.either)
+    expect(Either.isLeft(rejected) && "code" in rejected.left && rejected.left.code).toBe("COMPOSITION_CONTINUATION_REFUSED")
+    const wrong = yield* runtime.stageContent(receipt.mediaType, encoder.encode(JSON.stringify({
+      ...record, completed: [{ ...record.completed[0], path: ["copy","a"] }]
+    })))
+    const tampered = yield* continueScopedComposedSemanticProgram({
+      ...scoped, priorFailureReceipt: wrong, claimContinuation
+    }).pipe(Effect.either)
+    expect(Either.isLeft(tampered) && "code" in tampered.left && tampered.left.code).toBe("COMPOSITION_CONTINUATION_REFUSED")
+    const prefix = record.completed[0]!
+    const priorTrace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(prefix.traceContent)))
+    const corruptTrace = yield* runtime.stageContent(prefix.traceContent.mediaType,
+      encoder.encode(JSON.stringify({ ...priorTrace, prediction: "changed result" })))
+    const wrongTrace = yield* runtime.stageContent(receipt.mediaType, encoder.encode(JSON.stringify({
+      ...record, completed: [{ ...prefix, traceContent: corruptTrace }]
+    })))
+    const changed = yield* continueScopedComposedSemanticProgram({
+      ...scoped, priorFailureReceipt: wrongTrace, claimContinuation
+    }).pipe(Effect.either)
+    expect(Either.isLeft(changed) && "code" in changed.left && changed.left.code).toBe("COMPOSITION_CONTINUATION_REFUSED")
+    expect([claims, granted, deliveries.length]).toEqual([0,0,1])
+    restored = true
+    const resume = () => continueScopedComposedSemanticProgram({ ...scoped, priorFailureReceipt: receipt, claimContinuation }).pipe(Effect.either)
+    const outcomes = yield* Effect.all([resume(), resume()], { concurrency: 2 }).pipe(Effect.provide(layer(root)))
+    const succeeded = outcomes.filter(Either.isRight), refused = outcomes.filter(Either.isLeft)
+    expect([succeeded.length, refused.length, claims, granted]).toEqual([1,1,2,1])
+    expect(refused[0]?.left).toMatchObject({ code: "COMPOSITION_CONTINUATION_REFUSED" })
+    const result = succeeded[0]!.right
+    expect(result.continuedFrom).toBe(receipt.sha256)
+    expect(result.traces[0]?.trace.traceContent).toEqual(record.completed[0]?.traceContent)
+    expect(result.traces.map(row => row.path)).toEqual([["group","leaf","a"],["group","leaf","b"],["copy","a"],["copy","b"]])
+    expect(deliveries).toEqual([["event:a",0],["event:b",1],["event:a",0],["event:b",1]])
+    expect(authorizedPaths).toEqual([["group","leaf","a"],["group","leaf","b"],["copy","a"],["copy","b"]])
+    expect((yield* runtime.snapshot).canonical).toEqual(before)
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))

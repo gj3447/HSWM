@@ -117,7 +117,8 @@ it("binds finite output choices and sentence indices through execution and feedb
   const selected = decision(plan, 0, 1)
   const predictionOptions = ["S", "U"]
   const plain = { ...cell, prediction_options: predictionOptions }
-  const formatted = { ...plain, uncertainty_format: "sentence_indices_v1" } as const
+  const sampling = { temperature: 0, top_p: 1, seed: 77 }
+  const formatted = { ...plain, uncertainty_format: "sentence_indices_v1", sampling } as const
   const response = (prediction: string, uncertainty: string) => new TextEncoder().encode(JSON.stringify({
     choices: [{ message: { content: JSON.stringify({ prediction, uncertainty }) } }]
   }))
@@ -148,6 +149,7 @@ it("binds finite output choices and sentence indices through execution and feedb
   }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer(root, "activation-test-journal", schemaBytes, grants)))
 
   const originalWire = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(v5.trace.transport.request)))
+  expect(originalWire).toMatchObject(sampling)
   const changedWire = yield* runtime.stageContent(v5.trace.transport.request.mediaType, new TextEncoder().encode(JSON.stringify({
     ...originalWire, response_format: predictionResponseFormat(["R", "U"], "sentence_indices_v1")
   })))
@@ -169,5 +171,10 @@ it("binds finite output choices and sentence indices through execution and feedb
   const unsupported = yield* Effect.either(executeContextActivation(runtime, plan, selected,
     { ...cell, uncertainty_format: "sentence_indices_v1" }, { postJson: () => Effect.die("invalid configuration cannot dispatch") }))
   expect(unsupported).toMatchObject({ _tag: "Left", left: { code: "CELL_INVALID" } })
+  for (const invalidSampling of [{ ...sampling, seed: -1 }, { ...sampling, extra: true }]) {
+    const rejected = yield* Effect.either(executeContextActivation(runtime, plan, selected,
+      { ...formatted, sampling: invalidSampling }, { postJson: () => Effect.die("invalid sampling cannot dispatch") }))
+    expect(rejected).toMatchObject({ _tag: "Left", left: { code: "CELL_INVALID" } })
+  }
   expect((yield* selectContextActivation(runtime, plan, selected)).policyKey.revisionId).toBe(0)
 })), 30000)

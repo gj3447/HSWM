@@ -5,6 +5,7 @@ import { AdaptiveHttpClient, AdaptiveExecutorError, executeAdaptiveCell, type Ad
 import type { CanonicalAtomV2Content } from "./canonical-atom-v2-schema.js"
 import { parseJson } from "./adaptive-domain.js"
 import { PredictionOptionsSchema, UncertaintyFormatSchema, validUncertaintyFormat } from "./adaptive-output-domain.js"
+import { AdaptiveSamplingSchema } from "./adaptive-sampling-domain.js"
 import { type CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { readLlmSemanticFrame, type SemanticReadFrame } from "./canonical-atom-v2-llm-semantic-runtime.js"
 import { LifecycleCellSchema, decodeLifecycleCell, lifecycleFailure } from "./semantic-lifecycle-domain.js"
@@ -14,14 +15,16 @@ import { prepareFiniteExecutionGuard, checkFiniteExecution, FiniteExecutionViola
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 const ContextCellSchema = Schema.Struct({ ...LifecycleCellSchema.fields,
-  prediction_options: Schema.optional(PredictionOptionsSchema), uncertainty_format: Schema.optional(UncertaintyFormatSchema) })
+  prediction_options: Schema.optional(PredictionOptionsSchema), uncertainty_format: Schema.optional(UncertaintyFormatSchema),
+  sampling: Schema.optional(AdaptiveSamplingSchema) })
 export const decodeContextCell = (raw: unknown) => Schema.decodeUnknownEither(ContextCellSchema)(raw, { onExcessProperty: "error" }).pipe(
   Either.mapLeft(() => lifecycleFailure("CELL_INVALID", "Invalid bounded cell")),
-  Either.flatMap(({ prediction_options: options, uncertainty_format: format, ...cell }) => {
+  Either.flatMap(({ prediction_options: options, uncertainty_format: format, sampling, ...cell }) => {
     if (options === undefined && format !== undefined) return Either.left(lifecycleFailure("CELL_INVALID", "Uncertainty format requires finite prediction options"))
     return decodeLifecycleCell(cell).pipe(Either.map(base => ({ ...base,
       ...(options === undefined ? {} : { prediction_options: options }),
-      ...(format === undefined ? {} : { uncertainty_format: format }) })))
+      ...(format === undefined ? {} : { uncertainty_format: format }),
+      ...(sampling === undefined ? {} : { sampling }) })))
   })
 )
 

@@ -125,6 +125,31 @@ export const verifyRecordedTargetRequest = (r, rt, storeRoot, c, operator, plan,
   }, catch: error => error })
 })
 
+export const readRecordedAnalysisEvidence = (runtime, storeRoot, operator, wires) => Effect.gen(function* () {
+  need(wires.length === 2, 'A recorded analysis requires both verified wire stages')
+  const trace = yield* readArchivedAnalysis(runtime, join(storeRoot, 'stores', 'frozen'), wires[1].request, operator)
+  const objects = yield* Effect.forEach([trace.requestContent, trace.traceContent], descriptor =>
+    runtime.readContent(descriptor).pipe(Effect.map(bytes => ({ descriptor, bytes }))))
+  return { trace, firstWire: wires[0], objects }
+})
+
+/** Hold the recorded first response and its identity fixed, then stop at judgment transport. */
+export const captureJudgmentWithRecordedAnalysis = (r, frozen, c, operator, plan, model, recorded) =>
+  withMemoryEvidence(frozen, temporary => Effect.gen(function* () {
+    for (const item of recorded.objects) {
+      const restored = yield* temporary.stageContent(item.descriptor.mediaType, item.bytes)
+      need(same(restored, item.descriptor), 'Analysis evidence does not reproduce its archived descriptor')
+    }
+    const probe = interceptFirstRequest()
+    let consumed = false
+    const http = replayFirstResponse(recorded.firstWire, plan, model, probe.http, () => { consumed = true })
+    const outcome = yield* Effect.either(executeQuality(withAnalysisReplay(r, temporary, recorded.trace), temporary, c, operator, plan, model, http))
+    return yield* Effect.try({ try: () => {
+      need(consumed, 'The exact first request did not consume the archived analysis response')
+      return probe.finish(outcome)
+    }, catch: error => error })
+  }))
+
 export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
   if (wires.length !== 2) return yield* Effect.fail(new Error('Recorded replay requires exactly two captured responses'))
   const original = yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), wires[1].request, operator)

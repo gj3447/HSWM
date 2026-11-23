@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { Context, Data, Effect, Either } from "effect";
 import { decodePredictionOptions, decodeUncertaintyFormat, predictionResponseFormat } from "./adaptive-output-domain.js";
+import { decodeAdaptiveSampling } from "./adaptive-sampling-domain.js";
 import { BoundedSubprocess } from "./effect-bounded-subprocess.js";
 import { AdaptiveTelemetry, type AdaptiveLeafTelemetryInput } from "./adaptive-telemetry.js";
 export const ADAPTIVE_EXECUTOR_V1 = "hswm-adaptive-executor/v1" as const;
@@ -42,11 +43,12 @@ const text = (value: unknown): value is string => typeof value === "string" && v
 const modelText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 256;
 const nonnegativeInteger = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const outputConfiguration = (cell: AdaptiveLeafCell): Readonly<Record<string, unknown>> => {
-    const rawFormat = cell["uncertainty_format"], rawOptions = cell["prediction_options"];
+    const rawFormat = cell["uncertainty_format"], rawOptions = cell["prediction_options"], rawSampling = cell["sampling"];
     const format = rawFormat === undefined ? {} : { uncertainty_format: Either.getOrElse(decodeUncertaintyFormat(rawFormat), () => "INVALID") };
-    if (rawOptions === undefined) return format;
+    const sampling = rawSampling === undefined ? {} : { sampling: Either.getOrElse(decodeAdaptiveSampling(rawSampling), () => "INVALID") };
+    if (rawOptions === undefined) return { ...sampling, ...format };
     const options = decodePredictionOptions(rawOptions);
-    return { ...format, prediction_options_sha256: Either.isRight(options) ? digest(JSON.stringify(options.right)) : "INVALID" };
+    return { ...sampling, ...format, prediction_options_sha256: Either.isRight(options) ? digest(JSON.stringify(options.right)) : "INVALID" };
 };
 type ProviderUsageObservation = Readonly<{ readonly status: "REPORTED" | "UNAVAILABLE" | "INVALID" | "NOT_APPLICABLE"; readonly prompt_tokens: number | null; readonly completion_tokens: number | null; readonly total_tokens: number | null; readonly reported_model: string | null }>;
 const providerUsage = (decoded: unknown): ProviderUsageObservation => {
@@ -186,11 +188,16 @@ const runLlm = (cell: AdaptiveLeafCell, payload: unknown, timeoutMs: number): Ef
     const options = rawOptions === undefined ? Either.right(undefined) : decodePredictionOptions(rawOptions);
     if (Either.isLeft(options))
         return yield* completed("FAILED", null, started, "", { kind: "llm", error: "INVALID_PREDICTION_OPTIONS", execution_observation_v1: llmObservation });
+    const rawSampling = cell["sampling"];
+    const sampling = rawSampling === undefined ? Either.right(undefined) : decodeAdaptiveSampling(rawSampling);
+    if (Either.isLeft(sampling))
+        return yield* completed("FAILED", null, started, "", { kind: "llm", error: "INVALID_SAMPLING", execution_observation_v1: llmObservation });
     const format = rawFormat === undefined ? Either.right(undefined) : decodeUncertaintyFormat(rawFormat);
     if (Either.isLeft(format) || format.right !== undefined && options.right === undefined)
         return yield* completed("FAILED", null, started, "", { kind: "llm", error: "INVALID_UNCERTAINTY_FORMAT", execution_observation_v1: llmObservation });
     const requestBody = yield* jsonInput({ model, messages: [{ role: "user", content: encodedPrompt.right }],
         max_tokens: typeof cell["max_tokens"] === "number" ? cell["max_tokens"] : undefined,
+        ...(sampling.right ?? {}),
         ...(options.right === undefined ? {} : { response_format: predictionResponseFormat(options.right, format.right) }) }).pipe(Effect.either);
     if (requestBody._tag === "Left")
         return yield* completed("FAILED", null, started, "", { kind: "llm", error: requestBody.left.code, execution_observation_v1: llmObservation });

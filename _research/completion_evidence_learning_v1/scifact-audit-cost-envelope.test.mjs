@@ -65,3 +65,31 @@ test('audited acquisition is mandatory and omitted external stages stay explicit
   const wrong = [{ ...requests[0], reservedTokens: requests[0].inputTokens }, ...requests.slice(1)]
   assert.throws(() => previewAuditCost(design, wrong, stageTokens, maxOutputTokens), /registered output ceiling/)
 })
+
+test('uneven paired prompt costs can rule out the registered bound even with favorable outputs', () => {
+  const groups = Array.from({ length: 32 }, (_, index) => ({
+    id: 'varied-source-' + index,
+    cases: [{ id: 'varied-case-' + index, inputSha256: claimSourceDigest('varied-claim-' + index, null) }]
+  }))
+  const registered = { ...design, groups }
+  const overhead = Object.fromEntries(arms.map(arm => [arm, Object.fromEntries(stages.map(stage => [stage, 0]))]))
+  const inputByGroup = groups.flatMap((group, index) => arms.map(arm => {
+    const inputTokens = arm === 'learned' ? (index % 2 === 0 ? 6 : 24) : 96
+    return { arm, caseId: group.cases[0].id, inputTokens, reservedTokens: inputTokens + maxOutputTokens }
+  }))
+  const preview = previewAuditCost(registered, inputByGroup, overhead, maxOutputTokens)
+  const designSha256 = 'a'.repeat(64)
+  const measuredRows = inputByGroup.map(({ arm, caseId, inputTokens }) => ({
+    arm, caseId, inputSha256: groups.find(group => group.cases[0].id === caseId).cases[0].inputSha256,
+    outcome: 'OBSERVED', correct: true, evaluationTokens: inputTokens + (arm === 'learned' ? 0 : maxOutputTokens)
+  }))
+  const measured = assessEfficacy(registered, designSha256, { designSha256, rows: measuredRows, stageTokens: overhead })
+  for (const [index, comparison] of preview.comparisons.entries()) {
+    assert.equal(comparison.observedTokenTargetRuledOut, false)
+    assert.equal(comparison.declaredCostBoundRuledOut, true)
+    assert.ok(comparison.varianceAdjustmentPerGroup > 0)
+    assert.ok(comparison.declaredCostLowerBoundUpperPerGroup + comparison.varianceAdjustmentPerGroup > 0)
+    const slack = comparison.declaredCostLowerBoundUpperPerGroup - measured.comparisons[index].cost.lower
+    assert.ok(slack >= 0 && slack < 1e-9)
+  }
+})

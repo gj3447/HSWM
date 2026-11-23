@@ -9,8 +9,27 @@ const sum = (left, right) => {
   return total
 }
 
+/** Tighten mean(upper) as a ceiling for mean(x) minus the variance penalty.
+ * The tangent to this concave function at upper bounds its value on the box.
+ * A negative slope can recover at most its magnitude times the interval width.
+ */
+function varianceAdjustment(upper, intervalWidth, alpha, roundingAllowance) {
+  const size = upper.length
+  // Center relative to the first entry to preserve small differences in large counts.
+  const offsets = upper.map(value => value - upper[0])
+  const meanOffset = offsets.reduce((total, offset) => total + offset, 0) / size
+  const centered = offsets.map(offset => offset - meanOffset)
+  const norm = Math.sqrt(centered.reduce((total, offset) => total + offset ** 2, 0))
+  if (norm === 0) return 0
+
+  const scale = Math.sqrt(2 * (Math.log(2) - Math.log(alpha)) / (size * (size - 1)))
+  const maximumTangentRecovery = intervalWidth * centered.reduce((total, offset) =>
+    total + Math.max(0, scale * (offset / norm) - 1 / size), 0)
+  return Math.max(0, scale * norm - maximumTangentRecovery - roundingAllowance)
+}
+
 export function previewAuditCost(design, requests, stageTokens, maxOutputTokens) {
-  const { groups, costMethod, minimumVariableTokenErrorRadius } = describeEfficacyDesign(design)
+  const { groups, costMethod, alphaPerBound, minimumVariableTokenErrorRadius } = describeEfficacyDesign(design)
   require(tokens(maxOutputTokens) && maxOutputTokens > 0 && Number.isFinite(minimumVariableTokenErrorRadius),
     'Invalid audit output or inference limit')
   require(design.groups.every(group => group.cases.length === 1), 'Audit cost envelope needs one request per arm and group')
@@ -54,11 +73,19 @@ export function previewAuditCost(design, requests, stageTokens, maxOutputTokens)
     const maximum = retained * control.maximumWithKnownStages - learned.minimumWithKnownStages
     const knownStageSurplusPerGroup = (retained * control.knownStageTokens - learned.knownStageTokens) / groups
     const optimisticVariableSurplusPerGroup = (retained * control.maximumEvaluationTokens - learned.inputTokens) / groups
-    // The estimator clips at the theoretical minimum. Its variance penalty is nonnegative.
+    const roundingAllowance = 64 * Number.EPSILON * Math.max(control.maximumWithKnownStages, learned.maximumWithKnownStages)
+    let varianceAdjustmentPerGroup = 0
+    if (costMethod === 'EMPIRICAL_BERNSTEIN') {
+      const baselinePrompts = prompts.get(baseline), learnedPrompts = prompts.get('learned')
+      // Relax to the full output cap on each arm. The actual registered group limit can only narrow the box.
+      const upper = [...cases].map(caseId =>
+        retained * (baselinePrompts.get(caseId) + maxOutputTokens) - learnedPrompts.get(caseId))
+      varianceAdjustmentPerGroup = varianceAdjustment(upper, (1 + retained) * maxOutputTokens, alphaPerBound, roundingAllowance)
+    }
     const declaredCostLowerBoundUpperPerGroup = Math.max(-design.maximumEvaluationTokensPerGroup,
-      optimisticVariableSurplusPerGroup - minimumVariableTokenErrorRadius) + knownStageSurplusPerGroup
-    const roundingAllowance = 16 * Number.EPSILON * Math.max(control.maximumWithKnownStages, learned.maximumWithKnownStages)
+      optimisticVariableSurplusPerGroup - minimumVariableTokenErrorRadius - varianceAdjustmentPerGroup) + knownStageSurplusPerGroup
     return { baseline, tokenTargetSurplusWithKnownStages: { minimum, maximum }, declaredCostLowerBoundUpperPerGroup,
+      varianceAdjustmentPerGroup,
       observedTokenTargetRuledOut: maximum < -roundingAllowance,
       declaredCostBoundRuledOut: declaredCostLowerBoundUpperPerGroup < -roundingAllowance / groups,
       omittedStageBasis: control.missingStages.length || learned.missingStages.length ?

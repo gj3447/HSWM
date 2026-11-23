@@ -1,5 +1,6 @@
 import { Effect, Either } from "effect"
 import { describe, expect, it } from "vitest"
+import { evidenceActionUncertaintyFormat, predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
@@ -137,3 +138,78 @@ it("rejects probability thresholds unsupported by the W selector before any call
   expect(Either.isLeft(result)).toBe(true); expect(calls).toHaveLength(0)
   expect((yield* runtime.snapshot).canonical.revision).toBe(before)
 }), s => ({ ...s, spec: { ...s.spec, minimumConfidence: 1, minimumMargin: 1 } })), 30000)
+
+it("binds the scoped local actions to each request and its complete native context", () => fixture(runtime => Effect.gen(function* () {
+  const allowedResources = ["root", "bridge"]
+  const follow = { action: "FOLLOW", edgeId: "left" }, abstain = { action: "ABSTAIN", reason: "no allowed continuation" }
+  const options = [[JSON.stringify(follow), JSON.stringify(abstain)], [JSON.stringify(abstain)]]
+  const calls: string[] = []
+  const result = yield* executeEvidenceTraversal(runtime, { ...request("AUDIT"), allowedResources }, {
+    ...scripted(runtime, calls, id => id === "root" ? follow : abstain),
+    predictionOptions: (_plan, step) => Effect.succeed(step.resource === "root" ? options[0]! : options[1]!)
+  })
+  expect(result.status).toBe("ABSTAINED")
+  expect(result.allowedResources).toEqual(allowedResources)
+  expect(result.hops.map(hop => hop.stepKey.atomUid)).toEqual(["step:root", "step:bridge"])
+  expect(result.visited.map(visit => visit.sourceId)).toEqual(allowedResources)
+  for (const [index, hop] of result.hops.entries()) {
+    const wire = JSON.parse(calls[index]!)
+    const prompt = wire.messages[0].content as string
+    const trace = hop.result.execution.trace!
+    const captured = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent)))
+    expect(captured.presentation).toBe("evidence_action_compact")
+    expect(captured.predictionOptions).toEqual(options[index])
+    expect(captured.uncertaintyFormat).toBe(evidenceActionUncertaintyFormat)
+    expect(captured.prompt).toBe(prompt)
+    expect(wire.response_format).toEqual(predictionResponseFormat(options[index]!, evidenceActionUncertaintyFormat))
+    expect(wire.response_format.json_schema.schema.properties.uncertainty).toEqual({ type: "string", minLength: 1, maxLength: 8192 })
+    const { sourceContract, rolePool, ...view } = JSON.parse(prompt.split("\n")[1]!)
+    const frames = view.frames.map((frame: { roles: number[] }) => ({
+      ...frame, roles: frame.roles.map(index => rolePool[index])
+    }))
+    expect({ ...view, frames, contract: sourceContract }).toEqual(captured.assembly.payload)
+    expect(JSON.parse(view.event).allowedResources).toEqual(allowedResources)
+    const lines = prompt.split("\n"), scope = JSON.parse(lines[lines.indexOf("CURRENT EVIDENCE STEP") + 1]!)
+    expect(scope).toEqual(index === 0
+      ? { resource: "root", edges: [{ edgeId: "left", resource: "bridge" }] }
+      : { resource: "bridge", edges: [] })
+    expect(prompt).not.toContain("UNVISITED_SECRET_SENTINEL")
+  }
+})), 30000)
+
+it("holds an excluded entry or follow before reading excluded evidence", () => fixture(runtime => Effect.gen(function* () {
+  const before = (yield* runtime.snapshot).canonical
+  const calls: string[] = [], reads: string[] = []
+  const tracked = { ...runtime, readContent: (c: Parameters<Runtime["readContent"]>[0]) => { reads.push(c.sha256); return runtime.readContent(c) } }
+  const scoped = { ...request("AUDIT"), allowedResources: ["root"] }
+  const ports = scripted(tracked, calls, () => ({ action: "FOLLOW", edgeId: "right" }))
+  const excluded = yield* executeEvidenceTraversal(tracked, { ...scoped, entry: evidenceExampleKey("step:decoy") }, ports)
+  expect(excluded.hops).toHaveLength(0)
+  expect(calls).toHaveLength(0)
+  const followed = yield* executeEvidenceTraversal(tracked, scoped, ports)
+  expect(followed.hops).toHaveLength(1)
+  expect(followed.hops[0]?.rejection).toBe("RESOURCE_OUTSIDE_SCOPE")
+  expect(followed.hops[0]?.result.assessment.reward).toBe(0)
+  expect(calls).toHaveLength(1)
+  for (const result of [excluded, followed]) {
+    const receipt = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(result.receiptContent)))
+    expect(receipt.status).toBe("HELD")
+    expect(receipt.allowedResources).toEqual(["root"])
+    expect(receipt.withheld).toEqual({ reason: "RESOURCE_OUTSIDE_SCOPE" })
+  }
+  expect(reads).not.toContain(before.atoms.find(atom => atom.key.atomUid === "source:decoy")!.content.sha256)
+  expect((yield* runtime.snapshot).canonical.revision).toBe(before.revision)
+})), 30000)
+
+it("rejects conflicting or malformed scopes and prediction options before transport", () => fixture(runtime => Effect.gen(function* () {
+  const calls: string[] = [], requested = request("AUDIT")
+  const ports = scripted(runtime, calls)
+  const duplicateScope = yield* Effect.either(executeEvidenceTraversal(runtime, { ...requested, allowedResources: ["root", "root"] }, ports))
+  expect(Either.isLeft(duplicateScope)).toBe(true)
+  const constrained = { ...requested, cell: { ...requested.cell, prediction_options: ["static"] }, allowedResources: ["root"] }
+  const conflicting = yield* Effect.either(executeEvidenceTraversal(runtime, constrained, {
+    ...ports, predictionOptions: () => Effect.succeed(["step-bound"])
+  }))
+  expect(Either.isLeft(conflicting)).toBe(true)
+  expect(calls).toHaveLength(0)
+})), 30000)

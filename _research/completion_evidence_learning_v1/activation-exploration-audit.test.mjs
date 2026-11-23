@@ -9,7 +9,7 @@ import { cloneNativeStore, inventory, loadRuntime, matchedEntryContrast, policie
 import { explorePrefix } from './activation-exploration-audit.mjs'
 import { config as studyConfig, key, seed, target as studyTarget } from './bootstrap.mjs'
 import { sourceIds } from './corpus.mjs'
-import { cases, features as studyFeatures } from './domain.mts'
+import { allowedResources, cases, features as studyFeatures } from './domain.mts'
 import { controlledProtocol, projectTrainingObservations } from './matched-observations.mts'
 
 const native = await Effect.runPromise(loadRuntime())
@@ -123,11 +123,12 @@ test('matched AUDIT entry compares durable W on identical inputs without issuing
         const attempts = []
         for (let round = 0; round < p.rounds; round++) for (const c of cases.filter(c => c.split === 'train')) {
           const result = yield* native.executeEvidenceTraversal(runtime, {
-            entry: key('step:root'), question: c.question, mode: 'TRAIN', cell,
+            entry: key('step:root'), question: c.question, mode: 'TRAIN', cell, allowedResources: allowedResources(c),
             maximumHops: p.maximumHops, maximumEvidenceBytes: p.maximumEvidenceBytes, maximumWireBytes: p.maximumWireBytes
           }, {
             features: (plan, step) => Effect.succeed({ encoderRevision: studyConfig.encoderRevision,
               eventSha256: native.contextHash(plan.spec.event), values: studyFeatures(c.question, 0, step.edges.length) }),
+            predictionOptions: () => Effect.succeed([JSON.stringify(action)]),
             http: { postJson: () => Effect.sync(() => {
               calls++
               return Buffer.from(JSON.stringify({ choices: [{ message: {
@@ -165,6 +166,7 @@ test('matched AUDIT entry compares durable W on identical inputs without issuing
     assert.equal(contrast.rows.length, cases.filter(c => c.split === 'test').length)
     assert.equal(contrast.firstOperatorChanges, contrast.rows.length)
     for (const row of contrast.rows) {
+      assert.equal(row.scopeBound, true)
       assert.deepEqual(row.arms.removed, row.arms.observations)
       assert.deepEqual(row.arms.restored, row.arms.learned)
       assert.equal(row.arms.observations.candidateId, 'direct')

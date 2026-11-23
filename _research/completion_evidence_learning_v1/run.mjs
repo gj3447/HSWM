@@ -32,7 +32,8 @@ export const unwrap = x => { if (Either.isLeft(x)) throw x.left; return x.right 
 const self = fileURLToPath(import.meta.url), dist = resolve("src/hswm/effect-runtime/dist")
 const runtimeNames = ["canonical-atom-v2-durable-runtime", "canonical-atom-v2-content-bound", "canonical-atom-v2-schema",
   "semantic-context-evidence-runtime", "semantic-context-evidence-domain", "semantic-context-traversal-example",
-  "semantic-context-activation-runtime", "semantic-context-activation-domain", "semantic-context-runtime", "semantic-context-domain", "adaptive-executor", "adaptive-output-domain", "effect-posix-services"]
+  "semantic-context-activation-runtime", "semantic-context-activation-domain", "semantic-context-runtime", "semantic-context-domain",
+  "semantic-context-presentation-domain", "adaptive-executor", "adaptive-output-domain", "effect-posix-services"]
 export const loadRuntime = () => io(async () => Object.assign({}, ...await Promise.all(runtimeNames.map(n => import(pathToFileURL(join(dist, n + ".js")).href)))))
 const closurePins = async initial => {
   const paths = [...initial], seen = new Set(), pins = []

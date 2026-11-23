@@ -15,7 +15,7 @@ import { prepareFiniteExecutionGuard, checkFiniteExecution, FiniteExecutionViola
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 const ContextCellSchema = Schema.Struct({ ...LifecycleCellSchema.fields,
   prediction_options: Schema.optional(PredictionOptionsSchema), uncertainty_format: Schema.optional(UncertaintyFormatSchema) })
-const decodeContextCell = (raw: unknown) => Schema.decodeUnknownEither(ContextCellSchema)(raw, { onExcessProperty: "error" }).pipe(
+export const decodeContextCell = (raw: unknown) => Schema.decodeUnknownEither(ContextCellSchema)(raw, { onExcessProperty: "error" }).pipe(
   Either.mapLeft(() => lifecycleFailure("CELL_INVALID", "Invalid bounded cell")),
   Either.flatMap(({ prediction_options: options, uncertainty_format: format, ...cell }) => {
     if (options === undefined && format !== undefined) return Either.left(lifecycleFailure("CELL_INVALID", "Uncertainty format requires finite prediction options"))

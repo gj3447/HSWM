@@ -71,13 +71,16 @@ export const check = root => Effect.gen(function* () {
         yield* need(request.presentation === p.presentation, "Unexpected presentation version")
         const wire = yield* native(stored.transport.request), reply = yield* native(stored.transport.response)
         const expectedOptions = evidenceChoices(stepFor(p.nodes.find(n => n.id === step)), sources, allowedResources(c))
-        yield* need(same(request.predictionOptions, expectedOptions) && same(wire.response_format, r.predictionResponseFormat(expectedOptions)) &&
+        const format = r.evidenceActionUncertaintyFormat
+        yield* need(request.uncertaintyFormat === format && same(request.predictionOptions, expectedOptions) &&
+          same(wire.response_format, r.predictionResponseFormat(expectedOptions, format)) &&
           expectedOptions.includes(trace.prediction), "Finite action space differs from current source/scope, or prediction was repaired")
         yield* need(sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-request.body`)))) === stored.transport.request.sha256 &&
           sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-response.body`)))) === stored.transport.response.sha256, "Raw wire bytes differ from native hashes")
         const actualRequest = yield* json(join(root, "wire", `${wireId}-request.json`)), actualResponse = yield* json(join(root, "wire", `${wireId}-response.json`))
+        const expectedPrompt = yield* r.renderContextPrompt(h.result.execution.assembly, p.presentation)
         yield* need(same(wire, actualRequest) && same(reply, actualResponse.response) && actualResponse.label === row.label &&
-          request.prompt === wire.messages[0].content && same(request.assembly, h.result.execution.assembly) &&
+          request.prompt === expectedPrompt && expectedPrompt === wire.messages[0].content && same(request.assembly, h.result.execution.assembly) &&
           same(JSON.parse(reply.choices[0].message.content), response) && stored.prediction === trace.prediction && response.prediction === trace.prediction,
           "Native execution differs from actual provider wire")
         const tokenized = yield* json(join(root, "wire", `${wireId}-tokens.json`))

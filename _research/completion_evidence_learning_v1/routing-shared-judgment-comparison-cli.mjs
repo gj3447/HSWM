@@ -14,6 +14,7 @@ import { loadRoutingTokenizer } from './routing-cost-local-tokenizer.mjs'
 import { boundedJson, boundedResponseBytes, cloneNativeStore, verifyNativeStorage } from './run.mjs'
 import { loadAvailableSciFact } from './scifact-availability.mjs'
 import { inspectDocumentWire } from './scifact-wire-ledger.mjs'
+import { auditFrozenRoutingBatches, nativeBatchReader } from './routing-frozen-batch-audit.mjs'
 
 const self = fileURLToPath(import.meta.url)
 const contract = 'hswm-paired-routing-managed-run/v1'
@@ -161,7 +162,7 @@ async function load(input) {
     throw error
   })
   require(ledgerInfo === null || ledgerInfo.isDirectory(), 'Comparison ledger root must be a plain directory')
-  return { plan, planSha256, available, sealedBytes, options, ledgerRoot,
+  return { plan, planSha256, available, design, sealedBytes, options, ledgerRoot,
     inspect: () => inspectDocumentWire(join(ledgerRoot, 'wire'), registration) }
 }
 
@@ -212,6 +213,7 @@ async function execute(root, readOnly) {
   }
   const [native, tokenize] = await Promise.all([run(runtime()), loadRoutingTokenizer(plan.tokenizerDirectory)])
   if (!replayOnly) {
+    await auditFrozenRoutingBatches(join(plan.root, 'frozen'), prepared.design, nativeBatchReader(native, inStore, stateHash, Effect))
     const probe = await mkdtemp(join(plan.root, 'storage-check-'))
     try { await run(verifyNativeStorage(probe, native.NodePosixFileSystem)) }
     finally { await rm(probe, { recursive: true, force: true }) }

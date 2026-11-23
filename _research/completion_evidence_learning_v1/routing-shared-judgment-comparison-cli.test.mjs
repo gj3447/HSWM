@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -122,6 +122,19 @@ test('managed CLI checks authority before probing, resumes the exact prefix, and
   await setAccess(fixtureApproval)
   await expectRefusal(['run-live', root], /outside this registered managed project/, 'deny', unrelatedArtifacts)
   assert.deepEqual(await calls(), [])
+
+  const lastBatchStart = JSON.parse(sealed).rehearsal.batches.at(-1).start
+  const lastBatch = join(root, 'frozen', `batch-${lastBatchStart}`), savedBatch = join(scratch, 'saved-last-batch')
+  await rename(lastBatch, savedBatch)
+  await mkdir(lastBatch, { mode: 0o700 })
+  try {
+    await expectRefusal(['run-live', root], new RegExp(`frozen comparison batch ${lastBatchStart}`))
+    assert.deepEqual(await calls(), [])
+    assert.equal((await inspect()).status, 'NO_COMPLETION_LEDGER')
+  } finally {
+    await rm(lastBatch, { recursive: true, force: true })
+    await rename(savedBatch, lastBatch)
+  }
 
   await expectRefusal(['run-live', root], /registered model or context differs/, 'model-drift')
   assert.deepEqual((await calls()).map(call => call.method), ['GET'])

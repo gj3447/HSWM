@@ -141,11 +141,21 @@ const cli = (argv: readonly string[]) => Effect.runPromise(runWorkspaceCli([...a
 
 describe("current HSWM constitution graph", () => {
   it("keeps every registered topic reachable, with historical source-only content explicit", () => {
-    const routed = new Set(modules.flatMap(entry => entry.anchor_routes?.map(route => route.entry) ?? []))
-    const historical = new Set(modules.flatMap(entry => source(entry.id).nodes.flatMap(node =>
+    const pending = ["constitution"]
+    const reached = new Set(pending)
+    for (const id of pending) {
+      const entry = manifest.entries.find(entry => entry.id === id)!
+      for (const route of entry.anchor_routes ?? []) {
+        if (!reached.has(route.entry)) {
+          reached.add(route.entry)
+          pending.push(route.entry)
+        }
+      }
+    }
+    const historical = new Set(modules.filter(entry => reached.has(entry.id)).flatMap(entry => source(entry.id).nodes.flatMap(node =>
       typeof node.properties["legacy_entry_id"] === "string" ? [node.properties["legacy_entry_id"]] : [])))
-    for (const entry of manifest.entries.filter(entry => !entry.id.startsWith("constitution")))
-      expect(routed.has(entry.id) || historical.has(entry.id), entry.id).toBe(true)
+    expect(manifest.entries.filter(entry => !reached.has(entry.id) && entry.projection_profile !== "SOURCE_ONLY")
+      .map(entry => entry.id)).toEqual([])
     expect(historical).toEqual(new Set(["fractal"]))
   })
 
@@ -198,6 +208,48 @@ describe("current HSWM constitution graph", () => {
     expect(second.next.entry).toBe(targetId)
     expect(second.neighborhood.node.uid).toBe(targetRoute.uid)
   })
+
+  it("traverses the added research anchors to the exact source through the workspace CLI", async () => {
+    const root = manifest.entries.find(entry => entry.id === "constitution")!
+    const rootSha256 = kgSha256(read(root.bundle))
+    const expected = [
+      ["state", "wolfram-engine-review"], ["state", "world-model"], ["learning", "judgment-gain"],
+      ["learning", "evidence-next"], ["learning", "evidence-decisions"], ["assurance", "completion-foundations"],
+      ["assurance", "validation-frontier"], ["assurance", "seminar-evidence"],
+      ["assurance", "routing-cost-measurement"], ["assurance", "routing-cost-placement"]
+    ] as const
+    const checked = []
+    for (const [module, targetId] of expected) {
+      const target = manifest.entries.find(entry => entry.id === targetId)
+      if (!target) continue
+      const topicId = "constitution-" + module
+      const topic = manifest.entries.find(entry => entry.id === topicId)!
+      const first = root.anchor_routes?.find(route => route.entry === topicId)
+      const second = topic.anchor_routes?.find(route => route.entry === targetId)
+      expect(first?.sha256, topicId).toBe(kgSha256(read(topic.bundle)))
+      expect(second?.sha256, targetId).toBe(kgSha256(read(target.bundle)))
+      const walked = JSON.parse((await cli(["walk", "constitution", "--sha256", rootSha256,
+        "--hop", first!.uid, "--hop", second!.uid, "--uid", second!.uid, "--max-bytes", "1048576"])).stdout)
+      expect(walked.next).toEqual({ entry: targetId, uid: second!.uid, sha256: second!.sha256 })
+      expect(walked.complete).toBe(true)
+      const bundle = source(targetId)
+      const node = bundle.nodes.find(node => node.uid === second!.uid)!
+      expect(walked.source.source.authority).toBe(node.properties["authority_class"])
+      expect(kgSha256(read(walked.source.source.path))).toBe(walked.source.source.sha256)
+      expect(walked.source.text).toBe(read(walked.source.source.path).toString())
+      const anchor = source(topicId).anchors.find(anchor => anchor.uid === second!.uid)
+      expect(anchor?.required_labels.every(label => node.labels.includes(label))).toBe(true)
+      const navigation = source(topicId).relations.find(relation => relation.to_uid === second!.uid)
+      expect(navigation).toMatchObject({ authority_class: "SECONDARY_AI", status: "PROPOSED", scope: "TOPIC_NAVIGATION" })
+      checked.push(targetId)
+    }
+    expect(checked).toEqual(expected.map(([, id]) => id).filter(id => manifest.entries.some(entry => entry.id === id)))
+    expect(checked).toEqual(expect.arrayContaining(["wolfram-engine-review", "world-model", "routing-cost-measurement",
+      "routing-cost-placement"]))
+    if (process.env["HSWM_CONSTITUTION_ROUTE_EVIDENCE"] === "1") {
+      console.log(JSON.stringify({ evidence: "CONSTITUTION_ROUTE_READBACK", entries: manifest.entries.length, checked }))
+    }
+  }, 30_000)
 
   it("reads the actual two user messages without treating assistant interpretation as user words", async () => {
     const result = JSON.parse((await cli(["read", "constitution-activation", "--uid", uid("hswm-multihop-user-source-2026-10-24")])).stdout)

@@ -853,6 +853,7 @@ structure RawProjection where
   program : Program
   transports : List (BoundDispatch graph)
   keysUnique : (graph.atoms.map (·.key)).Nodup
+  graphBody : String
 
 def RawProjection.revision (projection : RawProjection) : Nat :=
   projection.graph.revision
@@ -867,11 +868,14 @@ def rawContract := "hswm-composed-semantic-raw-witness/v1"
 
 def schemaRawContract := "hswm-composed-semantic-raw-witness/v2"
 
+def journalRawContract := "hswm-composed-semantic-raw-witness/v3"
+
 private def projectRawWitnessCore (input : Json) : Except String RawProjection := do
   let inputEvent ← match field input "inputEvent" with
     | .error _ => .ok none
     | .ok value => some <$> value.getStr?
-  let state ← StrictJson.parse (← stringField input "graph")
+  let graphBody ← stringField input "graph"
+  let state ← StrictJson.parse graphBody
   exactFields state ["schemaVersion", "revision", "bootstrapClosed", "atoms", "acceptedTransitionIds"]
   let schemaVersion ← identifierField state "schemaVersion"
   let revision ← safeNatural (← field state "revision")
@@ -891,7 +895,7 @@ private def projectRawWitnessCore (input : Json) : Except String RawProjection :
   expect (!dispatch.isEmpty && dispatch.length <= 16) "serialized witness has invalid step count"
   let observed := (← (← field input "observed").getArr?).toList
   expect (observed.length <= 16) "too many wire observations"
-  return ⟨graph, program, ← observed.mapM (decodePosted graph inputEvent), distinct.property⟩
+  return ⟨graph, program, ← observed.mapM (decodePosted graph inputEvent), distinct.property, graphBody⟩
 
 def projectRawWitness (input : Json) : Except String RawProjection := do
   expect ((← stringField input "contract") == rawContract) "invalid serialized witness contract"
@@ -906,9 +910,8 @@ structure SchemaBoundProjection (expectedSha256 : String) where
   valid : CanonicalStateStructural.validateState schema raw.graph.schemaVersion
     (raw.graph.atoms.map Atom.schemaView) = .ok ()
 
-def projectSchemaBoundWitness (expectedSha256 : String) (input : Json) :
+private def projectWithPinnedSchema (expectedSha256 : String) (input : Json) :
     Except String (SchemaBoundProjection expectedSha256) := do
-  expect ((← stringField input "contract") == schemaRawContract) "expected schema-bound raw witness"
   expect (canonicalSha expectedSha256) "invalid trusted schema SHA-256"
   let source ← field input "schema"
   exactFields source ["descriptor", "body"]
@@ -929,6 +932,11 @@ def projectSchemaBoundWitness (expectedSha256 : String) (input : Json) :
     else throw "schema bytes differ from their descriptor"
   else throw "schema descriptor differs from the trusted SHA-256"
 
+def projectSchemaBoundWitness (expectedSha256 : String) (input : Json) :
+    Except String (SchemaBoundProjection expectedSha256) := do
+  expect ((← stringField input "contract") == schemaRawContract) "expected schema-bound raw witness"
+  projectWithPinnedSchema expectedSha256 input
+
 def schemaRawAccepted (expectedSha256 : String) (input : Json) : Except String Bool :=
   (projectSchemaBoundWitness expectedSha256 input).map fun projection =>
     accepted projection.raw.revision projection.raw.program projection.raw.observed
@@ -948,6 +956,97 @@ theorem schema_accepted_binds_valid_graph (expectedSha256 : String) (input : Jso
   | ok projection =>
     have digest := ((Content.binds_iff _ _).mp projection.source.bound).2
     exact ⟨projection, rfl, digest.trans projection.anchored, projection.parsed, projection.valid⟩
+
+structure JournalHead where
+  lineageId : String
+  schemaVersion : String
+  schemaContent : Content
+  stateRevision : Nat
+  resultingStateSha256 : String
+
+private def journalRecordMediaType := "application/vnd.hswm.canonical-atom-v2-state-journal+json"
+
+def readJournalHead (body : String) : Except String JournalHead := do
+  let value ← StrictJson.parse body
+  exactFields value ["_tag", "contractVersion", "encoding", "journalLineageId", "schema", "stateRevision",
+    "predecessor", "receipt", "writeBindings", "previousStateSha256", "resultingStateSha256", "durability"]
+  expect ((← stringField value "_tag") == "CanonicalAtomV2StateJournalCommit" &&
+    (← stringField value "contractVersion") == "hswm-canonical-atom-v2-state-journal/v1" &&
+    (← stringField value "encoding") == "hswm-canonical-json/v1" &&
+    (← stringField value "durability") == "LOCAL_PREDECESSOR_BOUND_JOURNAL_V1_NOT_CANONICAL_PERMIT_NOT_LEARNING")
+    "invalid canonical journal commit head"
+  let lineageId ← identifierField value "journalLineageId"
+  let revision ← safeNatural (← field value "stateRevision")
+  let prior ← decodeCanonicalContent (← field value "predecessor")
+  let stateSha256 ← stringField value "resultingStateSha256"
+  expect (revision > 0 && prior.mediaType == journalRecordMediaType &&
+    canonicalSha (← stringField value "previousStateSha256") && canonicalSha stateSha256)
+    "invalid journal state commitment"
+  let schema ← field value "schema"
+  exactFields schema ["schemaVersion", "content"]
+  return ⟨lineageId, ← identifierField schema "schemaVersion",
+    ← decodeCanonicalContent (← field schema "content"), revision, stateSha256⟩
+
+structure JournalBoundProjection (expectedSchema expectedHead : String) where
+  schemaBound : SchemaBoundProjection expectedSchema
+  source : BoundBody
+  head : JournalHead
+  anchored : source.descriptor.sha256 = expectedHead
+  parsed : readJournalHead source.body = .ok head
+  schemaVersionMatches : head.schemaVersion = schemaBound.raw.graph.schemaVersion
+  schemaContentMatches : head.schemaContent = schemaBound.source.descriptor
+  revisionMatches : head.stateRevision = schemaBound.raw.graph.revision
+  graphMatches : SHA256.digestUtf8 schemaBound.raw.graphBody = head.resultingStateSha256
+
+def projectJournalBoundWitness (expectedSchema expectedHead : String) (input : Json) :
+    Except String (JournalBoundProjection expectedSchema expectedHead) := do
+  expect ((← stringField input "contract") == journalRawContract) "expected journal-bound raw witness"
+  expect (canonicalSha expectedHead) "invalid trusted journal head SHA-256"
+  let source ← field input "journalHead"
+  exactFields source ["descriptor", "body"]
+  let descriptor ← decodeCanonicalContent (← field source "descriptor")
+  expect (descriptor.mediaType == journalRecordMediaType && descriptor.byteLength > 0 &&
+    descriptor.byteLength <= 1048576) "invalid journal head content descriptor"
+  let source ← checkBoundBody descriptor (← stringField source "body")
+    "journal head bytes differ from their descriptor"
+  if anchored : source.descriptor.sha256 = expectedHead then
+    match parsed : readJournalHead source.body with
+    | .error detail => throw detail
+    | .ok head =>
+      let schemaBound ← projectWithPinnedSchema expectedSchema input
+      if schemas : head.schemaVersion = schemaBound.raw.graph.schemaVersion ∧
+          head.schemaContent = schemaBound.source.descriptor then
+        if revision : head.stateRevision = schemaBound.raw.graph.revision then
+          if graph : SHA256.digestUtf8 schemaBound.raw.graphBody = head.resultingStateSha256 then
+            return ⟨schemaBound, source, head, anchored, parsed, schemas.1, schemas.2, revision, graph⟩
+          else throw "execution graph differs from the pinned journal state commitment"
+        else throw "execution graph revision differs from the pinned journal head"
+      else throw "pinned journal head binds a different schema"
+  else throw "journal descriptor differs from the trusted head SHA-256"
+
+def journalRawAccepted (expectedSchema expectedHead : String) (input : Json) : Except String Bool :=
+  (projectJournalBoundWitness expectedSchema expectedHead input).map fun projection =>
+    accepted projection.schemaBound.raw.revision projection.schemaBound.raw.program projection.schemaBound.raw.observed
+
+/-- The accepted execution graph uses the exact state bytes named by an
+independently pinned journal commit, with the same schema and revision. -/
+theorem journal_accepted_binds_recovered_graph (expectedSchema expectedHead : String) (input : Json)
+    (ok : journalRawAccepted expectedSchema expectedHead input = .ok true) :
+    ∃ projection, projectJournalBoundWitness expectedSchema expectedHead input = .ok projection ∧
+      SHA256.digestUtf8 projection.source.body = expectedHead ∧
+      readJournalHead projection.source.body = .ok projection.head ∧
+      projection.head.schemaVersion = projection.schemaBound.raw.graph.schemaVersion ∧
+      projection.head.schemaContent = projection.schemaBound.source.descriptor ∧
+      projection.head.stateRevision = projection.schemaBound.raw.graph.revision ∧
+      SHA256.digestUtf8 projection.schemaBound.raw.graphBody = projection.head.resultingStateSha256 := by
+  unfold journalRawAccepted at ok
+  cases targeted : projectJournalBoundWitness expectedSchema expectedHead input with
+  | error detail => simp [targeted, Except.map] at ok
+  | ok projection =>
+    have digest := ((Content.binds_iff _ _).mp projection.source.bound).2
+    exact ⟨projection, rfl, digest.trans projection.anchored, projection.parsed,
+      projection.schemaVersionMatches, projection.schemaContentMatches, projection.revisionMatches,
+      projection.graphMatches⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -1020,9 +1119,13 @@ private def renderRawVerdict (version : String) (projection : RawProjection) : J
     ("planned", toJson (expected projection.revision projection.program).length),
     ("observed", toJson projection.observed.length)]
 
-private def inspect (text : String) (expectedSchema : Option String) : Except String Json := do
+private def inspect (text : String) (expectedSchema expectedHead : Option String) : Except String Json := do
   let input ← StrictJson.parse text
   let version ← stringField input "contract"
+  if let some head := expectedHead then
+    let some schema := expectedSchema | throw "journal-bound raw witness requires --schema-sha256"
+    return renderRawVerdict version (← projectJournalBoundWitness schema head input).schemaBound.raw
+  if version == journalRawContract then throw "journal-bound raw witness requires --schema-sha256 and --journal-head-sha256"
   if let some digest := expectedSchema then
     let projection ← projectSchemaBoundWitness digest input
     return renderRawVerdict version projection.raw
@@ -1041,14 +1144,15 @@ private def inspect (text : String) (expectedSchema : Option String) : Except St
 end HSWM.ComposedSemanticExecution
 
 def main (args : List String) : IO UInt32 := do
-  let expectedSchema ← match args with
-    | [] => pure none
-    | ["--schema-sha256", digest] => pure (some digest)
+  let (expectedSchema, expectedHead) ← match args with
+    | [] => pure (none, none)
+    | ["--schema-sha256", schema] => pure (some schema, none)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head)
     | _ =>
-      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256]"
+      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256]]"
       return 2
   let input ← IO.getStdin >>= (·.readToEnd)
-  match HSWM.ComposedSemanticExecution.inspect input expectedSchema with
+  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead with
   | .ok result =>
     (← IO.getStdout).putStrLn result.compress
     return 0

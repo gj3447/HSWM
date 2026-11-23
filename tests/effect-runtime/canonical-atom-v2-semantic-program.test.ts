@@ -15,7 +15,9 @@ import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-boun
 import { NodePosixFileSystemLive } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
 import { makeFileComposedContinuationClaim } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-composed-continuation-claim.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
-import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, type CanonicalAtomV2DurableReceipt } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { canonicalAtomV2StateCommitmentBytes, canonicalAtomV2StateJournalRecordBytes,
+  type CanonicalAtomV2StateJournalRecordDescriptor } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-state-journal.js"
 import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, readLlmSemanticFrame, readLlmSemanticTraceForFrame, stageLlmSemanticOutcome, type LlmSemanticCell, type SemanticReadFrame, type SemanticRelationContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, resolveCurrentSemanticAtom } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
@@ -882,7 +884,32 @@ const rawComposedWitness = (runtime: CanonicalAtomV2DurableRuntime["Type"],
     graph: JSON.stringify(canonical), schema: schemaSource, objects: [...objects.values()], observed,
     ...(inputEvent === undefined ? {} : { inputEvent }) }
 })
-type RawComposedObservation = Effect.Effect.Success<ReturnType<typeof rawComposedWitness>>["observed"][number]
+type RawComposedWitness = Effect.Effect.Success<ReturnType<typeof rawComposedWitness>>
+type RawComposedObservation = RawComposedWitness["observed"][number]
+
+const utf8Text = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
+
+const journalCommitSource = (receipt: CanonicalAtomV2DurableReceipt) => Effect.gen(function* () {
+  const bytes = yield* canonicalAtomV2StateJournalRecordBytes(receipt.commit)
+  expect(bytes.byteLength).toBe(receipt.record.byteLength)
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(receipt.record.sha256)
+  return { descriptor: receipt.record, body: utf8Text(bytes) }
+})
+
+const journalComposedWitness = (runtime: CanonicalAtomV2DurableRuntime["Type"], raw: RawComposedWitness,
+  expectedHead: CanonicalAtomV2StateJournalRecordDescriptor) => Effect.gen(function* () {
+  const snapshot = yield* runtime.snapshot
+  expect(snapshot.journalHead).toEqual(expectedHead)
+  expect(JSON.parse(raw.graph)).toEqual(snapshot.canonical)
+  const history = yield* runtime.history
+  const matching = history.find(receipt => receipt.record.sha256 === expectedHead.sha256)
+  if (matching === undefined) return yield* Effect.fail("Expected the exact committed head after reopening")
+  expect(matching.record).toEqual(expectedHead)
+  const graph = yield* canonicalAtomV2StateCommitmentBytes(snapshot.canonical)
+  expect(createHash("sha256").update(graph).digest("hex")).toBe(matching.commit.resultingStateSha256)
+  return { ...raw, contract: "hswm-composed-semantic-raw-witness/v3", graph: utf8Text(graph),
+    journalHead: yield* journalCommitSource(matching) }
+})
 const bindRequest = (observation: RawComposedObservation, storedRequest: string, frameSha256?: string) => {
   const posted = JSON.parse(observation.posted) as { messages: [{ role: string; content: string }] }
   const trace = JSON.parse(observation.storedTrace) as { request: CanonicalAtomV2["content"]; frameSha256: string }
@@ -899,9 +926,12 @@ const changeFrame = (observation: RawComposedObservation, update: (frame: Semant
   request.frame = { ...bare, frameSha256 }
   return bindRequest(observation, JSON.stringify(request), frameSha256)
 }
-const invokeRawComposedText = (input: string, schemaSha256: string | null = schemaContent.right.binding.content.sha256) =>
-  spawnSync(composedLeanBinary, schemaSha256 === null ? [] : ["--schema-sha256", schemaSha256],
-    { input, encoding: "utf8", timeout: 5_000 })
+const invokeRawComposedText = (input: string, schemaSha256: string | null = schemaContent.right.binding.content.sha256,
+  journalHeadSha256?: string) => {
+  const args = schemaSha256 === null ? [] : ["--schema-sha256", schemaSha256]
+  if (journalHeadSha256 !== undefined) args.push("--journal-head-sha256", journalHeadSha256)
+  return spawnSync(composedLeanBinary, args, { input, encoding: "utf8", timeout: 5_000 })
+}
 const invokeRawComposed = (witness: unknown) => invokeRawComposedText(JSON.stringify(witness))
 const expectRawComposedRejection = (witness: unknown) => {
   const result = invokeRawComposed(witness)
@@ -1027,6 +1057,57 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         const [primary, repeated] = raw.observed
         if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
 
+        const journal = yield* journalComposedWitness(runtime, raw, snapshot.journalHead)
+        const verifyJournal = (witness: unknown, head = snapshot.journalHead.sha256,
+          schema = snapshot.schema.content.sha256) => invokeRawComposedText(JSON.stringify(witness), schema, head)
+        const journalVerified = verifyJournal(journal)
+        expect(journalVerified.status, journalVerified.stderr).toBe(0)
+        expect(JSON.parse(journalVerified.stdout)).toEqual({ contract: journal.contract, accepted: true, planned: 2, observed: 2 })
+        const missingHead = invokeRawComposed(journal)
+        expect(missingHead.status).toBe(2)
+        expect(missingHead.stderr).toContain("requires --schema-sha256 and --journal-head-sha256")
+        const downgradeJournal = verifyJournal(raw)
+        expect(downgradeJournal.status).toBe(2)
+        expect(downgradeJournal.stderr).toContain("expected journal-bound raw witness")
+
+        const substituteState = { ...canonical, acceptedTransitionIds: canonical.acceptedTransitionIds.map((id, index) =>
+          index === 0 ? "seed:other-admitted-transition" : id) }
+        expect(Either.isRight(validateCanonicalAtomV2State(schema, substituteState))).toBe(true)
+        const substituteBytes = yield* canonicalAtomV2StateCommitmentBytes(substituteState)
+        const substituteGraph = utf8Text(substituteBytes)
+        const schemaOnly = invokeRawComposed({ ...raw, graph: substituteGraph })
+        expect(schemaOnly.status, schemaOnly.stderr).toBe(0)
+        expect(JSON.parse(schemaOnly.stdout).accepted).toBe(true)
+        const substitutedGraph = { ...journal, graph: substituteGraph }
+        const graphVerdict = verifyJournal(substitutedGraph)
+        expect(graphVerdict.status).toBe(2)
+        expect(graphVerdict.stderr).toContain("execution graph differs from the pinned journal state commitment")
+
+        const reserializedGraph = verifyJournal({ ...journal, graph: JSON.stringify(JSON.parse(journal.graph), null, 2) })
+        expect(reserializedGraph.status).toBe(2)
+        expect(reserializedGraph.stderr).toContain("execution graph differs from the pinned journal state commitment")
+
+        const alternateStateSha256 = createHash("sha256").update(substituteBytes).digest("hex")
+        const priorStateDigest = (JSON.parse(journal.journalHead.body) as { resultingStateSha256: string }).resultingStateSha256
+        expect(alternateStateSha256).not.toBe(priorStateDigest)
+        const rewrittenHeadBody = journal.journalHead.body.replace(priorStateDigest, alternateStateSha256)
+        const rewrittenHead = { descriptor: { ...journal.journalHead.descriptor,
+          sha256: createHash("sha256").update(rewrittenHeadBody).digest("hex") }, body: rewrittenHeadBody }
+        const headBytesVerdict = verifyJournal({ ...substitutedGraph, journalHead: { ...journal.journalHead, body: rewrittenHeadBody } })
+        expect(headBytesVerdict.status).toBe(2)
+        expect(headBytesVerdict.stderr).toContain("journal head bytes differ from their descriptor")
+        const headPinVerdict = verifyJournal({ ...substitutedGraph, journalHead: rewrittenHead })
+        expect(headPinVerdict.status).toBe(2)
+        expect(headPinVerdict.stderr).toContain("journal descriptor differs from the trusted head SHA-256")
+
+        const history = yield* runtime.history
+        const historical = history.find(receipt => receipt.commit.stateRevision === canonical.revision - 1)
+        if (historical === undefined) return yield* Effect.fail("Expected a real historical journal commit")
+        const olderHead = yield* journalCommitSource(historical)
+        const oldHeadCurrentGraph = verifyJournal({ ...journal, journalHead: olderHead }, olderHead.descriptor.sha256)
+        expect(oldHeadCurrentGraph.status).toBe(2)
+        expect(oldHeadCurrentGraph.stderr).toContain("execution graph revision differs from the pinned journal head")
+
         const { schema: _schema, ...legacyFields } = raw
         const legacy = { ...legacyFields, contract: "hswm-composed-semantic-raw-witness/v1" }
         const oldVerdict = invokeRawComposedText(JSON.stringify(legacy), null)
@@ -1059,6 +1140,10 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         const independentlyPinned = invokeRawComposedText(substituted, alternateSchema.descriptor.sha256)
         expect(independentlyPinned.status, independentlyPinned.stderr).toBe(0)
         expect(JSON.parse(independentlyPinned.stdout)).toMatchObject({ contract: raw.contract, accepted: true })
+        const crossBound = verifyJournal({ ...journal, schema: alternateSchema }, snapshot.journalHead.sha256,
+          alternateSchema.descriptor.sha256)
+        expect(crossBound.status).toBe(2)
+        expect(crossBound.stderr).toContain("pinned journal head binds a different schema")
 
         const malformedSchema = { ...schema, kinds: schema.kinds.map(kind => kind.kind === "semantic_relation"
           ? { ...kind, allowedOwners: ["owner:missing"] } : kind) }
@@ -1528,7 +1613,8 @@ globalThis.fetch = () => { throw Error("Network disabled for replay"); };
 const config = JSON.parse(process.argv[1]);
 const work = Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
-  const revision = (yield* runtime.snapshot).canonical.revision;
+  const opening = yield* runtime.snapshot;
+  const revision = opening.canonical.revision;
   let reads;
   const calls = [];
   const posted = [];
@@ -1563,7 +1649,7 @@ const work = Effect.gen(function* () {
     }
     return { status: "INTERRUPTED", pid: process.pid, root: stopped.left.record.root.key, reads, calls,
       receipt: stopped.left.receipt, record: stopped.left.record, scopeSha256: planned.scopeSha256,
-      ...(config.captureWitness ? { posted } : {}), canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision };
+      ...(config.captureWitness ? { posted, journalHead: opening.journalHead } : {}), canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision };
   }
   const claimContinuation = yield* makeFileComposedContinuationClaim(config.claimDirectory);
   const continued = yield* Effect.either(continueScopedComposedSemanticProgram({ ...scoped,
@@ -1573,7 +1659,8 @@ const work = Effect.gen(function* () {
   return { status: "COMPLETED", pid: process.pid, root: result.root.key, reads, calls, continuedFrom: result.continuedFrom,
     canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision, tokenBudget: result.tokenBudget,
     traces: result.traces.map(row => row.trace.traceContent), predictions: result.traces.map(row => row.trace.prediction),
-    ...(config.captureWitness ? { posted, witness: { root: result.root, traces: result.traces } } : {}) };
+    ...(config.captureWitness ? { posted, journalHead: opening.journalHead,
+      witness: { root: result.root, traces: result.traces } } : {}) };
 });
 const layer = makeCanonicalAtomV2DurableRuntimeFileLayer(config.root, "journal:semantic-program:test", Uint8Array.from(config.schema), config.grants);
 console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)))));
@@ -1618,6 +1705,13 @@ console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(laye
       const verified = invokeRawComposed(raw)
       expect(verified.status, verified.stderr).toBe(0)
       expect(JSON.parse(verified.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 3, observed: 3 })
+
+      expect(resumed.journalHead).toEqual(stopped.journalHead)
+      const journal = yield* journalComposedWitness(runtime, raw, stopped.journalHead)
+      const journalVerdict = invokeRawComposedText(JSON.stringify(journal), schemaContent.right.binding.content.sha256,
+        stopped.journalHead.sha256)
+      expect(journalVerdict.status, journalVerdict.stderr).toBe(0)
+      expect(JSON.parse(journalVerdict.stdout)).toEqual({ contract: journal.contract, accepted: true, planned: 3, observed: 3 })
 
       const learnedIndex = raw.observed.findIndex(observation => observation.path[0] === "leaf")
       const learnedObservation = raw.observed[learnedIndex]!

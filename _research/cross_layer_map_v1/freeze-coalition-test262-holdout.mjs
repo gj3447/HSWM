@@ -88,10 +88,10 @@ async function excludedSources(evidenceDirectory) {
   return { hashes: new Set(known), sources: sources.map(({ path, sha256 }) => ({ path, sha256 })) }
 }
 
-async function freeze(evidenceDirectory, target, previousName, previousPin) {
+async function freeze(evidenceDirectory, target, priorReports) {
   const excluded = await excludedSources(evidenceDirectory)
   const directories = [moduleDirectory, returnDirectory]
-  if (previousName !== undefined) {
+  for (const [previousName, previousPin] of priorReports) {
     need(basename(previousName) === previousName && /^[a-f0-9]{64}$/u.test(previousPin), 'Expected a local previous report and its exact SHA-256')
     const raw = await readFile(join(evidenceDirectory, previousName))
     need(digest(raw) === previousPin, 'Previous evaluation differs from its pin')
@@ -104,8 +104,8 @@ async function freeze(evidenceDirectory, target, previousName, previousPin) {
       excluded.hashes.add(row.sourceSha256)
     }
     excluded.sources.push({ path: previousName, sha256: previousPin })
-    directories.push(functionDirectory)
   }
+  if (priorReports.length > 0) directories.push(functionDirectory)
   const excludedCount = excluded.hashes.size
   const indexes = await Promise.all(directories.map(index))
   const ranked = indexes.flatMap(source => source.paths)
@@ -143,8 +143,10 @@ async function freeze(evidenceDirectory, target, previousName, previousPin) {
 }
 
 if (import.meta.main) {
-  const [evidenceDirectory, target, previousName, previousPin, ...extra] = process.argv.slice(2)
-  need(evidenceDirectory && target && Boolean(previousName) === Boolean(previousPin) && extra.length === 0,
-    'Usage: freeze-coalition-test262-holdout.mjs EVIDENCE_DIRECTORY NEW_DIRECTORY [PREVIOUS_REPORT SHA256]')
-  await freeze(evidenceDirectory, target, previousName, previousPin)
+  const [evidenceDirectory, target, ...references] = process.argv.slice(2)
+  need(evidenceDirectory && target && references.length % 2 === 0,
+    'Usage: freeze-coalition-test262-holdout.mjs EVIDENCE_DIRECTORY NEW_DIRECTORY [PREVIOUS_REPORT SHA256 ...]')
+  const priorReports = []
+  for (let i = 0; i < references.length; i += 2) priorReports.push(references.slice(i, i + 2))
+  await freeze(evidenceDirectory, target, priorReports)
 }

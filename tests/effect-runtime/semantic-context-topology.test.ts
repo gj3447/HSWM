@@ -734,6 +734,8 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
   run(fixture((runtime, root) => Effect.gen(function* () {
     const directory = join(root, "coalition-files")
     const compareContext = process.env["HSWM_COALITION_COMPARE_CONTEXT"] === "1"
+    const scaledUpper = process.env["HSWM_COALITION_SCALED_UPPER"] === "1"
+    if (scaledUpper) expect(compareContext).toBe(true)
     const importTraining = [
       ["train-import-default.cjs", "import assert from 'node:assert/strict';\nvoid assert;\n"],
       ["train-import-named.cjs", "import { Readable } from 'node:stream';\nvoid Readable;\n"],
@@ -1067,9 +1069,11 @@ const lowerRule = [
 ].join(';');
 const result = await Effect.runPromise(Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
-  return yield* Effect.forEach(input.files, file => Effect.gen(function* () {
+  const head = (yield* runtime.snapshot).journalHead.sha256;
+  if (input.expectedJournalHead) assert.equal(head,input.expectedJournalHead);
+  const rows = yield* Effect.forEach(input.files, file => Effect.gen(function* () {
     const plan = yield* prepareSemanticContext(runtime,{ ...input.deploy,event:file.event });
-    const { policy } = yield* readActivationPolicy(runtime,plan,input.policyKey);
+    const { atom, policy } = yield* readActivationPolicy(runtime,plan,input.policyKey);
     const creditBasis = policy.coalitionOutcomeEvidence
       ? JSON.parse(Buffer.from(yield* runtime.readContent(policy.coalitionOutcomeEvidence)).toString('utf8')).creditBasis
       : null;
@@ -1123,16 +1127,23 @@ const result = await Effect.runPromise(Effect.gen(function* () {
     })},'finite_table_compact',verification);
     const source = readFileSync(file.path);
     assert.equal(createHash('sha256').update(source).digest('hex'),file.sha256);
-    const check=spawnSync(process.execPath,['--check',file.path],{env:{},timeout:3000,encoding:'utf8'});
-    assert.equal(check.error,undefined); assert.equal(check.signal,null); assert.ok(check.status===0 || check.status===1);
+    let exit = null;
+    if (!input.expectedJournalHead) {
+      const check=spawnSync(process.execPath,['--check',file.path],{env:{},timeout:3000,encoding:'utf8'});
+      assert.equal(check.error,undefined); assert.equal(check.signal,null); assert.ok(check.status===0 || check.status===1);
+      exit = check.status;
+    }
     assert.ok(readFileSync(file.path).equals(source));
     return {id:file.id,sourceSha256:file.sha256,eventSha256:decision.features.eventSha256,policyKey:selected.policyKey,
-      chosen:selected.candidateId,exit:check.status,prediction:run.trace.prediction,
+      chosen:selected.candidateId,exit,prediction:run.trace.prediction,
       revision:selected.policyKey.revisionId,evidenceSha256:policy.coalitionOutcomeEvidence?.sha256 ?? null,
       creditTrainingSha256:creditBasis?.trainingSha256 ?? null,
       feedbackSha256:policy.feedbackSha256,
-      traceSha256:run.trace.traceContent.sha256,bodyBytes,independentRuleRuns,lowerInputBytes,processId:process.pid};
+      traceSha256:run.trace.traceContent.sha256,bodyBytes,independentRuleRuns,lowerInputBytes,processId:process.pid,
+      policyOwner:atom.responsibilityOwner,journalHeadSha256:head};
   }));
+  assert.equal((yield* runtime.snapshot).journalHead.sha256,head);
+  return rows;
 }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root,'loop-test',Buffer.from(JSON.stringify(input.schema)))),
   Effect.provide(NodePosixServicesLive)));
 console.log(JSON.stringify(result));`
@@ -1144,6 +1155,53 @@ console.log(JSON.stringify(result));`
         files: files.map(({ source: _source, ...file }) => file)
       })], { cwd, encoding: "utf8", timeout: independentRules ? 90000 : 35000, maxBuffer: 65536 })) as Readback[])
     if (contextual) {
+      if (scaledUpper) {
+        const trainFiles = freshFiles.filter((_, index) => index % 6 < 2)
+        const unseenFiles = freshFiles.filter((_, index) => index % 6 >= 2)
+        expect([trainFiles.length, unseenFiles.length]).toEqual([8,16])
+        for (const group of ["cjs-import","cjs-export","esm-return","esm-no-return"]) {
+          const indexes = freshCases.flatMap((item,index) => item.group === group ? [index] : [])
+          expect(indexes.filter(index => index % 6 < 2)).toHaveLength(2)
+          expect(indexes.filter(index => index % 6 >= 2)).toHaveLength(4)
+        }
+        const biasHead = (yield* runtime.snapshot).journalHead
+        const upperInput = {
+          upperRoot: join(root, "upper-actor"), manifestSha256: manifestPin,
+          train: trainFiles.map(({ source: _source, ...file }) => file), audit: unseenFiles.map(({ source: _source, ...file }) => file),
+          lowerScript: script, lowerCwd: cwd, lowerCommon: { schema, deploy, common: common.key, factorKeys, gates, cell },
+          lower: {
+            bias: { root, owner: base.owner, policyKey: learned.policyKey,
+              head: biasHead.sha256, evidenceSha256: learned.coalitionOutcomeEvidence.sha256 },
+            contextual: { root: rewardControls, owner: contextBase.owner, policyKey: contextual.contextual.policyKey,
+              head: contextual.head.sha256, evidenceSha256: contextual.contextual.coalitionOutcomeEvidence.sha256 }
+          }
+        }
+        const launcher = resolve(import.meta.dirname, "../../_research/cross_layer_map_v1/scaled-coalition-w.mjs")
+        const invokeUpper = (phase: "train" | "audit", options: object) => Effect.try(() =>
+          JSON.parse(execFileSync(process.execPath, [launcher, phase], {
+            input: JSON.stringify(options), env: {}, encoding: "utf8", maxBuffer: 262144, timeout: 120000,
+          })))
+        const trained = yield* invokeUpper("train", upperInput)
+        const checked = yield* invokeUpper("audit", { ...upperInput, trained })
+        expect(trained.observerDenied).toBe("OWNER_DENIED")
+        expect(trained.trained.revisionId).toBe(8)
+        expect(trained.observed).toHaveLength(8)
+        expect(checked.pid).not.toBe(trained.pid)
+        expect(checked.pid).not.toBe(process.pid)
+        expect(checked.key).toEqual(trained.trained)
+        expect(checked.learned).toHaveLength(16)
+        expect(checked.fixed).toHaveLength(16)
+        expect((yield* runtime.snapshot).journalHead).toEqual(biasHead)
+        yield* Effect.gen(function* () {
+          const journal = yield* CanonicalAtomV2DurableRuntime
+          expect((yield* journal.snapshot).journalHead).toEqual(contextual.head)
+        }).pipe(Effect.provide(layer(rewardControls)))
+        console.log(JSON.stringify({ evidence: "SCALED_COALITION_W", manifestSha256: manifestPin,
+          lowerTrainingCases: trainingFiles.length, lowerTrainingArms: trainingFiles.length * coalitionAssessmentArms.length,
+          lower: Object.fromEntries(Object.entries(upperInput.lower).map(([branch,{ root: _root, ...identity }]) => [branch,identity])),
+          trained, checked, modelCalls: 0 }))
+        return
+      }
       const assessment = yield* runtime.stageContent("application/json", Buffer.from(JSON.stringify({
         contract: "hswm-coalition-context-comparison/v1", manifestSha256: manifestPin,
         trainingCaseDigests: trainingFiles.map(file => file.sha256),

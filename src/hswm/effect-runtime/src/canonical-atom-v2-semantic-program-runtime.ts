@@ -1,5 +1,5 @@
 /** Effect shell for the bounded semantic-program data contract. */
-import { Effect, Either } from "effect"
+import { Data, Effect, Either } from "effect"
 
 import type { AdaptiveHttpClientShape } from "./adaptive-executor.js"
 import { CanonicalAtomV2DurableRuntime, type CanonicalAtomV2DurableState } from "./canonical-atom-v2-durable-runtime.js"
@@ -143,6 +143,40 @@ export interface ComposedSemanticProgramExecution {
   readonly completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT"
 }
 
+export const HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE = "application/vnd.hswm.composed-program-failure-v1+json"
+export type ComposedLeafTransportState = "NOT_HANDED_TO_TRANSPORT" | "HANDED_TO_TRANSPORT" | "RESPONSE_RETURNED"
+
+interface ComposedFailedLeaf {
+  readonly path: readonly string[]
+  readonly ancestry: readonly SemanticProgramAncestor[]
+  readonly target: CanonicalAtomV2Key
+  readonly transport: ComposedLeafTransportState
+}
+
+export interface ComposedProgramFailureRecord {
+  readonly contract: "hswm-composed-program-failure/v1"
+  readonly root: SemanticProgramAncestor
+  readonly stateRevision: number
+  readonly plannedLeaves: number
+  readonly completed: ReadonlyArray<Readonly<{
+    readonly path: readonly string[]
+    readonly ancestry: readonly SemanticProgramAncestor[]
+    readonly target: CanonicalAtomV2Key
+    readonly traceContent: SemanticTrace["traceContent"]
+  }>>
+  readonly phase: "LEAF" | "FINAL_STATE_CHECK"
+  readonly failedLeaf: ComposedFailedLeaf | null
+  readonly failureTag: string
+  readonly failureCode: string | null
+}
+
+type ComposedLeafFailure = SemanticProgramError | Effect.Effect.Error<ReturnType<typeof executeLlmSemanticRelation>>
+export class ComposedSemanticProgramFailure extends Data.TaggedError("ComposedSemanticProgramFailure")<{
+  readonly original: ComposedLeafFailure
+  readonly record: ComposedProgramFailureRecord
+  readonly receipt: CanonicalAtomV2["content"] | null
+}> {}
+
 interface ComposedSemanticStep {
   readonly path: ReadonlyArray<string>
   readonly ancestry: ReadonlyArray<SemanticProgramAncestor>
@@ -200,7 +234,7 @@ const planComposition = (
  * primitive and host registry as an ordinary program. Role paths and exact
  * ancestor descriptors distinguish repeated uses of one member program.
  */
-export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInput) => {
+const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean) => {
   const { programUid, maximumDepth, maximumSteps, http, inputEvent } = input
   const kernels = snapshotKernels(input.kernels)
   return Effect.gen(function* () {
@@ -234,16 +268,48 @@ export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInpu
       ? Effect.void
       : Effect.fail(failure("PROGRAM_NOT_CURRENT", "canonical state changed during composed execution"))))
     const traces: Array<ComposedSemanticProgramTrace> = []
+    const failExecution = (original: ComposedLeafFailure, failedLeaf: ComposedFailedLeaf | null) => Effect.gen(function* () {
+      if (!retainFailure) return yield* Effect.fail(original)
+      const record = Object.freeze({
+        contract: "hswm-composed-program-failure/v1" as const,
+        root: ancestor(root), stateRevision, plannedLeaves: bound.length,
+        completed: Object.freeze(traces.map(({ path, ancestry, target, trace }) =>
+          Object.freeze({ path, ancestry, target, traceContent: Object.freeze({ ...trace.traceContent }) }))),
+        phase: failedLeaf === null ? "FINAL_STATE_CHECK" as const : "LEAF" as const, failedLeaf,
+        failureTag: original._tag, failureCode: "code" in original && typeof original.code === "string" ? original.code : null
+      }) satisfies ComposedProgramFailureRecord
+      const saved = yield* Effect.either(runtime.stageContent(HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
+        new TextEncoder().encode(JSON.stringify(record))))
+      return yield* Effect.fail(new ComposedSemanticProgramFailure({
+        original, record, receipt: Either.isRight(saved) ? Object.freeze({ ...saved.right }) : null
+      }))
+    })
     for (const { path, ancestry, step, cell, event, frameSha256 } of bound) {
-      yield* stableState
-      const trace = yield* executeLlmSemanticRelation(runtime, step.target.atomUid, event, cell, http, frame =>
+      let transport: ComposedLeafTransportState = "NOT_HANDED_TO_TRANSPORT"
+      const leafHttp: AdaptiveHttpClientShape = retainFailure ? { postJson: request => Effect.suspend(() => {
+        transport = "HANDED_TO_TRANSPORT"
+        return http.postJson(request).pipe(Effect.tap(() => Effect.sync(() => { transport = "RESPONSE_RETURNED" })))
+      }) } : http
+      const execution = executeLlmSemanticRelation(runtime, step.target.atomUid, event, cell, leafHttp, frame =>
         frame.frameSha256 === frameSha256 && sameKey(frame.relation.key, step.target) && frame.stateRevision === stateRevision
           ? Either.right(undefined)
           : Either.left(new LlmSemanticRuntimeError({ code: "FRAME_STALE", detail: "composed leaf changed before dispatch" })))
-      traces.push(Object.freeze({ path, ancestry, target: step.target, trace }))
+      const result = yield* Effect.either(stableState.pipe(Effect.zipRight(execution)))
+      if (Either.isLeft(result)) {
+        return yield* failExecution(result.left, Object.freeze({ path, ancestry, target: step.target, transport }))
+      }
+      traces.push(Object.freeze({ path, ancestry, target: step.target, trace: result.right }))
     }
-    yield* stableState
+    const final = yield* Effect.either(stableState)
+    if (Either.isLeft(final)) return yield* failExecution(final.left, null)
     return Object.freeze({ root: ancestor(root), stateRevision, traces: Object.freeze(traces),
       completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT" as const }) satisfies ComposedSemanticProgramExecution
   })
 }
+
+/** Preserve the existing success and typed failure contract for ordinary callers. */
+export const runComposedSemanticProgram = (input: RunComposedSemanticProgramInput) =>
+  runComposed(input, false).pipe(Effect.mapError(error => error instanceof ComposedSemanticProgramFailure ? error.original : error))
+
+/** Retain the completed trace prefix and the local transport boundary of a typed run failure. */
+export const runComposedSemanticProgramWithEvidence = (input: RunComposedSemanticProgramInput) => runComposed(input, true)

@@ -1,17 +1,20 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { expect, it } from "@effect/vitest"
 import { Effect, Either, Layer } from "effect"
 
-import type { AdaptiveHttpClientShape } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
+import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, type LlmSemanticCell } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
-import { runComposedSemanticProgram, runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
+import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
+  runComposedSemanticProgram, runComposedSemanticProgramWithEvidence, runSemanticProgram } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
 import { HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_SCHEMA_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Reference, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 
 const encoder = new TextEncoder()
@@ -308,6 +311,129 @@ it.effect("stops composed execution when an exact member revision changes during
       programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http
     }).pipe(Effect.either)
     expect(Either.isLeft(result) && "code" in result.left && result.left.code).toBe("PROGRAM_NOT_CURRENT")
+    expect(calls).toBe(1)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("retains the successful prefix and failed role after a lower member returns invalid output", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const before = yield* runtime.snapshot
+    const paths = { a: join(root, "valid.mjs"), b: join(root, "invalid.mjs") }
+    writeFileSync(paths.a, "export const valid = 1;\n", { flag: "wx", mode: 0o600 })
+    writeFileSync(paths.b, "export const invalid = ;\n", { flag: "wx", mode: 0o600 })
+    const nodeExits: number[] = []
+    const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+      const { messages: [{ content }] } = JSON.parse(new TextDecoder().decode(request.body))
+      const event = JSON.parse(content).frame.event
+      expect(event).toMatch(/^event:[ab]$/)
+      const path = event === "event:a" ? paths.a : paths.b
+      const checked = spawnSync(process.execPath, ["--check", path], { env: {}, timeout: 3000, encoding: "utf8" })
+      expect(checked.error).toBeUndefined()
+      expect(checked.signal).toBeNull()
+      expect(checked.status).toBe(event === "event:a" ? 0 : 1)
+      nodeExits.push(checked.status!)
+      return checked.status === 0 ? response() : encoder.encode(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ prediction: checked.status, uncertainty: "invalid typed response" }) } }]
+      }))
+    }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http }
+    const stopped = yield* runComposedSemanticProgramWithEvidence(input).pipe(Effect.either)
+    if (!Either.isLeft(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure) || !stopped.left.receipt) {
+      return yield* Effect.fail("Expected a stored typed composition failure")
+    }
+    const { record, receipt, original } = stopped.left
+    expect(nodeExits).toEqual([0, 1])
+    expect(original).toMatchObject({ _tag: "LlmSemanticRuntimeError", code: "LLM_OUTPUT_INVALID" })
+    expect(record).toMatchObject({ root: { key: key("program:root") }, stateRevision: before.canonical.revision, plannedLeaves: 4,
+      phase: "LEAF", failedLeaf: { path: ["group","leaf","b"], target: key("relation:b"), transport: "RESPONSE_RETURNED" },
+      failureCode: "LLM_OUTPUT_INVALID" })
+    expect(record.completed.map(item => [item.path, item.target])).toEqual([[["group","leaf","a"], key("relation:a")]])
+    expect(record.completed[0]?.ancestry.map(item => item.owner)).toEqual([owner, groupOwner, owner])
+    expect(receipt.mediaType).toBe(HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE)
+    yield* Effect.gen(function* () {
+      const fresh = yield* CanonicalAtomV2DurableRuntime
+      const stored = JSON.parse(new TextDecoder().decode(yield* fresh.readContent(receipt)))
+      expect(stored).toEqual(record)
+      const trace = JSON.parse(new TextDecoder().decode(yield* fresh.readContent(record.completed[0]!.traceContent)))
+      expect(trace).toMatchObject({ relationKey: key("relation:a"), event: "event:a", prediction: "fixture" })
+      expect((yield* fresh.snapshot).canonical).toEqual(before.canonical)
+    }).pipe(Effect.provide(layer(root)))
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("keeps the original failure and prefix when no response or failure receipt is available", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    let writes = 0
+    const blocked = { ...runtime, stageContent: (mediaType: string, bytes: Uint8Array) => {
+      if (mediaType !== HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE) return runtime.stageContent(mediaType, bytes)
+      writes += 1
+      return Effect.fail(new CanonicalAtomV2ContentStoreError({ operation: "PUT", reason: "IO_FAILED", detail: "fixture write refused" }))
+    } }
+    let calls = 0
+    const http: AdaptiveHttpClientShape = { postJson: () => Effect.suspend(() => {
+      calls += 1
+      return calls === 1 ? Effect.succeed(response()) : Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "fixture transport refused" }))
+    }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http }
+    const stopped = yield* runComposedSemanticProgramWithEvidence(input).pipe(
+      Effect.provideService(CanonicalAtomV2DurableRuntime, blocked), Effect.either)
+    if (!Either.isLeft(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Missing typed failure after evidence write refusal")
+    }
+    expect(stopped.left.receipt).toBeNull()
+    expect(stopped.left.record.failedLeaf?.transport).toBe("HANDED_TO_TRANSPORT")
+    expect(stopped.left.record.completed).toHaveLength(1)
+    expect(stopped.left.original).toMatchObject({ code: "LLM_OUTPUT_INVALID" })
+    expect([calls,writes]).toEqual([2,1])
+    calls = 0
+    const legacy = yield* runComposedSemanticProgram(input).pipe(Effect.provideService(CanonicalAtomV2DurableRuntime, blocked), Effect.either)
+    expect(Either.isLeft(legacy) && legacy.left).toMatchObject({ _tag: "LlmSemanticRuntimeError", code: "LLM_OUTPUT_INVALID" })
+    expect([calls,writes]).toEqual([2,1])
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("preserves all completed leaf references when the final canonical check refuses success", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    let calls = 0
+    const http: AdaptiveHttpClientShape = { postJson: () => Effect.gen(function* () {
+      calls += 1
+      if (calls === 4) yield* reviseLeaf(runtime).pipe(Effect.orDie)
+      return response()
+    }) }
+    const result = yield* runComposedSemanticProgramWithEvidence({
+      programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http
+    }).pipe(Effect.either)
+    if (!Either.isLeft(result) || !(result.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Expected final stability refusal")
+    }
+    expect(result.left.record).toMatchObject({ phase: "FINAL_STATE_CHECK", failedLeaf: null, failureCode: "PROGRAM_NOT_CURRENT" })
+    expect(result.left.record.completed.map(item => item.path)).toEqual([["group","leaf","a"],["group","leaf","b"],["copy","a"],["copy","b"]])
+    expect(result.left.receipt?.mediaType).toBe(HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE)
+    expect(calls).toBe(4)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("marks the next leaf undispatched when an earlier response advances the graph", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    let calls = 0
+    const http: AdaptiveHttpClientShape = { postJson: () => Effect.gen(function* () {
+      calls += 1
+      yield* reviseLeaf(runtime).pipe(Effect.orDie)
+      return response()
+    }) }
+    const result = yield* runComposedSemanticProgramWithEvidence({
+      programUid: "program:root", maximumDepth: 2, maximumSteps: 4, kernels: { "kernel:fixture": cell }, http
+    }).pipe(Effect.either)
+    if (!Either.isLeft(result) || !(result.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Expected a failure before the next dispatch")
+    }
+    expect(result.left.record).toMatchObject({ phase: "LEAF", failureCode: "PROGRAM_NOT_CURRENT",
+      failedLeaf: { path: ["group","leaf","b"], transport: "NOT_HANDED_TO_TRANSPORT" } })
+    expect(result.left.record.completed.map(item => item.path)).toEqual([["group","leaf","a"]])
     expect(calls).toBe(1)
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))

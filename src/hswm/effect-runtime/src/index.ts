@@ -729,12 +729,17 @@ export {
 export {
   runSemanticProgram,
   runComposedSemanticProgram,
+  runComposedSemanticProgramWithEvidence,
+  ComposedSemanticProgramFailure,
+  HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
   type SemanticProgramKernelRegistry,
   type RunSemanticProgramInput,
   type SemanticProgramExecution,
   type RunComposedSemanticProgramInput,
   type ComposedSemanticProgramExecution,
   type ComposedSemanticProgramTrace,
+  type ComposedProgramFailureRecord,
+  type ComposedLeafTransportState,
   type SemanticProgramAncestor,
 } from "./canonical-atom-v2-semantic-program-runtime.js"
 export {

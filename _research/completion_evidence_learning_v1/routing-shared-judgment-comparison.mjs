@@ -7,6 +7,7 @@ import { bindReplayedAnalysis, withMemoryEvidence } from './routing-cost-archive
 import { checkFirstRequest, checkJudgmentRequest } from './routing-cost-remaining-preview.mjs'
 import { executeQuality, executeSharedJudgments, inStore, stateHash } from './quality-native.mjs'
 import { planSharedRoutingComparison } from './routing-shared-judgment-design.mjs'
+import { accountPairedRoutingCosts } from './routing-paired-accounting.mjs'
 import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, publishCompletionRecord,
   readCompletionRecord, readRecordedDocumentResponse } from './scifact-wire-ledger.mjs'
 
@@ -175,7 +176,7 @@ const runPairedCase = (native, store, item, row, stages, plan, expectedRequests,
         require(stage?.arm === arm && stage.phase === 'JUDGE', 'Invalid analysis cannot skip an unrelated stage')
         yield* journal.skip(stage)
         next++
-        verdicts.push({ arm, operator: stage.operator, grounded: false, status: 'DEPENDENCY_INVALID' })
+        verdicts.push({ arm, operator: stage.operator, grounded: false, certificateValid: false, status: 'DEPENDENCY_INVALID' })
       }
     })
     for (const arm of row.arms) {
@@ -188,7 +189,7 @@ const runPairedCase = (native, store, item, row, stages, plan, expectedRequests,
           yield* blocked(arm, 2, start)
         } else {
           for (const judgment of result.judgments) verdicts.push({ arm, operator: judgment.operator,
-            grounded: judgment.assessment.correct, status: judgment.status })
+            grounded: judgment.assessment.correct, certificateValid: judgment.assessment.certificateValid, status: judgment.status })
         }
       } else {
         for (const operator of row.order) {
@@ -197,7 +198,8 @@ const runPairedCase = (native, store, item, row, stages, plan, expectedRequests,
           const result = yield* preserveRequestFailure(executeQuality(scoped, rt, item, operator,
             plan.nativePlan, plan.model, port(arm, operator)))
           if (result.stages.length === 1) yield* blocked(arm, 1, start)
-          else verdicts.push({ arm, operator, grounded: result.assessment.correct, status: result.status })
+          else verdicts.push({ arm, operator, grounded: result.assessment.correct,
+            certificateValid: result.assessment.certificateValid, status: result.status })
         }
       }
     }
@@ -266,8 +268,8 @@ export const runRoutingComparison = (native, frozen, sealedBytes, available, dir
   require(rows.length === plan.cases.length && final.complete && final.unresolved === null && final.budgetProblem === null &&
     counts.ordinal === plan.schedule.length && counts.sent + counts.replayed === final.observedResponses,
   'Comparison cannot evaluate an incomplete or unmetered ledger')
-  const usage = { independent: 0, shared: 0 }
-  for (const row of final.attempts) usage[row.arm] += row.usage.tokens
+  const pairedAccounting = accountPairedRoutingCosts(plan, rows, final)
+  const usage = { independent: pairedAccounting.overall.independent.totalTokens, shared: pairedAccounting.overall.shared.totalTokens }
   const comparisons = ['direct', 'reasoned'].map(operator => {
     const matched = rows.map(row => Object.fromEntries(row.verdicts.filter(issue => issue.operator === operator)
       .map(issue => [issue.arm, issue.grounded])))
@@ -275,12 +277,12 @@ export const runRoutingComparison = (native, frozen, sealedBytes, available, dir
     const losses = matched.filter(row => row.independent && !row.shared).length
     return { operator, gains, losses, difference: (gains - losses) / rows.length }
   })
-  const relativeTokenReduction = (usage.independent - usage.shared) / usage.independent
+  const relativeTokenReduction = pairedAccounting.overall.relativeTokenReduction
   return { status: ports.kind === 'FIXTURE' ? 'PAIRED_LEDGER_REHEARSED_OFFLINE' : 'REGISTERED_PAIRED_LEDGER_EVALUATED',
     measurementSource: ports.kind, planSha256: design.study.planSha256,
     ledgerPlanSha256: registration.planSha256, knownAnalysisInputTokens: analysisInputFloor, cases: rows.length,
     scheduledStages: counts.ordinal, observedResponses: final.observedResponses, skippedDependencies: final.skipped,
     replayed: counts.replayed, newDispatches: counts.sent, observedTokens: final.observedTokens, usage, relativeTokenReduction,
-    comparisons, passesFiniteCohortGate: comparisons.every(row => row.difference >= -plan.evaluation.maximumGroundedCorrectnessLoss) &&
+    comparisons, pairedAccounting, passesFiniteCohortGate: comparisons.every(row => row.difference >= -plan.evaluation.maximumGroundedCorrectnessLoss) &&
       relativeTokenReduction >= plan.evaluation.minimumProviderTokenReduction }
 })

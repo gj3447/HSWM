@@ -147,7 +147,7 @@ const rehearseNativeBatch = (native, directory, study, selected, start, tokenize
   return observed.result
 })
 
-const verifyNativeDesign = (directory, study, selected, tokenize) => Effect.gen(function* () {
+export const verifyNativeDesign = (directory, study, selected, tokenize) => Effect.gen(function* () {
   const native = yield* runtime()
   yield* io(() => mkdir(directory, { mode: 0o700 }))
   const requests = [], batches = []

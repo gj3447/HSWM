@@ -9,6 +9,9 @@ import { canonical, sha256 } from './domain.mts'
 import { executeQuality, executeQualityClassification, executeSharedJudgments } from './quality-native.mjs'
 import { executeJudgmentStage } from './judgment-run.mjs'
 import { interceptFirstRequest, rehearsalJudgmentResponse } from './routing-cost-remaining-preview.mjs'
+import { openSharedJudgmentJournal } from './routing-shared-judgment-journal.mjs'
+import { inspectDocumentWire, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
+import { reportedTokens } from './scifact-document-accounting.mjs'
 
 const traceMediaType = 'application/vnd.hswm.semantic-context-trace-v1+json'
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -208,6 +211,94 @@ export const rehearseSharedJudgmentFlow = (r, frozen, c, plan, model, spec) =>
     const result = yield* Effect.either(executeSharedJudgments(withAnalysisReplay(r, temporary, recorded.trace, 2),
       temporary, c, plan, model, http, order, analysisPresentation))
     return { result, attempts, responses, reservedTokens, stopped }
+  }))
+
+/** Interrupt or resume the native sequence using only archived and scripted responses. */
+export const rehearseDurableSharedJudgmentFlow = (r, frozen, c, plan, model, spec) =>
+  withMemoryEvidence(frozen, temporary => Effect.gen(function* () {
+    const { recorded, order, analysisPresentation, judgmentBodies, tokenize, contextLimit, reservationLimit,
+      directory, phase, originalPlanSha256, continuationBoundarySha256 } = spec
+    need(['prefix', 'resume'].includes(phase) && judgmentBodies.length === 2, 'Invalid durable rehearsal phase or judgment count')
+    const bodies = [recorded.firstWire.requestBody, ...judgmentBodies]
+    const hashes = bodies.map(sha256)
+    const promptTokens = bodies.map(body => tokenize(decode(body)).length)
+    need(promptTokens.every(count => count > 0 && count + plan.maxTokens <= contextLimit) &&
+      promptTokens.reduce((total, count) => total + count + plan.maxTokens, 0) === reservationLimit,
+    'Prepared requests differ from the calibrated durable rehearsal budget')
+    const schedule = [{ arm: 'shared', mode: 'ANALYZE', caseId: c.id },
+      ...order.map(arm => ({ arm, mode: 'JUDGE', caseId: c.id }))]
+    const limits = { endpoint: `${plan.transport}/chat/completions`, model, maxOutputTokens: plan.maxTokens,
+      maximumTokensPerGroup: contextLimit, maximumTotalTokens: reservationLimit, schedule }
+    const registration = { ...limits, planSha256: sha256(canonical({
+      ...limits, originalPlanSha256, continuationBoundarySha256, analysisPresentation,
+      traceSha256: recorded.trace.traceContent.sha256, hashes
+    })) }
+    const previous = yield* Effect.tryPromise(() => inspectDocumentWire(directory, registration))
+    const prefix = phase === 'prefix'
+    need(prefix ? previous.status === 'NO_COMPLETION_LEDGER'
+      : previous.status === 'COMPLETION_PREFIX_RECORDED' && previous.observedResponses === 2,
+    'Durable rehearsal did not start at its expected boundary')
+    yield* restoreAnalysisObjects(temporary, recorded)
+
+    const journal = yield* Effect.tryPromise(() => openSharedJudgmentJournal(directory, registration, {
+      measure: body => ({ count: tokenize(decode(body)).length, max_model_len: contextLimit }),
+      confirmScope: (episode, request) => need(sha256(request.body) === hashes[schedule.findIndex(item => same(item, episode))],
+        'Fixture received an unregistered request'),
+      send: (request, episode) => {
+        if (episode.mode === 'ANALYZE') return recorded.firstWire.responseBody
+        const reply = decode(rehearsalJudgmentResponse(c, episode.arm, model))
+        const prompt = promptTokens[schedule.findIndex(item => same(item, episode))]
+        return Buffer.from(JSON.stringify({ ...reply, usage: {
+          prompt_tokens: prompt, completion_tokens: 1, total_tokens: prompt + 1
+        } }))
+      }
+    }))
+    need(same(journal.previous, previous), 'Durable rehearsal boundary changed during open')
+    let position = 0, interrupted = false
+    const http = { postJson: request => Effect.suspend(() => {
+      const expected = bodies[position]
+      if (!expected || !Buffer.from(request.body).equals(expected)) {
+        return Effect.fail(new Error('Rebuilt shared judgment request differs from the registered bytes'))
+      }
+      if (position === 2 && prefix) {
+        interrupted = true
+        return Effect.fail(new Error('REHEARSAL_STOP_BEFORE_THIRD_INTENT'))
+      }
+      position++
+      return Effect.tryPromise(() => journal.postJson(request))
+    }) }
+    const result = yield* Effect.either(executeSharedJudgments(withAnalysisReplay(r, temporary, recorded.trace, 2),
+      temporary, c, plan, model, http, order, analysisPresentation))
+    const observed = yield* Effect.tryPromise(() => inspectDocumentWire(directory, registration))
+    const { replayed, dispatched } = journal.counts()
+    need(observed.unresolved === null && observed.budgetProblem === null && observed.stagedArtifacts === 0 &&
+      observed.dispatchIntents === (prefix ? 2 : 3) && observed.observedResponses === observed.dispatchIntents &&
+      observed.attempts.every((attempt, index) => attempt.requestSha256 === hashes[index]) &&
+      observed.attempts[0].responseSha256 === sha256(recorded.firstWire.responseBody),
+    `Unexpected durable rehearsal result: ${result._tag === 'Left' ? String(result.left) : result.right.status}`)
+    if (prefix) {
+      need(interrupted && result._tag === 'Left' && !observed.complete && replayed === 0 && dispatched === 2,
+        'Prefix rehearsal did not stop before recording its third intent')
+    } else {
+      if (result._tag === 'Left') return yield* Effect.fail(result.left)
+      const record = result.right
+      need(observed.complete && replayed === 2 && dispatched === 1 &&
+        same(observed.attempts.slice(0, 2), previous.attempts) &&
+        record.status === 'JUDGMENTS_RECORDED' && record.analysis.traceSha256 === recorded.trace.traceContent.sha256 &&
+        same(record.judgments.map(row => row.operator), order) &&
+        record.judgments.every(row => row.stage.result !== null && same(JSON.parse(row.stage.event).analysis, record.analysis)),
+      'Resumed native judgments do not preserve the analysis or the verified prefix')
+      const stages = [record.first, ...record.judgments.map(row => row.stage)]
+      const wires = yield* Effect.forEach(stages, (stage, index) => Effect.gen(function* () {
+        const { request, response } = stage.result.execution.trace.transport
+        const rawResponse = yield* temporary.readContent(response)
+        return { ...schedule[index], requestSha256: sha256(yield* temporary.readContent(request)),
+          responseSha256: sha256(rawResponse), usage: reportedTokens(decode(rawResponse)) }
+      }))
+      yield* Effect.try(() => verifyDocumentWireAudit(observed, wires))
+    }
+    return { analysisTraceSha256: recorded.trace.traceContent.sha256, ledgerPlanSha256: registration.planSha256,
+      replayed, dispatched, calls: observed.observedResponses, attempts: observed.attempts }
   }))
 
 export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {

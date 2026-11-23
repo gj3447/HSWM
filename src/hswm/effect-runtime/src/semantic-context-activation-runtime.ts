@@ -120,12 +120,16 @@ export const prepareActivationRebinding = (runtime: Runtime, before: ContextPlan
 
 /** Refresh one policy lineage after its relations explicitly adopt newer role sources. */
 export const prepareActivationSourceRefresh = (runtime: Runtime, plan: ContextPlan, priorKey: CanonicalAtomV2Key,
-  target: unknown) => Effect.gen(function* () {
+  target: unknown, expectedPriorRoots?: readonly CanonicalAtomV2Key[]) => Effect.gen(function* () {
   const { atom, policy } = yield* readStoredActivationPolicy(runtime, priorKey, true)
+  const priorRoots = scopeReferences(atom).map(ref => ref.target)
+  if (expectedPriorRoots !== undefined && contextHash(priorRoots) !== contextHash(expectedPriorRoots)) {
+    return yield* Effect.fail(invalid("Stored activation roots differ from the expected topology roots"))
+  }
   const { canonical } = yield* runtime.snapshot
   const after = yield* buildContextPlan(plan.spec, canonical)
   if (after.planSha256 !== plan.planSha256) return yield* Effect.fail(invalid("Source refresh requires the exact current plan"))
-  const originalRoots = new Map(scopeReferences(atom).map(ref => [ref.target.atomUid, ref.target]))
+  const originalRoots = new Map(priorRoots.map(key => [key.atomUid, key]))
   const before = yield* buildContextPlan(after.spec, canonical, originalRoots)
   if (!matchesActivationScope(before, atom, policy)) {
     return yield* Effect.fail(invalid("Previous policy scope does not match the retained source bindings"))

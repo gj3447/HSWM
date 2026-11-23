@@ -7,7 +7,8 @@ import { readLlmSemanticFrame } from "./canonical-atom-v2-llm-semantic-runtime.j
 import { parseJson } from "./adaptive-domain.js"
 import { ContextSpecSchema, contextHash, contextError, contextJson, decodeContextSpec, type ContextPlan } from "./semantic-context-domain.js"
 import { checkSemanticContextPlan, prepareSemanticContext } from "./semantic-context-runtime.js"
-import { ActivationTargetSchema, prepareActivationRebinding, prepareActivationScopeRecovery, readActivationPolicy } from "./semantic-context-activation-runtime.js"
+import { ActivationTargetSchema, prepareActivationRebinding, prepareActivationScopeRecovery,
+  prepareActivationSourceRefresh, readActivationPolicy } from "./semantic-context-activation-runtime.js"
 import { checkRefinementOutcome, reviewContextRefinement, reviewContextRetirement, synthesizeObservationGuard } from "./semantic-context-topology-domain.js"
 import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
 
@@ -17,6 +18,7 @@ const invalid = (detail: string) => contextError("TOPOLOGY_BINDING_INVALID", det
 const decode = <A, I>(s: Schema.Schema<A, I>, raw: unknown) => Schema.decodeUnknownEither(s)(raw, { onExcessProperty: "error" }).pipe(Either.mapLeft(() => invalid("Malformed topology request")))
 const same = (a: unknown, b: unknown) => contextHash(a) === contextHash(b)
 const sameLineage = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => a.atomUid === b.atomUid && a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId
+const scopeReferences = (atom: CanonicalAtomV2) => atom.references.filter(ref => ref.referenceType !== "hswm:reference:supersedes")
 const currentAtom = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
   const versions = (yield* runtime.snapshot).canonical.atoms.filter(a => sameLineage(a.key, key))
   const atom = versions.find(a => same(a.key, key))
@@ -143,7 +145,7 @@ export const readContextTopology = (runtime: Runtime, key: CanonicalAtomV2Key, e
   const { atom, record } = yield* readTopologyRecord(runtime, key)
   const plan = yield* prepareSemanticContext(runtime, { ...record.spec, event })
   const refs = plan.bindings.map(b => ({ referenceType: "hswm:context-policy:scope", role: "candidate-root", target: b.key }))
-  if (!same(refs, atom.references.filter(r => r.referenceType !== "hswm:reference:supersedes"))) return yield* Effect.fail(invalid("Topology source bindings drifted"))
+  if (!same(refs, scopeReferences(atom))) return yield* Effect.fail(invalid("Topology source bindings drifted"))
   const versions = (yield* runtime.snapshot).canonical.atoms.filter(a => sameLineage(a.key, record.activationKey))
   const latest = versions.reduce<CanonicalAtomV2 | undefined>((best, a) => !best || a.key.revisionId > best.key.revisionId ? a : best, undefined)
   if (!latest || latest.key.revisionId < record.activationKey.revisionId) return yield* Effect.fail(invalid("Reset policy missing"))
@@ -151,7 +153,7 @@ export const readContextTopology = (runtime: Runtime, key: CanonicalAtomV2Key, e
   return { plan, policyKey: latest.key, topologyKey: atom.key }
 })
 
-export const TopologyChangeSchema = Schema.Struct({ operation: Schema.Literal("RETIRE", "REFINE", "RESTORE", "RECOVER"), afterSpec: ContextSpecSchema,
+export const TopologyChangeSchema = Schema.Struct({ operation: Schema.Literal("RETIRE", "REFINE", "RESTORE", "RECOVER", "REFRESH_SOURCES"), afterSpec: ContextSpecSchema,
   policyKey: CanonicalAtomV2KeySchema, basis: Schema.NullOr(BasisSchema), priorTopologyKey: Schema.NullOr(CanonicalAtomV2KeySchema),
   topologyTarget: ActivationTargetSchema, activationTarget: ActivationTargetSchema })
 
@@ -163,7 +165,7 @@ const prepareGuardRecovery = (runtime: Runtime, before: ContextPlan, after: Cont
       !sameLineage(prior.record.activationKey, input.policyKey) || input.policyKey.revisionId < prior.record.activationKey.revisionId) {
     return yield* Effect.fail(invalid("Recovery requires the exact prior refinement and predecessor scope"))
   }
-  const pinned = prior.atom.references.filter(ref => ref.referenceType !== "hswm:reference:supersedes").map(ref => ref.target)
+  const pinned = scopeReferences(prior.atom).map(ref => ref.target)
   const surviving = after.bindings.map(binding => binding.key)
   const missing = pinned.filter(key => !surviving.some(candidate => same(candidate, key)))
   const staleGuard = missing[0]
@@ -182,6 +184,34 @@ const prepareGuardRecovery = (runtime: Runtime, before: ContextPlan, after: Cont
   return { reset, review }
 })
 
+type TopologyInput = typeof TopologyChangeSchema.Type
+type StoredTopology = Effect.Effect.Success<ReturnType<typeof readTopologyRecord>>
+
+/** Rebind an admitted layout and its exact matching W scope in one owner proposal. */
+const prepareTopologySourceRefresh = (runtime: Runtime, before: ContextPlan, after: ContextPlan,
+  input: TopologyInput, prior: StoredTopology | null) => Effect.gen(function* () {
+  if (!prior || prior.atom.lifecycle !== "ADMITTED" || input.basis !== null || !same(before.spec, after.spec) ||
+      !sameLineage(prior.record.activationKey, input.policyKey) ||
+      input.policyKey.revisionId < prior.record.activationKey.revisionId) {
+    return yield* Effect.fail(invalid("Source refresh requires the admitted layout and its current activation lineage without a layout change"))
+  }
+  const references = scopeReferences(prior.atom)
+  if (references.some(ref => ref.referenceType !== "hswm:context-policy:scope" || ref.role !== "candidate-root")) {
+    return yield* Effect.fail(invalid("Admitted topology must retain its exact candidate-root references"))
+  }
+  const previousRoots = references.map(ref => ref.target)
+  const reset = yield* prepareActivationSourceRefresh(runtime, after, input.policyKey, input.activationTarget, previousRoots)
+  const review = {
+    contract: "hswm-context-topology-source-refresh-review/v1" as const,
+    status: "SOURCE_SCOPE_REFRESHED" as const,
+    previousTopology: prior.atom.key, previousLayoutReview: prior.record.reviewContent, previousPolicy: input.policyKey,
+    previousRoots, currentRoots: after.bindings.map(binding => binding.key),
+    scopeSha256: reset.policy.scopeSha256, ...reset.sourceRefresh,
+    sourceFramesSha256: contextHash(yield* framesFor(runtime, after))
+  }
+  return { reset, review, layout: { operation: prior.record.operation, previousSpec: prior.record.previousSpec, basis: prior.record.basis } }
+})
+
 export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPlan, raw: unknown) => Effect.gen(function* () {
   const input = yield* decode(TopologyChangeSchema, raw)
   const prior = input.priorTopologyKey === null ? null : yield* readTopologyRecord(runtime, input.priorTopologyKey)
@@ -189,7 +219,7 @@ export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPl
   if (t.owner !== w.owner || t.scope !== w.scope || t.authorizationRef !== w.authorizationRef || t.decidedAt !== w.decidedAt || sameLineage(t.key, w.key)) return yield* Effect.fail(invalid("One owner transaction must use distinct topology and activation lineages"))
   if (prior ? !sameLineage(prior.atom.key, t.key) || prior.atom.key.revisionId + 1 !== t.key.revisionId || prior.atom.responsibilityOwner !== t.owner ||
     !same({ ...prior.record.spec, event: before.spec.event }, before.spec) : t.key.revisionId !== 0 || (yield* runtime.snapshot).canonical.atoms.some(a => sameLineage(a.key, t.key))) return yield* Effect.fail(invalid("Topology must initialize once or append to the current owner's scope"))
-  if (prior && input.operation !== "RECOVER") {
+  if (prior && input.operation !== "RECOVER" && input.operation !== "REFRESH_SOURCES") {
     const current = yield* readContextTopology(runtime, prior.atom.key, before.spec.event)
     if (!same(current.policyKey, input.policyKey)) return yield* Effect.fail(invalid("Current topology and activation policy differ"))
   }
@@ -197,10 +227,16 @@ export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPl
   if ([...before.bindings, ...after.bindings].some(b => b.owner !== t.owner)) return yield* Effect.fail(invalid("Topology change is limited to a single declared source owner"))
   let review
   let reset
+  let layout
   if (input.operation === "RECOVER") {
     const recovery = yield* prepareGuardRecovery(runtime, before, after, input, prior)
     review = recovery.review
     reset = recovery.reset
+  } else if (input.operation === "REFRESH_SOURCES") {
+    const refresh = yield* prepareTopologySourceRefresh(runtime, before, after, input, prior)
+    review = refresh.review
+    reset = refresh.reset
+    layout = refresh.layout
   } else if (input.operation === "RESTORE") {
     if (!prior || input.basis !== null || !same({ ...prior.record.previousSpec, event: before.spec.event }, after.spec)) return yield* Effect.fail(invalid("Restore must use the exact predecessor scope; no arbitrary expansion"))
     review = prior.record.operation === "REFINE"
@@ -229,18 +265,23 @@ export const prepareContextTopologyChange = (runtime: Runtime, before: ContextPl
       review = yield* reviewContextRetirement(before.spec, after.spec, yield* framesFor(runtime, before))
     }
   }
-  if (review.status !== "PRESERVED" && review.status !== "STRENGTHENED" && review.status !== "PREDECESSOR_SCOPE_REBOUND") {
+  if (review.status !== "PRESERVED" && review.status !== "STRENGTHENED" && review.status !== "PREDECESSOR_SCOPE_REBOUND" &&
+      review.status !== "SOURCE_SCOPE_REFRESHED") {
     return yield* Effect.fail(invalid("Whole changed scope must satisfy its finite review"))
   }
   reset = reset ?? (yield* prepareActivationRebinding(runtime, before, after, input.policyKey, w))
   const reviewType = {
     "hswm-context-refinement-review/v1": "application/vnd.hswm.context-refinement-review-v1+json",
     "hswm-context-retirement-review/v1": "application/vnd.hswm.context-retirement-review-v1+json",
-    "hswm-context-guard-recovery-review/v1": "application/vnd.hswm.context-guard-recovery-review-v1+json"
+    "hswm-context-guard-recovery-review/v1": "application/vnd.hswm.context-guard-recovery-review-v1+json",
+    "hswm-context-topology-source-refresh-review/v1": "application/vnd.hswm.context-topology-source-refresh-review-v1+json"
   }[review.contract]
   const reviewContent = yield* runtime.stageContent(reviewType, new TextEncoder().encode(contextJson(review)))
-  const record = { contract: "hswm-context-topology/v1" as const, spec: after.spec, previousSpec: before.spec, activationKey: reset.policyKey,
-    reviewContent, sourceFramesSha256: review.sourceFramesSha256, operation: input.operation, basis: input.basis }
+  // A source refresh keeps the finite edit that a later restore must reverse.
+  const layoutRecord = layout ?? { operation: input.operation, previousSpec: before.spec, basis: input.basis }
+  const record = { contract: "hswm-context-topology/v1" as const, spec: after.spec, previousSpec: layoutRecord.previousSpec,
+    activationKey: reset.policyKey, reviewContent, sourceFramesSha256: review.sourceFramesSha256,
+    operation: layoutRecord.operation, basis: layoutRecord.basis }
   const content = yield* runtime.stageContent(TOPOLOGY_MEDIA, new TextEncoder().encode(contextJson(record)))
   const atom: CanonicalAtomV2 = { _tag: "CanonicalAtomV2", contractVersion: "hswm-canonical-atom/v2", key: t.key,
     kind: "semantic_context_policy", responsibilityOwner: t.owner, content, lifecycle: "ADMITTED",

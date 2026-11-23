@@ -1436,13 +1436,14 @@ console.log(JSON.stringify(output._tag === "Left" ? {status:"REFUSED",error:Stri
     }
   }))), 90000)
 
-it("refreshes the same policy only after owners publish and adopt exact newer role sources", () => {
+it("refreshes an admitted layout and its W atomically after owners adopt exact newer sources", () => {
   const policyOwner = target("policy:w").owner
   const sourceOwner = "owner:topology-source"
   const sourceOwnerRef = "topology-source:write"
   const sourceRoles = ["subject", "context"] as const
   const oldSource = "export const scope = 1;\n"
   const newSource = "export const scope = ;\n"
+  const correctedSource = "export const scope = 2;\n"
   const supersedes = (previous: CanonicalAtomV2Key) => ({
     referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: previous
   })
@@ -1472,6 +1473,19 @@ it("refreshes the same policy only after owners publish and adopt exact newer ro
       readSet: [...new Map(reads.map(read => [contextHash(read), read])).values()], writes, provenanceSha256: contextHash(writes)
     }, writes.map(atom => ({ key: atom.key, payload: atom.content, envelope: unwrap(describeCanonicalAtomV2Envelope(atom)) })))
   }
+  const publishSources = (sourceRuntime: CanonicalAtomV2DurableRuntime["Type"],
+    snapshot: { readonly atoms: readonly CanonicalAtomV2[]; readonly revision: number },
+    revision: number, source: string) => Effect.gen(function* () {
+    const updated = yield* Effect.forEach(sourceRoles, role => Effect.gen(function* () {
+      const atom = snapshot.atoms.find(item => item.key.atomUid === `shared:${role}` && item.key.revisionId === revision - 1)
+      if (!atom) return yield* Effect.fail("Missing foreign source")
+      const content = yield* sourceRuntime.stageContent("text/plain",
+        new TextEncoder().encode(role === "subject" ? source : `pinned source context v${revision}`))
+      return { ...atom, key: key(atom.key.atomUid, revision), content, references: [supersedes(atom.key)],
+        provenance: { mode: "DERIVATION" as const, sourceRef: atom.key, evidenceSha256: content.sha256 } }
+    }))
+    return yield* sourceRuntime.submit(candidateFor(updated, snapshot.revision, sourceOwnerRef))
+  })
   return run(fixture((runtime, root) => Effect.gen(function* () {
     const cli = (request: object) => {
       const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
@@ -1516,17 +1530,9 @@ it("refreshes the same policy only after owners publish and adopt exact newer ro
     const original = (yield* runtime.snapshot).canonical
     const publish = yield* Effect.gen(function* () {
       const sourceRuntime = yield* CanonicalAtomV2DurableRuntime
-      const updated = yield* Effect.forEach(sourceRoles, role => Effect.gen(function* () {
-        const atom = original.atoms.find(item => item.key.atomUid === `shared:${role}`)
-        if (!atom) return yield* Effect.fail("Missing foreign source")
-        const content = yield* sourceRuntime.stageContent("text/plain",
-          new TextEncoder().encode(role === "subject" ? newSource : "pinned source context v1"))
-        return { ...atom, key: key(atom.key.atomUid, 1), content, references: [supersedes(atom.key)],
-          provenance: { mode: "DERIVATION" as const, sourceRef: atom.key, evidenceSha256: content.sha256 } }
-      }))
       const unauthorized = yield* sourceRuntime.submit(retry.proposal.candidate).pipe(Effect.either)
       expect(unauthorized).toMatchObject({ _tag: "Left", left: { reason: "NOT_GRANTED" } })
-      return yield* sourceRuntime.submit(candidateFor(updated, original.revision, sourceOwnerRef))
+      return yield* publishSources(sourceRuntime, original, 1, newSource)
     }).pipe(Effect.provide(open(root, [foreign])))
     expect(publish.state.canonical.revision).toBe(4)
     const stillPinned = yield* prepareSemanticContext(runtime, spec)
@@ -1608,6 +1614,100 @@ it("refreshes the same policy only after owners publish and adopt exact newer ro
           priorObservation: JSON.parse(baseline.assessment.observed), newObservation: JSON.parse(trained.assessment.observed),
           priorReward: baseline.assessment.reward, newReward: trained.assessment.reward,
           policyReopenedAt: 2, topologyPolicyRevision: retired.policyKey.revisionId, providerCalls: 0, scriptedCalls: requests }))
+      }
+
+      const preRefreshTraining = yield* train(reopened, retired.plan, 4, newSource, 1)
+      expect(preRefreshTraining.readback?.policy.arms.map(arm => arm.observations)).toEqual([1, 0])
+      const oldLayout = yield* readContextTopology(reopened, retired.topologyKey, spec.event)
+      expect(oldLayout.policyKey).toEqual(key("policy:w", 5))
+      const beforePublishing = (yield* reopened.snapshot).canonical
+      const published = yield* Effect.gen(function* () {
+        const sourceRuntime = yield* CanonicalAtomV2DurableRuntime
+        return yield* publishSources(sourceRuntime, beforePublishing, 2, correctedSource)
+      }).pipe(Effect.provide(open(root, [foreign])))
+      const allBindings = (yield* prepareSemanticContext(reopened, spec)).bindings
+      const successors = yield* Effect.forEach(allBindings, binding => Effect.gen(function* () {
+        const atom = published.state.canonical.atoms.find(candidate => contextHash(candidate.key) === contextHash(binding.key))
+        if (!atom) return yield* Effect.fail("Missing relation to adopt the newer sources")
+        const roles = atom.references.filter(ref => ref.referenceType !== HSWM_SUPERSEDES_REFERENCE_TYPE)
+        return { ...atom, key: key(atom.key.atomUid, atom.key.revisionId + 1),
+          references: [supersedes(atom.key), ...roles.map(ref => ref.role === "subject" || ref.role === "context"
+            ? { ...ref, target: key(ref.target.atomUid, 2) } : ref)],
+          provenance: { mode: "DERIVATION" as const, sourceRef: atom.key, evidenceSha256: published.receipt.record.sha256 } }
+      }))
+      const adoption = yield* reopened.submit(candidateFor(successors, published.state.canonical.revision, own.authorizationRef))
+      expect(yield* readContextTopology(reopened, oldLayout.topologyKey, spec.event).pipe(Effect.either))
+        .toMatchObject({ _tag: "Left", left: { detail: "Topology source bindings drifted" } })
+      const fresh = yield* prepareSemanticContext(reopened, afterSpec)
+      const refresh = { operation: "REFRESH_SOURCES", afterSpec, policyKey: oldLayout.policyKey, basis: null,
+        priorTopologyKey: oldLayout.topologyKey, topologyTarget: target(oldLayout.topologyKey.atomUid, 1), activationTarget: target("policy:w", 6) }
+      const reshaping = yield* prepareContextTopologyChange(reopened, fresh, { ...refresh, afterSpec: spec }).pipe(Effect.either)
+      expect(reshaping).toMatchObject({ _tag: "Left", left: { detail: "Source refresh requires the admitted layout and its current activation lineage without a layout change" } })
+      const prepared = yield* prepareContextTopologyChange(reopened, fresh, refresh)
+      expect(cli({ action: "topology-change", spec: afterSpec, expectedPlanSha256: fresh.planSha256, change: refresh })).toEqual(prepared)
+      expect(prepared.review).toMatchObject({ status: "SOURCE_SCOPE_REFRESHED", previousTopology: oldLayout.topologyKey,
+        previousPolicy: oldLayout.policyKey, adopted: expect.arrayContaining([
+          expect.objectContaining({ owner: sourceOwner, previousSource: key("shared:subject", 1), source: key("shared:subject", 2) })
+        ]) })
+      expect(prepared.candidate.command.readSet).toEqual(expect.arrayContaining([
+        oldLayout.topologyKey, oldLayout.policyKey, key("shared:subject", 1), key("shared:subject", 2)
+      ]))
+      const trespass = yield* Effect.gen(function* () {
+        const sourceRuntime = yield* CanonicalAtomV2DurableRuntime
+        return yield* sourceRuntime.submit({ ...prepared.candidate,
+          command: { ...prepared.candidate.command, authorizationRef: sourceOwnerRef } }).pipe(Effect.either)
+      }).pipe(Effect.provide(open(root, [foreign])))
+      expect(trespass).toMatchObject({ _tag: "Left", left: { reason: "OWNER_DENIED" } })
+      expect(yield* reopened.snapshot).toEqual(adoption.state)
+
+      const decidedAt = "2026-10-19T00:00:00.001Z"
+      const competitor = yield* prepareContextTopologyChange(reopened, fresh, { ...refresh,
+        topologyTarget: { ...refresh.topologyTarget, decidedAt }, activationTarget: { ...refresh.activationTarget, decidedAt } })
+      expect(prepared.candidate.command.transitionId).not.toBe(competitor.candidate.command.transitionId)
+      const outcomes = yield* Effect.forEach([prepared, competitor], proposal => Effect.gen(function* () {
+        const writer = yield* CanonicalAtomV2DurableRuntime
+        return yield* writer.submit(proposal.candidate).pipe(Effect.either)
+      }).pipe(Effect.provide(open(root, [own]))), { concurrency: 2 })
+      const winners = outcomes.filter(Either.isRight)
+      expect(winners).toHaveLength(1)
+      expect(outcomes.filter(Either.isLeft)).toHaveLength(1)
+      const accepted = winners[0]?.right
+      if (!accepted) return yield* Effect.fail("Missing atomic topology and W receipt")
+      expect(accepted.receipt.commit.stateRevision).toBe(adoption.state.canonical.revision + 1)
+      const writes = accepted.receipt.commit.writeBindings.map(binding => binding.key)
+      expect(writes).toHaveLength(2)
+      expect(writes).toEqual(expect.arrayContaining([prepared.topologyKey, prepared.policyKey]))
+      const storedTopology = accepted.state.canonical.atoms.find(atom => contextHash(atom.key) === contextHash(prepared.topologyKey))
+      if (!storedTopology) return yield* Effect.fail("Missing admitted topology after its paired write")
+      const storedRecord = JSON.parse(new TextDecoder().decode(yield* reopened.readContent(storedTopology.content)))
+      expect(storedRecord).toMatchObject({ operation: "RETIRE", previousSpec: spec,
+        basis: { policyKey: key("policy:w", 3), feedbackContent: trained.proposal.outcomeContent } })
+      expect(JSON.parse(new TextDecoder().decode(yield* reopened.readContent(storedRecord.reviewContent)))).toEqual(prepared.review)
+      const active = yield* readContextTopology(reopened, prepared.topologyKey, spec.event)
+      expect(active.plan.spec).toEqual(afterSpec)
+      expect(active.policyKey).toEqual(key("policy:w", 6))
+      expect(cli({ action: "topology-read", topologyKey: prepared.topologyKey })).toEqual(active)
+      const freshTraining = yield* train(reopened, active.plan, 6, correctedSource, 0)
+      expect(freshTraining.readback?.policy.arms.map(arm => arm.observations)).toEqual([1, 0])
+      const trainedLayout = yield* readContextTopology(reopened, prepared.topologyKey, spec.event)
+      const restore = yield* prepareContextTopologyChange(reopened, trainedLayout.plan, {
+        operation: "RESTORE", afterSpec: spec, policyKey: trainedLayout.policyKey, basis: null,
+        priorTopologyKey: trainedLayout.topologyKey, topologyTarget: target(trainedLayout.topologyKey.atomUid, 2), activationTarget: target("policy:w", 8)
+      })
+      const restored = yield* reopened.submit(restore.candidate)
+      const restoredLayout = yield* readContextTopology(reopened, restore.topologyKey, spec.event)
+      expect(restoredLayout.plan.spec).toEqual(spec)
+      expect(restoredLayout.policyKey).toEqual(key("policy:w", 8))
+      const sourceRevisions = restoredLayout.plan.bindings.flatMap(binding => binding.participants
+        .filter(role => role.role === "subject" || role.role === "context").map(role => role.key.revisionId))
+      expect(sourceRevisions).toEqual(Array.from({ length: 8 }, () => 2))
+      expect(restored.state.canonical.revision).toBe(15)
+      if (process.env["HSWM_SOURCE_REFRESH_EVIDENCE"] === "1") {
+        console.log(JSON.stringify({ evidence: "ATOMIC_TOPOLOGY_SOURCE_REFRESH", changedAt: adoption.state.canonical.revision,
+          atomicRevision: accepted.receipt.commit.stateRevision, canonicalWrites: writes, competingCommitted: winners.length,
+          otherOwnerRefused: true, layoutChangeRefused: true, restoredRevision: restored.state.canonical.revision,
+          restoredPolicy: restoredLayout.policyKey, sourceRevisions, learnedAfterRefresh: JSON.parse(freshTraining.assessment.observed),
+          providerCalls: 0, scriptedCalls: requests }))
       }
     }).pipe(Effect.provide(open(root, [own])))
   }), { open: root => open(root, [bootstrap, own]), roleSources, bootstrapAuthorizationRef: bootstrap.authorizationRef }))

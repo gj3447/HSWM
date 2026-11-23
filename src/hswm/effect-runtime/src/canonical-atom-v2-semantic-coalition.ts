@@ -29,27 +29,23 @@ const FormationSchema = Schema.Struct({ context: CanonicalAtomV2KeySchema,
 })
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
-type Offer = { readonly atom: CanonicalAtomV2; readonly member: CanonicalAtomV2; readonly role: string; readonly reservation: number }
+type CoalitionOption = { readonly memberId: string; readonly reservation: number }
+type Offer = CoalitionOption & { readonly atom: CanonicalAtomV2; readonly member: CanonicalAtomV2; readonly role: string }
 const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
 const invalid = (detail: string) => new SemanticProgramError({ code: "CONTENT_INVALID", detail })
 const utf8 = new TextEncoder()
 
-/** Minimize total declared reservation over distinct members, with stable role and offer order. */
-const chooseMembers = (groups: ReadonlyArray<ReadonlyArray<Offer>>, limit: number) => {
-  const result: { best: { members: ReadonlyArray<Offer>; reservation: number } | null } = { best: null }
-  const search = (members: ReadonlyArray<Offer>, total: number) => {
-    if (total > limit || (result.best && total >= result.best.reservation)) return
-    const group = groups[members.length]
-    if (!group) {
-      result.best = { members, reservation: total }
-      return
-    }
-    for (const offer of group) {
-      if (!members.some(selected => same(selected.member.key, offer.member.key))) search([...members, offer], total + offer.reservation)
-    }
+/** Formation bounds the input to 16 offers across at most four roles, hence at most 256 tuples. */
+export const selectCoalitionMembers = <T extends CoalitionOption>(groups: ReadonlyArray<ReadonlyArray<T>>, limit: number) => {
+  const choices = groups.reduce<ReadonlyArray<ReadonlyArray<T>>>(
+    (prefixes, group) => prefixes.flatMap(prefix => group.map(offer => [...prefix, offer])), [[]])
+  let best: { members: ReadonlyArray<T>; reservation: number } | null = null
+  for (const members of choices) {
+    if (new Set(members.map(offer => offer.memberId)).size !== members.length) continue
+    const reservation = members.reduce((sum, offer) => sum + offer.reservation, 0)
+    if (reservation <= limit && (best === null || reservation < best.reservation)) best = { members, reservation }
   }
-  search([], 0)
-  return result.best
+  return best
 }
 
 export const prepareSemanticCoalition = (runtime: Runtime, raw: unknown) => Effect.gen(function* () {
@@ -81,10 +77,10 @@ export const prepareSemanticCoalition = (runtime: Runtime, raw: unknown) => Effe
     if (!same(member.key, memberRef.target)) continue
     if (member.kind !== HSWM_SEMANTIC_PROGRAM_KIND || member.responsibilityOwner !== atom.responsibilityOwner)
       return yield* Effect.fail(invalid("Coalition member must be offered by its program owner"))
-    offers.push({ atom, member, role: data.role, reservation: data.reservation })
+    offers.push({ atom, member, memberId: canonicalAtomV2KeyId(member.key), role: data.role, reservation: data.reservation })
   }
   const groups = input.roles.map(role => offers.filter(offer => offer.role === role))
-  const selected = chooseMembers(groups, input.maximumReservation)
+  const selected = selectCoalitionMembers(groups, input.maximumReservation)
   if (!selected) return { status: "HELD" as const, missingRoles: input.roles.filter((_, index) => groups[index]!.length === 0),
     reason: groups.some(group => group.length === 0) ? "ROLE_UNAVAILABLE" as const : "NO_AFFORDABLE_DISTINCT_MEMBERS" as const }
 

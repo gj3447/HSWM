@@ -8,6 +8,8 @@ import { promisify } from "node:util"
 import { expect, it } from "@effect/vitest"
 import { Effect, Either, Layer } from "effect"
 
+import { parseJson } from "../../src/hswm/effect-runtime/src/adaptive-domain.js"
+import { validateCanonicalAtomV2State } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-domain.js"
 import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { NodePosixFileSystemLive } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
@@ -895,8 +897,9 @@ const changeFrame = (observation: RawComposedObservation, update: (frame: Semant
   request.frame = { ...bare, frameSha256 }
   return bindRequest(observation, JSON.stringify(request), frameSha256)
 }
-const invokeRawComposed = (witness: unknown) => spawnSync(composedLeanBinary,
-  { input: JSON.stringify(witness), encoding: "utf8", timeout: 5_000 })
+const invokeRawComposedText = (input: string) => spawnSync(composedLeanBinary,
+  { input, encoding: "utf8", timeout: 5_000 })
+const invokeRawComposed = (witness: unknown) => invokeRawComposedText(JSON.stringify(witness))
 const expectRawComposedRejection = (witness: unknown) => {
   const result = invokeRawComposed(witness)
   if (result.status === 0) expect(JSON.parse(result.stdout).accepted).toBe(false)
@@ -1020,6 +1023,69 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         expect(JSON.parse(accepted.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
         const [primary, repeated] = raw.observed
         if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
+
+        const duplicateEnvelope = JSON.stringify(raw).replace('{"contract":', '{"contract":"ignored","contract":')
+        const duplicateGraphField = raw.graph.replace(/"revision":(\d+)/, '"revision":0,"revi\\u0073ion":$1')
+        expect(duplicateGraphField).not.toBe(raw.graph)
+        expect(JSON.parse(duplicateGraphField)).toEqual(canonical)
+        expect(Either.isLeft(parseJson(duplicateEnvelope))).toBe(true)
+        expect(Either.isLeft(parseJson(duplicateGraphField))).toBe(true)
+
+        const duplicateKey = { ...canonical, atoms: [...canonical.atoms, replacement] }
+        const invalidKey = { ...canonical, atoms: [...canonical.atoms, {
+          ...replacement, key: { ...replacement.key, atomUid: "unrelated|invalid" }
+        }] }
+        const unsafeRevision = { ...canonical, atoms: [...canonical.atoms, {
+          ...replacement, key: { ...replacement.key, atomUid: "unrelated:unsafe", revisionId: Number.MAX_SAFE_INTEGER + 1 }
+        }] }
+        const invalidHistory = { ...canonical, acceptedTransitionIds: canonical.acceptedTransitionIds.slice(1) }
+        for (const state of [duplicateKey, invalidKey, unsafeRevision, invalidHistory]) {
+          expect(Either.isLeft(validateCanonicalAtomV2State(schema, state))).toBe(true)
+        }
+
+        const request = JSON.parse(primary.storedRequest) as { frame: SemanticReadFrame }
+        const { frameSha256: _original, ...bare } = request.frame
+        const preimage = JSON.stringify(bare)
+        const duplicateRoleField = preimage.replace('"role":"subject"', '"role":"other","ro\\u006ce":"subject"')
+        expect(duplicateRoleField).not.toBe(preimage)
+        expect(JSON.parse(duplicateRoleField)).toEqual(bare)
+        expect(Either.isLeft(parseJson(duplicateRoleField))).toBe(true)
+        const modifiedFrameSha256 = createHash("sha256").update(duplicateRoleField).digest("hex")
+        const modifiedFrame = duplicateRoleField.slice(0, -1) + ',"frameSha256":"' + modifiedFrameSha256 + '"}'
+        const duplicateFrame = { ...raw, observed: [bindRequest(primary,
+          primary.storedRequest.replace(JSON.stringify(request.frame), modifiedFrame), modifiedFrameSha256), repeated] }
+
+        const rootObject = objects.find(item => item.descriptor.sha256 === top.content.sha256)!
+        const duplicateProgramBody = rootObject.body.replace('"members":', '"members":[],"members":')
+        expect(duplicateProgramBody).not.toBe(rootObject.body)
+        expect(JSON.parse(duplicateProgramBody)).toEqual(JSON.parse(rootObject.body))
+        expect(Either.isLeft(parseJson(duplicateProgramBody))).toBe(true)
+        const programContent = { ...top.content, byteLength: encoder.encode(duplicateProgramBody).byteLength,
+          sha256: createHash("sha256").update(duplicateProgramBody).digest("hex") }
+        const duplicateProgram = { ...raw,
+          graph: JSON.stringify({ ...canonical, atoms: canonical.atoms.map(atom =>
+            canonicalAtomV2KeyId(atom.key) === canonicalAtomV2KeyId(top.key) ? { ...atom, content: programContent } : atom) }),
+          objects: [...objects, { descriptor: programContent, body: duplicateProgramBody }],
+          observed: raw.observed.map(item => ({ ...item, ancestry: item.ancestry.map(binding =>
+            canonicalAtomV2KeyId(binding.key) === canonicalAtomV2KeyId(top.key)
+              ? { ...binding, contentSha256: programContent.sha256 } : binding) }))
+        }
+
+        const strictCases = [
+          ["outer-duplicate", duplicateEnvelope, "duplicate JSON key"],
+          ["graph-escaped-duplicate", JSON.stringify({ ...raw, graph: duplicateGraphField }), "duplicate JSON key"],
+          ["unselected-duplicate-key", JSON.stringify({ ...raw, graph: JSON.stringify(duplicateKey) }), "duplicate canonical graph key"],
+          ["invalid-key", JSON.stringify({ ...raw, graph: JSON.stringify(invalidKey) }), "invalid canonical identifier"],
+          ["unsafe-revision", JSON.stringify({ ...raw, graph: JSON.stringify(unsafeRevision) }), "unsafe canonical integer"],
+          ["invalid-history", JSON.stringify({ ...raw, graph: JSON.stringify(invalidHistory) }), "inconsistent canonical transition history"],
+          ["posted-frame-escaped-duplicate", JSON.stringify(duplicateFrame), "duplicate JSON key"],
+          ["cas-program-duplicate", JSON.stringify(duplicateProgram), "duplicate JSON key"]
+        ] as const
+        for (const [, wire, detail] of strictCases) {
+          const verdict = invokeRawComposedText(wire)
+          expect(verdict.status, verdict.stderr).toBe(2)
+          expect(verdict.stderr).toContain(detail)
+        }
 
         const relationEvent = expectedFrame.event
         const readFrom = (atoms: ReadonlyArray<CanonicalAtomV2>) =>

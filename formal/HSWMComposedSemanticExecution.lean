@@ -1,6 +1,8 @@
 import Lean.Data.Json
 import HSWMSemanticLifecycleRefinement
 import HSWMSHA256
+import HSWMStrictJson
+import Std.Data.HashSet.Lemmas
 
 /-!
 # Ordered execution witness for a decoded semantic program
@@ -22,6 +24,7 @@ open Lean
 open HSWM.SemanticLifecycleRefinement (Key OrderedRole)
 
 deriving instance FromJson for Key, OrderedRole
+deriving instance BEq, ReflBEq, LawfulBEq, Hashable for Key
 
 structure Binding where
   key : Key
@@ -221,6 +224,134 @@ private def stringField (value : Json) (name : String) : Except String String :=
 private def expect (condition : Bool) (detail : String) : Except String Unit :=
   if condition then .ok () else .error detail
 
+private def exactFields (value : Json) (keys : List String) : Except String Unit := do
+  let fields ← value.getObj?
+  expect (fields.size == keys.length && keys.all fields.contains) "unexpected JSON object fields"
+
+private def asciiAlnum (char : Char) : Bool :=
+  ('a' ≤ char && char ≤ 'z') || ('A' ≤ char && char ≤ 'Z') || ('0' ≤ char && char ≤ '9')
+
+private def canonicalIdentifier (text : String) : Bool :=
+  match text.toList with
+  | [] => false
+  | first :: rest =>
+    asciiAlnum first && text.utf8ByteSize <= 256 &&
+      rest.all (fun char => asciiAlnum char || char == '.' || char == '_' || char == ':' || char == '/' || char == '-')
+
+private def identifierField (value : Json) (name : String) : Except String String := do
+  let text ← stringField value name
+  expect (canonicalIdentifier text) ("invalid canonical identifier: " ++ name)
+  return text
+
+private def boundedText (text : String) : Bool :=
+  let size := text.foldl (fun count char => count + if char.val > 0xffff then 2 else 1) 0
+  !text.isEmpty && size <= 8192
+
+private def boundedTextField (record : Json) (name : String) : Except String String := do
+  let text ← stringField record name
+  expect (boundedText text) ("invalid bounded text: " ++ name)
+  return text
+
+private def safeNatural (value : Json) : Except String Nat := do
+  let result ← value.getNat?
+  expect (result <= 9007199254740991) "unsafe canonical integer"
+  return result
+
+private def canonicalSha (digest : String) : Bool :=
+  digest.utf8ByteSize == 64 && digest.toList.all (fun char =>
+    ('0' ≤ char && char ≤ '9') || ('a' ≤ char && char ≤ 'f'))
+
+private def validMediaType (text : String) : Bool :=
+  let token := fun (value : String) =>
+    match value.toList with
+    | [] => false
+    | first :: rest =>
+      asciiAlnum first && rest.all (fun char => asciiAlnum char || "!#$&^_.+-".contains char)
+  match text.splitOn "/" with
+  | [kind, subtype] => text.utf8ByteSize <= 255 && token kind && token subtype
+  | _ => false
+
+private def decodeCanonicalKey (value : Json) : Except String Key := do
+  exactFields value ["schemaVersion", "lineageId", "atomUid", "revisionId"]
+  return ⟨← identifierField value "schemaVersion", ← identifierField value "lineageId",
+    ← identifierField value "atomUid", ← safeNatural (← field value "revisionId")⟩
+
+private def decodeCanonicalReference (value : Json) : Except String Reference := do
+  exactFields value ["referenceType", "role", "target"]
+  return ⟨← identifierField value "referenceType", ← identifierField value "role",
+    ← decodeCanonicalKey (← field value "target")⟩
+
+private def decodeCanonicalContent (value : Json) : Except String Content := do
+  exactFields value ["mediaType", "sha256", "byteLength"]
+  let mediaType ← stringField value "mediaType"
+  let digest ← stringField value "sha256"
+  expect (validMediaType mediaType && canonicalSha digest) "invalid canonical content descriptor"
+  return ⟨mediaType, digest, ← safeNatural (← field value "byteLength")⟩
+
+private def checkCanonicalProvenance (value : Json) : Except String Unit := do
+  exactFields value ["mode", "evidenceSha256", "sourceRef"]
+  let mode ← stringField value "mode"
+  expect (["BOOTSTRAP", "OBSERVATION", "DERIVATION", "MIGRATION"].contains mode &&
+      canonicalSha (← stringField value "evidenceSha256")) "invalid canonical provenance"
+  match ← field value "sourceRef" with
+  | .null => pure ()
+  | source => discard (decodeCanonicalKey source)
+
+private def decodeCanonicalAtom (value : Json) : Except String Atom := do
+  exactFields value ["_tag", "contractVersion", "key", "kind", "responsibilityOwner", "content",
+    "provenance", "lifecycle", "references"]
+  expect ((← stringField value "_tag") == "CanonicalAtomV2" &&
+    (← stringField value "contractVersion") == "hswm-canonical-atom/v2" &&
+    (← stringField value "lifecycle") == "ADMITTED") "invalid canonical atom envelope"
+  checkCanonicalProvenance (← field value "provenance")
+  let references ← (← field value "references").getArr?
+  expect (references.size <= 256) "too many canonical atom references"
+  return ⟨← decodeCanonicalKey (← field value "key"), ← identifierField value "kind",
+    ← identifierField value "responsibilityOwner", ← decodeCanonicalContent (← field value "content"),
+    ← references.toList.mapM decodeCanonicalReference⟩
+
+private def uniqueFrom [BEq α] [Hashable α] (seen : Std.HashSet α) : List α → Bool
+  | [] => true
+  | head :: tail => !seen.contains head && uniqueFrom (seen.insert head) tail
+
+private theorem uniqueFrom_iff [BEq α] [LawfulBEq α] [Hashable α]
+    (seen : Std.HashSet α) (values : List α) :
+    uniqueFrom seen values = true ↔ values.Nodup ∧ ∀ item ∈ values, item ∉ seen := by
+  induction values generalizing seen with
+  | nil => simp [uniqueFrom]
+  | cons head tail ih =>
+    simp only [uniqueFrom, Bool.and_eq_true, Bool.not_eq_true', List.nodup_cons, ih]
+    constructor
+    · rintro ⟨absent, nodup, tailAbsent⟩
+      have external : head ∉ seen := fun member => by
+        have found : seen.contains head = true := Std.HashSet.contains_iff_mem.mpr member
+        simp [absent] at found
+      have distinct : head ∉ tail := fun member =>
+        tailAbsent head member Std.HashSet.mem_insert_self
+      refine ⟨⟨distinct, nodup⟩, ?_⟩
+      intro item member
+      rcases List.mem_cons.mp member with rfl | member
+      · exact external
+      · exact fun h => tailAbsent item member (Std.HashSet.mem_insert.mpr (Or.inr h))
+    · rintro ⟨⟨distinct, nodup⟩, external⟩
+      have absent : seen.contains head = false := by
+        cases found : seen.contains head
+        · rfl
+        · exact False.elim (external head (by simp) (Std.HashSet.contains_iff_mem.mp found))
+      refine ⟨absent, nodup, ?_⟩
+      intro item member found
+      rcases Std.HashSet.mem_insert.mp found with same | existing
+      · have same := beq_iff_eq.mp same
+        subst item
+        exact distinct member
+      · exact external item (List.mem_cons_of_mem head member) existing
+
+private def checkUnique [BEq α] [LawfulBEq α] [Hashable α] (values : List α) (detail : String) :
+    Except String (Subtype (fun _ : Unit => values.Nodup)) :=
+  if checked : uniqueFrom (∅ : Std.HashSet α) values = true then
+    .ok ⟨(), ((uniqueFrom_iff _ _).mp checked).1⟩
+  else .error detail
+
 private def exactlyOne (values : List α) (detail : String) : Except String α :=
   match values with
   | [value] => .ok value
@@ -411,11 +542,29 @@ theorem ordered_roles_agree_with_native (graph : Graph) (atom : Atom)
       cases tail : rest.mapM (fun ref => (exactAtom graph ref.target).map (orderedRole ref)) <;>
         simp_all [List.mapM_cons, Except.toOption, Except.map, bind, pure, Except.bind, Except.pure] <;> rw [← ih] <;> rfl
 
+private def readSemanticPayload (graph : Graph) (atom : Atom) : Except String Json := do
+  expect (atom.content.byteLength <= 65536) "semantic relation payload exceeds its size bound"
+  let semantic ← StrictJson.parse (← bodyFor graph atom.content)
+  let fields := ["semanticText", "disposition", "uncertainty", "exceptionRefs", "trace", "outcome"]
+  match field semantic "revisionEvidence" with
+  | .error _ => exactFields semantic fields
+  | .ok value =>
+    exactFields semantic ("revisionEvidence" :: fields)
+    let descriptor ← decodeCanonicalContent value
+    expect (descriptor.mediaType == "application/vnd.hswm.llm-semantic-revision-v1+json" &&
+      descriptor.byteLength > 0 && descriptor.byteLength <= 1048576) "invalid semantic revision evidence descriptor"
+  for name in ["semanticText", "disposition", "uncertainty"] do
+    discard (boundedTextField semantic name)
+  let exceptions : List String ← fromJson? (← field semantic "exceptionRefs")
+  expect (exceptions.all boundedText) "invalid semantic exception reference"
+  let _ ← checkUnique exceptions "duplicate semantic exception reference"
+  return semantic
+
 private def expectedFrame (graph : Graph) (key : Key) (event : String) : Except String LeafFrame := do
   let atom ← currentAtom graph key
   expect (atom.kind == "semantic_relation" && atom.content.mediaType ==
     "application/vnd.hswm.llm-semantic-relation-v1+json") "invalid relation target"
-  let semantic ← Json.parse (← bodyFor graph atom.content)
+  let semantic ← readSemanticPayload graph atom
   let roles ← expectedRoles graph atom
   let exceptions : List String ← fromJson? (← field semantic "exceptionRefs")
   expect (["subject", "context", "evidence"].all fun role => roles.any (·.role == role))
@@ -449,28 +598,32 @@ private def decodeGraphProgram (graph : Graph) : Nat → Key → Except String P
     let atom ← currentAtom graph key
     expect (atom.kind == "semantic_program" && atom.content.byteLength <= 32768) "invalid program atom"
     let binding : Binding := ⟨atom.key, atom.responsibilityOwner, atom.content.sha256⟩
-    let payload ← Json.parse (← bodyFor graph atom.content)
+    let payload ← StrictJson.parse (← bodyFor graph atom.content)
     let version ← stringField payload "contract"
     let references := ordinaryReferences atom
     if version == "hswm-semantic-program/v1" then
       expect (atom.content.mediaType == "application/vnd.hswm.semantic-program-v1+json") "wrong leaf media type"
+      exactFields payload ["contract", "steps"]
       let steps := (← (← field payload "steps").getArr?).toList
       expect (!steps.isEmpty && steps.length <= 16 && steps.length == references.length) "wrong leaf reference count"
       let decoded ← (steps.zip references).mapM fun (step, ref) => do
-        let role ← stringField step "role"
-        let event ← stringField step "event"
+        exactFields step ["role", "event", "kernelId", "opcode"]
+        let role ← identifierField step "role"
+        let event ← boundedTextField step "event"
+        let _ ← identifierField step "kernelId"
         let opcode ← stringField step "opcode"
         expect (ref.referenceType == "hswm:semantic-program:target" && ref.role == role &&
-          opcode == "LLM_SEMANTIC_PREDICT_V1" && !event.isEmpty) "wrong ordered leaf role or opcode"
+          opcode == "LLM_SEMANTIC_PREDICT_V1") "wrong ordered leaf role or opcode"
         return Step.mk role (← expectedFrame graph ref.target event)
       expect (decide ((decoded.map (·.role)).Nodup)) "duplicate leaf role"
       return .leaf binding decoded
     else if version == "hswm-composed-semantic-program/v1" then
       expect (atom.content.mediaType == "application/vnd.hswm.composed-semantic-program-v1+json") "wrong composition media type"
+      exactFields payload ["contract", "members"]
       let roles : List String ← fromJson? (← field payload "members")
       let memberRefs := references.take roles.length
       expect (!roles.isEmpty && roles.length <= 16 && memberRefs.length == roles.length &&
-        decide roles.Nodup) "wrong member count or duplicate member role"
+        roles.all canonicalIdentifier && decide roles.Nodup) "wrong member count or duplicate member role"
       checkFormation graph memberRefs (references.drop roles.length)
       let children ← (roles.zip memberRefs).mapM fun (role, ref) => do
         expect (ref.referenceType == "hswm:composed-program:member" && ref.role == role)
@@ -484,7 +637,7 @@ private def projectEvent (inputEvent : Option String) (event : String) : Except 
   match inputEvent with
   | none => .ok event
   | some input => do
-    let decoded ← Json.parse event
+    let decoded ← StrictJson.parse event
     let stepEvent ← stringField decoded "stepEvent"
     let expected := Json.mkObj [("contract", toJson "hswm-composed-episode-event/v1"),
       ("stepEvent", toJson stepEvent), ("inputEvent", toJson input)]
@@ -508,7 +661,7 @@ def NativeFrame.preimage (frame : NativeFrame) (request : String) : String :=
 open Std.Internal.Parsec Std.Internal.Parsec.String in
 private def nativeFrameParser : Parser NativeFrame := do
   let position : Parser String.Pos.Raw := fun input => .success input input.2.offset
-  let stringValue := skipChar '"' *> Json.Parser.str
+  let stringValue := StrictJson.quotedString
   skipString "{\"contract\":\"hswm-llm-semantic-predict/v1\",\"executionId\":"
   let executionId ← stringValue
   skipString ",\"frame\":"
@@ -518,13 +671,13 @@ private def nativeFrameParser : Parser NativeFrame := do
   skipString "{\"event\":"
   let event ← stringValue
   skipString ",\"stateRevision\":"
-  let revision ← Json.Parser.anyCore
+  let revision ← StrictJson.value 2
   skipString ",\"relation\":"
-  let relation ← Json.Parser.anyCore
+  let relation ← StrictJson.value 2
   skipString ",\"roles\":"
-  let roles ← Json.Parser.anyCore
+  let roles ← StrictJson.value 2
   skipString ",\"priorEvidence\":"
-  let priorEvidence ← Json.Parser.anyCore
+  let priorEvidence ← StrictJson.value 2
   let stop ← position
   skipString ",\"frameSha256\":"
   let sha256 ← stringValue
@@ -551,17 +704,11 @@ private def checkFrame (request : String) : Except String (BoundFrame request) :
 
 private def priorStatus := "CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED"
 
-private def evidenceText (record : Json) (name : String) : Except String String := do
-  let text ← stringField record name
-  let size := text.foldl (fun count char => count + if char.val > 0xffff then 2 else 1) 0
-  expect (!text.isEmpty && size <= 8192) ("invalid prior evidence text: " ++ name)
-  return text
-
 private def evidenceRecord (graph : Graph) (descriptor : Content) (mediaType : String) :
     Except String Json := do
   expect (descriptor.mediaType == mediaType && descriptor.byteLength > 0 && descriptor.byteLength <= 1048576)
     "invalid prior evidence content descriptor"
-  Json.parse (← bodyFor graph descriptor)
+  StrictJson.parse (← bodyFor graph descriptor)
 
 private def priorEvidence (graph : Graph) (semantic : Json) : Except String Json := do
   let traceRef ← field semantic "trace"
@@ -574,10 +721,10 @@ private def priorEvidence (graph : Graph) (semantic : Json) : Except String Json
     let outcomeDescriptor : Content ← fromJson? outcomeRef
     let trace ← evidenceRecord graph traceDescriptor "application/vnd.hswm.llm-semantic-trace-v1+json"
     let outcome ← evidenceRecord graph outcomeDescriptor "application/vnd.hswm.llm-semantic-outcome-v1+json"
-    let prediction ← evidenceText trace "prediction"
-    let uncertainty ← evidenceText trace "uncertainty"
-    let observed ← evidenceText outcome "observed"
-    let source ← evidenceText outcome "source"
+    let prediction ← boundedTextField trace "prediction"
+    let uncertainty ← boundedTextField trace "uncertainty"
+    let observed ← boundedTextField outcome "observed"
+    let source ← boundedTextField outcome "source"
     let predictionSha256 ← stringField trace "predictionSha256"
     expect ((← stringField trace "contract") == "hswm-llm-semantic-trace/v1" &&
       (← stringField outcome "contract") == "hswm-llm-semantic-outcome/v1" &&
@@ -595,7 +742,7 @@ structure RelationEvidence where
 
 def relationEvidenceFor (graph : Graph) (key : Key) : Except String RelationEvidence := do
   let atom ← exactAtom graph key
-  let semantic ← Json.parse (← bodyFor graph atom.content)
+  let semantic ← readSemanticPayload graph atom
   return ⟨semantic, ← priorEvidence graph semantic⟩
 
 structure BoundRelationEvidence (graph : Graph) (key : Key) (posted : Json) where
@@ -623,13 +770,13 @@ structure BoundDispatch (graph : Graph) where
 
 private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) :
     Except String (BoundDispatch graph) := do
-  let transport ← Json.parse (← stringField observation "posted")
+  let transport ← StrictJson.parse (← stringField observation "posted")
   let messages := (← (← field transport "messages").getArr?).toList
   let message ← exactlyOne messages "expected a single posted message"
   expect ((← stringField message "role") == "user") "posted message role differs"
   let body ← stringField message "content"
   expect (body == (← stringField observation "storedRequest")) "posted content differs from the stored native request bytes"
-  let storedTrace ← Json.parse (← stringField observation "storedTrace")
+  let storedTrace ← StrictJson.parse (← stringField observation "storedTrace")
   expect ((← stringField storedTrace "contract") == "hswm-llm-semantic-trace/v1") "wrong native trace contract"
   let descriptor : Content ← fromJson? (← field storedTrace "request")
   expect (descriptor.mediaType ==
@@ -664,6 +811,7 @@ structure RawProjection where
   graph : Graph
   program : Program
   transports : List (BoundDispatch graph)
+  keysUnique : (graph.atoms.map (·.key)).Nodup
 
 def RawProjection.revision (projection : RawProjection) : Nat :=
   projection.graph.revision
@@ -681,18 +829,27 @@ def projectRawWitness (input : Json) : Except String RawProjection := do
   let inputEvent ← match field input "inputEvent" with
     | .error _ => .ok none
     | .ok value => some <$> value.getStr?
-  let state ← Json.parse (← stringField input "graph")
-  let revision ← (← field state "revision").getNat?
-  let atoms ← fromJson? (← field state "atoms")
+  let state ← StrictJson.parse (← stringField input "graph")
+  exactFields state ["schemaVersion", "revision", "bootstrapClosed", "atoms", "acceptedTransitionIds"]
+  let schemaVersion ← identifierField state "schemaVersion"
+  let revision ← safeNatural (← field state "revision")
+  let bootstrapClosed ← (← field state "bootstrapClosed").getBool?
+  let transitions : List String ← fromJson? (← field state "acceptedTransitionIds")
+  expect (transitions.length == revision && bootstrapClosed == (revision > 0) &&
+    transitions.all canonicalIdentifier) "inconsistent canonical transition history"
+  let _ ← checkUnique transitions "duplicate canonical transition ID"
+  let atoms ← (← (← field state "atoms").getArr?).toList.mapM decodeCanonicalAtom
+  expect (atoms.all (fun atom => atom.key.schemaVersion == schemaVersion)) "canonical atom schema version mismatch"
+  let distinct ← checkUnique (atoms.map (·.key)) "duplicate canonical graph key"
   let objects ← checkObjects (← fromJson? (← field input "objects"))
   let graph : Graph := ⟨revision, atoms, objects⟩
-  let key : Key ← fromJson? (← field input "root")
+  let key ← decodeCanonicalKey (← field input "root")
   let program ← decodeGraphProgram graph 5 key
   let dispatch := expected graph.revision program
   expect (!dispatch.isEmpty && dispatch.length <= 16) "serialized witness has invalid step count"
   let observed := (← (← field input "observed").getArr?).toList
   expect (observed.length <= 16) "too many wire observations"
-  return ⟨graph, program, ← observed.mapM (decodePosted graph inputEvent)⟩
+  return ⟨graph, program, ← observed.mapM (decodePosted graph inputEvent), distinct.property⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -745,10 +902,22 @@ theorem raw_accepted_binds_prior_evidence (input : Json) (ok : rawAccepted input
   exact ⟨projection, projected, fun posted _ =>
     ⟨posted.priorEvidence.expected, posted.priorEvidence.replayed, posted.priorEvidence.samePayload⟩⟩
 
+/-- Raw acceptance establishes the key uniqueness used by the native
+selection model for the graph that was actually decoded. -/
+theorem raw_accepted_refines_graph_selection (input : Json) (ok : rawAccepted input = .ok true) :
+    ∃ projection, projectRawWitness input = .ok projection ∧
+      (∀ key atom, currentAtom projection.graph key = .ok atom ↔
+        nativeCurrentAtom projection.graph.atoms key.atomUid = some atom ∧ atom.key = key) ∧
+      (∀ atom, (expectedRoles projection.graph atom).toOption = nativeOrderedRoles projection.graph atom) := by
+  obtain ⟨projection, projected, _⟩ := raw_accepted_refines_occurrences input ok
+  exact ⟨projection, projected,
+    fun key atom => current_atom_agrees_with_native projection.graph key atom projection.keysUnique,
+    fun atom => ordered_roles_agree_with_native projection.graph atom projection.keysUnique⟩
+
 def contract := "hswm-composed-semantic-execution-witness/v1"
 
 private def inspect (text : String) : Except String Json := do
-  let input ← Json.parse text
+  let input ← StrictJson.parse text
   let version ← stringField input "contract"
   if version == rawContract then
     let projection ← projectRawWitness input

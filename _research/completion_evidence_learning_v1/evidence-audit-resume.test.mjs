@@ -118,7 +118,7 @@ const crashCases = [
   { archived: false, name: "inspects the durable TRAIN prefix after the worker is killed with a second request in flight" },
   { archived: true, name: "rebuilds exact response files after the worker is killed following response publication" }
 ]
-for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, async t => {
+for (const { archived, name } of crashCases) test(name, { timeout: 80000 }, async t => {
   const { root, write } = await fixture(t, 0)
   const index = order.findIndex(episode => episode.mode === "TRAIN"), episode = order[index]
   const firstCase = cases.find(candidate => candidate.id === episode.caseId)
@@ -153,6 +153,8 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
   })))
 
   const received = []
+  let signalNextRequest
+  const nextRequest = new Promise(resolve => { signalNextRequest = resolve })
   const secondResponse = Buffer.from(JSON.stringify({
     usage: { prompt_tokens: 20, completion_tokens: 6, total_tokens: 26 }, choices: [{
       message: { content: JSON.stringify({ prediction: JSON.stringify({ action: "ANSWER", answer: "SUPPORTED",
@@ -167,11 +169,15 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     req.on("end", () => {
       received.push(Buffer.concat(chunks))
       if (received.length === 1 || allowFollowup && received.length === 3) {
-        res.setHeader("content-type", "application/json")
-        res.end(JSON.stringify({ usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 }, choices: [{
+        const send = () => {
+          res.setHeader("content-type", "application/json")
+          res.end(JSON.stringify({ usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 }, choices: [{
           message: { content: JSON.stringify({ prediction: JSON.stringify({ action: "FOLLOW", edgeId: firstCase.sourceId }),
             uncertainty: "local HTTP fixture" }) }
-        }] }))
+          }] }))
+        }
+        if (received.length === 3) signalNextRequest(send)
+        else send()
       } else if (received.length === 2) {
         if (archived) res.end(secondResponse)
         else {
@@ -367,15 +373,69 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     await chmod(proofFile, 0o600)
     await writeFile(proofFile, proofBytes)
     await chmod(proofFile, 0o400)
+    const rowPath = join(root, "rows", `${episode.label}.json`)
+    const crashBeforeRow = "data:text/javascript," + encodeURIComponent(`
+      import fs from "node:fs/promises";
+      import {syncBuiltinESMExports} from "node:module";
+      const link=fs.link;
+      fs.link=(from,to)=>{
+        if(to===${JSON.stringify(rowPath)}){
+          process.kill(process.pid,"SIGKILL");
+          return new Promise(()=>{});
+        }
+        return link(from,to);
+      };
+      globalThis.fetch=()=>{throw new Error("unexpected network")};
+      syncBuiltinESMExports();
+    `)
+    await assert.rejects(promisify(execFile)(process.execPath,
+      ["--import", crashBeforeRow, cli, "finalize-archived-episode", root, "2"], { timeout: 20000 }),
+    error => error.signal === "SIGKILL" && !error.killed)
+    assert.deepEqual(await inventory(join(root, "rows")), originalRows)
+    assert.deepEqual(await readFile(join(root, "worker.lock")), originalClaim)
+    const stagedRowBytes = await readFile(join(root, "episode-handoffs", "2-row.json"))
+    const crashAtRelease = "data:text/javascript," + encodeURIComponent(`
+      import fs from "node:fs/promises";
+      import {syncBuiltinESMExports} from "node:module";
+      const unlink=fs.unlink;
+      fs.unlink=(path,...args)=>{
+        if(path===${JSON.stringify(join(root, "worker.lock"))}){
+          process.kill(process.pid,"SIGKILL");
+          return new Promise(()=>{});
+        }
+        return unlink(path,...args);
+      };
+      globalThis.fetch=()=>{throw new Error("unexpected network")};
+      syncBuiltinESMExports();
+    `)
+    await assert.rejects(promisify(execFile)(process.execPath,
+      ["--import", crashAtRelease, cli, "finalize-archived-episode", root, "2"], { timeout: 20000 }),
+    error => error.signal === "SIGKILL" && !error.killed)
+    const originalRowBytes = await readFile(rowPath)
+    assert.deepEqual(originalRowBytes, stagedRowBytes)
+    assert.deepEqual(await readFile(join(root, "worker.lock")), originalClaim)
+    const handoffBefore = await readFile(join(root, "episode-handoffs", "2.json"))
+    await chmod(rowPath, 0o600)
+    await writeFile(rowPath, Buffer.concat([originalRowBytes, Buffer.from("\n")]))
+    await chmod(rowPath, 0o400)
+    await assert.rejects(finalized(), error => error.code === 1 && /row differs from the handoff digest/.test(error.stderr))
+    assert.deepEqual(await readFile(join(root, "worker.lock")), originalClaim)
+    await chmod(rowPath, 0o600)
+    await writeFile(rowPath, originalRowBytes)
+    await chmod(rowPath, 0o400)
     const closers = await Promise.allSettled([finalized(), finalized()])
     const closed = closers.filter(outcome => outcome.status === "fulfilled")
-    assert.equal(closed.length, 1, JSON.stringify(closers))
-    assert.equal(closers.filter(outcome => outcome.status === "rejected" && outcome.reason.code === 1).length, 1)
-    const closedSummary = JSON.parse(closed[0].value.stdout)
-    assert.equal(closedSummary.workerClaimReleased, true)
+    assert.equal(closed.length, 2, JSON.stringify(closers))
+    const summaries = closed.map(outcome => JSON.parse(outcome.value.stdout))
+    const releases = summaries.filter(summary => summary.workerClaimReleased)
+    assert.equal(releases.length, 1)
+    assert.equal(summaries.filter(summary => summary.alreadyFinalized).length, 1)
+    const closedSummary = releases[0]
     assert.equal(closedSummary.providerCalls, 0)
     await assert.rejects(readFile(join(root, "worker.lock")), { code: "ENOENT" })
-    const row = JSON.parse(await readFile(join(root, "rows", `${episode.label}.json`), "utf8"))
+    assert.deepEqual(await readFile(rowPath), originalRowBytes)
+    assert.deepEqual(await readFile(join(root, "episode-handoffs", "2.json")), handoffBefore)
+    const row = JSON.parse(originalRowBytes)
     assert.deepEqual(row.wireIds, [1, 2])
     assert.equal(row.tokens, 51)
     assert.equal(row.status, "ANSWERED")
@@ -386,8 +446,20 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     assert.equal(received.length, 2)
     const next = order[index + 1]
     allowFollowup = true
-    const afterNext = await promisify(execFile)(process.execPath,
+    const followup = promisify(execFile)(process.execPath,
       ["--import", loopbackImport(""), cli, "worker", root, next.arm, next.caseId, next.label, next.mode], { timeout: 25000 })
+    const continueNext = await Promise.race([nextRequest, followup.then(() => { throw new Error("Next worker stopped without reaching its live fixture request") })])
+    const liveClaim = await readFile(join(root, "worker.lock"))
+    assert.equal(JSON.parse(liveClaim).pid, followup.child.pid)
+    assert.equal(JSON.parse(liveClaim).label, next.label)
+    assert.equal(followup.child.exitCode, null)
+    const late = JSON.parse((await finalized()).stdout)
+    assert.equal(late.alreadyFinalized, true)
+    assert.equal(late.workerClaimReleased, false)
+    assert.deepEqual(await readFile(join(root, "worker.lock")), liveClaim)
+    assert.equal(received.length, 3)
+    continueNext()
+    const afterNext = await followup
     const followed = JSON.parse(afterNext.stdout)
     const nextRow = JSON.parse(await readFile(join(root, "rows", `${next.label}.json`), "utf8"))
     assert.equal(followed.policyBefore, closedSummary.policyAfter)
@@ -397,9 +469,11 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") {
       console.log(JSON.stringify({ evidence: "EVIDENCE_ARCHIVED_EPISODE_FINALIZED", wireIds: row.wireIds,
         beforeRevision: row.beforeRevision, afterRevision: row.afterRevision, recoveredTokens: row.tokens,
-        concurrentFinalizersSucceeded: closed.length, changedAssessmentRefused: true, workerClaimReleased: true,
+        concurrentFinalizersSucceeded: releases.length, changedAssessmentRefused: true, workerClaimReleased: true,
         finalizationProviderCalls: 0, nextWireIds: nextRow.wireIds, nextUsedPolicy: nextRow.result.hops[1].result.execution.selection.policyKey,
-        localHttpRequests: received.length, nextPolicyChainMatched: true, modelCalls: 0 }))
+        localHttpRequests: received.length, nextPolicyChainMatched: true,
+        prePublicationSigkill: true, stagedRowReused: true, postPublicationSigkill: true,
+        changedRowRefused: true, lateReplayPreservedLiveClaim: true, modelCalls: 0 }))
     }
     return
   }

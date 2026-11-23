@@ -21,6 +21,8 @@ import { applyCanonicalAtomV2StateJournalCommit, canonicalAtomV2StateCommitmentB
   type CanonicalAtomV2StateJournalRecordDescriptor } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-state-journal.js"
 import { makeCanonicalAtomV2StateJournalReadOnlyFileStoreLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-state-journal-file.js"
 import { CanonicalAtomV2StateJournalStore } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-state-journal-store.js"
+import { canonicalAtomV2ReferenceGrantDecision } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-guards.js"
+import { validateCanonicalAtomV2ContentGrantConfiguration } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-runtime.js"
 import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, readLlmSemanticFrame, readLlmSemanticTraceForFrame, stageLlmSemanticOutcome, type LlmSemanticCell, type SemanticReadFrame, type SemanticRelationContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, resolveCurrentSemanticAtom } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
@@ -81,7 +83,10 @@ const schemaBytes = canonicalAtomV2SchemaContentBytes(schema)
 if (Either.isLeft(schemaBytes)) throw new Error("fixture schema invalid")
 const schemaContent = decodeCanonicalAtomV2SchemaContent(schemaBytes.right)
 if (Either.isLeft(schemaContent)) throw new Error("fixture schema unbound")
-const grants = (): ReadonlyArray<CanonicalAtomV2ContentAuthorizationGrant> => [{ authorizationRef, schemaVersion, schemaContentSha256: schemaContent.right.binding.content.sha256, scopes: [scope] }]
+const grants = (): ReadonlyArray<CanonicalAtomV2ContentAuthorizationGrant> => [
+  { authorizationRef, schemaVersion, schemaContentSha256: schemaContent.right.binding.content.sha256,
+    scopes: [scope], allowedWriteOwners: [owner, groupOwner] }
+]
 const layer = (root: string) => makeCanonicalAtomV2DurableRuntimeFileLayer(root, "journal:semantic-program:test", schemaBytes.right, grants())
 
 const atom = (uid: string, kind: string, content: CanonicalAtomV2["content"], references: ReadonlyArray<CanonicalAtomV2Reference> = [], revisionId = 0, observedAfterBootstrap = false): CanonicalAtomV2 => ({
@@ -935,6 +940,31 @@ const replayComposedWitness = (root: string, runtime: CanonicalAtomV2DurableRunt
 
 type ReplayComposedWitness = Effect.Effect.Success<ReturnType<typeof replayComposedWitness>>
 
+const grantEvidenceFor = (replay: ReplayComposedWitness, configuredGrants: ReadonlyArray<CanonicalAtomV2ContentAuthorizationGrant>) => ({
+  contract: "hswm-composed-reference-grant-evidence/v1",
+  schemaContentSha256: replay.schema.descriptor.sha256,
+  journalLineageId: (JSON.parse(replay.journalHead.body) as CanonicalAtomV2StateJournalCommit).journalLineageId,
+  headSha256: replay.journalHead.descriptor.sha256,
+  transitions: replay.journalReplay.records.slice(1).map(source => ({
+    recordSha256: source.descriptor.sha256, grants: configuredGrants
+  }))
+})
+
+type GrantEvidence = ReturnType<typeof grantEvidenceFor>
+const grantWitnessFor = (replay: ReplayComposedWitness, evidence: GrantEvidence) => {
+  const body = JSON.stringify(evidence)
+  return { witness: { ...replay, contract: "hswm-composed-semantic-raw-witness/v5", grantEvidence: body },
+    digest: createHash("sha256").update(body).digest("hex") }
+}
+
+const referenceGrantInput = (replay: ReplayComposedWitness, index: number) => {
+  const commit = JSON.parse(replay.journalReplay.records[index + 1]!.body) as CanonicalAtomV2StateJournalCommit
+  const envelopes = new Map(replay.journalReplay.envelopes.map(envelope => [envelope.descriptor.sha256, envelope.body]))
+  const writes = commit.writeBindings.map(binding => JSON.parse(envelopes.get(binding.envelope.sha256)!) as CanonicalAtomV2)
+  const { authorizationRef, schemaVersion, scope } = commit.receipt
+  return { schemaContentSha256: commit.schema.content.sha256, command: { authorizationRef, schemaVersion, scope, writes } }
+}
+
 type TransitionCounterexample = {
   readonly name: string
   readonly atom?: CanonicalAtomV2
@@ -1008,10 +1038,11 @@ const changeFrame = (observation: RawComposedObservation, update: (frame: Semant
   return bindRequest(observation, JSON.stringify(request), frameSha256)
 }
 const invokeRawComposedText = (input: string, schemaSha256: string | null = schemaContent.right.binding.content.sha256,
-  journalHeadSha256?: string, requireReplay = false) => {
+  journalHeadSha256?: string, requireReplay = false, grantEvidenceSha256?: string) => {
   const args = schemaSha256 === null ? [] : ["--schema-sha256", schemaSha256]
   if (journalHeadSha256 !== undefined) args.push("--journal-head-sha256", journalHeadSha256)
   if (requireReplay) args.push("--require-replay")
+  if (grantEvidenceSha256 !== undefined) args.push("--grant-evidence-sha256", grantEvidenceSha256)
   return spawnSync(composedLeanBinary, args, { input, encoding: "utf8", timeout: 5_000 })
 }
 const invokeRawComposed = (witness: unknown) => invokeRawComposedText(JSON.stringify(witness))
@@ -1202,6 +1233,66 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         const unspecifiedReplay = verifyJournal(replay)
         expect(unspecifiedReplay.status).toBe(2)
         expect(unspecifiedReplay.stderr).toContain("requires --require-replay")
+
+        const grantSource = grantEvidenceFor(replay, grants())
+        const authorized = grantWitnessFor(replay, grantSource)
+        const verifyGranted = (value: unknown, digest = authorized.digest, head = snapshot.journalHead.sha256) =>
+          invokeRawComposedText(JSON.stringify(value), snapshot.schema.content.sha256, head, true, digest)
+        const verdict = verifyGranted(authorized.witness)
+        expect(verdict.status, verdict.stderr).toBe(0)
+        expect(JSON.parse(verdict.stdout)).toEqual({ contract: authorized.witness.contract, accepted: true, planned: 2, observed: 2 })
+        expect(verifyReplay(authorized.witness).stderr).toContain("requires --grant-evidence-sha256")
+        expect(verifyGranted(replay).stderr).toContain("expected grant-bound raw witness")
+        const changedBody = verifyGranted({ ...authorized.witness, grantEvidence: authorized.witness.grantEvidence + " " })
+        expect(changedBody.status).toBe(2)
+        expect(changedBody.stderr).toContain("grant evidence differs from the trusted SHA-256")
+
+        const rejectGrantEvidence = (evidence: GrantEvidence, detail: string) => {
+          const altered = grantWitnessFor(replay, evidence)
+          const refused = verifyGranted(altered.witness, altered.digest)
+          expect(refused.status).toBe(2)
+          expect(refused.stderr).toContain(detail)
+        }
+        const unmatched = "grant evidence does not authorize each exact replay commit"
+        const before = grantSource.transitions
+        rejectGrantEvidence({ ...grantSource, transitions: before.slice(1) }, unmatched)
+        rejectGrantEvidence({ ...grantSource, transitions: [...before].reverse() }, unmatched)
+        rejectGrantEvidence({ ...grantSource, journalLineageId: "journal:independent" },
+          "grant evidence names a different schema, journal lineage, or head")
+
+        const grant = grants()[0]!
+        const nativeGrantInputs = before.map((_, index) => referenceGrantInput(replay, index))
+        const activeSha256 = snapshot.schema.content.sha256
+        expect(nativeGrantInputs.every(input => canonicalAtomV2ReferenceGrantDecision(activeSha256, grants(), input) === null)).toBe(true)
+        const grantCases = [
+          [[], "NOT_GRANTED"],
+          [[{ ...grant, scopes: ["scope:withdrawn"] }], "SCOPE_DENIED"],
+          [[{ ...grant, allowedWriteOwners: [groupOwner] }], "OWNER_DENIED"]
+        ] as const
+        for (const [denied, code] of grantCases) {
+          expect(canonicalAtomV2ReferenceGrantDecision(activeSha256, denied, nativeGrantInputs[0]!)).toBe(code)
+          rejectGrantEvidence({ ...grantSource, transitions: [{ ...before[0]!, grants: denied }, ...before.slice(1)] }, unmatched)
+        }
+        const foreignSchemaGrant = [{ ...grant, schemaContentSha256: "0".repeat(64) }]
+        expect(Either.isLeft(yield* Effect.either(validateCanonicalAtomV2ContentGrantConfiguration(snapshot.schema, foreignSchemaGrant)))).toBe(true)
+        rejectGrantEvidence({ ...grantSource, transitions: [{ ...before[0]!, grants: foreignSchemaGrant }, ...before.slice(1)] },
+          "reference grant names a different active schema")
+
+        const forgedGrant = yield* rewriteReplay(replay, {
+          name: "forged-reference", receipt: (receipt, revision) => revision === 1
+            ? { ...receipt, authorizationRef: "authorization:unlisted" } : receipt,
+          nativeCode: "NOT_GRANTED", leanDetail: unmatched
+        })
+        expect(forgedGrant.nativeFailure).toBeUndefined()
+        const forgedGrantHead = forgedGrant.witness.journalHead.descriptor.sha256
+        const structurallyAccepted = verifyReplay(forgedGrant.witness, forgedGrantHead)
+        expect(structurallyAccepted.status, structurallyAccepted.stderr).toBe(0)
+        expect(JSON.parse(structurallyAccepted.stdout).accepted).toBe(true)
+        expect(canonicalAtomV2ReferenceGrantDecision(activeSha256, grants(), referenceGrantInput(forgedGrant.witness, 0))).toBe("NOT_GRANTED")
+        const forgedAuthorization = grantWitnessFor(forgedGrant.witness, grantEvidenceFor(forgedGrant.witness, grants()))
+        const forgedRefused = verifyGranted(forgedAuthorization.witness, forgedAuthorization.digest, forgedGrantHead)
+        expect(forgedRefused.status).toBe(2)
+        expect(forgedRefused.stderr).toContain(unmatched)
 
         const { records, envelopes } = replay.journalReplay
         expect(records).toHaveLength(canonical.revision + 1)
@@ -1872,6 +1963,24 @@ console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(laye
         stopped.journalHead.sha256, true)
       expect(replayVerdict.status, replayVerdict.stderr).toBe(0)
       expect(JSON.parse(replayVerdict.stdout)).toEqual({ contract: replay.contract, accepted: true, planned: 3, observed: 3 })
+
+      const grantSource = grantEvidenceFor(replay, grants())
+      const authorized = grantWitnessFor(replay, grantSource)
+      const verifyGranted = (value: ReturnType<typeof grantWitnessFor>) => invokeRawComposedText(JSON.stringify(value.witness),
+        schemaContent.right.binding.content.sha256, stopped.journalHead.sha256, true, value.digest)
+      const grantVerdict = verifyGranted(authorized)
+      expect(grantVerdict.status, grantVerdict.stderr).toBe(0)
+      expect(JSON.parse(grantVerdict.stdout)).toEqual({ contract: authorized.witness.contract, accepted: true, planned: 3, observed: 3 })
+
+      const commitInputs = grantSource.transitions.map((_, index) => referenceGrantInput(replay, index))
+      const mixedOwner = commitInputs.findIndex(input => new Set(input.command.writes.map(atom => atom.responsibilityOwner)).size > 1)
+      expect(mixedOwner).toBeGreaterThanOrEqual(0)
+      const onlyOneOwner = [{ ...grants()[0]!, allowedWriteOwners: [owner] }]
+      expect(canonicalAtomV2ReferenceGrantDecision(schemaContent.right.binding.content.sha256, onlyOneOwner, commitInputs[mixedOwner]!)).toBe("OWNER_DENIED")
+      const mixedDenied = verifyGranted(grantWitnessFor(replay, { ...grantSource,
+        transitions: grantSource.transitions.map((row, index) => index === mixedOwner ? { ...row, grants: onlyOneOwner } : row) }))
+      expect(mixedDenied.status).toBe(2)
+      expect(mixedDenied.stderr).toContain("grant evidence does not authorize each exact replay commit")
 
       const learnedIndex = raw.observed.findIndex(observation => observation.path[0] === "leaf")
       const learnedObservation = raw.observed[learnedIndex]!

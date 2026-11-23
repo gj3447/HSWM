@@ -874,6 +874,8 @@ def journalRawContract := "hswm-composed-semantic-raw-witness/v3"
 
 def replayRawContract := "hswm-composed-semantic-raw-witness/v4"
 
+def grantRawContract := "hswm-composed-semantic-raw-witness/v5"
+
 private def projectRawWitnessCore (input : Json) : Except String RawProjection := do
   let inputEvent ← match field input "inputEvent" with
     | .error _ => .ok none
@@ -1176,6 +1178,7 @@ structure CheckedReplayStep (schema : CanonicalStateStructural.Schema) where
   before : List CanonicalStateStructural.AtomView
   readSet : List Key
   writes : List CanonicalStateStructural.AtomView
+  grantRequest : DurablePreservation.Request
   checked : CanonicalStateStructural.validateTransitionWrites schema bootstrapClosed before readSet writes = .ok ()
 
 private def replayCommit (schema : CanonicalStateStructural.Schema) (active : JournalReplay.SchemaBinding)
@@ -1213,9 +1216,11 @@ private def replayCommit (schema : CanonicalStateStructural.Schema) (active : Jo
   let some next := JournalReplay.step active before record observed
     | throw "replay commit does not extend its predecessor, receipt, or state commitment"
   let reads ← schemaList receiptValue "readSet" 0 512 decodeCanonicalKey
+  let request : DurablePreservation.Request := ⟨receipt.authorizationRef, receipt.schemaVersion,
+    record.schema.content.sha256, receipt.scope, writeViews.map (·.owner)⟩
   match checked : CanonicalStateStructural.validateTransitionWrites schema state.bootstrapClosed beforeViews reads writeViews with
   | .error detail => throw detail
-  | .ok () => return ⟨after, next, ⟨(record, observed), state.bootstrapClosed, beforeViews, reads, writeViews, checked⟩⟩
+  | .ok () => return ⟨after, next, ⟨(record, observed), state.bootstrapClosed, beforeViews, reads, writeViews, request, checked⟩⟩
 
 structure ReplayBoundProjection (expectedSchema expectedHead : String) where
   journalBound : JournalBoundProjection expectedSchema expectedHead
@@ -1229,9 +1234,8 @@ structure ReplayBoundProjection (expectedSchema expectedHead : String) where
   headMatches : finalHead.descriptor = journalDescriptor journalBound.source.descriptor
   bytesMatch : replayGraphBody finalState = .ok journalBound.schemaBound.raw.graphBody
 
-def projectReplayBoundWitness (expectedSchema expectedHead : String) (input : Json) :
+private def projectWithReplay (expectedSchema expectedHead : String) (input : Json) :
     Except String (ReplayBoundProjection expectedSchema expectedHead) := do
-  expect ((← stringField input "contract") == replayRawContract) "expected replay-bound raw witness"
   let journalBound ← projectWithPinnedJournal expectedSchema expectedHead input
   let payload ← field input "journalReplay"
   exactFields payload ["records", "envelopes"]
@@ -1268,6 +1272,11 @@ def projectReplayBoundWitness (expectedSchema expectedHead : String) (input : Js
       else throw "replay does not end at the pinned journal head"
     else throw "replay produced a different final state"
 
+def projectReplayBoundWitness (expectedSchema expectedHead : String) (input : Json) :
+    Except String (ReplayBoundProjection expectedSchema expectedHead) := do
+  expect ((← stringField input "contract") == replayRawContract) "expected replay-bound raw witness"
+  projectWithReplay expectedSchema expectedHead input
+
 def replayRawAccepted (expectedSchema expectedHead : String) (input : Json) : Except String Bool :=
   (projectReplayBoundWitness expectedSchema expectedHead input).map fun projection =>
     let raw := projection.journalBound.schemaBound.raw
@@ -1297,6 +1306,122 @@ theorem replay_accepted_checks_each_transition (expectedSchema expectedHead : St
         projection.journalBound.schemaBound.schema step.bootstrapClosed step.before step.readSet step.writes = .ok () := by
   obtain ⟨projection, projected, _, _, _⟩ := replay_accepted_reconstructs_execution_graph expectedSchema expectedHead input ok
   exact ⟨projection, projected, fun step _ => step.checked⟩
+
+structure ReplayGrantRow where
+  recordSha256 : String
+  grants : List DurablePreservation.Grant
+
+structure ReplayGrantEvidence where
+  schemaContentSha256 : String
+  journalLineageId : String
+  headSha256 : String
+  transitions : List ReplayGrantRow
+
+private def checkedDigestField (value : Json) (name : String) : Except String String := do
+  let digest ← stringField value name
+  expect (canonicalSha digest) ("invalid SHA-256 field: " ++ name)
+  return digest
+
+private def readReferenceGrant (active : JournalReplay.SchemaBinding) (value : Json) :
+    Except String DurablePreservation.Grant := do
+  let fields := ["authorizationRef", "schemaVersion", "schemaContentSha256", "scopes"]
+  let owners ← match field value "allowedWriteOwners" with
+    | .error _ => do
+      exactFields value fields
+      pure none
+    | .ok _ => do
+      exactFields value ("allowedWriteOwners" :: fields)
+      let names ← schemaList value "allowedWriteOwners" 1 128 schemaIdentifier
+      let _ ← checkUnique names "duplicate grant write owner"
+      pure (some names)
+  let reference ← identifierField value "authorizationRef"
+  let version ← identifierField value "schemaVersion"
+  let content ← checkedDigestField value "schemaContentSha256"
+  expect (version == active.schemaVersion && content == active.content.sha256)
+    "reference grant names a different active schema"
+  let scopes ← schemaList value "scopes" 1 128 schemaIdentifier
+  let _ ← checkUnique scopes "duplicate reference grant scope"
+  return ⟨reference, version, content, scopes, owners⟩
+
+private def readGrantRow (active : JournalReplay.SchemaBinding) (value : Json) : Except String ReplayGrantRow := do
+  exactFields value ["recordSha256", "grants"]
+  let recordSha256 ← checkedDigestField value "recordSha256"
+  let grants ← schemaList value "grants" 0 256 (readReferenceGrant active)
+  let _ ← checkUnique (grants.map (·.authorizationRef)) "duplicate authorization reference in one grant configuration"
+  return ⟨recordSha256, grants⟩
+
+def readReplayGrantEvidence (active : JournalReplay.SchemaBinding) (body : String) : Except String ReplayGrantEvidence := do
+  let value ← StrictJson.parse body
+  exactFields value ["contract", "schemaContentSha256", "journalLineageId", "headSha256", "transitions"]
+  expect ((← stringField value "contract") == "hswm-composed-reference-grant-evidence/v1")
+    "invalid reference grant evidence contract"
+  let transitions ← (← (← field value "transitions").getArr?).toList.mapM (readGrantRow active)
+  return ⟨← checkedDigestField value "schemaContentSha256", ← identifierField value "journalLineageId",
+    ← checkedDigestField value "headSha256", transitions⟩
+
+def replayGrantsAllow (replay : ReplayBoundProjection schemaPin headPin) (evidence : ReplayGrantEvidence) : Bool :=
+  replay.steps.length == evidence.transitions.length &&
+    (replay.steps.zip evidence.transitions).all (fun (step, row) =>
+      step.transition.2.recordDescriptor.sha256 == row.recordSha256 &&
+      decide (DurablePreservation.referenceGrantDecision replay.active.content.sha256 row.grants step.grantRequest = .allowed))
+
+structure GrantBoundProjection (expectedSchema expectedHead expectedEvidence : String) where
+  replay : ReplayBoundProjection expectedSchema expectedHead
+  body : String
+  evidence : ReplayGrantEvidence
+  pinned : SHA256.digestUtf8 body = expectedEvidence
+  parsed : readReplayGrantEvidence replay.active body = .ok evidence
+  allowed : replayGrantsAllow replay evidence = true
+
+def projectGrantBoundWitness (expectedSchema expectedHead expectedEvidence : String) (input : Json) :
+    Except String (GrantBoundProjection expectedSchema expectedHead expectedEvidence) := do
+  expect ((← stringField input "contract") == grantRawContract) "expected grant-bound raw witness"
+  expect (canonicalSha expectedEvidence) "invalid trusted grant evidence SHA-256"
+  let body ← stringField input "grantEvidence"
+  if pinned : SHA256.digestUtf8 body = expectedEvidence then
+    let replay ← projectWithReplay expectedSchema expectedHead input
+    match parsed : readReplayGrantEvidence replay.active body with
+    | .error detail => throw detail
+    | .ok evidence =>
+      expect (evidence.schemaContentSha256 == expectedSchema && evidence.headSha256 == expectedHead &&
+        evidence.journalLineageId == replay.finalHead.journalLineageId)
+        "grant evidence names a different schema, journal lineage, or head"
+      if allowed : replayGrantsAllow replay evidence = true then
+        return ⟨replay, body, evidence, pinned, parsed, allowed⟩
+      else throw "grant evidence does not authorize each exact replay commit"
+  else throw "grant evidence differs from the trusted SHA-256"
+
+def grantRawAccepted (expectedSchema expectedHead expectedEvidence : String) (input : Json) : Except String Bool :=
+  (projectGrantBoundWitness expectedSchema expectedHead expectedEvidence input).map fun projection =>
+    let raw := projection.replay.journalBound.schemaBound.raw
+    accepted raw.revision raw.program raw.observed
+
+/-- The independently pinned grant evidence covers every replayed commit.
+Each row matches the exact record and one grant covers its complete write. -/
+theorem grant_accepted_binds_each_commit (expectedSchema expectedHead expectedEvidence : String) (input : Json)
+    (ok : grantRawAccepted expectedSchema expectedHead expectedEvidence input = .ok true) :
+    ∃ p, projectGrantBoundWitness expectedSchema expectedHead expectedEvidence input = .ok p ∧
+      SHA256.digestUtf8 p.body = expectedEvidence ∧
+      p.replay.steps.length = p.evidence.transitions.length ∧
+      ∀ pair ∈ p.replay.steps.zip p.evidence.transitions,
+        pair.1.transition.2.recordDescriptor.sha256 = pair.2.recordSha256 ∧
+        ∃ grant ∈ pair.2.grants,
+          grant.authorizationRef = pair.1.grantRequest.authorizationRef ∧
+          grant.schemaVersion = pair.1.grantRequest.schemaVersion ∧
+          grant.schemaContentSha256 = p.replay.active.content.sha256 ∧
+          pair.1.grantRequest.scope ∈ grant.scopes ∧
+          DurablePreservation.permitsWriteOwners grant pair.1.grantRequest = true := by
+  unfold grantRawAccepted at ok
+  cases projected : projectGrantBoundWitness expectedSchema expectedHead expectedEvidence input with
+  | error detail => simp [projected, Except.map] at ok
+  | ok p =>
+    have checked := p.allowed
+    simp only [replayGrantsAllow, Bool.and_eq_true] at checked
+    refine ⟨p, rfl, p.pinned, beq_iff_eq.mp checked.1, ?_⟩
+    intro pair member
+    have row := List.all_eq_true.mp checked.2 pair member
+    simp only [Bool.and_eq_true] at row
+    exact ⟨beq_iff_eq.mp row.1, DurablePreservation.allowed_has_matching_grant (of_decide_eq_true row.2)⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -1369,17 +1494,21 @@ private def renderRawVerdict (version : String) (projection : RawProjection) : J
     ("planned", toJson (expected projection.revision projection.program).length),
     ("observed", toJson projection.observed.length)]
 
-private def inspect (text : String) (expectedSchema expectedHead : Option String) (requireReplay : Bool) :
+private def inspect (text : String) (expectedSchema expectedHead : Option String) (requireReplay : Bool)
+    (grantEvidenceSha256 : Option String) :
     Except String Json := do
   let input ← StrictJson.parse text
   let version ← stringField input "contract"
   if let some head := expectedHead then
     let some schema := expectedSchema | throw "journal-bound raw witness requires --schema-sha256"
+    if let some evidence := grantEvidenceSha256 then
+      return renderRawVerdict version (← projectGrantBoundWitness schema head evidence input).replay.journalBound.schemaBound.raw
+    if version == grantRawContract then throw "grant-bound raw witness requires --grant-evidence-sha256"
     if requireReplay then
       return renderRawVerdict version (← projectReplayBoundWitness schema head input).journalBound.schemaBound.raw
     if version == replayRawContract then throw "replay-bound raw witness requires --require-replay"
     return renderRawVerdict version (← projectJournalBoundWitness schema head input).schemaBound.raw
-  if version == journalRawContract || version == replayRawContract then
+  if version == journalRawContract || version == replayRawContract || version == grantRawContract then
     throw "journal-bound raw witness requires --schema-sha256 and --journal-head-sha256"
   if let some digest := expectedSchema then
     let projection ← projectSchemaBoundWitness digest input
@@ -1399,17 +1528,19 @@ private def inspect (text : String) (expectedSchema expectedHead : Option String
 end HSWM.ComposedSemanticExecution
 
 def main (args : List String) : IO UInt32 := do
-  let (expectedSchema, expectedHead, requireReplay) ← match args with
-    | [] => pure (none, none, false)
-    | ["--schema-sha256", schema] => pure (some schema, none, false)
-    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head, false)
+  let (expectedSchema, expectedHead, requireReplay, grantEvidence) ← match args with
+    | [] => pure (none, none, false, none)
+    | ["--schema-sha256", schema] => pure (some schema, none, false, none)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head, false, none)
     | ["--schema-sha256", schema, "--journal-head-sha256", head, "--require-replay"] =>
-      pure (some schema, some head, true)
+      pure (some schema, some head, true, none)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head, "--require-replay", "--grant-evidence-sha256", evidence] =>
+      pure (some schema, some head, true, some evidence)
     | _ =>
-      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256 [--require-replay]]]"
+      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256 [--require-replay [--grant-evidence-sha256 SHA256]]]]"
       return 2
   let input ← IO.getStdin >>= (·.readToEnd)
-  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead requireReplay with
+  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead requireReplay grantEvidence with
   | .ok result =>
     (← IO.getStdout).putStrLn result.compress
     return 0

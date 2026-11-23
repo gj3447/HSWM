@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { execFileSync, spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
+import { createHash, randomInt } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { Effect, Either } from "effect"
@@ -27,6 +27,8 @@ import { runArgvProcessMain } from "../../src/hswm/effect-runtime/src/effect-pro
 import { schema as sourceSchema, unwrap } from "./semantic-context-fixture.js"
 import { assessPairedContextCredit, interventionArms, interventionRoots, type PairedContextCreditPlan,
   type PairedContextObservation } from "../../_research/cross_layer_map_v1/paired-context-credit.mjs"
+import { assessAssignedOutcomes, assignmentSchedule, sealBlockedAssignment, verifyBlockedDesign,
+  type AssignmentOutcome, type BlockedAssignment } from "../../_research/cross_layer_map_v1/blocked-context-assignment.mjs"
 
 const schema: HSWMCanonicalSchemaV2 = { ...sourceSchema, kinds: [...sourceSchema.kinds, { kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
   referenceContracts: [{ referenceType: "hswm:context-policy:scope", roles: [{ role: "candidate-root", targetKinds: ["semantic_relation"], minimum: 1, maximum: 72 }] },
@@ -900,29 +902,71 @@ const result = await Effect.runPromise(Effect.gen(function* () {
     const check=spawnSync(process.execPath,['--check',file.path],{env:{},timeout:3000,encoding:'utf8'});
     assert.equal(check.error,undefined); assert.equal(check.signal,null); assert.ok(check.status===0 || check.status===1);
     assert.ok(readFileSync(file.path).equals(source));
-    return {id:file.id,sourceSha256:file.sha256,chosen:selected.candidateId,exit:check.status,prediction:run.trace.prediction,
-      revision:input.policyKey.revisionId,policyEvidence:policy.coalitionOutcomeEvidence ?? null,traceSha256:run.trace.traceContent.sha256,bodyBytes};
+    return {id:file.id,sourceSha256:file.sha256,eventSha256:decision.features.eventSha256,policyKey:selected.policyKey,
+      chosen:selected.candidateId,exit:check.status,prediction:run.trace.prediction,
+      revision:selected.policyKey.revisionId,evidenceSha256:policy.coalitionOutcomeEvidence?.sha256 ?? null,
+      traceSha256:run.trace.traceContent.sha256,bodyBytes};
   }));
 }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root,'loop-test',Buffer.from(JSON.stringify(input.schema)))),
   Effect.provide(NodePosixServicesLive)));
 console.log(JSON.stringify(result));`
-    type Readback = { id: string; sourceSha256: string; chosen: string; exit: number; prediction: string; revision: number;
-      policyEvidence: typeof learned.coalitionOutcomeEvidence | null; traceSha256: string; bodyBytes: number }
-    const probe = (journal: string, policyKey: typeof base.key) => Effect.try(() =>
+    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number }
+    const probe = (journal: string, policyKey: typeof base.key, files: readonly typeof auditFiles[number][]) => Effect.try(() =>
       JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
         root: journal, schema, deploy, policyKey, common: common.key, factorKeys, gates, cell,
-        files: auditFiles.map(({ source: _source, ...file }) => file)
+        files: files.map(({ source: _source, ...file }) => file)
       })], { cwd, encoding: "utf8", timeout: 35000, maxBuffer: 65536 })) as Readback[])
-    const activated = yield* probe(root, learned.policyKey)
-    const additive = yield* probe(control, base.key)
+    const identity = (item: typeof auditFiles[number]) => ({ id: item.id, sourceSha256: item.sha256, eventSha256: contextHash(item.event) })
+    const blocks = [0,2,4,6].map(index => [identity(auditFiles[index]!), identity(auditFiles[index + 1]!)] as const)
+    const assignment = sealBlockedAssignment(blocks, {
+      treatment: { key: learned.policyKey, candidate: "ac", evidenceSha256: learned.coalitionOutcomeEvidence.sha256 },
+      control: { key: base.key, candidate: additiveChoice, evidenceSha256: null }
+    }, randomInt(2 ** blocks.length))
+    const scheduleContent = yield* runtime.stageContent("application/vnd.hswm.context-blocked-assignment-v1+json",
+      Buffer.from(JSON.stringify(assignment)))
+    const frozenAssignment = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(scheduleContent))) as {
+      plan: BlockedAssignment; planSha256: string
+    }
+    expect(frozenAssignment).toEqual(assignment)
+    const preAudit = (yield* runtime.snapshot).canonical
+    const schedule = assignmentSchedule(frozenAssignment.plan)
+    const treated = auditFiles.filter(file => schedule.some(row => row.id === file.id && row.arm === "treatment"))
+    const controls = auditFiles.filter(file => schedule.some(row => row.id === file.id && row.arm === "control"))
+    const assignedT = yield* probe(root, learned.policyKey, treated)
+    const assignedC = yield* probe(control, base.key, controls)
+    const assigned = [...assignedT, ...assignedC]
+    const observed = assessAssignedOutcomes(frozenAssignment.plan, frozenAssignment.planSha256, assigned)
+    expect(observed.status).toBe("ASSIGNED_OUTCOMES_COMPLETE")
+    const assignedContent = yield* runtime.stageContent("application/vnd.hswm.context-assigned-outcomes-v1+json",
+      Buffer.from(JSON.stringify({ assignment: scheduleContent, assigned, observed })))
+    expect(assessAssignedOutcomes(frozenAssignment.plan, frozenAssignment.planSha256, assigned.slice(1))).toEqual({ status: "INCOMPLETE", pending: 1 })
+    const misassigned = { ...assigned[0]!, policyKey: base.key }
+    expect(() => assessAssignedOutcomes(frozenAssignment.plan, frozenAssignment.planSha256, [misassigned,...assigned.slice(1)])).toThrow("assigned source or policy")
+    const crossedT = yield* probe(root, learned.policyKey, controls)
+    const crossedC = yield* probe(control, base.key, treated)
+    const crossed = [...crossedT, ...crossedC]
+    const sealedObserved = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(assignedContent))) as { assigned: Readback[] }
+    const design = verifyBlockedDesign(frozenAssignment.plan, frozenAssignment.planSha256, sealedObserved.assigned, crossed)
+    expect(design).toMatchObject({ status: "BLOCKED_DESIGN_VERIFIED", crossedEffect: { numerator: 1, denominator: 8 },
+      assignments: 16, expectedEstimate: { numerator: 8, denominator: 64 } })
+    const inconsistent = { ...crossed[0]!, exit: crossed[0]!.exit === 0 ? 1 as const : 0 as const }
+    expect(() => verifyBlockedDesign(frozenAssignment.plan, frozenAssignment.planSha256, sealedObserved.assigned, [inconsistent,...crossed.slice(1)])).toThrow("External outcome changed")
+    const order = (rows: Readback[]) => auditFiles.map(file => rows.find(row => row.id === file.id)!)
+    const activated = order([...assignedT, ...crossedT])
+    const additive = order([...assignedC, ...crossedC])
     expect(activated).toHaveLength(8)
     expect(activated.every(row => row.chosen === "ac" && row.revision === 1 &&
-      row.policyEvidence?.sha256 === learned.coalitionOutcomeEvidence.sha256)).toBe(true)
-    expect(additive.every(row => row.chosen === additiveChoice && row.revision === 0 && row.policyEvidence === null)).toBe(true)
+      row.evidenceSha256 === learned.coalitionOutcomeEvidence.sha256)).toBe(true)
+    expect(additive.every(row => row.chosen === additiveChoice && row.revision === 0 && row.evidenceSha256 === null)).toBe(true)
     expect([...activated, ...additive].every(row => Number.isSafeInteger(row.bodyBytes) && row.bodyBytes > 0)).toBe(true)
     expect(activated.map(row => [row.id,row.sourceSha256,row.exit])).toEqual(additive.map(row => [row.id,row.sourceSha256,row.exit]))
     const count = (rows: Readback[]) => rows.filter(row => (row.prediction === "1") === (row.exit === 0)).length
     expect([count(activated), count(additive)]).toEqual([6,5])
+    expect((yield* runtime.snapshot).canonical).toEqual(preAudit)
+    yield* Effect.gen(function* () {
+      const journal = yield* CanonicalAtomV2DurableRuntime
+      expect((yield* journal.snapshot).canonical).toEqual(frozen)
+    }).pipe(Effect.provide(layer(control)))
   }))), 120000)
 
 it("restricts synthesis to the exact recorded multi-role input", () => run(fixture(runtime => Effect.gen(function* () {

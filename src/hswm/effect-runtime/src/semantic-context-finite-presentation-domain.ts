@@ -3,7 +3,7 @@ import { Either } from "effect"
 import { createHash } from "node:crypto"
 import { decodeFiniteProgram, finiteProgramAccepts } from "./semantic-context-finite-domain.js"
 import { contextError, contextHash, contextJson } from "./semantic-context-domain.js"
-import { canonicalAtomV2KeyId } from "./canonical-atom-v2-schema.js"
+import { poolContextFrames } from "./semantic-context-pool-domain.js"
 import type { SemanticReadFrame } from "./canonical-atom-v2-llm-semantic-runtime.js"
 import type { ContextAssembly } from "./semantic-context-runtime.js"
 
@@ -35,8 +35,6 @@ export const compileFiniteRuleTable = (frame: SemanticReadFrame) => Either.gen(f
 
 type Payload = ContextAssembly["payload"]
 type Role = SemanticReadFrame["roles"][number]
-type Participant = Omit<Role, "referenceType" | "role">
-type Incidence = readonly [referenceType: string, role: string, participant: number]
 const layout = "hswm-finite-context-incidences/v1"
 const compactError = (detail: string) => contextError("FINITE_PRESENTATION_BINDING", detail)
 
@@ -47,28 +45,11 @@ const compactTable = (frame: SemanticReadFrame) => compileFiniteRuleTable(frame)
 
 /** Factor repeated endpoints across frames. Occurrences, revisions and finite tables keep their order. */
 export const compileCompactFiniteContext = (payload: Payload) => Either.gen(function* () {
-  const byKey = new Map<string, number>()
-  const participants: Participant[] = []
+  const { participants, frames: pooled } = yield* poolContextFrames(payload).pipe(
+    Either.mapLeft(error => compactError(error.detail)))
   const frames = []
-  for (const frame of payload.frames) {
-    const { event, roles: occurrences, ...header } = frame
-    if (event !== payload.event) return yield* Either.left(compactError("Frame event differs from the bound context"))
-    const roles: Incidence[] = []
-    for (const { referenceType, role, ...participant } of occurrences) {
-      const id = canonicalAtomV2KeyId(participant.key)
-      const index = byKey.get(id)
-      if (index === undefined) {
-        byKey.set(id, participants.length)
-        roles.push([referenceType, role, participants.length])
-        participants.push(participant)
-      } else {
-        if (contextJson(participants[index]) !== contextJson(participant)) {
-          return yield* Either.left(compactError("A pinned participant has conflicting owner or content"))
-        }
-        roles.push([referenceType, role, index])
-      }
-    }
-    frames.push({ ...header, roles, table: yield* compactTable(frame) })
+  for (const [index, frame] of payload.frames.entries()) {
+    frames.push({ ...pooled[index]!, table: yield* compactTable(frame) })
   }
   const { frames: _frames, ...context } = payload
   return { contract: layout, context, sourcePayloadSha256: contextHash(payload), participants, frames }

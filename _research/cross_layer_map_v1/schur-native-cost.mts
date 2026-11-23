@@ -8,6 +8,7 @@ import type { CanonicalAtomV2DurableRuntime } from "../../src/hswm/effect-runtim
 import type { CanonicalAtomV2Key } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 import { assembleContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { contextHash, contextJson, type ContextSpec } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
+import { expandPooledContext, type PooledSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-pool-domain.js"
 import { renderContextPrompt } from "../../src/hswm/effect-runtime/src/semantic-context-presentation-domain.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { assembleSchurActivation } from "./schur-activation-map.mjs"
@@ -112,6 +113,12 @@ export const compareSchurNodeCost = (runtime: CanonicalAtomV2DurableRuntime["Typ
       const fullTokens = countTokens(fullPrompt), mappedTokens = countTokens(mappedPrompt)
       require(Number.isSafeInteger(fullTokens) && fullTokens > 0 && fullTokens === mappedTokens,
         "Pinned local tokenization differs for identical prompts")
+      const pooledPrompt = yield* renderContextPrompt(fullAssembly, "pooled_context_v1")
+      const pooled = JSON.parse(pooledPrompt.split("\n")[1]!) as PooledSemanticContext
+      const recovered = yield* expandPooledContext(pooled, contextHash(fullAssembly.payload))
+      require(contextJson(recovered) === contextJson(fullAssembly.payload), "Pool lost bytes of the bound context")
+      const pooledTokens = countTokens(pooledPrompt)
+      require(Number.isSafeInteger(pooledTokens) && pooledTokens > 0, "Invalid token count for pooled prompt")
       const observe = timed(Effect.tryPromise({ try: async () => {
         require(digest(await readFile(source.localPath)) === source.sourceSha256, "Source changed before Node measurement")
         return observeNodeSyntax(source.localPath)
@@ -126,12 +133,13 @@ export const compareSchurNodeCost = (runtime: CanonicalAtomV2DurableRuntime["Typ
         fullPolicyBytes: reference.value.selection.policyContent.byteLength,
         projectedPolicyBytes: Buffer.byteLength(contextJson(mapped.value.view.policy)),
         promptBytes: Buffer.byteLength(fullPrompt), promptTokens: fullTokens,
+        pooledPromptBytes: Buffer.byteLength(pooledPrompt), pooledPromptTokens: pooledTokens,
         fullAssemblyNs: reference.ns, schurAssemblyNs: mapped.ns,
         fullNodeNs: (fullFirst ? firstNode : secondNode).ns, schurNodeNs: (fullFirst ? secondNode : firstNode).ns
       }
     }))
     require((yield* runtime.snapshot).canonical.revision === state, "AUDIT changed the native graph")
-    const tally = (key: "promptBytes" | "promptTokens" | "fullPolicyBytes" | "projectedPolicyBytes") =>
+    const tally = (key: "promptBytes" | "promptTokens" | "pooledPromptBytes" | "pooledPromptTokens" | "fullPolicyBytes" | "projectedPolicyBytes") =>
       rows.reduce((sum, row) => sum + row[key], 0)
     return {
       contract: "hswm-schur-native-cost/v1", node: process.version, sourceRevision: corpus.sourceRevision,
@@ -139,7 +147,8 @@ export const compareSchurNodeCost = (runtime: CanonicalAtomV2DurableRuntime["Typ
       warmupCases: 4, nodeCalls: rows.length * 2, fullFirst: rows.filter(row => row.fullFirst).length,
       mapped: rows.filter(row => row.view === "MAPPED").length,
       byteCounts: { fullPolicy: tally("fullPolicyBytes"), projectedPolicy: tally("projectedPolicyBytes"),
-        promptPerArm: tally("promptBytes"), tokensPerArm: tally("promptTokens") },
+        promptPerArm: tally("promptBytes"), tokensPerArm: tally("promptTokens"),
+        pooledPrompt: tally("pooledPromptBytes"), pooledTokens: tally("pooledPromptTokens") },
       latency: {
         nativeAssembly: summaries(rows.map(row => row.fullAssemblyNs)), schurAssembly: summaries(rows.map(row => row.schurAssemblyNs)),
         pairedAssemblyDelta: summaries(rows.map(row => row.schurAssemblyNs - row.fullAssemblyNs)),

@@ -21,6 +21,7 @@ import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixtu
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { projectDormantActivationFeatures, projectDormantActivationPolicy } from "../../_research/cross_layer_map_v1/dormant-activation-map.mjs"
 import { assembleSchurActivation, checkSchurActivation, projectSchurActivationPolicy, selectSchurActivation } from "../../_research/cross_layer_map_v1/schur-activation-map.mjs"
+import { expandPooledContext, type PooledSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-pool-domain.js"
 import { compareSchurNodeCost, observeNodeSyntax, readSchurNodeCorpus, schurBenchmarkConfig,
   schurBenchmarkFeatures } from "../../_research/cross_layer_map_v1/schur-native-cost.mjs"
 
@@ -665,3 +666,71 @@ it.skipIf(!corpusPath || !corpusReport || !tokenizerDirectory)("measures native 
     expect(measured.rows.every(row => row.sourcePolicySha256 === observedTraining.at(-1)?.policySha256)).toBe(true)
     console.log(JSON.stringify({ ...measured, observedTraining }))
   })), 240000)
+
+it("replays the exact pooled wire before admitting and reopening an activation update", () => fixture((runtime, root) => Effect.gen(function* () {
+  const seeded = yield* initialize(runtime)
+  const plan = yield* prepareSemanticContext(runtime, { ...seeded.spec, event: "해시로 고정된 Node 구문 검사\n".repeat(120) })
+  const decisionInput = decision(plan, 0, 1, "EXPLORE")
+  const prepared = yield* assembleContextActivation(runtime, plan, decisionInput)
+  if (!prepared.assembly) return yield* Effect.fail("Expected a complete native assembly")
+  const payload = prepared.assembly.payload
+  const committed = contextHash(payload)
+  const file = join(root, "pooled-source.mjs")
+  const source = "export const scopedSyntax = 1;\n"
+  writeFileSync(file, source, { flag: "wx", mode: 0o600 })
+  let requests = 0
+  const http = { postJson: (request: { readonly body: Uint8Array }) => Effect.sync(() => {
+    requests++
+    const { messages } = JSON.parse(Buffer.from(request.body).toString("utf8")) as { messages: [{ content: string }] }
+    const view = JSON.parse(messages[0].content.split("\n")[1]!) as PooledSemanticContext
+    expect(unwrap(expandPooledContext(view, committed))).toEqual(payload)
+    return new TextEncoder().encode(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ prediction: "PASSED", uncertainty: "local fixture" }) } }]
+    }))
+  }) }
+  const learned = yield* executeActivationLoop<unknown, never>(runtime, plan, { mode: "TRAIN", decision: decisionInput,
+    target: target(1), cell, presentation: "pooled_context_v1" }, {
+    http, admit: proposal => runtime.submit(proposal.candidate),
+    evaluate: execution => Effect.gen(function* () {
+      if (!execution.trace?.transport) return yield* Effect.fail("Expected a recorded pooled wire")
+      const { traceContent: _traceContent, ...trace } = execution.trace
+      const saved = JSON.parse(Buffer.from(yield* runtime.readContent(trace.requestContent)).toString("utf8")) as {
+        prompt: string; promptBytes: number
+      }
+      const prompt = saved.prompt + "\nunbound model instruction"
+      const alternate = yield* runtime.stageContent(trace.requestContent.mediaType, Buffer.from(JSON.stringify({
+        ...saved, prompt, promptBytes: Buffer.byteLength(prompt)
+      })))
+      const forged = yield* runtime.stageContent("application/vnd.hswm.semantic-context-trace-v1+json",
+        Buffer.from(JSON.stringify({ ...trace, requestContent: alternate })))
+      expect(yield* Effect.either(prepareActivationLearning(runtime, plan, {
+        traceContent: forged, reward: 1, observed: "forged", source: "fixture"
+      }, target(1)))).toMatchObject({ _tag: "Left", left: { detail: "Stored presentation does not reproduce the complete bounded prompt" } })
+      const exit = observeNodeSyntax(file)
+      expect(exit).toBe(0)
+      return { reward: Number(trace.prediction === "PASSED" && exit === 0), observed: JSON.stringify({ exit, sourceSha256: contextHash(source) }),
+        source: "local:node-syntax-exit/v1", continue: true }
+    })
+  })
+  expect(requests).toBe(1)
+  expect(learned.status).toBe("UPDATED")
+  expect(learned.readback?.policy.feedbackSha256).toBe(learned.proposal?.outcomeContent.sha256)
+  const readonly = makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer(root, "activation-test-journal", schemaBytes, grants)
+  yield* Effect.gen(function* () {
+    const reopened = yield* CanonicalAtomV2DurableRuntime
+    const fresh = yield* prepareSemanticContext(reopened, { ...plan.spec, event: "new bound query" })
+    const next = decision(fresh, 1, 1, "EXPLOIT")
+    const selected = yield* selectContextActivation(reopened, fresh, next)
+    expect(selected.policyContent.sha256).toBe(learned.readback?.atom.content.sha256)
+    if (process.env["HSWM_RUN_POOLED_PROCESS"] === "1") {
+      const child = resolve(import.meta.dirname, "../../src/hswm/effect-runtime/dist/semantic-context-activation-process.js")
+      const result = spawnSync(process.execPath, [child], { input: JSON.stringify({
+        contract: "hswm-context-activation-cli/v1", action: "select", durableRoot: root,
+        journalLineageId: "activation-test-journal", schema: policySchema, spec: fresh.spec,
+        expectedPlanSha256: fresh.planSha256, decision: next
+      }), encoding: "utf8", timeout: 5000 })
+      expect(result.status, result.stderr).toBe(0)
+      expect(JSON.parse(result.stdout)).toEqual(selected)
+    }
+  }).pipe(Effect.provide(readonly))
+})), 30000)

@@ -72,7 +72,8 @@ prepare -> plan. Other actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
-Optional presentation: canonical_json (default) | execution_tail | finite_table_tail | finite_table_compact | source_evidence_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning.
+Optional presentation: canonical_json (default) | execution_tail | finite_table_tail | finite_table_compact | pooled_context_v1 | source_evidence_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning.
+pooled_context_v1 shares the exact event and participants across frames while keeping ordered roles.
 Both finite presentations compile complete allowed rows independently of the event. finite_table_compact shares exact participants across frames and keeps ordered role occurrences. Unknown or oversized finite programs are refused.
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.
 learn-paired-credit + training {contract:"hswm-paired-activation-training/v1",policyKey,partition:TRAIN,cases} + target -> paired-credit successor proposal.

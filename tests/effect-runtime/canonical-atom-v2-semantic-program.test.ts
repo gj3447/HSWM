@@ -842,7 +842,7 @@ const composedLeanBinary = resolve(import.meta.dirname, "../../formal/.lake/buil
 const rawComposedWitness = (runtime: CanonicalAtomV2DurableRuntime["Type"], result: ComposedSemanticProgramExecution,
   postedBodies: ReadonlyArray<Uint8Array>, inputEvent?: string) => Effect.gen(function* () {
   const { canonical } = yield* runtime.snapshot
-  const decoder = new TextDecoder("utf-8", { fatal: true })
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
   const descriptors = [...new Map(canonical.atoms.map(atom => [JSON.stringify(atom.content), atom.content])).values()]
   const objects = yield* Effect.forEach(descriptors, descriptor => runtime.readContent(descriptor).pipe(
     Effect.map(bytes => ({ descriptor, body: decoder.decode(bytes) }))))
@@ -906,9 +906,9 @@ it.effect("matches a reopened nested role and exception witness to the actual po
       { role: "copy", child: leafProgram })
     const writes = [...participants, relation, leaf, inner, middle, outer, top]
     yield* submit(runtime, writes, "seed:exact-role-witness")
-    return { writes, program, frame, top }
+    return { writes, program, frame, top, shared }
   })
-  return cases.pipe(Effect.provide(layer(root)), Effect.flatMap(({ writes, program, frame: expectedFrame, top }) =>
+  return cases.pipe(Effect.provide(layer(root)), Effect.flatMap(({ writes, program, frame: expectedFrame, top, shared }) =>
     Effect.gen(function* () {
       const runtime = yield* CanonicalAtomV2DurableRuntime
       const { canonical } = yield* runtime.snapshot
@@ -974,15 +974,17 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         expect(JSON.parse(accepted.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
         const [primary, repeated] = raw.observed
         if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
-        const changeFrame = (update: (frame: SemanticReadFrame) => SemanticReadFrame) => {
-          const posted = JSON.parse(primary.posted) as { messages: [{ role: string; content: string }] }
+        const changeFrame = (observation: typeof primary, update: (frame: SemanticReadFrame) => SemanticReadFrame) => {
+          const posted = JSON.parse(observation.posted) as { messages: [{ role: string; content: string }] }
           const request = JSON.parse(posted.messages[0].content) as { frame: SemanticReadFrame }
-          const trace = JSON.parse(primary.storedTrace) as { request: CanonicalAtomV2["content"] }
+          const trace = JSON.parse(observation.storedTrace) as { request: CanonicalAtomV2["content"] }
           request.frame = update(request.frame)
           const storedRequest = JSON.stringify(request)
           posted.messages[0].content = storedRequest
-          return { ...primary, posted: JSON.stringify(posted), storedRequest,
-            storedTrace: JSON.stringify({ ...trace, request: { ...trace.request, byteLength: encoder.encode(storedRequest).byteLength } }) }
+          const requestBytes = encoder.encode(storedRequest)
+          return { ...observation, posted: JSON.stringify(posted), storedRequest,
+            storedTrace: JSON.stringify({ ...trace, request: { ...trace.request,
+              byteLength: requestBytes.byteLength, sha256: createHash("sha256").update(requestBytes).digest("hex") } }) }
         }
         const wrongObjects = objects.map(object => object.descriptor.sha256 === top.content.sha256
           ? { ...object, body: object.body.replace('"copy"', '"leaf"') } : object)
@@ -991,11 +993,11 @@ it.effect("matches a reopened nested role and exception witness to the actual po
           { ...raw, observed: [{ ...primary, ancestry: primary.ancestry.slice(1) }, repeated] },
           { ...raw, observed: [{ ...primary, storedRequest: repeated.storedRequest }, repeated] },
           { ...raw, observed: [{ ...primary, storedTrace: repeated.storedTrace }, repeated] },
-          { ...raw, observed: [changeFrame(frame => ({ ...frame, stateRevision: frame.stateRevision + 1 })), repeated] },
-          { ...raw, observed: [changeFrame(frame => ({ ...frame, roles: [...frame.roles].reverse() })), repeated] },
-          { ...raw, observed: [changeFrame(frame => ({ ...frame, roles: frame.roles.map((role, index) => index
+          { ...raw, observed: [changeFrame(primary, frame => ({ ...frame, stateRevision: frame.stateRevision + 1 })), repeated] },
+          { ...raw, observed: [changeFrame(primary, frame => ({ ...frame, roles: [...frame.roles].reverse() })), repeated] },
+          { ...raw, observed: [changeFrame(primary, frame => ({ ...frame, roles: frame.roles.map((role, index) => index
             ? role : { ...role, contentUtf8: role.contentUtf8 + "?" }) })), repeated] },
-          { ...raw, observed: [changeFrame(frame => ({ ...frame, relation: { ...frame.relation, semantic: {
+          { ...raw, observed: [changeFrame(primary, frame => ({ ...frame, relation: { ...frame.relation, semantic: {
             ...frame.relation.semantic, exceptionRefs: [...frame.relation.semantic.exceptionRefs].reverse() } } })), repeated] },
           { ...raw, observed: [primary] },
           { ...raw, graph: JSON.stringify({ ...canonical, revision: canonical.revision + 1 }) },
@@ -1006,6 +1008,35 @@ it.effect("matches a reopened nested role and exception witness to the actual po
           { ...raw, objects: objects.filter(object => object.descriptor.sha256 !== top.content.sha256) }
         ]
         for (const mutation of rawRejected) expectRawComposedRejection(mutation)
+
+        const swapText = (body: string) => body.replace("문맥", "맥문")
+        const changedObjects = objects.map(object => {
+          if (object.descriptor.sha256 !== shared.content.sha256) return object
+          const body = swapText(object.body)
+          expect(body).not.toBe(object.body)
+          expect(encoder.encode(body).byteLength).toBe(object.descriptor.byteLength)
+          return { ...object, body }
+        })
+        const changeSharedRoleText = (frame: SemanticReadFrame): SemanticReadFrame => ({
+          ...frame, roles: frame.roles.map(role => role.key.atomUid === shared.key.atomUid
+            ? { ...role, contentUtf8: swapText(role.contentUtf8) } : role)
+        })
+        const coordinatedChange = { ...raw, objects: changedObjects,
+          observed: raw.observed.map(observation => changeFrame(observation, changeSharedRoleText)) }
+        const objectVerdict = invokeRawComposed(coordinatedChange)
+        expect(objectVerdict.status).toBe(2)
+        expect(objectVerdict.stderr).toContain("graph object byte length or SHA-256 differs from descriptor")
+
+        const trace = JSON.parse(primary.storedTrace) as { request: CanonicalAtomV2["content"] }
+        const differentDigest = createHash("sha256").update(repeated.storedRequest).digest("hex")
+        expect(differentDigest).not.toBe(trace.request.sha256)
+        const wrongRequestDigest = { ...raw, observed: [
+          { ...primary, storedTrace: JSON.stringify({ ...trace, request: { ...trace.request, sha256: differentDigest } }) },
+          repeated
+        ] }
+        const requestVerdict = invokeRawComposed(wrongRequestDigest)
+        expect(requestVerdict.status).toBe(2)
+        expect(requestVerdict.stderr).toContain("stored request byte length or SHA-256 differs from trace descriptor")
       }
     }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))
@@ -1020,7 +1051,8 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     writeFileSync(path, id === "leafAlt" ? "export const invalid = ;\n" : "export const valid = 1;\n", { flag: "wx", mode: 0o600 })
   }
   const sourceText = readFileSync(files.leafAlt, "utf8")
-  const sourceSha256 = createHash("sha256").update(sourceText).digest("hex")
+  const sourceBytes = encoder.encode("\uFEFF" + sourceText)
+  const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex")
   const learnedRule = " Treat the bound failed Node syntax check as an invalid verdict."
   const nodeChecks: Array<[string, number]> = []
   const syntaxCheck = (id: keyof typeof files) => {
@@ -1089,7 +1121,7 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     const initialAtoms = (yield* runtime.snapshot).canonical.atoms
     const subject = initialAtoms.find(atom => atom.key.atomUid === "subject")!
     const context = initialAtoms.find(atom => atom.key.atomUid === "context")!
-    const source = atom("source:leafAlt", "semantic_participant", yield* runtime.stageContent("text/plain", encoder.encode(sourceText)), [], 0, true)
+    const source = atom("source:leafAlt", "semantic_participant", yield* runtime.stageContent("text/plain", sourceBytes), [], 0, true)
     const relation = atom("relation:leafAlt", "semantic_relation",
       yield* runtime.stageContent(HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encoder.encode(JSON.stringify(relationPayload("leafAlt")))),
       semanticRefs(subject, context, source), 0, true)

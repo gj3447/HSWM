@@ -17,6 +17,9 @@ roots = ["HSWMSemanticLifecycleRefinement", "HSWMSemanticReadLocality", "HSWMSem
 name = "HSWMGraphLoopPreflightCli"
 root = "HSWMGraphLoopPreflightCli"
 
+[[lean_lib]]
+name = "HSWMSHA256"
+
 [[lean_exe]]
 name = "HSWMComposedSemanticExecution"
 root = "HSWMComposedSemanticExecution"

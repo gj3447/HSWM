@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import HSWMSemanticLifecycleRefinement
+import HSWMSHA256
 
 /-!
 # Ordered execution witness for a decoded semantic program
@@ -152,13 +153,22 @@ private def decodeProgram : Nat → Json → Except String Program
     | _ => throw "invalid program kind"
 
 /-! A second entry point projects the original graph and transport JSON.
-Native content readback supplies the exact bytes for each supplied descriptor. -/
+Native content readback supplies the UTF-8 bytes, whose descriptors are checked here. -/
 
 structure Content where
   mediaType : String
   sha256 : String
   byteLength : Nat
 deriving DecidableEq, FromJson
+
+def Content.binds (descriptor : Content) (body : String) : Bool :=
+  (decide (body.utf8ByteSize = descriptor.byteLength)) &&
+    (decide (SHA256.digestUtf8 body = descriptor.sha256))
+
+theorem Content.binds_iff (descriptor : Content) (body : String) :
+    descriptor.binds body = true ↔
+      body.utf8ByteSize = descriptor.byteLength ∧ SHA256.digestUtf8 body = descriptor.sha256 := by
+  simp [Content.binds]
 
 structure Reference where
   referenceType : String
@@ -179,10 +189,35 @@ structure ObjectBody where
   body : String
 deriving FromJson
 
+structure BoundObjects where
+  values : List ObjectBody
+  bound : ∀ object ∈ values, object.descriptor.binds object.body = true
+
+private def checkObjects (objects : List ObjectBody) : Except String BoundObjects :=
+  if bound : objects.all (fun object => object.descriptor.binds object.body) = true then
+    .ok ⟨objects, List.all_eq_true.mp bound⟩
+  else
+    .error "graph object byte length or SHA-256 differs from descriptor"
+
+structure BoundBody where
+  descriptor : Content
+  body : String
+  bound : descriptor.binds body = true
+
+private def checkRequest (descriptor : Content) (body : String) : Except String BoundBody :=
+  if bound : descriptor.binds body = true then
+    .ok ⟨descriptor, body, bound⟩
+  else
+    .error "stored request byte length or SHA-256 differs from trace descriptor"
+
+structure BoundDispatch where
+  dispatch : Dispatch
+  requestBody : BoundBody
+
 structure Graph where
   revision : Nat
   atoms : List Atom
-  objects : List ObjectBody
+  objects : BoundObjects
 
 private def stringField (value : Json) (name : String) : Except String String :=
   field value name >>= Json.getStr?
@@ -206,10 +241,12 @@ private def currentAtom (graph : Graph) (key : Key) : Except String Atom := do
   return atom
 
 private def bodyFor (graph : Graph) (content : Content) : Except String String := do
-  let object ← exactlyOne (graph.objects.filter fun object => decide (object.descriptor = content))
+  let object ← exactlyOne (graph.objects.values.filter fun object => decide (object.descriptor = content))
     "graph object is missing or duplicated"
-  expect (object.body.utf8ByteSize == content.byteLength) "graph object byte length differs from descriptor"
-  return object.body
+  -- Native TextDecoder strips one leading UTF-8 BOM when reading semantic text.
+  return if object.body.startsWith (String.singleton (Char.ofNat 0xfeff)) then
+    (object.body.drop 1).toString
+  else object.body
 
 private def ordinaryReferences (atom : Atom) : List Reference :=
   atom.references.filter fun reference => reference.referenceType != "hswm:reference:supersedes"
@@ -299,7 +336,8 @@ private def projectEvent (inputEvent : Option String) (event : String) : Except 
     expect (decoded.compress == expected.compress) "posted episode event differs from its supplied input"
     return stepEvent
 
-private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) : Except String Dispatch := do
+private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) :
+    Except String BoundDispatch := do
   let transport ← Json.parse (← stringField observation "posted")
   let messages := (← (← field transport "messages").getArr?).toList
   let message ← exactlyOne messages "expected a single posted message"
@@ -311,8 +349,9 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   expect ((← stringField request "contract") == "hswm-llm-semantic-predict/v1" &&
     (← stringField storedTrace "contract") == "hswm-llm-semantic-trace/v1") "wrong native prediction or trace contract"
   let descriptor : Content ← fromJson? (← field storedTrace "request")
-  expect (descriptor.byteLength == body.utf8ByteSize && descriptor.mediaType ==
-    "application/vnd.hswm.llm-semantic-request-v1+json") "trace does not name a bounded prediction request"
+  expect (descriptor.mediaType ==
+    "application/vnd.hswm.llm-semantic-request-v1+json") "trace does not name a prediction request"
+  let requestBody ← checkRequest descriptor body
   let frame ← field request "frame"
   let event ← stringField frame "event"
   let revision ← (← field frame "stateRevision").getNat?
@@ -338,12 +377,17 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   let path : List String ← fromJson? (← field observation "path")
   let ancestry : List Binding ← fromJson? (← field observation "ancestry")
   let stepEvent ← projectEvent inputEvent event
-  return ⟨path, ancestry, revision, ⟨key, ← stringField relation "owner", stepEvent, selected, references⟩⟩
+  let leaf : LeafFrame := ⟨key, ← stringField relation "owner", stepEvent, selected, references⟩
+  return ⟨⟨path, ancestry, revision, leaf⟩, requestBody⟩
 
 structure RawProjection where
   revision : Nat
   program : Program
-  observed : List Dispatch
+  objects : BoundObjects
+  transports : List BoundDispatch
+
+def RawProjection.observed (projection : RawProjection) : List Dispatch :=
+  projection.transports.map (·.dispatch)
 
 def rawContract := "hswm-composed-semantic-raw-witness/v1"
 
@@ -355,7 +399,7 @@ def projectRawWitness (input : Json) : Except String RawProjection := do
   let state ← Json.parse (← stringField input "graph")
   let revision ← (← field state "revision").getNat?
   let atoms ← fromJson? (← field state "atoms")
-  let objects ← fromJson? (← field input "objects")
+  let objects ← checkObjects (← fromJson? (← field input "objects"))
   let graph : Graph := ⟨revision, atoms, objects⟩
   let key : Key ← fromJson? (← field input "root")
   let program ← decodeGraphProgram graph 5 key
@@ -363,7 +407,7 @@ def projectRawWitness (input : Json) : Except String RawProjection := do
   expect (!dispatch.isEmpty && dispatch.length <= 16) "serialized witness has invalid step count"
   let observed := (← (← field input "observed").getArr?).toList
   expect (observed.length <= 16) "too many wire observations"
-  return ⟨graph.revision, program, ← observed.mapM (decodePosted graph inputEvent)⟩
+  return ⟨graph.revision, program, graph.objects, ← observed.mapM (decodePosted graph inputEvent)⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -379,6 +423,21 @@ theorem raw_accepted_refines_occurrences (input : Json) (ok : rawAccepted input 
   | ok projection =>
     refine ⟨projection, rfl, (accepted_iff _ _ _).mp ?_⟩
     simpa [h, Except.map] using ok
+
+/-- An accepted raw witness binds every projected UTF-8 graph object and
+posted/stored request to the length and SHA-256 in its descriptor. -/
+theorem raw_accepted_binds_exact_content (input : Json) (ok : rawAccepted input = .ok true) :
+    ∃ projection, projectRawWitness input = .ok projection ∧
+      (∀ object ∈ projection.objects.values,
+        object.body.utf8ByteSize = object.descriptor.byteLength ∧
+          SHA256.digestUtf8 object.body = object.descriptor.sha256) ∧
+      (∀ posted ∈ projection.transports,
+        posted.requestBody.body.utf8ByteSize = posted.requestBody.descriptor.byteLength ∧
+          SHA256.digestUtf8 posted.requestBody.body = posted.requestBody.descriptor.sha256) := by
+  obtain ⟨projection, projected, _⟩ := raw_accepted_refines_occurrences input ok
+  exact ⟨projection, projected,
+    fun object member => (Content.binds_iff _ _).mp (projection.objects.bound object member),
+    fun posted _ => (Content.binds_iff _ _).mp posted.requestBody.bound⟩
 
 def contract := "hswm-composed-semantic-execution-witness/v1"
 

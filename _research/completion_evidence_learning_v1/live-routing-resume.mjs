@@ -15,7 +15,7 @@ import {
   dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, providerUsageContract, publishResumeRecord,
   resumeEventName, syncCompletedRow, verifyDurableResponseUsage, verifyResumePrefix
 } from "./routing-cost-resume-prefix.mjs"
-import { replayFirstResponse, replayRecordedTreatment } from "./routing-cost-archive-replay.mjs"
+import { readArchivedAnalysis, replayFirstResponse, replayRecordedTreatment, withAnalysisReplay } from "./routing-cost-archive-replay.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const arms = ["always_reasoned", "fixed_router"]
@@ -105,21 +105,25 @@ const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber, re
   const providerTiming = child.providerTiming === providerTimingContract
   const reconcileUsage = child.providerUsage === providerUsageContract
   const scope = () => childScope(workRoot)
-  const wire = join(workRoot, "wire")
+  const wire = join(workRoot, "wire"), prepared = recovered?.prepared, replayed = recovered?.wire
   const transport = providerTiming ? { ...r, NativeAdaptiveHttpClient:
     durableCompletionHttp(wire, firstWireNumber, r.NativeAdaptiveHttpClient, scope,
-      child.dispatchIntent === dispatchIntentContract, reconcileUsage) } : r
+      child.dispatchIntent === dispatchIntentContract, reconcileUsage, prepared) } : r
   const verifyReceipt = reconcileUsage ? (number, request, response) => verifyDurableResponseUsage(wire, number, request, response) : undefined
   const http = client(workRoot, child, transport, model, label, ids, scope, verifyReceipt,
-    recovered === undefined ? undefined : firstWireNumber)
-  const dispatch = recovered === undefined ? http :
-    replayFirstResponse(recovered.wire, child, model, { postJson: request =>
-      recovered.confirm().pipe(Effect.zipRight(http.postJson(request))) }, number => ids.push(number))
+    replayed === undefined ? undefined : firstWireNumber, prepared)
+  const dispatch = replayed === undefined ? http :
+    replayFirstResponse(replayed, child, model, { postJson: request => prepared === undefined
+      ? recovered.confirm().pipe(Effect.zipRight(http.postJson(request))) : http.postJson(request)
+    }, number => ids.push(number))
   const session = yield* inStore(r, storeRoot, rt => Effect.gen(function* () {
     yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "cloned frozen state changed")
-    const result = yield* executeQuality(r, rt, c, op, child, model, dispatch)
+    const execution = replayed !== undefined && prepared !== undefined
+      ? withAnalysisReplay(r, rt, yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), prepared.request, op)) : r
+    const result = yield* executeQuality(execution, rt, c, op, child, model, dispatch)
     yield* need(ids.length === result.stages.length && ids.length >= 1, "missing observed provider step")
-    if (recovered !== undefined && ids.length === 1) yield* recovered.confirm()
+    yield* need(prepared === undefined || ids.includes(prepared.number), "Replayed treatment did not consume the stored request")
+    if (replayed !== undefined && ids.length === 1) yield* recovered.confirm()
     let tokens = 0, elapsedMs = 0
     for (const id of ids) {
       const response = yield* readJson(join(wire, `${id}-response.json`))
@@ -128,7 +132,8 @@ const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber, re
     }
     yield* save(join(workRoot, "rows", `${label}.json`), { label, caseId: c.id, split: c.split, panel: c.panel, operator: op, wireIds: ids, tokens, elapsedMs,
       ...(providerTiming ? { providerTiming: providerTimingContract } : {}),
-      ...(recovered === undefined ? {} : { replayedFirstWire: recovered.wire.number }), ...result })
+      ...(replayed === undefined ? {} : { replayedFirstWire: replayed.number }),
+      ...(prepared === undefined ? {} : { reusedPreparedWire: prepared.number }), ...result })
     yield* io(() => syncCompletedRow(workRoot, label, ids, providerTiming))
     yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "AUDIT changed cloned frozen state")
     return undefined
@@ -372,16 +377,19 @@ const recoverRecordedWire = root => Effect.gen(function* () {
 const run = root => Effect.gen(function* () {
   const plan = yield* freshScope(root), r = yield* runtime()
   const queue = yield* io(async () => queueFor(plan))
-  const prefix = yield* readPrefix(root, plan, queue, { allowFirstResponse: true })
-  const first = prefix.firstResponseCandidate
-  if (first !== null) yield* requireManagedRecovery(root)
+  const recoveryOptions = { allowFirstResponse: true, allowStoredRequest: true }
+  const prefix = yield* readPrefix(root, plan, queue, recoveryOptions)
+  const pending = prefix.storedRequestCandidate ?? prefix.firstResponseCandidate
+  if (pending !== null) yield* requireManagedRecovery(root)
   yield* checkPrefixBudgets(plan, prefix)
   yield* auditCompletedRows(plan, r, prefix)
-  const confirmFirstResponse = () => Effect.gen(function* () {
-    const again = yield* readPrefix(root, plan, queue, { allowFirstResponse: true })
-    const current = again.firstResponseCandidate
-    yield* need(current !== null && current.sequence === first.sequence && current.wire.number === first.wire.number &&
-      sameObservedWires(prefix, again), "Recorded first response or its untouched next wire changed during resume")
+  const confirmRecovery = () => Effect.gen(function* () {
+    const again = yield* readPrefix(root, plan, queue, recoveryOptions)
+    const current = again.storedRequestCandidate ?? again.firstResponseCandidate
+    yield* need(current !== null && current.sequence === pending.sequence &&
+      current.wire?.number === pending.wire?.number &&
+      canonical(current.prepared?.digests ?? null) === canonical(pending.prepared?.digests ?? null) &&
+      sameObservedWires(prefix, again), "Stored response or request changed during resume")
   })
   const nextWireByArm = Object.fromEntries(arms.map(arm => [arm, prefix.byArm[arm].wires.length + 1]))
   for (const [offset, item] of queue.slice(prefix.events.length).entries()) {
@@ -390,12 +398,15 @@ const run = root => Effect.gen(function* () {
     const started = performance.now(), startUtcMs = Date.now()
     const decision = item.arm === "always_reasoned" ? {selectedOperator:"reasoned", elapsedMs:null} : route(item.c.question)
     const op = decision.selectedOperator, label = labelFor(item.c,op)
-    const recovered = first?.sequence === sequence ? { wire: first.wire, confirm: confirmFirstResponse } : undefined
+    const recovered = pending?.sequence === sequence ? { wire: pending.wire, confirm: confirmRecovery,
+      prepared: pending.prepared === undefined ? undefined : { ...pending.prepared,
+        used: { calls: prefix.byArm[item.arm].wires.length, tokens: prefix.byArm[item.arm].tokens }, confirm: confirmRecovery }
+    } : undefined
     const result = yield* runOne(child.workRoot, child.storeRoot, p, r, item.c, op, label, nextWireByArm[item.arm], recovered)
     const timing = recovered === undefined
       ? { startUtcMs, monotonicElapsedMs: performance.now() - started, route: decision }
       : { startUtcMs: null, monotonicElapsedMs: null, route: { selectedOperator: op, elapsedMs: null },
-          recoveredFrom: "VERIFIED_FIRST_RESPONSE" }
+          recoveredFrom: recovered.wire === undefined ? "VERIFIED_STORED_REQUEST" : "VERIFIED_FIRST_RESPONSE" }
     const row = yield* readJson(join(child.workRoot, "rows", `${label}.json`))
     nextWireByArm[item.arm] = result.ids.at(-1) + 1
     yield* io(() => publishResumeRecord(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), {

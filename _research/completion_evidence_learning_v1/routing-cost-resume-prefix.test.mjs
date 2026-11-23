@@ -444,7 +444,19 @@ test('only a complete verified first response with an untouched second slot can 
   const nextRequest = join(wire, '2-request.body')
   await writeFile(nextRequest, requestBytes)
   await assert.rejects(data.verify(allow), /Uncommitted response bodies/)
-  await rm(nextRequest)
+  await save(join(wire, '2-request.json'), request)
+  await save(join(wire, '2-tokens.json'), tokenizer)
+  const stored = await data.verify({ ...strict, allowStoredRequest: true })
+  assert.equal(stored.storedRequestCandidate.wire.number, 1)
+  assert.equal(stored.storedRequestCandidate.prepared.number, 2)
+  assert.deepEqual(stored.storedRequestCandidate.prepared.requestBody, requestBytes)
+  assert.equal(stored.byArm[arm].tokens, 7)
+  await assert.rejects(data.verify(allow), /Uncommitted response bodies/)
+  const intent = join(wire, '2-dispatch-intent.json')
+  await save(intent, { contract: dispatchIntentContract, number: 2, requestSha256: sha256(requestBytes),
+    tokenizerSha256: sha256(await readFile(join(wire, '2-tokens.json'))) })
+  await assert.rejects(data.verify({ ...strict, allowStoredRequest: true }), /Uncommitted response bodies/)
+  await rm(intent)
   await stage(2, 3)
   await assert.rejects(data.verify(allow), /Uncommitted response bodies/)
   assert.equal((await data.verify({ ...strict, allowWireNext: true })).wireCandidate.tokens, 14)
@@ -466,5 +478,55 @@ test('only a complete verified first response with an untouched second slot can 
   const unlinked = { ...row }; delete unlinked.replayedFirstWire
   await save(rowPath, unlinked)
   await save(eventPath, { ...event, rowSha256: sha256(canonical(unlinked)) })
-  await assert.rejects(data.verify(allow), /does not match the recorded first response replay/)
+  await assert.rejects(data.verify(allow), /does not match the recorded response or request reuse/)
+})
+
+test('can dispatch an exact stored request after rechecking token IDs without rewriting its files', async t => {
+  const data = await fixture(t, true, true)
+  const [next] = queue, model = 'fixture'
+  const p = { transport: 'http://fixture.invalid/v1', maxTokens: 4, maximumCalls: 2, maximumTokens: 100, sampling: {} }
+  const work = data.children[next.arm].workRoot, wire = join(work, 'wire')
+  const tokenizer = { count: 5, max_model_len: 16, tokens: [1, 2, 3, 4, 5] }
+  const payload = { model, max_tokens: p.maxTokens, messages: [{ role: 'user', content: 'fixture prompt' }] }
+  const body = Buffer.from(JSON.stringify(payload)), url = p.transport + '/chat/completions'
+  await save(join(wire, '1-tokens.json'), tokenizer)
+  await save(join(wire, '1-request.json'), payload)
+  await writeFile(join(wire, '1-request.body'), body)
+  const requestParts = ['1-tokens.json', '1-request.json', '1-request.body']
+  const digests = await Promise.all(requestParts.map(async name => sha256(await readFile(join(wire, name)))))
+  const options = { providerTiming: true, dispatchIntent: true, reconcileUsage: true, allowStoredRequest: true }
+  const prefix = await data.verify(options), pending = prefix.storedRequestCandidate
+  assert.equal(pending.wire, undefined)
+  assert.deepEqual(pending.prepared.digests, digests)
+  let counted = { ...tokenizer, tokens: [1, 2, 3, 4, 6] }, sent = 0
+  const meter = t.mock.method(globalThis, 'fetch', async endpoint => {
+    assert.equal(endpoint, 'http://fixture.invalid/tokenize')
+    return Response.json(counted)
+  })
+  const reply = Buffer.from(JSON.stringify({ model, usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } }))
+  const scope = () => Effect.void
+  const dispatcher = { postJson: request => Effect.sync(() => {
+    assert.deepEqual(request.body, body)
+    ++sent
+    return reply
+  }) }
+  const prepared = { ...pending.prepared, used: { calls: 0, tokens: 0 }, confirm: () => Effect.tryPromise(async () => {
+    const snapshot = await data.verify(options)
+    assert.deepEqual(snapshot.storedRequestCandidate.prepared.digests, digests)
+  }) }
+  const r = { NativeAdaptiveHttpClient: durableCompletionHttp(wire, 1, dispatcher, scope, true, true, prepared),
+    AdaptiveExecutorError: class extends Error { constructor({ detail }) { super(detail) } } }
+  const ids = []
+  const http = client(work, p, r, model, next.c.id + '-reasoned', ids, scope,
+    (number, request, response) => verifyDurableResponseUsage(wire, number, request, response), undefined, prepared)
+  await assert.rejects(Effect.runPromise(http.postJson({ url, body: Buffer.concat([body, Buffer.from(' ')]) })), /differs from the stored/)
+  assert.equal(meter.mock.callCount(), 0)
+  await assert.rejects(Effect.runPromise(http.postJson({ url, body })), /Current tokenizer differs/)
+  assert.equal(sent, 0)
+  await assert.rejects(readFile(join(wire, '1-dispatch-intent.json')), { code: 'ENOENT' })
+  counted = tokenizer
+  assert.deepEqual(await Effect.runPromise(http.postJson({ url, body })), reply)
+  assert.deepEqual(ids, [1])
+  assert.equal(sent, 1)
+  assert.deepEqual(await Promise.all(requestParts.map(async name => sha256(await readFile(join(wire, name))))), digests)
 })

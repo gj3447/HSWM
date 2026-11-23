@@ -30,12 +30,13 @@ const exactHttpLocator = (literal: string) => {
 /** Use the supplied owner check for every bound file. Initialization validates
  * configuration and never grants access or contacts a service.
  */
-export const prepareWorkspacePeerRead = <E, R>(raw: unknown, ports: {
+export const prepareWorkspacePeerRead = <E, R, B = never, S = never>(raw: unknown, ports: {
   readonly fetch: typeof globalThis.fetch
   readonly authorize: (file: WorkspacePeerFile) => Effect.Effect<void, E, R>
+  readonly reserve?: (file: WorkspacePeerFile) => Effect.Effect<void, B, S>
   readonly timeoutMs: number
 }) => Effect.gen(function* () {
-  const { fetch, authorize, timeoutMs } = ports
+  const { fetch, authorize, reserve, timeoutMs } = ports
   const files = yield* Schema.decodeUnknownEither(PeerFiles)(raw, { onExcessProperty: "error" }).pipe(
     Effect.mapError(() => refuse("Invalid workspace peer file bindings")))
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 ||
@@ -54,6 +55,10 @@ export const prepareWorkspacePeerRead = <E, R>(raw: unknown, ports: {
     if (!Number.isSafeInteger(maximumBytes) || maximumBytes < file.byteLength ||
         maximumBytes > workspaceRouteMaximumReadBytes) return yield* Effect.fail(refuse("Pinned peer file exceeds the remaining read budget"))
     yield* authorize(file)
+    if (reserve) {
+      yield* reserve(file)
+      yield* authorize(file)
+    }
     const data = yield* Effect.acquireUseRelease(Effect.sync(() => new AbortController()), controller => Effect.gen(function* () {
       const response = yield* Effect.tryPromise({
         try: () => fetch(file.url, { method: "GET", redirect: "error", credentials: "omit",

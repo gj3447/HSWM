@@ -12,6 +12,8 @@ import { kgSha256, type KgBundle } from "../../src/hswm/effect-runtime/src/nativ
 import { decodeWorkspaceManifest } from "../../src/hswm/effect-runtime/src/workspace-manifest-domain.js"
 import { prepareWorkspacePeerRead } from "../../src/hswm/effect-runtime/src/workspace-peer-read.js"
 import { runWorkspaceRoute } from "../../src/hswm/effect-runtime/src/workspace-route-runtime.js"
+import { createWorkspacePeerBudget, openWorkspacePeerBudget, workspacePeerFilePin } from "../../src/hswm/effect-runtime/src/workspace-peer-budget.js"
+import { NodePosixFileSystemLive } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
 
 const uid = (value: string) => "sym:AbstractNode:" + value
 const json = (value: unknown) => Buffer.from(JSON.stringify(value))
@@ -103,20 +105,24 @@ import { Effect } from ${JSON.stringify(dependencies)};
 import { prepareWorkspacePeerRead } from ${JSON.stringify(join(dist, "workspace-peer-read.js"))};
 import { decodeWorkspaceManifest } from ${JSON.stringify(join(dist, "workspace-manifest-domain.js"))};
 import { runWorkspaceRoute } from ${JSON.stringify(join(dist, "workspace-route-runtime.js"))};
-const { files, route, revokePath } = JSON.parse(process.argv[1]);
+import { openWorkspacePeerBudget } from ${JSON.stringify(join(dist, "workspace-peer-budget.js"))};
+import { NodePosixFileSystemLive } from ${JSON.stringify(join(dist, "effect-posix-filesystem.js"))};
+const { files, route, revokePath, ledger } = JSON.parse(process.argv[1]);
 const manifest = decodeWorkspaceManifest(route.manifest);
 if (manifest._tag === "Left") throw manifest.left;
 const permitted = new Map(files.map(file => [file.path,file.sha256]));
 let scopedReads = 0;
 const result = await Effect.runPromise(Effect.gen(function*(){
+  const budget = ledger ? yield* openWorkspacePeerBudget(ledger.directory, ledger.plan) : null;
   const port = yield* prepareWorkspacePeerRead(files, { fetch, timeoutMs:3000,
+    ...(budget ? { reserve: budget.reserve } : {}),
     authorize: file => Effect.suspend(() => {
       if (file.path === revokePath && ++scopedReads > 2) permitted.delete(file.path);
       return permitted.get(file.path) === file.sha256 ? Effect.void : Effect.fail("Fixture lease refused");
     })
   });
   return yield* runWorkspaceRoute({ ...route, manifest: manifest.right, ...port });
-}));
+}).pipe(Effect.provide(NodePosixFileSystemLive)));
 process.stdout.write(result.stdout);
 `
 const walkResult = (raw: string) => JSON.parse(raw) as {
@@ -133,8 +139,9 @@ it("traverses selected peer files across real processes and reopens the pinned c
     const two = await startPeer(join(root, "peer-two"), paths.slice(1))
     peers.push(two)
     const files = [...one.files, ...two.files]
-    const invoke = async (bindings: typeof files, route: typeof initial, revokePath?: string) => {
-      const payload = JSON.stringify({ files: bindings, route, revokePath })
+    const invoke = async (bindings: typeof files, route: typeof initial, revokePath?: string,
+      ledger?: { directory: string; plan: unknown }) => {
+      const payload = JSON.stringify({ files: bindings, route, revokePath, ledger })
       const proc = subprocess(process.execPath, ["--input-type=module", "-e", client, payload], { timeout: 15000, env: {} })
       return { pid: proc.child.pid, result: walkResult((await proc).stdout) }
     }
@@ -144,12 +151,28 @@ it("traverses selected peer files across real processes and reopens the pinned c
     expect(uninterrupted.result.reads.reusedReads).toBe(2)
     expect(uninterrupted.result.source).toMatchObject({ source: { authority: "USER_PRIMARY" }, text: sourceBytes.toString("utf8") })
     const budget = uninterrupted.result.reads.bytes + data.get(bundlePath("middle"))!.byteLength
-    const first = await invoke(files.slice(0, 2), { ...initial, hopLimit: 1, maximumReadBytes: budget })
+    const ledger = { directory: join(root, "budget"), plan: {
+      contract: "hswm-workspace-peer-budget/v1", scopeSha256: kgSha256(json(initial)),
+      maximumRequests: 5, maximumReadBytes: budget,
+      files: files.map(file => ({ fileSha256: workspacePeerFilePin(file), byteLength: file.byteLength }))
+    } }
+    const local = <A, E>(effect: Effect.Effect<A, E, import("../../src/hswm/effect-runtime/src/effect-posix-filesystem.js").PosixFileSystem>) =>
+      Effect.runPromise(effect.pipe(Effect.provide(NodePosixFileSystemLive)))
+    await local(createWorkspacePeerBudget(ledger.directory, ledger.plan))
+    const first = await invoke(files.slice(0, 2), { ...initial, hopLimit: 1, maximumReadBytes: budget }, undefined, ledger)
     expect(first.result.complete).toBe(false)
     expect(first.result.source).toBeNull()
+    const persisted = await local(openWorkspacePeerBudget(ledger.directory, ledger.plan))
+    expect(await Effect.runPromise(persisted.inspect())).toMatchObject({
+      requests: 2, bytes: first.result.reads.bytes, remainingBytes: budget - first.result.reads.bytes
+    })
+    // The resumed caller deliberately repeats the original local cap.
     const second = await invoke(two.files, { ...initial, entryId: first.result.next.entry,
-      expectedSha256: first.result.next.sha256, hops: first.result.remainingHops,
-      maximumReadBytes: budget - first.result.reads.bytes })
+      expectedSha256: first.result.next.sha256, hops: first.result.remainingHops, maximumReadBytes: budget }, undefined, ledger)
+    const exhausted = await Effect.runPromise(persisted.inspect())
+    expect(exhausted).toMatchObject({ requests: 5, bytes: budget, remainingRequests: 0, remainingBytes: 0 })
+    await expect(invoke(two.files, { ...initial, entryId: second.result.next.entry, expectedSha256: second.result.next.sha256,
+      hops: [], maximumReadBytes: budget }, undefined, ledger)).rejects.toThrow("Stored workspace peer read budget is exhausted")
     expect(new Set([uninterrupted.pid, first.pid, second.pid, one.pid, two.pid]).size).toBe(5)
     expect(second.result.complete).toBe(true)
     expect(second.result.source).toEqual(uninterrupted.result.source)
@@ -159,9 +182,9 @@ it("traverses selected peer files across real processes and reopens the pinned c
     expect(one.lines.map(row => row.read)).toEqual(["/" + paths[0], "/" + paths[0], "/" + paths[0]])
     expect(two.lines.map(row => row.read)).toEqual([...paths.slice(1), paths[1], ...paths.slice(1), paths[1]].map(path => "/" + path))
     if (process.env["HSWM_WORKSPACE_PEER_EVIDENCE"] === "1") {
-      console.log(JSON.stringify({ evidence: "WORKSPACE_PEER_READBACK", peers: 2, clients: 4, successfulClients: 3, getCount: one.lines.length + two.lines.length,
+      console.log(JSON.stringify({ evidence: "WORKSPACE_PEER_READBACK", peers: 2, clients: 5, successfulClients: 3, getCount: one.lines.length + two.lines.length,
         uninterrupted: uninterrupted.result.reads, prefix: first.result.reads, restarted: second.result.reads,
-        resumedReadBudget: budget, revokedClientReads: 2 }))
+        resumedReadBudget: budget, storedBudget: exhausted, exhaustedClientReads: 0, revokedClientReads: 2 }))
     }
   } finally {
     await Promise.all(peers.map(peer => peer.close()))

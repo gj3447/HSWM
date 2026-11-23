@@ -5,7 +5,7 @@ import { decodeKgBundleSource, kgSha256 } from "./native-kg-bundle-domain.js"
 import { workspaceNeighborhood, workspaceNodeSource } from "./workspace-navigation-domain.js"
 import { type WorkspaceManifest } from "./workspace-manifest-domain.js"
 
-export const runWorkspaceNavigation = <E, R>(input: {
+type WorkspaceNavigationInput<E, R> = {
   readonly command: "navigate" | "follow" | "read"
   readonly entryId: string
   readonly uid: string | undefined
@@ -15,7 +15,16 @@ export const runWorkspaceNavigation = <E, R>(input: {
   readonly maximumBytes: number
   readonly manifest: WorkspaceManifest
   readonly read: (path: string, maximumBytes?: number) => Effect.Effect<Uint8Array, E, R>
-}) => Effect.gen(function* () {
+}
+
+export const boundedWorkspaceNavigationReply = (value: unknown, maximumBytes: number): Effect.Effect<ProcessReply, ReturnType<typeof refuse>> => {
+  const stdout = `${JSON.stringify(value, null, 2)}\n`
+  return new TextEncoder().encode(stdout).byteLength > maximumBytes
+    ? Effect.fail(refuse("navigation output exceeds --max-bytes; reduce --limit or explicitly increase the budget; no partial source returned"))
+    : Effect.succeed({ stdout, exitCode: 0 })
+}
+
+export const observeWorkspaceNavigation = <E, R>(input: WorkspaceNavigationInput<E, R>) => Effect.gen(function* () {
   const entry = input.manifest.entries.find(entry => entry.id === input.entryId)
   if (!entry) return yield* Effect.fail(refuse("unknown workspace ID; use status"))
   if (entry.projection_profile === "SOURCE_ONLY")
@@ -33,12 +42,6 @@ export const runWorkspaceNavigation = <E, R>(input: {
     bundle: entry.bundle,
     bundleSha256: current.sha256,
   }
-  const boundedReply = (value: unknown): Effect.Effect<ProcessReply, ReturnType<typeof refuse>> => {
-    const stdout = `${JSON.stringify(value, null, 2)}\n`
-    return new TextEncoder().encode(stdout).byteLength > input.maximumBytes
-      ? Effect.fail(refuse("navigation output exceeds --max-bytes; reduce --limit or explicitly increase the budget; no partial source returned"))
-      : Effect.succeed({ stdout, exitCode: 0 })
-  }
   if (input.command === "read") {
     const source = workspaceNodeSource(current.bundle, uid)
     if (Either.isLeft(source)) return yield* Effect.fail(refuse(source.left.message))
@@ -49,8 +52,8 @@ export const runWorkspaceNavigation = <E, R>(input: {
       try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
       catch: () => refuse("bound source is not UTF-8 text"),
     })
-    return yield* boundedReply({ ...base, source: source.right, byteLength: bytes.byteLength,
-      complete: true, selection: "COMPLETE_BOUND_SOURCE", text })
+    return { ...base, source: source.right, byteLength: bytes.byteLength,
+      complete: true, selection: "COMPLETE_BOUND_SOURCE", text }
   }
   if (input.command === "follow") {
     const anchor = current.bundle.anchors.find(anchor => anchor.uid === uid)
@@ -67,16 +70,19 @@ export const runWorkspaceNavigation = <E, R>(input: {
       return yield* Effect.fail(refuse("anchor target UID or required labels do not match; no inferred identity merge"))
     const neighborhood = workspaceNeighborhood(target.right.bundle, targetEntry, uid, input.offset, input.limit)
     if (Either.isLeft(neighborhood)) return yield* Effect.fail(refuse(neighborhood.left.message))
-    return yield* boundedReply({ ...base,
+    return { ...base,
       hop: { from: entry.id, to: targetEntry.id, uid, targetBundle: targetEntry.bundle, targetSha256: target.right.sha256 },
       next: { entry: targetEntry.id, uid, sha256: target.right.sha256 },
       neighborhood: neighborhood.right,
       interpretation: "Explicit source-bound reference; edge status and node authority remain separate. Following grants no execution permission.",
-    })
+    }
   }
   const neighborhood = workspaceNeighborhood(current.bundle, entry, uid, input.offset, input.limit)
   if (Either.isLeft(neighborhood)) return yield* Effect.fail(refuse(neighborhood.left.message))
-  return yield* boundedReply({ ...base, neighborhood: neighborhood.right,
+  return { ...base, neighborhood: neighborhood.right,
     interpretation: "One bundle and one neighborhood read. Unvisited anchors remain unresolved; this is not a complete activated execution context.",
-  })
+  }
 })
+
+export const runWorkspaceNavigation = <E, R>(input: WorkspaceNavigationInput<E, R>) =>
+  observeWorkspaceNavigation(input).pipe(Effect.flatMap(result => boundedWorkspaceNavigationReply(result, input.maximumBytes)))

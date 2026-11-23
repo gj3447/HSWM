@@ -10,9 +10,10 @@ import { queryKgBundle, validateKgShacl } from "./native-kg-standards.js"
 import { inspectWorkspaceBundle, summarizeWorkspaceBundles, type WorkspaceBundleSummary } from "./workspace-catalog-domain.js"
 import { decodeWorkspaceManifest, type WorkspaceEntry } from "./workspace-manifest-domain.js"
 import { runWorkspaceNavigation } from "./workspace-navigation-runtime.js"
+import { runWorkspaceRoute, workspaceRouteMaximumHops } from "./workspace-route-runtime.js"
 
 export const WORKSPACE_MANIFEST_PATH = "ontology/workspace/HSWM_WORKSPACE.v1.json"
-const usage = "hswm-workspace <status|doctor|inventory|show ID|bindings ID|validate ID|query ID QUERY|navigate ID|follow ID|read ID> [--checkout PATH] [--uid UID] [--details] [--sha256 SHA] [--offset N] [--limit N] [--max-bytes N]"
+const usage = "hswm-workspace <status|doctor|inventory|show ID|bindings ID|validate ID|query ID QUERY|navigate ID|follow ID|read ID|walk ID> [--checkout PATH] [--uid UID] [--details] [--sha256 SHA] [--offset N] [--limit N] [--max-bytes N] [--hop UID ...] [--hop-limit N] [--max-read-bytes N]"
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 const reply = (value: unknown, exitCode = 0): ProcessReply => ({ stdout: `${JSON.stringify(value, null, 2)}\n`, exitCode })
 const parseJson = (bytes: Uint8Array) => Effect.try({ try: () => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown, catch: () => refuse("invalid UTF-8 JSON") })
@@ -58,18 +59,24 @@ const countStatuses = (rows: readonly { readonly status: string }[]) => Object.f
 export const runWorkspaceCli = (argv: readonly string[]) => Effect.gen(function* () {
   const parsed = yield* Effect.try({ try: () => parseArgs({ args: [...argv], allowPositionals: true, strict: true,
     options: { checkout: { type: "string" }, uid: { type: "string" }, details: { type: "boolean" }, help: { type: "boolean" },
-      sha256: { type: "string" }, offset: { type: "string" }, limit: { type: "string" }, "max-bytes": { type: "string" } } }), catch: () => refuse(usage) })
+      sha256: { type: "string" }, offset: { type: "string" }, limit: { type: "string" }, "max-bytes": { type: "string" },
+      hop: { type: "string", multiple: true }, "hop-limit": { type: "string" }, "max-read-bytes": { type: "string" } } }), catch: () => refuse(usage) })
   if (parsed.values.help) return { stdout: `${usage}\nRead-only; no model call, install, database write or workflow execution.\n` +
     "navigate: one node's incident relations; default UID is the bundle root. follow: resolve an explicitly routed external --uid in one other bundle. read: complete digest-bound UTF-8 source for a local --uid.\n" +
-    "Navigation options: --sha256 pins the current bundle; --offset defaults to 0; --limit defaults to 16 (1..50); --max-bytes bounds returned JSON, defaults to 65536 (1024..1048576). follow/read require --uid. read accepts no pagination. --details is inventory-only.\n", exitCode: 0 }
+    "Navigation options: --sha256 pins the current bundle; --offset defaults to 0; --limit defaults to 16 (1..50); --max-bytes bounds returned JSON, defaults to 65536 (1024..1048576). follow/read require --uid. read accepts no pagination. --details is inventory-only.\n" +
+    "walk: requires --sha256 and ordered --hop UID flags or a final --uid for a source read. Set --hop-limit (1..16) to stop between hops. --max-read-bytes caps file bytes excluding the manifest, defaults to 1048576 (1..16777216). Continue with the printed next entry, its SHA-256 and remaining hops.\n", exitCode: 0 }
   const [command, id, queryId] = parsed.positionals
-  if (!command || !["status", "doctor", "inventory", "show", "bindings", "validate", "query", "navigate", "follow", "read"].includes(command)) return yield* Effect.fail(refuse(usage))
-  const navigation = command === "navigate" || command === "follow" || command === "read"
+  if (!command || !["status", "doctor", "inventory", "show", "bindings", "validate", "query", "navigate", "follow", "read", "walk"].includes(command)) return yield* Effect.fail(refuse(usage))
+  const walking = command === "walk"
+  const navigation = command === "navigate" || command === "follow" || command === "read" || walking
+  if (!walking && [parsed.values.hop, parsed.values["hop-limit"], parsed.values["max-read-bytes"]].some(value => value !== undefined))
+    return yield* Effect.fail(refuse(usage))
   const expected = command === "query" ? 3 : navigation || ["show", "bindings", "validate"].includes(command) ? 2 : 1
   if (parsed.positionals.length !== expected || (command !== "inventory" && !navigation && parsed.values.uid !== undefined) || (command !== "inventory" && parsed.values.details) ||
       (!navigation && [parsed.values.sha256, parsed.values.offset, parsed.values.limit, parsed.values["max-bytes"]].some(value => value !== undefined)) ||
       ((command === "follow" || command === "read") && parsed.values.uid === undefined) ||
-      (command === "read" && (parsed.values.offset !== undefined || parsed.values.limit !== undefined))) return yield* Effect.fail(refuse(usage))
+      (command === "read" && (parsed.values.offset !== undefined || parsed.values.limit !== undefined)) ||
+      (walking && (parsed.values.offset !== undefined || parsed.values.sha256 === undefined))) return yield* Effect.fail(refuse(usage))
   const fs = yield* PosixFileSystem
   const checkout = yield* fs.realpath(resolve(parsed.values.checkout ?? process.cwd()), "workspace-checkout")
   const decoded = decodeWorkspaceManifest(yield* parseJson(yield* read(checkout, WORKSPACE_MANIFEST_PATH, 1024 * 1024)))
@@ -84,6 +91,12 @@ export const runWorkspaceCli = (argv: readonly string[]) => Effect.gen(function*
         !Number.isSafeInteger(maximumBytes) || maximumBytes < 1024 || maximumBytes > 1048576 ||
         (parsed.values.sha256 !== undefined && !/^[a-f0-9]{64}$/.test(parsed.values.sha256)))
       return yield* Effect.fail(refuse("invalid navigation bounds or SHA-256"))
+    if (command === "walk") return yield* runWorkspaceRoute({
+      entryId: id, expectedSha256: parsed.values.sha256!, hops: parsed.values.hop ?? [], finalUid: parsed.values.uid,
+      hopLimit: decimal(parsed.values["hop-limit"], workspaceRouteMaximumHops), limit, maximumBytes,
+      maximumReadBytes: decimal(parsed.values["max-read-bytes"], 1048576),
+      manifest, read: (path, bound) => read(checkout, path, bound)
+    })
     return yield* runWorkspaceNavigation({ command, entryId: id, uid: parsed.values.uid, expectedSha256: parsed.values.sha256,
       offset, limit, maximumBytes, manifest, read: (path, bound) => read(checkout, path, bound) })
   }

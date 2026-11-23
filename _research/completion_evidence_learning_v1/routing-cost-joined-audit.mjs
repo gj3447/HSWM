@@ -16,6 +16,7 @@
  *   bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   compare-prefix ORIGINAL_ROOT
  *   compare-shared-analysis ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT
+ *   compare-held-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT
  *   join ORIGINAL_ROOT CONTINUATION_ROOT RESUME_ROOT [--write]
  *
  * `recover` only replays archived request/response bytes through a cloned
@@ -37,7 +38,7 @@ import { judgmentProtocol } from "./judgment-domain.mts"
 import { reassess } from "./routing-cost-response-assessment.mjs"
 import { boundRoutingPrefix, boundRoutingSuffix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
-import { captureJudgmentWithRecordedAnalysis, readRecordedAnalysisEvidence, replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
+import { captureJudgmentWithHeldAnalysis, captureJudgmentWithRecordedAnalysis, readRecordedAnalysisEvidence, replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 import { buildResumeQueue, protocol as resumeProtocol, verifyCompletedRoutingContinuation } from "./live-routing-resume.mjs"
 import { checkFirstRequest, checkJudgmentRequest, interceptFirstRequest, rehearsalAnalysis, rehearsalResponses } from "./routing-cost-remaining-preview.mjs"
 import { loadRoutingTokenizer, remainingTokenThreshold, tokenizerIdentity, verifyObservedPromptTokens } from "./routing-cost-local-tokenizer.mjs"
@@ -543,7 +544,7 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
   return summary
 })
 
-const compareSharedAnalysis = (original, joined, resume) => Effect.gen(function* () {
+const joinedTreatments = (original, joined, resume) => Effect.gen(function* () {
   const audit = yield* joinAudit(original, joined, resume)
   const originalPlan = yield* json(join(original, "plan.json"))
   const resumePlan = yield* json(join(resume, "resume-plan.json"))
@@ -569,15 +570,52 @@ const compareSharedAnalysis = (original, joined, resume) => Effect.gen(function*
       contexts.push({ storeRoot, plan, model, treatments })
     }
   }
+  return { audit, originalPlan, r, contexts, pairs: originalPlan.cases.map(c => arms.map(arm => byArm[arm].get(c.id))) }
+})
+
+const completePair = pair => pair.every(item => item && item.row.status === "COMPLETE" && item.wires.length === 2)
+const firstRequestEqual = ([left, right]) => left.wires[0].requestBody.equals(right.wires[0].requestBody)
+
+const captureJudgmentMatrix = (r, contexts, pairs, capture) => Effect.gen(function* () {
+  const membership = new Map(pairs.flatMap(pair => pair.map(item => [item, pair])))
+  const observations = new Map(), judged = new Map()
+  for (const context of contexts) {
+    const local = context.treatments.filter(item => membership.has(item))
+    if (!local.length) continue
+    const archived = yield* inStore(r, context.storeRoot, rt => Effect.forEach(local,
+      item => readRecordedAnalysisEvidence(rt, context.storeRoot, item.row.operator, item.wires)), true)
+    yield* need(archived.reads.nativeSubmissions === 0, "Archive read submitted native state")
+    local.forEach((item, index) => observations.set(item, archived.result[index]))
+  }
+  for (const context of contexts) {
+    const local = context.treatments.filter(item => membership.has(item))
+    if (!local.length) continue
+    const requests = yield* inStore(r, context.storeRoot, rt => Effect.forEach(local, item =>
+      Effect.forEach(membership.get(item), donor => Effect.gen(function* () {
+        const observation = observations.get(donor)
+        const captured = yield* capture(r, rt, item.c, item.row.operator, context.plan, context.model, observation)
+        yield* io(async () => checkJudgmentRequest(captured, item.c, item.row.operator, context.plan, context.model,
+          { text: observation.trace.uncertainty, traceSha256: observation.trace.traceContent.sha256 }))
+        yield* need(donor !== item || item.wires[1].requestBody.equals(Buffer.from(captured.body)),
+          "A treatment does not reproduce its own archived judgment request")
+        return Buffer.from(captured.body)
+      }))), true)
+    yield* need(requests.reads.nativeSubmissions === 0, "Fixed-analysis replay submitted native state")
+    local.forEach((item, index) => judged.set(item, requests.result[index]))
+  }
+  return { observations, judged }
+})
+
+const compareSharedAnalysis = (original, joined, resume) => Effect.gen(function* () {
+  const { audit, originalPlan, r, contexts, pairs: observed } = yield* joinedTreatments(original, joined, resume)
   const pairs = [], skipped = { incompleteTreatment: 0, changedOperator: 0, differentFirstRequest: 0 }
   let changedOperatorWithDifferentFirstRequest = 0
-  for (const c of originalPlan.cases) {
-    const pair = arms.map(arm => byArm[arm].get(c.id))
-    if (!pair.every(item => item && item.row.status === "COMPLETE" && item.wires.length === 2)) {
+  for (const pair of observed) {
+    if (!completePair(pair)) {
       skipped.incompleteTreatment++
       continue
     }
-    const sameFirst = pair[0].wires[0].requestBody.equals(pair[1].wires[0].requestBody)
+    const sameFirst = firstRequestEqual(pair)
     yield* need(pair[0].row.operator === "reasoned", "Baseline did not use its registered reasoned operator")
     if (pair[1].row.operator !== "reasoned") {
       skipped.changedOperator++
@@ -591,38 +629,13 @@ const compareSharedAnalysis = (original, joined, resume) => Effect.gen(function*
     pairs.push(pair)
   }
   yield* need(pairs.length > 0, "No verified matching first requests for an analysis comparison")
-  const membership = new Map(pairs.flatMap(pair => pair.map(item => [item, pair])))
-  const observations = new Map(), judged = new Map()
-  for (const context of contexts) {
-    const local = context.treatments.filter(item => membership.has(item))
-    if (!local.length) continue
-    const archived = yield* inStore(r, context.storeRoot, rt => Effect.forEach(local,
-      item => readRecordedAnalysisEvidence(rt, context.storeRoot, "reasoned", item.wires)), true)
-    yield* need(archived.reads.nativeSubmissions === 0, "Archive read submitted native state")
-    local.forEach((item, index) => observations.set(item, archived.result[index]))
-  }
-  for (const context of contexts) {
-    const local = context.treatments.filter(item => membership.has(item))
-    if (!local.length) continue
-    const requests = yield* inStore(r, context.storeRoot, rt => Effect.forEach(local, item =>
-      Effect.forEach(membership.get(item), donor => Effect.gen(function* () {
-        const observation = observations.get(donor)
-        const captured = yield* captureJudgmentWithRecordedAnalysis(r, rt, item.c, "reasoned", context.plan, context.model, observation)
-        yield* io(async () => checkJudgmentRequest(captured, item.c, "reasoned", context.plan, context.model,
-          { text: observation.trace.uncertainty, traceSha256: observation.trace.traceContent.sha256 }))
-        yield* need(donor !== item || item.wires[1].requestBody.equals(Buffer.from(captured.body)),
-          "A treatment does not reproduce its own archived judgment request")
-        return sha256(captured.body)
-      }))), true)
-    yield* need(requests.reads.nativeSubmissions === 0, "Fixed-analysis replay submitted native state")
-    local.forEach((item, index) => judged.set(item, requests.result[index]))
-  }
+  const { observations, judged } = yield* captureJudgmentMatrix(r, contexts, pairs, captureJudgmentWithRecordedAnalysis)
   const matches = pairs.map(([left, right]) => ({
     matchedFirstRequestSha256: sha256(left.wires[0].requestBody),
     originalAnalysesEqual: observations.get(left).trace.uncertainty === observations.get(right).trace.uncertainty,
     originalJudgmentsEqual: left.wires[1].requestBody.equals(right.wires[1].requestBody),
-    judgmentWithBaselineAnalysisEqual: judged.get(left)[0] === judged.get(right)[0],
-    judgmentWithRoutedAnalysisEqual: judged.get(left)[1] === judged.get(right)[1],
+    judgmentWithBaselineAnalysisEqual: judged.get(left)[0].equals(judged.get(right)[0]),
+    judgmentWithRoutedAnalysisEqual: judged.get(left)[1].equals(judged.get(right)[1]),
     groundedDisagreement: left.row.assessment.correct !== right.row.assessment.correct
   }))
   return { status: "SHARED_OBSERVED_ANALYSIS_JUDGMENT_PREVIEWED", originalPlanSha256: audit.original_plan_sha256,
@@ -633,6 +646,36 @@ const compareSharedAnalysis = (original, joined, resume) => Effect.gen(function*
     equalUnderBothAnalyses: matches.filter(row => row.judgmentWithBaselineAnalysisEqual && row.judgmentWithRoutedAnalysisEqual).length,
     originalAnalysesDiffered: matches.filter(row => !row.originalAnalysesEqual).length, matches,
     nativeSubmissions: 0, newCalls: 0, inference: "EXACT_FIRST_REQUEST_MATCH; HELD_OBSERVATION_TO_FINAL_REQUEST_ONLY" }
+})
+
+const changedRequestFields = (left, right) => [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()
+  .filter(key => canonical(left[key]) !== canonical(right[key]))
+const nativePayloadLine = request => request.messages[0].content.split("\n")[1]
+
+const compareHeldJudgments = (original, joined, resume) => Effect.gen(function* () {
+  const { audit, originalPlan, r, contexts, pairs: observed } = yield* joinedTreatments(original, joined, resume)
+  const switched = observed.filter(pair => completePair(pair) && pair[0].row.operator === "reasoned" && pair[1].row.operator === "direct")
+  yield* need(switched.length > 0, "No complete observed switches")
+  const { observations, judged } = yield* captureJudgmentMatrix(r, contexts, switched, captureJudgmentWithHeldAnalysis)
+  const comparisons = switched.map(([reasoned, direct]) => ({
+    panel: reasoned.c.panel,
+    originalFirstRequestsEqual: firstRequestEqual([reasoned, direct]),
+    originalFirstChangedFields: changedRequestFields(reasoned.wires[0].request, direct.wires[0].request),
+    originalFirstNativePayloadEqual: nativePayloadLine(reasoned.wires[0].request) === nativePayloadLine(direct.wires[0].request),
+    held: [reasoned, direct].map((donor, index) => {
+      const baseline = judged.get(reasoned)[index], routed = judged.get(direct)[index]
+      const changedFields = changedRequestFields(JSON.parse(baseline), JSON.parse(routed))
+      return { fromOperator: donor.row.operator, analysisTraceSha256: observations.get(donor).trace.traceContent.sha256,
+        reasonedRequestSha256: sha256(baseline), directRequestSha256: sha256(routed),
+        reasonedRequestBytes: baseline.byteLength, directRequestBytes: routed.byteLength, changedFields }
+    })
+  }))
+  return { status: "HELD_ANALYSIS_OPERATOR_JUDGMENTS_PREVIEWED", originalPlanSha256: audit.original_plan_sha256,
+    verifiedContinuationBoundarySha256: audit.continuationBoundarySha256, originalPairs: originalPlan.cases.length,
+    switchedPairs: switched.length, switchedWithDifferentFirstRequests: comparisons.filter(row => !row.originalFirstRequestsEqual).length,
+    switchedWithEqualFirstNativePayload: comparisons.filter(row => row.originalFirstNativePayloadEqual).length,
+    auditedProviderCalls: audit.totalCalls, exactOwnJudgmentRequests: switched.length * 2, capturedJudgmentRequests: switched.length * 4,
+    comparisons, nativeSubmissions: 0, newCalls: 0, inference: "FINAL_STAGE_ONLY; SHARED_OBSERVED_ANALYSIS; NO_NEW_MODEL_OUTPUT" }
 })
 
 const main = () => Effect.gen(function* () {
@@ -654,12 +697,14 @@ const main = () => Effect.gen(function* () {
   if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
   if (command === "compare-shared-analysis" && first && second && third && !flag)
     return yield* compareSharedAnalysis(resolve(first), resolve(second), resolve(third))
+  if (command === "compare-held-judgments" && first && second && third && !flag)
+    return yield* compareHeldJudgments(resolve(first), resolve(second), resolve(third))
   if (command === "join") {
     const summary = yield* joinAudit(resolve(first ?? ""), resolve(second ?? ""), resolve(third ?? ""))
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | compare-prefix ORIGINAL_ROOT | compare-shared-analysis ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | compare-prefix ORIGINAL_ROOT | compare-shared-analysis ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT | compare-held-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

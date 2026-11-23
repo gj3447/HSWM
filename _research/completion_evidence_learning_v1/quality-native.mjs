@@ -96,6 +96,13 @@ export const executeQuality = (r, rt, c, op, p, model, http) => Effect.gen(funct
       return { status: "INVALID_OUTPUT", prediction: null, certificate: null, assessment: judge(c, null, null), analysis, analysisResult, stages }
     }
   }
+  const { stage, ...judgment } = yield* executeQualityClassification(r, rt, c, op, p, model, http, analysis)
+  return { ...judgment, analysis, analysisResult, stages: [...stages, stage] }
+})
+
+export const executeQualityClassification = (r, rt, c, op, p, model, http, analysis) => Effect.gen(function* () {
+  yield* need(["short", "reasoned"].includes(op), "Unknown classification operator")
+  const shown = op === "reasoned" ? "source_judgment_tail" : p.presentation
   const event = canonical(op === "reasoned" ? eventFor(c, "JUDGE", analysis) : inputFor(c)), plan = yield* r.prepareSemanticContext(rt, spec(c, op, event))
   const attempt = yield* Effect.either(r.executeActivationLoop(rt, plan, { mode: "AUDIT", presentation: shown, decision: decision(r, c, op, event),
     cell: { base_url: p.transport, model, max_tokens: p.maxTokens, prediction_options: shortOptions, uncertainty_format: "sentence_indices_v1", sampling: p.sampling }, target: target(policyId(c, op), 1) },
@@ -106,11 +113,11 @@ export const executeQuality = (r, rt, c, op, p, model, http) => Effect.gen(funct
   if (Either.isLeft(attempt)) {
     if (!["PREDICTION_INVALID", "PREDICTION_OUTSIDE_OPTIONS"].includes(attempt.left.code)) return yield* Effect.fail(attempt.left)
     return { status: "INVALID_OUTPUT", prediction: null, certificate: null, assessment: judge(c, null, null),
-      analysis, analysisResult, stages: [...stages, { phase: "CLASSIFY", event, planSha256: plan.planSha256, result: null, error: { code: attempt.left.code, detail: attempt.left.detail } }] }
+      stage: { phase: "CLASSIFY", event, planSha256: plan.planSha256, result: null, error: { code: attempt.left.code, detail: attempt.left.detail } } }
   }
   const result = attempt.right
   const assessed = assessShort(c, result.execution.trace?.prediction ?? "", result.execution.trace?.uncertainty ?? "")
   return { status: assessed.admissible ? "COMPLETE" : "WITHHELD", prediction: assessed.decoded ? JSON.stringify(assessed.decoded) : null,
     certificate: result.execution.trace?.uncertainty ?? null, assessment: assessed,
-    analysis, analysisResult, stages: [...stages, { phase: "CLASSIFY", event, planSha256: plan.planSha256, result, error: null }] }
+    stage: { phase: "CLASSIFY", event, planSha256: plan.planSha256, result, error: null } }
 })

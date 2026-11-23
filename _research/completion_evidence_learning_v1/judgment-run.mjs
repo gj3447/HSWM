@@ -184,29 +184,27 @@ export const outputProblem = (c, phase, content) => {
   if (phase === "ANALYZE") try { eventFor(c, "JUDGE", { text: value.uncertainty, traceSha256: "a".repeat(64) }) } catch { return "INVALID_ANALYSIS" }
   return null
 }
+export const executeJudgmentStage = (r, rt, c, operator, p, model, http, phase, analysis) => Effect.gen(function* () {
+  const program = phase === "ANALYZE" ? operator : "judge"
+  const event = canonical(eventFor(c, phase, analysis)), plan = yield* r.prepareSemanticContext(rt, spec(c, program, event))
+  const attempt = yield* Effect.either(r.executeActivationLoop(rt, plan, { mode: "AUDIT", presentation: p.presentation,
+    decision: { policyKey: key(policyId(c, program)), features: { encoderRevision: config.encoderRevision, eventSha256: r.contextHash(plan.spec.event), values: [1] }, mode: "EXPLOIT" },
+    cell: { base_url: p.transport, model, max_tokens: p.maxTokens, prediction_options: phase === "ANALYZE" ? ["ANALYSIS_COMPLETE"] : judgmentOptions,
+      ...(phase === "JUDGE" ? { uncertainty_format: "sentence_indices_v1" } : {}), sampling: p.sampling }, target: target(policyId(c, program), 1) }, {
+    http, admit: () => Effect.fail(new Error("AUDIT_MUST_NOT_SUBMIT")), evaluate: execution => Effect.sync(() => {
+      if (phase === "ANALYZE") return { reward: null, observed: "PREPARATORY_SUMMARY_NOT_JUDGED", source: "MODEL_GENERATED_NOT_GOLD", continue: true }
+      const assessment = judge(c, execution.trace?.prediction ?? "", execution.trace?.uncertainty ?? "")
+      return { reward: Number(assessment.correct), observed: JSON.stringify(assessment), source: p.evaluator, continue: true }
+    }) }))
+  if (Either.isLeft(attempt)) {
+    if (!["PREDICTION_INVALID", "PREDICTION_OUTSIDE_OPTIONS"].includes(attempt.left.code)) return yield* Effect.fail(attempt.left)
+    return { phase, event, planSha256: plan.planSha256, result: null, error: { code: attempt.left.code, detail: attempt.left.detail } }
+  }
+  return { phase, event, planSha256: plan.planSha256, result: attempt.right, error: null }
+})
 export const executeJudgmentPair = (r, rt, c, operator, p, model, http) => Effect.gen(function* () {
-  const stages = []
-  const execute = (phase, analysis) => Effect.gen(function* () {
-    const program = phase === "ANALYZE" ? operator : "judge"
-    const event = canonical(eventFor(c, phase, analysis)), plan = yield* r.prepareSemanticContext(rt, spec(c, program, event))
-    const attempt = yield* Effect.either(r.executeActivationLoop(rt, plan, { mode: "AUDIT", presentation: p.presentation,
-      decision: { policyKey: key(policyId(c, program)), features: { encoderRevision: config.encoderRevision, eventSha256: r.contextHash(plan.spec.event), values: [1] }, mode: "EXPLOIT" },
-      cell: { base_url: p.transport, model, max_tokens: p.maxTokens, prediction_options: phase === "ANALYZE" ? ["ANALYSIS_COMPLETE"] : judgmentOptions,
-        ...(phase === "JUDGE" ? { uncertainty_format: "sentence_indices_v1" } : {}), sampling: p.sampling }, target: target(policyId(c, program), 1) }, {
-      http, admit: () => Effect.fail(new Error("AUDIT_MUST_NOT_SUBMIT")), evaluate: execution => Effect.sync(() => {
-        if (phase === "ANALYZE") return { reward: null, observed: "PREPARATORY_SUMMARY_NOT_JUDGED", source: "MODEL_GENERATED_NOT_GOLD", continue: true }
-        const assessment = judge(c, execution.trace?.prediction ?? "", execution.trace?.uncertainty ?? "")
-        return { reward: Number(assessment.correct), observed: JSON.stringify(assessment), source: p.evaluator, continue: true }
-      }) }))
-    if (Either.isLeft(attempt)) {
-      if (!["PREDICTION_INVALID", "PREDICTION_OUTSIDE_OPTIONS"].includes(attempt.left.code)) return yield* Effect.fail(attempt.left)
-      stages.push({ phase, event, planSha256: plan.planSha256, result: null, error: { code: attempt.left.code, detail: attempt.left.detail } })
-      return null
-    }
-    stages.push({ phase, event, planSha256: plan.planSha256, result: attempt.right, error: null })
-    return attempt.right
-  })
-  const analysisResult = yield* execute("ANALYZE")
+  const first = yield* executeJudgmentStage(r, rt, c, operator, p, model, http, "ANALYZE")
+  const stages = [first], analysisResult = first.result
   if (analysisResult === null) return { status: "INVALID_OUTPUT", analysis: null, analysisResult: null, result: null, stages }
   yield* need(analysisResult.execution.trace?.prediction === "ANALYSIS_COMPLETE", "Missing preparatory analysis")
   const analysis = { text: analysisResult.execution.trace.uncertainty, traceSha256: analysisResult.execution.trace.traceContent.sha256 }
@@ -215,8 +213,9 @@ export const executeJudgmentPair = (r, rt, c, operator, p, model, http) => Effec
     stages[0].error = { code: problem, detail: "Preparatory output cannot be used as a bounded comparison" }
     return { status: "INVALID_OUTPUT", analysis, analysisResult, result: null, stages }
   }
-  const result = yield* execute("JUDGE", analysis)
-  return { status: result === null ? "INVALID_OUTPUT" : "COMPLETE", analysis, analysisResult, result, stages }
+  const second = yield* executeJudgmentStage(r, rt, c, operator, p, model, http, "JUDGE", analysis)
+  return { status: second.result === null ? "INVALID_OUTPUT" : "COMPLETE", analysis, analysisResult, result: second.result,
+    stages: [...stages, second] }
 })
 const one = (root, label) => Effect.gen(function* () {
   const p = yield* scope(root), episode = p.schedule.find(e => e.label === label)

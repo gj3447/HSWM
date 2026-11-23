@@ -6,7 +6,8 @@ import {
   CanonicalAtomV2ContentStore, makeCanonicalAtomV2ContentStoreMemoryLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content.js'
 import { canonical, sha256 } from './domain.mts'
-import { executeQuality } from './quality-native.mjs'
+import { executeQuality, executeQualityClassification } from './quality-native.mjs'
+import { executeJudgmentStage } from './judgment-run.mjs'
 import { interceptFirstRequest } from './routing-cost-remaining-preview.mjs'
 
 const traceMediaType = 'application/vnd.hswm.semantic-context-trace-v1+json'
@@ -128,18 +129,25 @@ export const verifyRecordedTargetRequest = (r, rt, storeRoot, c, operator, plan,
 export const readRecordedAnalysisEvidence = (runtime, storeRoot, operator, wires) => Effect.gen(function* () {
   need(wires.length === 2, 'A recorded analysis requires both verified wire stages')
   const trace = yield* readArchivedAnalysis(runtime, join(storeRoot, 'stores', 'frozen'), wires[1].request, operator)
+  need(trace.transport?.request?.sha256 === sha256(wires[0].requestBody) &&
+    trace.transport?.response?.sha256 === sha256(wires[0].responseBody),
+  'The archived analysis trace does not bind the original first wire')
   const objects = yield* Effect.forEach([trace.requestContent, trace.traceContent], descriptor =>
     runtime.readContent(descriptor).pipe(Effect.map(bytes => ({ descriptor, bytes }))))
   return { trace, firstWire: wires[0], objects }
 })
 
+const restoreAnalysisObjects = (runtime, recorded) => Effect.gen(function* () {
+  for (const item of recorded.objects) {
+    const restored = yield* runtime.stageContent(item.descriptor.mediaType, item.bytes)
+    need(same(restored, item.descriptor), 'Analysis evidence does not reproduce its archived descriptor')
+  }
+})
+
 /** Hold the recorded first response and its identity fixed, then stop at judgment transport. */
 export const captureJudgmentWithRecordedAnalysis = (r, frozen, c, operator, plan, model, recorded) =>
   withMemoryEvidence(frozen, temporary => Effect.gen(function* () {
-    for (const item of recorded.objects) {
-      const restored = yield* temporary.stageContent(item.descriptor.mediaType, item.bytes)
-      need(same(restored, item.descriptor), 'Analysis evidence does not reproduce its archived descriptor')
-    }
+    yield* restoreAnalysisObjects(temporary, recorded)
     const probe = interceptFirstRequest()
     let consumed = false
     const http = replayFirstResponse(recorded.firstWire, plan, model, probe.http, () => { consumed = true })
@@ -148,6 +156,20 @@ export const captureJudgmentWithRecordedAnalysis = (r, frozen, c, operator, plan
       need(consumed, 'The exact first request did not consume the archived analysis response')
       return probe.finish(outcome)
     }, catch: error => error })
+  }))
+
+/** Provide the held observation directly to the native final stage, without replaying a different first request. */
+export const captureJudgmentWithHeldAnalysis = (r, frozen, c, operator, plan, model, recorded) =>
+  withMemoryEvidence(frozen, temporary => Effect.gen(function* () {
+    need(["direct", "reasoned"].includes(operator), 'Held-analysis preview requires a registered judgment operator')
+    yield* restoreAnalysisObjects(temporary, recorded)
+    const analysis = { text: recorded.trace.uncertainty, traceSha256: recorded.trace.traceContent.sha256 }
+    const probe = interceptFirstRequest()
+    const judgment = operator === 'direct'
+      ? executeJudgmentStage(r, temporary, c, operator, plan, model, probe.http, 'JUDGE', analysis)
+      : executeQualityClassification(r, temporary, c, operator, plan, model, probe.http, analysis)
+    const outcome = yield* Effect.either(judgment)
+    return yield* Effect.try({ try: () => probe.finish(outcome), catch: error => error })
   }))
 
 export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {

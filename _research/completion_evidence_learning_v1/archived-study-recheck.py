@@ -14,7 +14,8 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 PACKAGES = ("effect", "fast-check", "pure-rand")
-PROFILES = {"hswm-completion-evidence-study/v2", "hswm-completion-evidence-study/v3"}
+MATCHED_PROFILE = "hswm-completion-evidence-study/v4"
+PROFILES = {"hswm-completion-evidence-study/v2", "hswm-completion-evidence-study/v3", MATCHED_PROFILE}
 STUDY = Path("_research/completion_evidence_learning_v1")
 NATIVE = Path("src/hswm/effect-runtime")
 SNAPSHOT_METADATA = ("plan.json", "access.json", "summary.json", "pre-evaluation.json")
@@ -52,15 +53,20 @@ def unpack_locked_module(lock, cache, native, name, temporary):
     return {"name": name, "version": meta["version"], "integrity": meta["integrity"]}
 
 
-def mirror_pins(study, workspace, mirror, pins):
+def mirror_pins(study, workspace, mirror, pins, source_plan=None):
     mapping = {}
     restored = 0
     for pin in pins:
         path = Path(pin["path"])
-        need(path.is_absolute() and ".." not in path.parts and path.is_relative_to(workspace.parent),
+        need(path.is_absolute() and ".." not in path.parts,
              f"Pin lies outside the archived source projects: {path}")
-        relative = path.relative_to(workspace.parent)
-        need(relative.parts and relative.parts[0] in {workspace.name, "USL"}, f"Unexpected archived source project: {path}")
+        if path.is_relative_to(workspace):
+            relative = path.relative_to(workspace.parent)
+        elif source_plan is not None and path == source_plan:
+            relative = Path("source-provenance") / "v3-plan.json"
+        else:
+            need(source_plan is None and path.is_relative_to(workspace.parent / "USL"), f"Unexpected archived source project: {path}")
+            relative = path.relative_to(workspace.parent)
         expected = pin["sha256"]
         need(isinstance(expected, str) and re.fullmatch(r"[a-f0-9]{64}", expected), f"Invalid archived pin hash: {relative}")
         blob = study / "implementation" / expected
@@ -68,6 +74,10 @@ def mirror_pins(study, workspace, mirror, pins):
             data = blob.read_bytes()
             target = mirror / relative
             need(digest(data) == expected, f"Archived implementation blob is corrupt: {relative}")
+            if path == source_plan:
+                inherited = json.loads(data)
+                need(inherited["contract"] == "hswm-completion-evidence-study/v3" and Path(inherited["root"]) == path.parent,
+                     "Archived source plan is not the declared v3 study")
             if target.exists():
                 need(digest(target.read_bytes()) == expected, f"Archived code and lock disagree: {relative}")
             else:
@@ -75,7 +85,7 @@ def mirror_pins(study, workspace, mirror, pins):
                 target.write_bytes(data)
             restored += 1
         else:
-            need(path.suffix == ".pdf" and path.is_file() and digest(path.read_bytes()) == expected,
+            need(source_plan is None and path.suffix == ".pdf" and path.is_file() and digest(path.read_bytes()) == expected,
                  f"Missing archived pin: {relative}")
             target = path
         mapping[str(path)] = str(target)
@@ -83,10 +93,16 @@ def mirror_pins(study, workspace, mirror, pins):
 
 
 def recheck(study, workspace, npm_cache, activation_effects=False, exploration_support=False):
-    study, workspace = study.resolve(strict=True), workspace.resolve(strict=True)
+    study = study.resolve(strict=True)
     metadata = {name: (study / name).read_bytes() for name in SNAPSHOT_METADATA}
     plan = json.loads(metadata["plan.json"])
     need(plan["contract"] in PROFILES, "Unsupported archived study profile")
+    matched = plan["contract"] == MATCHED_PROFILE
+    # The v4 archive can outlive its original build directory. Exact package
+    # lock and implementation pins still bind the historical path below.
+    workspace = workspace.resolve(strict=not matched)
+    if activation_effects:
+        need(not matched, "The original activation-effects audit uses the v2/v3 controls")
     if exploration_support:
         need(plan["contract"] == "hswm-completion-evidence-study/v3", "Exploration support uses the archived v3 TRAIN schedule")
     need(Path(plan["root"]).resolve() == study, "Study differs from the recorded artifact root")
@@ -94,6 +110,13 @@ def recheck(study, workspace, npm_cache, activation_effects=False, exploration_s
     need(json.loads(metadata["access.json"])["planSha256"] == plan_sha, "Archived access and plan hashes differ")
     pins = plan["pins"]
     need(len(pins) > 0 and len({pin["path"] for pin in pins}) == len(pins), "Missing or duplicated source pins")
+    source_plan = None
+    if matched:
+        source_sha = plan["sourceStudyPlanSha256"]
+        foreign = [pin for pin in pins if not Path(pin["path"]).is_relative_to(workspace)]
+        need(len(foreign) == 1 and foreign[0]["sha256"] == source_sha and Path(foreign[0]["path"]).name == "plan.json",
+             "Matched study must bind exactly its archived v3 source plan")
+        source_plan = Path(foreign[0]["path"])
     lock_pin = next(pin for pin in pins if Path(pin["path"]) == workspace / NATIVE / "package-lock.json")
     lock_sha = lock_pin["sha256"]
     need(isinstance(lock_sha, str) and re.fullmatch(r"[a-f0-9]{64}", lock_sha), "Invalid archived npm lock hash")
@@ -108,7 +131,7 @@ def recheck(study, workspace, npm_cache, activation_effects=False, exploration_s
         hswm = mirror / workspace.name
         native = hswm / NATIVE
         versions = [unpack_locked_module(lock, npm_cache, native, name, temporary) for name in PACKAGES]
-        mapping, restored = mirror_pins(study, workspace, mirror, pins)
+        mapping, restored = mirror_pins(study, workspace, mirror, pins, source_plan)
         for path in (hswm, mirror / "USL"):
             if path.is_dir() and not (path / "package.json").exists():
                 (path / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
@@ -148,7 +171,7 @@ def recheck(study, workspace, npm_cache, activation_effects=False, exploration_s
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", type=Path, help="archived study directory with implementation snapshots")
-    parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="original source workspace")
+    parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="original source workspace path (v4 can restore an absent workspace)")
     parser.add_argument("--npm-cache", type=Path, default=Path.home() / ".npm/_cacache",
                         help="original lock's local npm cache, with no downloads")
     parser.add_argument("--activation-effects", action="store_true",

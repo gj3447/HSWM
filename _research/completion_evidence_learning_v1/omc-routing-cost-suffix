@@ -4,14 +4,69 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-STATE = REPO / ".hswm-local/omc-routing-cost"
 PARENT_SHA = "8eebe42870c919705aa10558355c00d79eb2425fdf7a2c5ce7cba652787f5369"
+RUNTIME_CONTRACT = "hswm-routing-runtime-capsule/v1"
+RUNTIME_RECORD = ".routing-runtime.json"
+
+
+def runtime_binding(repo, args):
+    """Bind capsule bytes while preserving the registered workspace and its lock."""
+    describe = args[-1:] == ["--describe"]
+    options = args[:-1] if describe else args
+    record = repo / RUNTIME_RECORD
+    if not options and not record.exists():
+        return repo, describe, {}
+    if len(options) != 2 or options[0] != "--capsule-sha256" or not re.fullmatch(r"[a-f0-9]{64}", options[1]):
+        raise ValueError("an isolated routing runtime requires its registered capsule digest")
+    if len(repo.parents) < 4 or list(repo.parts[-4:-1]) != [".hswm-local", "omc-routing-cost", "runtime"]:
+        raise ValueError("isolated runtime is outside the approved owner directory")
+    workspace = repo.parents[3]
+    if record.is_symlink() or not record.is_file():
+        raise ValueError("runtime manifest must be a regular file")
+    raw = record.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != options[1]:
+        raise ValueError("runtime manifest differs from the registered digest")
+    manifest = json.loads(raw)
+    revision = manifest.get("revision")
+    if (manifest.get("contract") != RUNTIME_CONTRACT or manifest.get("workspace") != str(workspace)
+            or not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision) or revision != repo.name):
+        raise ValueError("runtime manifest does not bind the registered workspace and source revision")
+
+    modules = Path("src/hswm/effect-runtime/node_modules")
+    link = repo / modules
+    if not link.is_symlink() or link.resolve(strict=True) != (workspace / modules).resolve(strict=True):
+        raise ValueError("runtime dependencies are not linked to the registered workspace")
+    files = {}
+    for item in repo.rglob("*"):
+        relative = item.relative_to(repo)
+        if relative in {modules, Path(RUNTIME_RECORD)}:
+            continue
+        if item.is_symlink() or not (item.is_dir() or item.is_file()):
+            raise ValueError(f"unexpected runtime entry: {relative}")
+        if item.is_file():
+            files[relative.as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
+    if files != manifest.get("files"):
+        raise ValueError("runtime files differ from the registered manifest")
+    necessary = {
+        "_research/completion_evidence_learning_v1/omc-routing-cost-suffix",
+        "_research/completion_evidence_learning_v1/routing-cost-resume-managed.sh",
+        "_research/completion_evidence_learning_v1/routing-cost-stage-clock.py",
+        "_research/completion_evidence_learning_v1/live-routing-resume.mjs",
+        "_research/completion_evidence_learning_v1/routing-cost-joined-audit.mjs",
+    }
+    if not necessary <= files.keys():
+        raise ValueError("runtime manifest is missing the routing entrypoints")
+    return workspace, describe, {"source_revision": revision, "capsule_sha256": digest}
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 def mark(path, data):
@@ -28,26 +83,30 @@ def mark(path, data):
 
 def main():
     os.umask(0o077)
-    if Path.cwd().resolve()!=REPO:
+    workspace, describe, implementation = runtime_binding(REPO, sys.argv[1:])
+    if Path.cwd().resolve() != workspace:
         raise ValueError("run from registered HSWM checkout")
-    locator=json.loads((STATE/"parent.json").read_bytes())
-    parent=Path(locator["original_root"]).resolve(strict=True)
-    if locator["original_plan_sha256"]!=PARENT_SHA or hashlib.sha256((parent/"plan.json").read_bytes()).hexdigest()!=PARENT_SHA:
+    state = workspace / ".hswm-local/omc-routing-cost"
+    locator = json.loads((state / "parent.json").read_bytes())
+    parent = Path(locator["original_root"]).resolve(strict=True)
+    if locator["original_plan_sha256"] != PARENT_SHA or hashlib.sha256((parent / "plan.json").read_bytes()).hexdigest() != PARENT_SHA:
         raise ValueError("original plan binding changed")
-    if sys.argv[1:]==["--describe"]:
-        print(json.dumps(dict(program="hswm-routing-cost-suffix",storage_profile="hswm-native",original_plan=PARENT_SHA,maximum_new_calls=42,maximum_new_tokens=247984,request_in_flight=(STATE/"start.json").exists())))
+    if describe:
+        print(json.dumps(dict(program="hswm-routing-cost-suffix", storage_profile="hswm-native",
+                              original_plan=PARENT_SHA, maximum_new_calls=42, maximum_new_tokens=247984,
+                              request_in_flight=os.path.lexists(state / "start.json"), workspace=str(workspace),
+                              runtime=str(REPO), **implementation)))
         return 0
-    if sys.argv[1:]:
-        raise ValueError("the registered program takes no arguments")
-    artifact=Path(os.environ["STORAGE_ARTIFACT_DIR"]).resolve(strict=True)
-    # Do not accept default bulk, another project, or the original run. Both must
-    # belong to the same registered project on the dedicated native storage tier.
-    old_artifact=parent.parent
-    if artifact.name!="artifacts" or artifact.parents[1]!=old_artifact.parents[1] or artifact==old_artifact:
+    artifact = Path(os.environ["STORAGE_ARTIFACT_DIR"]).resolve(strict=True)
+    # The isolated code keeps the same owner, storage profile and exclusive start marker.
+    old_artifact = parent.parent
+    if artifact.name != "artifacts" or artifact.parents[1] != old_artifact.parents[1] or artifact == old_artifact:
         raise ValueError("expected a new sibling run from the registered owner")
-    mark(STATE/"start.json",dict(at=now(),original_plan=PARENT_SHA,artifact=str(artifact),status="START_INTENT"))
-    result=subprocess.run(["/bin/bash",str(HERE/"routing-cost-resume-managed.sh"),str(parent)])
-    mark(STATE/"result.json",dict(at=now(),exit_code=result.returncode,artifact=str(artifact),status="SUPERVISOR_RETURNED"))
+    mark(state / "start.json", dict(at=now(), original_plan=PARENT_SHA, artifact=str(artifact),
+                                   status="START_INTENT", **implementation))
+    result = subprocess.run(["/bin/bash", str(HERE / "routing-cost-resume-managed.sh"), str(parent)], cwd=REPO)
+    mark(state / "result.json", dict(at=now(), exit_code=result.returncode, artifact=str(artifact),
+                                    status="SUPERVISOR_RETURNED", **implementation))
     return result.returncode
 
 if __name__=="__main__":

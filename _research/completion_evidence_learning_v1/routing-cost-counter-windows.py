@@ -1,8 +1,8 @@
 """Usage: python3 routing-cost-counter-windows.py NVML_PROBE_JSON MANAGED_ARTIFACT. Output: bounded, whole-device counters by batch and case interval."""
 import bisect, json,math,sys,hashlib
 from pathlib import Path
-from datetime import datetime
 from collections import defaultdict
+from routing_cost_windows import seconds as stamp, segment_groups
 probe_path,art=map(Path,sys.argv[1:3])
 path=art/'nvml-counter-series.jsonl'
 samples=[json.loads(row) for row in path.read_text().splitlines()]
@@ -36,17 +36,11 @@ def window(t,u):
     if clock_deviation>.25 or u<=t:raise ValueError('incompatible client clocks or interval')
     alo,a,ahi=instant(t);blo,b,bhi=instant(u)
     return [max(0,blo-ahi),b-a,bhi-alo,u-t]
-stamp=lambda s:datetime.fromisoformat(s.replace("Z","+00:00")).timestamp()
 groups=defaultdict(list)
 if len(sys.argv)>3:
     # Equivalent observable boundary on the two live segments, including the
     # interrupted row; missing in-memory native row timers are never imputed.
-    transport=json.loads(Path(sys.argv[3]).read_bytes())
-    for op in transport["operations"]:
-        clock=op["transport"];a=stamp(clock["absolute_start"]["utc"]);b=stamp(clock["absolute_end"]["utc"])
-        groups[op["panel"]+"."+op["arm"]].append((a,b))
-    stage=next(s for s in json.loads((art/"stage-clock.json").read_bytes())["stages"] if s["name"]=="run")
-    groups["batch"]=[(stage["started_unix_ns"]/1e9,stage["finished_unix_ns"]/1e9)]
+    groups.update(segment_groups(art, Path(sys.argv[3])))
 else:
     run=json.loads((art/"live-cost/run-events.json").read_bytes());plan=json.loads((art/"live-cost/plan.json").read_bytes())
     panels={c["id"]:c["panel"] for c in plan["cases"]}

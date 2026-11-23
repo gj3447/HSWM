@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Sealed development -> fresh paired evaluation of native short-code programs. */
+import { channel } from "node:diagnostics_channel"
 import { readFile, writeFile, mkdir, readdir, realpath } from "node:fs/promises"
 import { resolve, join, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -67,20 +68,52 @@ const initialize = root => Effect.gen(function* () {
   yield* save(join(root, "initialization-read-audit.json"), initialization.reads)
   return { status: "INITIALIZED" }
 })
-export const client = (root, p, r, model, label, ids, verifyScope = scope) => ({ postJson: request => Effect.gen(function* () {
+const transportWire = channel("hswm:routing-transport-wire")
+const noteTransport = (path, arm, number, label, body) => {
+  if (transportWire.hasSubscribers && ["always_reasoned", "fixed_router"].includes(arm)) {
+    transportWire.publish({ path, arm, number, label, requestSha256: sha256(body) })
+  }
+}
+
+export const client = (root, p, r, model, label, ids, verifyScope = scope, verifyResponseReceipt, expectedWireNumber, storedRequest) => ({ postJson: request => Effect.gen(function* () {
   yield* verifyScope(root)
-  const used = yield* ledger(root), number = used.calls + 1, body = JSON.parse(new TextDecoder().decode(request.body))
+  const prepared = storedRequest !== undefined && !ids.includes(storedRequest.number) ? storedRequest : undefined
+  const used = prepared === undefined ? yield* ledger(root) : prepared.used
+  const number = used.calls + 1, body = JSON.parse(new TextDecoder().decode(request.body))
+  if (prepared !== undefined) {
+    yield* need(number === prepared.number && prepared.requestBody.equals(Buffer.from(request.body)),
+      "Rebuilt request differs from the stored, undispatched request")
+    yield* prepared.confirm()
+  }
+  yield* need(expectedWireNumber === undefined || number === expectedWireNumber, "The next wire ordinal changed before dispatch")
   yield* need(number <= p.maximumCalls && request.url === p.transport + "/chat/completions" && body.model === model && body.max_tokens === p.maxTokens &&
     Object.entries(p.sampling).every(([k, v]) => body[k] === v), "Request outside registered scope")
-  const counted = yield* io(async () => { const res = await fetch(p.transport.replace(/\/v1$/, "") + "/tokenize", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model, messages: body.messages }), signal: AbortSignal.timeout(10000) }); if (!res.ok) throw new Error(`Tokenizer ${res.status}`); return boundedJson(res) })
+  const counted = yield* io(async () => {
+    noteTransport("/tokenize", p.arm, number, label, request.body)
+    const res = await fetch(p.transport.replace(/\/v1$/, "") + "/tokenize", { method: "POST",
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ model, messages: body.messages }),
+      signal: AbortSignal.timeout(10000) })
+    if (!res.ok) throw new Error(`Tokenizer ${res.status}`)
+    return boundedJson(res)
+  })
   yield* need(Number.isSafeInteger(counted.count) && counted.count > 0 && Number.isSafeInteger(counted.max_model_len) && counted.count + p.maxTokens <= counted.max_model_len &&
     used.tokens + counted.count + p.maxTokens <= p.maximumTokens && request.body.length <= 524288, "Token/wire bound exceeded; no truncation")
   yield* verifyScope(root)
-  yield* save(join(root, "wire", `${number}-request.json`), body)
-  yield* save(join(root, "wire", `${number}-tokens.json`), counted)
-  yield* io(() => writeFile(join(root, "wire", `${number}-request.body`), request.body, { flag: "wx", mode: 0o600 }))
+  if (prepared !== undefined) {
+    const earlier = prepared.tokenizer
+    yield* need(counted.count === earlier.count && counted.max_model_len === earlier.max_model_len &&
+      (earlier.tokens === undefined || Array.isArray(counted.tokens) && canonical(counted.tokens) === canonical(earlier.tokens)),
+      "Current tokenizer differs from the stored request's count, context or token IDs")
+    yield* prepared.confirm()
+  } else {
+    yield* save(join(root, "wire", `${number}-request.json`), body)
+    yield* save(join(root, "wire", `${number}-tokens.json`), counted)
+    yield* io(() => writeFile(join(root, "wire", `${number}-request.body`), request.body, { flag: "wx", mode: 0o600 }))
+  }
+  yield* Effect.sync(() => noteTransport("/v1/chat/completions", p.arm, number, label, request.body))
   const start = performance.now(), raw = yield* r.NativeAdaptiveHttpClient.postJson({ ...request, timeoutMs: 60000 }), elapsedMs = performance.now() - start
   yield* io(() => writeFile(join(root, "wire", `${number}-response.body`), raw, { flag: "wx", mode: 0o600 }))
+  if (verifyResponseReceipt !== undefined) yield* io(() => verifyResponseReceipt(number, request.body, raw))
   const response = JSON.parse(new TextDecoder().decode(raw))
   yield* save(join(root, "wire", `${number}-response.json`), { label, elapsedMs, response })
   const tokens = actualTokens(response); yield* need(used.tokens + tokens <= p.maximumTokens, "Actual cost exceeded")

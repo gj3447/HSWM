@@ -6,7 +6,15 @@
  * Commands:
  *   prepare NEW_MANAGED_ROOT ORIGINAL_ROOT
  *   recover CONTINUATION_ROOT
+ *   rehearse-recovery ORIGINAL_ROOT
+ *   rehearse-reasoned-recovery ORIGINAL_ROOT
+ *   preview-suffix ORIGINAL_ROOT
+ *   rehearse-suffix ORIGINAL_ROOT
+ *   tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   verify-prefix ORIGINAL_ROOT
+ *   bound-prefix ORIGINAL_ROOT
+ *   bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
+ *   compare-prefix ORIGINAL_ROOT
  *   join ORIGINAL_ROOT CONTINUATION_ROOT RESUME_ROOT [--write]
  *
  * `recover` only replays archived request/response bytes through a cloned
@@ -25,6 +33,14 @@ import { auditRows } from "./quality-run.mjs"
 import { sha256, canonical } from "./domain.mts"
 import { actualTokens } from "./guards.mts"
 import { judgmentProtocol } from "./judgment-domain.mts"
+import { reassess } from "./routing-cost-response-assessment.mjs"
+import { boundRoutingPrefix, boundRoutingSuffix } from "./routing-cost-prefix-bounds.mjs"
+import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
+import { replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
+import { buildResumeQueue, protocol as resumeProtocol, verifyCompletedRoutingContinuation } from "./live-routing-resume.mjs"
+import { checkFirstRequest, checkJudgmentRequest, interceptFirstRequest, rehearsalAnalysis, rehearsalResponses } from "./routing-cost-remaining-preview.mjs"
+import { loadRoutingTokenizer, remainingTokenThreshold, tokenizerIdentity, verifyObservedPromptTokens } from "./routing-cost-local-tokenizer.mjs"
+import { measuredProviderElapsed, providerTimingContract } from "./routing-cost-resume-prefix.mjs"
 
 const self = pathToFileURL(resolve(process.argv[1] ?? "")).href
 const arms = ["always_reasoned", "fixed_router"]
@@ -82,7 +98,7 @@ const existingRows = child => Effect.gen(function* () {
   return rows
 })
 
-const rawDetail = (child, row) => Effect.gen(function* () {
+const rawDetail = (child, row, useDirectTiming = false) => Effect.gen(function* () {
   let inputTokens = 0, outputTokens = 0, totalTokens = 0, providerElapsedMs = 0
   for (const id of row.wireIds) {
     const prefix = join(child, "wire", String(id)), envelope = yield* json(`${prefix}-response.json`)
@@ -90,8 +106,10 @@ const rawDetail = (child, row) => Effect.gen(function* () {
     yield* need(canonical(JSON.parse(new TextDecoder().decode(raw))) === canonical(envelope.response), `response body differs at ${id}`)
     const usage = envelope.response?.usage
     yield* need(Number.isFinite(usage?.prompt_tokens) && Number.isFinite(usage?.completion_tokens) && Number.isFinite(usage?.total_tokens) &&
-      usage.prompt_tokens + usage.completion_tokens === usage.total_tokens && Number.isFinite(envelope.elapsedMs), `invalid provider usage at ${id}`)
-    inputTokens += usage.prompt_tokens; outputTokens += usage.completion_tokens; totalTokens += usage.total_tokens; providerElapsedMs += envelope.elapsedMs
+      usage.prompt_tokens + usage.completion_tokens === usage.total_tokens && (useDirectTiming || Number.isFinite(envelope.elapsedMs)),
+      `invalid provider usage at ${id}`)
+    inputTokens += usage.prompt_tokens; outputTokens += usage.completion_tokens; totalTokens += usage.total_tokens
+    providerElapsedMs += useDirectTiming ? yield* io(() => measuredProviderElapsed(join(child, "wire"), id)) : envelope.elapsedMs
   }
   yield* need(totalTokens === row.tokens, `row token total differs from raw wire for ${row.label}`)
   return { inputTokens, outputTokens, totalTokens, providerElapsedMs }
@@ -188,31 +206,15 @@ const prepare = (root, original) => Effect.gen(function* () {
   return recovery
 })
 
-const archivedHttp = (wires, expectedModel) => {
-  let cursor = 0
-  return { http: { postJson: request => Effect.gen(function* () {
-    const expected = wires[cursor++]
-    yield* need(expected !== undefined, "replay attempted extra provider call")
-    const actual = new Uint8Array(request.body)
-    yield* need(Buffer.compare(Buffer.from(actual), Buffer.from(expected.requestBody)) === 0, "replay request bytes differ from archive")
-    yield* need(expected.response.response.model === expectedModel, "archived model differs")
-    return expected.responseBody
-  }).pipe(Effect.ensuring(Effect.sync(() => { if (cursor > wires.length) throw new Error("archive cursor overflow") })))},
-    assertConsumed: () => Effect.sync(() => {
-      if (cursor !== wires.length) throw new Error("archived response sequence was not consumed exactly")
-    }) }
-}
-
 const recover = root => Effect.gen(function* () {
   const plan = yield* json(join(root, "recovery-plan.json")), r = yield* runtime(), fixedRoot = join(root, "fixed_router")
   const originalFixed = yield* validatePrefix(plan.original_root, "fixed_router", r), orphan = orphanGroup(originalFixed)
   yield* need(orphan !== null && orphan.label === plan.recovered.label && canonical(orphan.wires.map(wire => wire.number)) === canonical(plan.recovered.original_wire_ids), "archived orphan changed")
   const p = yield* json(join(fixedRoot, "plan.json")), model = yield* json(join(fixedRoot, "model.json")), frozen = yield* json(join(fixedRoot, "frozen.json")), caseId = orphan.label.slice(0, -"-direct".length), c = originalFixed.plan.cases.find(value => value.id === caseId)
-  yield* io(() => recoveryEvaluator(p))
+  yield* io(async () => recoveryEvaluator(p))
   yield* need(c !== undefined && route(c.question) === "direct", "orphan case is not frozen direct route")
-  const replay = archivedHttp(orphan.wires, model.id)
-  const started = performance.now(), session = yield* inStore(r, fixedRoot, rt => executeQuality(r, rt, c, "direct", p, model.id, replay.http), false)
-  yield* replay.assertConsumed()
+  const started = performance.now(), session = yield* inStore(r, fixedRoot, rt =>
+    replayRecordedTreatment(r, rt, fixedRoot, c, "direct", p, model.id, orphan.wires), false)
   yield* need(session.reads.nativeSubmissions === 0 && session.result?.assessment !== undefined, "archived replay changed frozen state or lacked assessment")
   const result = session.result
   const wireIds = orphan.wires.map(wire => wire.number), tokens = orphan.wires.reduce((sum, wire) => sum + actualTokens(wire.response.response), 0), elapsedMs = orphan.wires.reduce((sum, wire) => sum + wire.response.elapsedMs, 0)
@@ -223,14 +225,190 @@ const recover = root => Effect.gen(function* () {
   return row
 })
 
-const verifyPrefix = original => Effect.gen(function* () {
+const rehearseRecovery = (original, operator = "direct") => Effect.gen(function* () {
+  const r = yield* runtime(), source = yield* io(() => realpath(original))
+  const plan = yield* readOriginal(source)
+  const arm = operator === "direct" ? "fixed_router" : "always_reasoned"
+  const prefix = yield* validatePrefix(source, arm, r)
+  const reference = operator === "reasoned"
+    ? prefix.rows.find(row => row.operator === operator && row.status === "COMPLETE" && row.wireIds.length === 2) : undefined
+  const orphan = operator === "direct" ? yield* io(async () => orphanGroup(prefix)) : null
+  const label = reference?.label ?? orphan?.label
+  const c = plan.cases.find(item => expectedLabel(arm, item) === label)
+  yield* need(c !== undefined && (operator !== "direct" || route(c.question) === "direct"), "Archived replay does not name a locked treatment")
+  const wires = reference ? reference.wireIds.map(id => prefix.raw.find(wire => wire.number === id)) : orphan.wires
+  const repaired = { ...prefix.plan, evaluator: judgmentProtocol.evaluator }
+  yield* io(async () => recoveryEvaluator(repaired))
+  const session = yield* inStore(r, prefix.child, rt => withMemoryEvidence(rt,
+    temporary => replayRecordedTreatment(r, temporary, prefix.child, c, operator, repaired, prefix.model.id, wires)), true)
+  yield* need(session.reads.nativeSubmissions === 0, "Rehearsal unexpectedly submitted native writes")
+  const result = session.result
+  if (reference) yield* need(canonical(result.assessment) === canonical(reference.assessment),
+    "Replayed reasoned assessment differs from the original saved row")
+  return { status: "ARCHIVE_RECOVERY_REHEARSED", operator, matchingRequestBodies: wires.length,
+    originalAnalysisTraceSha256: result.analysis.traceSha256, nativeSubmissions: session.reads.nativeSubmissions,
+    archivedTokens: wires.reduce((sum, wire) => sum + actualTokens(wire.response.response), 0),
+    assessment: { grounded: result.assessment.correct, labelCorrect: result.assessment.labelCorrect },
+    materializedRow: false, newCalls: 0 }
+})
+
+const previewRequest = (r, rt, c, operator, plan, model, tokenize) => withMemoryEvidence(rt, temporary => Effect.gen(function* () {
+  const probe = interceptFirstRequest()
+  const result = yield* Effect.either(executeQuality(r, temporary, c, operator, plan, model, probe.http))
+  return yield* io(async () => {
+    const captured = probe.finish(result)
+    const checked = checkFirstRequest(captured, c, operator, plan, model)
+    return tokenize === undefined ? checked :
+      { ...checked, calibratedPromptTokens: tokenize(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(captured.body))).length }
+  })
+}))
+
+const rehearseTreatment = (r, rt, c, operator, plan, model) => withMemoryEvidence(rt, temporary => Effect.gen(function* () {
+  const transport = rehearsalResponses(c, operator, model)
+  const result = yield* executeQuality(r, temporary, c, operator, plan, model, transport.http)
+  const wires = yield* io(async () => transport.finish())
+  const first = yield* io(async () => checkFirstRequest(wires[0], c, operator, plan, model))
+  const second = yield* io(async () => checkJudgmentRequest(wires[1], c, operator, plan, model, result.analysis))
+  yield* need(result.status === "COMPLETE" && result.stages.length === 2 && result.analysis.text === rehearsalAnalysis &&
+    result.stages[0].phase === "ANALYZE" && result.stages[1].phase === (operator === "reasoned" ? "CLASSIFY" : "JUDGE") &&
+    typeof result.assessment?.correct === "boolean" && typeof result.assessment?.labelCorrect === "boolean",
+  "Rehearsal did not produce both native stages and an evaluation")
+  for (const [i, stage] of result.stages.entries()) {
+    const trace = stage.result.execution.trace
+    const storedRequest = yield* temporary.readContent(trace.transport.request)
+    const storedResponse = yield* temporary.readContent(trace.transport.response)
+    yield* need(Buffer.from(storedRequest).equals(wires[i].body) && Buffer.from(storedResponse).equals(wires[i].response),
+      "Rehearsed stage lost its native wire evidence")
+  }
+  yield* need(result.analysis.traceSha256 === result.stages[0].result.execution.trace.traceContent.sha256,
+    "Rehearsal judgment did not consume the exact analysis trace")
+  return { ...first, judgmentRequestSha256: second.requestSha256, scriptResponses: 2, assessmentConstructed: true }
+}))
+
+const previewSuffix = (original, tokenizerDirectory, rehearse = false) => Effect.gen(function* () {
+  const r = yield* runtime(), source = yield* io(() => realpath(original))
+  const plan = yield* readOriginal(source)
+  const planSha256 = sha256(yield* io(() => readFile(join(source, "plan.json"))))
+  yield* need(planSha256 === resumeProtocol.originalPlanSha256, "Preview requires the registered original plan")
+  const tokenize = tokenizerDirectory === undefined ? undefined : yield* io(() => loadRoutingTokenizer(tokenizerDirectory))
+  const prefixes = {}, remaining = {}, rows = [], calibration = [], observedTokens = {}
+  const prefix = { calls: 0, tokens: 0 }
+  let calibratedWires = 0, measuredContextLimit = Infinity
+  let archivedPartner
+  for (const arm of arms) {
+    const part = yield* validatePrefix(source, arm, r)
+    if (tokenize !== undefined) {
+      for (const wire of part.raw) {
+        const remote = yield* json(join(part.child, "wire", `${wire.number}-tokens.json`))
+        const limit = yield* io(async () => verifyObservedPromptTokens(tokenize, wire.request, remote, wire.response.response.usage.prompt_tokens))
+        measuredContextLimit = Math.min(measuredContextLimit, limit)
+        calibratedWires++
+      }
+    }
+    const orphan = yield* io(async () => orphanGroup(part))
+    yield* need((arm === "fixed_router") === (orphan !== null), "Unexpected orphan distribution in the frozen prefix")
+    const accounted = [...part.rows]
+    if (orphan !== null) {
+      const c = plan.cases.find(item => expectedLabel(arm, item) === orphan.label)
+      yield* need(c !== undefined && route(c.question) === "direct", "Unbound archived direct case")
+      accounted.push({ caseId: c.id, label: orphan.label, wireIds: orphan.wires.map(wire => wire.number) })
+      const wire = orphan.wires[0]
+      const body = wire.requestBody
+      archivedPartner = { arm, caseId: c.id, panel: c.panel, operator: "direct",
+        requestSha256: sha256(body), requestBytes: body.byteLength,
+        ...(tokenize === undefined ? {} : { calibratedPromptTokens: wire.response.response.usage.prompt_tokens }) }
+    }
+    const seen = new Set(accounted.map(row => row.caseId))
+    yield* need(seen.size === accounted.length && accounted.every(row =>
+      plan.cases.some(c => c.id === row.caseId && expectedLabel(arm, c) === row.label)), "Observed case identity differs")
+    const usage = yield* io(async () => auditWireUsage(part.raw, accounted))
+    yield* io(async () => enforceCostBudget(usage, part.plan, arm))
+    if (tokenize !== undefined) {
+      const wireById = new Map(part.raw.map(wire => [wire.number, actualTokens(wire.response.response)]))
+      const caseById = new Map(plan.cases.map(c => [c.id, c]))
+      observedTokens[arm] = Object.fromEntries(["primary", "trigger"].map(panel => [panel, accounted
+        .filter(row => caseById.get(row.caseId).panel === panel)
+        .reduce((sum, row) => sum + row.wireIds.reduce((cost, id) => cost + wireById.get(id), 0), 0)]))
+    }
+    prefix.calls += usage.calls
+    prefix.tokens += usage.tokens
+    prefixes[arm] = part
+    remaining[arm] = plan.cases.filter(c => !seen.has(c.id)).map(c => c.id)
+  }
+  yield* need(canonical(prefix) === canonical(resumeProtocol.prefix), "Preview prefix differs from the registered usage")
+  if (tokenize !== undefined) yield* need(calibratedWires === prefix.calls, "Local tokenizer did not reproduce the full archive")
+  const queue = yield* io(async () => buildResumeQueue(plan.cases, remaining))
+  for (const arm of arms) {
+    const part = prefixes[arm]
+    const childPlan = { ...part.plan, transport: plan.transport, presentation: plan.presentation, maxTokens: plan.maxTokens,
+      sampling: plan.sampling, evaluator: judgmentProtocol.evaluator }
+    const session = yield* inStore(r, part.child, rt => Effect.gen(function* () {
+      yield* need(stateHash(r, yield* rt.snapshot) === part.frozen.stateSha256, "Preview source is not the exact frozen state")
+      const reference = part.rows[0]
+      const referenceCase = plan.cases.find(c => c.id === reference.caseId)
+      const referenceWire = part.raw.find(wire => wire.number === reference.wireIds[0])
+      const control = yield* previewRequest(r, rt, referenceCase, reference.operator, childPlan, part.model.id)
+      yield* need(control.requestSha256 === sha256(referenceWire.requestBody), "First-request preview fails its archived byte control")
+      calibration.push({ arm, matchesArchivedBytes: true })
+      for (const { c, originalIndex } of queue.filter(item => item.arm === arm)) {
+        const operator = arm === "always_reasoned" ? "reasoned" : route(c.question)
+        const result = rehearse
+          ? yield* rehearseTreatment(r, rt, c, operator, childPlan, part.model.id)
+          : yield* previewRequest(r, rt, c, operator, childPlan, part.model.id, tokenize)
+        if (tokenize !== undefined) yield* need(result.calibratedPromptTokens + plan.maxTokens <= measuredContextLimit,
+          "Calibrated first prompt and output cap exceed the historical context window")
+        rows.push({ arm, caseId: c.id, panel: c.panel, operator, originalIndex, ...result })
+      }
+    }), true)
+    yield* need(session.reads.nativeSubmissions === 0, "Preview wrote to its frozen source")
+  }
+  rows.sort((a, b) => a.originalIndex - b.originalIndex)
+  const routerByCase = new Map([...rows.filter(row => row.arm === "fixed_router"), archivedPartner].map(row => [row.caseId, row]))
+  const pairedFirstRequests = rows.filter(row => row.arm === "always_reasoned").map(baseline => {
+    const routed = routerByCase.get(baseline.caseId)
+    return { caseId: baseline.caseId, panel: baseline.panel, operator: routed.operator,
+      baselineBytes: baseline.requestBytes, routerBytes: routed.requestBytes,
+      routerFromArchive: routed === archivedPartner, sameBytes: baseline.requestSha256 === routed.requestSha256,
+      ...(tokenize === undefined ? {} : { baselinePromptTokens: baseline.calibratedPromptTokens, routerPromptTokens: routed.calibratedPromptTokens }) }
+  })
+  const firstTokens = (arm, panel) => rows.filter(row => row.arm === arm && (panel === undefined || row.panel === panel))
+    .reduce((sum, row) => sum + row.calibratedPromptTokens, 0)
+  const tokenSummary = tokenize === undefined ? undefined : {
+    ...tokenizerIdentity, calibratedWires, measuredContextLimit,
+    firstPromptTokensByArm: Object.fromEntries(arms.map(arm => [arm, firstTokens(arm)])),
+    conditionalOtherTokenThresholdByPanel: Object.fromEntries(["primary", "trigger"].map(panel => [panel,
+      remainingTokenThreshold(observedTokens.always_reasoned[panel], observedTokens.fixed_router[panel],
+        firstTokens("always_reasoned", panel), firstTokens("fixed_router", panel))]))
+  }
+  return { status: rehearse ? "SUFFIX_SCRIPTED_REHEARSAL_COMPLETE" : "SUFFIX_FIRST_REQUESTS_PREVIEWED",
+    planSha256, calibration, rows, rowsSha256: sha256(canonical(rows)),
+    ...(rehearse ? { scriptedResponses: rows.reduce((sum, row) => sum + row.scriptResponses, 0),
+      assessmentsConstructed: rows.filter(row => row.assessmentConstructed).length } : {}),
+    pairedFirstRequests,
+    ...(tokenSummary === undefined ? {} : { tokenizer: tokenSummary }),
+    remainingByArm: Object.fromEntries(arms.map(arm => [arm, remaining[arm].length])),
+    remainingMaximumCalls: resumeProtocol.maximumNewCalls, remainingMaximumTokens: resumeProtocol.maximumNewTokens,
+    scope: rehearse ? "SYNTHETIC_PROTOCOL_EVIDENCE_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION" :
+      tokenize === undefined ? "FIRST_REQUEST_BYTES_ONLY; NO_TOKENIZER_OR_PROVIDER_TRANSMISSION" :
+      "CALIBRATED_FIRST_PROMPT_TOKENS_ONLY; NO_LIVE_TOKENIZER_OR_PROVIDER_TRANSMISSION",
+    materializedRows: 0, newCalls: 0 }
+})
+
+const verifyPrefix = (original, mode = "verify", calibration) => Effect.gen(function* () {
+  const bounds = mode === "bounds"
   const r = yield* runtime(), source = yield* io(() => realpath(original)), results = []
   const plan = yield* readOriginal(source)
+  if (bounds) yield* need(plan.cases.filter(c => c.panel === "primary").length === 24 &&
+    plan.cases.filter(c => c.panel === "trigger").length === 6, "Original cohort does not match the frozen 24+6 panels")
   const total = { calls: 0, tokens: 0 }
+  const prefixes = {}
+  const observations = {}, budgets = { combined: plan.maximumTokens }
+  const cases = new Map(plan.cases.map(c => [c.id, c]))
   for (const arm of arms) {
     const prefix = yield* validatePrefix(source, arm, r)
+    if (mode === "compare") prefixes[arm] = prefix
+    const orphan = yield* io(async () => orphanGroup(prefix))
     const usage = yield* io(async () => {
-      const orphan = orphanGroup(prefix)
       const rows = [...prefix.rows]
       if (orphan !== null) {
         if (arm !== "fixed_router" || !plan.cases.some(c => expectedLabel(arm, c) === orphan.label)) {
@@ -245,21 +423,69 @@ const verifyPrefix = original => Effect.gen(function* () {
     total.calls += usage.calls
     total.tokens += usage.tokens
     results.push({ arm, rows: prefix.rows.length, wires: usage.calls, tokens: usage.tokens, reads: prefix.reads })
+    if (bounds) {
+      const operations = prefix.rows.map(row => ({ arm, case_id: row.caseId, label: row.label, operator: row.operator,
+        wire_ids: row.wireIds, row_status: "ROW_SAVED" }))
+      if (orphan !== null) {
+        const recoveredCase = plan.cases.find(c => expectedLabel(arm, c) === orphan.label)
+        operations.push({ arm, case_id: recoveredCase.id, label: orphan.label, operator: "direct",
+          wire_ids: orphan.wires.map(item => item.number), row_status: "ARCHIVED_WIRE_SCORE_ONLY" })
+      }
+      yield* need(operations.every(item => cases.has(item.case_id) && item.label === expectedLabel(arm, cases.get(item.case_id)) &&
+        item.label.endsWith(`-${item.operator}`)), "Observed row disagrees with its locked case or operator")
+      const tokensByWire = new Map(prefix.raw.map(item => [item.number, actualTokens(item.response.response)]))
+      const byId = new Map(operations.map(item => [item.case_id, item]))
+      const scored = yield* io(() => reassess(source, { operations }))
+      observations[arm] = scored.rows.map(row => ({
+        caseId: row.caseId, grounded: row.correct, labelCorrect: row.labelCorrect,
+        tokens: byId.get(row.caseId).wire_ids.reduce((sum, id) => sum + tokensByWire.get(id), 0),
+        source: row.source === "ROW_SAVED" ? "NATIVE_ROW" : "ARCHIVED_WIRE_SCORE_ONLY"
+      }))
+      yield* need(observations[arm].reduce((sum, row) => sum + row.tokens, 0) === usage.tokens,
+        "Assessed rows do not account for the verified arm token total")
+      budgets[arm] = prefix.plan.maximumTokens
+    }
   }
   yield* io(async () => enforceCostBudget(total, plan, "archived study"))
+  if (bounds) {
+    const result = yield* io(async () => boundRoutingPrefix(plan.cases, observations, budgets))
+    const planSha256 = sha256(yield* io(() => readFile(join(source, "plan.json"))))
+    const prefix = { ...result, nativeRows: results.reduce((sum, arm) => sum + arm.rows, 0), observedCalls: total.calls,
+      planSha256, newCalls: 0 }
+    if (calibration === undefined) return prefix
+    yield* need(calibration.planSha256 === planSha256, "Calibrated suffix differs from the original plan")
+    const suffix = yield* io(async () => boundRoutingSuffix(plan.cases, observations, budgets, calibration, plan.maxTokens))
+    return { ...prefix, conditionalSuffix: suffix,
+      calibration: { rowsSha256: calibration.rowsSha256, previewSha256: sha256(canonical(calibration)),
+        calibratedWires: calibration.tokenizer.calibratedWires } }
+  }
+  if (mode === "compare") {
+    const result = yield* io(async () => compareObservedReasonedPairs(prefixes.always_reasoned, prefixes.fixed_router))
+    return { ...result, observedCalls: total.calls,
+      planSha256: sha256(yield* io(() => readFile(join(source, "plan.json")))), newCalls: 0 }
+  }
   return { status: "VERIFIED_NATIVE_PREFIX", arms: results }
 })
 
 const joinAudit = (original, joined, resume) => Effect.gen(function* () {
   const plan = yield* json(join(joined, "recovery-plan.json")), r = yield* runtime(), originalPlan = yield* readOriginal(original), all = {}
-  const continuation = yield* json(join(resume, "resume-plan.json"))
-  yield* need(continuation.contract === "hswm-live-routing-resume/v1" && continuation.originalPlanSha256 === plan.original_plan_sha256, "resume plan is not bound to original plan")
+  const sealed = yield* verifyCompletedRoutingContinuation(resume)
+  const continuation = sealed.plan
+  yield* need(continuation.sourceRoot === joined && continuation.originalSourceRoot === original &&
+    continuation.originalPlanSha256 === plan.original_plan_sha256 &&
+    canonical(continuation.originalCases) === canonical(originalPlan.cases), "resume plan is not bound to the original cohort and recovery root")
   const total = { calls: 0, tokens: 0 }
   for (const arm of arms) {
     const prefix = yield* validatePrefix(original, arm, r)
     const mapping = continuation.children?.[arm]
     yield* need(mapping && typeof mapping.workRoot === "string" && typeof mapping.storeRoot === "string", `continuation mapping missing for ${arm}`)
-    const workRoot = resolve(mapping.workRoot), cloneRoot = resolve(mapping.storeRoot), p = yield* json(join(workRoot, "plan.json")), model = yield* json(join(workRoot, "model.json")), frozen = yield* json(join(cloneRoot, "frozen.json")), rows = yield* existingRows(workRoot), recoveredRows = []
+    const workRoot = resolve(mapping.workRoot), cloneRoot = resolve(mapping.storeRoot)
+    const childBytes = yield* io(() => readFile(join(workRoot, "plan.json")))
+    const sourceBytes = yield* io(() => readFile(join(cloneRoot, "plan.json")))
+    yield* need(sha256(childBytes) === mapping.resumePlanSha256 && sha256(sourceBytes) === mapping.sourceChildPlanSha256,
+      `continuation ${arm} child plan differs from its sealed digest`)
+    const p = JSON.parse(childBytes), model = yield* json(join(workRoot, "model.json"))
+    const frozen = yield* json(join(cloneRoot, "frozen.json")), rows = sealed.prefix.byArm[arm].rows, recoveredRows = []
     yield* need(p.contract === "hswm-live-routing-resume/v1" && p.originalPlanSha256 === plan.original_plan_sha256, `continuation ${arm} is not bound to original plan`)
     yield* need(cloneRoot === resolve(plan.children[arm].root), `continuation ${arm} clone root differs from prepared recovery store`)
     for (const name of yield* io(() => files(join(joined, arm, "recovered-rows"), /\.json$/))) recoveredRows.push(yield* json(join(joined, arm, "recovered-rows", name)))
@@ -286,11 +512,16 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
     const detailed = []
     for (const row of merged) {
       const source = prefixSet.has(row.label) || recoverySet.has(row.label) ? prefix.child : workRoot
-      detailed.push({ ...row, ...(yield* rawDetail(source, row)), source_kind: prefixSet.has(row.label) ? "ORIGINAL_PREFIX" : recoverySet.has(row.label) ? "ARCHIVED_RESPONSE_REPLAY" : "CONTINUATION" })
+      const isContinuation = !prefixSet.has(row.label) && !recoverySet.has(row.label)
+      detailed.push({ ...row, ...(yield* rawDetail(source, row, isContinuation && p.providerTiming === providerTimingContract)),
+        source_kind: prefixSet.has(row.label) ? "ORIGINAL_PREFIX" : recoverySet.has(row.label) ? "ARCHIVED_RESPONSE_REPLAY" : "CONTINUATION" })
     }
     all[arm] = { prefix_rows: prefix.rows.length, recovered_rows: recoveredRows.length, continuation_rows: rows.length, continuation_native_reads: reads, rows: detailed }
   }
   yield* io(async () => enforceCostBudget(total, originalPlan, "combined study"))
+  yield* need(canonical(total) === canonical(sealed.combined), "Joined usage differs from the durable continuation")
+  const verifiedAgain = yield* verifyCompletedRoutingContinuation(resume)
+  yield* need(verifiedAgain.boundarySha256 === sealed.boundarySha256, "Continuation changed during independent joined audit")
   const pairs = originalPlan.cases.map(c => ({ caseId: c.id, panel: c.panel, baseline: all.always_reasoned.rows.find(row => row.caseId === c.id), routed: all.fixed_router.rows.find(row => row.caseId === c.id) }))
   const summarize = rows => ({ calls: rows.reduce((sum, row) => sum + row.wireIds.length, 0), inputTokens: rows.reduce((sum, row) => sum + row.inputTokens, 0), outputTokens: rows.reduce((sum, row) => sum + row.outputTokens, 0), totalTokens: rows.reduce((sum, row) => sum + row.totalTokens, 0), grounded: rows.filter(row => row.assessment.correct).length, labelCorrect: rows.filter(row => row.assessment.labelCorrect).length, invalid: rows.filter(row => row.status !== "COMPLETE").length, providerElapsedMs: rows.reduce((sum, row) => sum + row.providerElapsedMs, 0) })
   const rowSummary = row => ({ panel: row.panel, operator: row.operator, grounded: row.assessment.correct === true, labelCorrect: row.assessment.labelCorrect === true, invalid: row.status !== "COMPLETE", totalTokens: row.totalTokens, wireCalls: row.wireIds.length, source_kind: row.source_kind })
@@ -306,7 +537,7 @@ const joinAudit = (original, joined, resume) => Effect.gen(function* () {
       baseline_only_grounded: pairs.filter(pair => pair.baseline.assessment.correct && !pair.routed.assessment.correct).map(pair => pair.caseId),
       routed_only_grounded: pairs.filter(pair => !pair.baseline.assessment.correct && pair.routed.assessment.correct).map(pair => pair.caseId),
     },
-    totalCalls: total.calls, totalTokens: total.tokens,
+    totalCalls: total.calls, totalTokens: total.tokens, continuationBoundarySha256: sealed.boundarySha256,
     inference: "JOINED_PREFIX_AND_CONTINUATION_AUDIT; ARCHIVED_REPLAY_HAS_NO_NEW_PROVIDER_OR_END_TO_END_TIME" }
   return summary
 })
@@ -315,13 +546,25 @@ const main = () => Effect.gen(function* () {
   const [command, first, second, third, flag] = process.argv.slice(2)
   if (command === "prepare") return yield* prepare(resolve(first ?? ""), resolve(second ?? ""))
   if (command === "recover") return yield* recover(resolve(first ?? ""))
+  if (command === "rehearse-recovery") return yield* rehearseRecovery(resolve(first ?? ""))
+  if (command === "rehearse-reasoned-recovery") return yield* rehearseRecovery(resolve(first ?? ""), "reasoned")
+  if (command === "preview-suffix") return yield* previewSuffix(resolve(first ?? ""))
+  if (command === "rehearse-suffix") return yield* previewSuffix(resolve(first ?? ""), undefined, true)
+  if (command === "tokenize-suffix" && second) return yield* previewSuffix(resolve(first ?? ""), resolve(second))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
+  if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
+  if (command === "bound-suffix" && first && second && !third) {
+    const original = resolve(first)
+    const calibration = yield* previewSuffix(original, resolve(second))
+    return yield* verifyPrefix(original, "bounds", calibration)
+  }
+  if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
   if (command === "join") {
     const summary = yield* joinAudit(resolve(first ?? ""), resolve(second ?? ""), resolve(third ?? ""))
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | verify-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

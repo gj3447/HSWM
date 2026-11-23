@@ -1,13 +1,11 @@
 """Integrate sampled DGX board power over observed client intervals (not billing)."""
 from bisect import bisect_right
-from datetime import datetime
 import json
 import math
 from pathlib import Path
 import sys
 
-def seconds(utc):
-    return datetime.fromisoformat(utc.replace('Z', '+00:00')).timestamp()
+from routing_cost_windows import seconds, segment_groups
 
 def series(observation):
     rows = observation['samples']
@@ -56,12 +54,9 @@ def summarize(artifact, segment=None):
         except ValueError as e: group['gaps'].append(str(e)); return
         group['covered']+=1; group['seconds']+=b-a; group['joules_covered']+=j
     if segment:
-        trace=json.loads(Path(segment).read_bytes())
-        stage=next(s for s in read('stage-clock.json')['stages'] if s['name']=='run')
-        add('batch',stage['started_unix_ns']/1e9,stage['finished_unix_ns']/1e9)
-        for op in trace['operations']:
-            clk=op['transport']
-            add(op['panel']+'.'+op['arm'],seconds(clk['absolute_start']['utc']),seconds(clk['absolute_end']['utc']))
+        for key, intervals in segment_groups(artifact, Path(segment)).items():
+            for start, end in intervals:
+                add(key, start, end)
     else:
         run=read('live-cost/run-events.json'); plan=read('live-cost/plan.json')
         panels={c['id']:c['panel'] for c in plan['cases']}; start=seconds(run['startedAt'])

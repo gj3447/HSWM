@@ -1,0 +1,150 @@
+/** Bind the original analysis identity during a strict two-response archive replay. */
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
+import {
+  CanonicalAtomV2ContentStore, makeCanonicalAtomV2ContentStoreMemoryLayer
+} from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content.js'
+import { canonical, sha256 } from './domain.mts'
+import { executeQuality } from './quality-native.mjs'
+import { interceptFirstRequest } from './routing-cost-remaining-preview.mjs'
+
+const traceMediaType = 'application/vnd.hswm.semantic-context-trace-v1+json'
+const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+const need = (ok, detail) => { if (!ok) throw new Error(detail) }
+const same = (a, b) => canonical(a) === canonical(b)
+const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+
+export function requestedAnalysis(secondRequest, operator = 'direct') {
+  const [message] = secondRequest.messages
+  const lines = message.content.split('\n')
+  const payload = JSON.parse(lines[1])
+  const event = JSON.parse(payload.event)
+  const marker = operator === 'reasoned' ? 'EVENT' : 'EVENT TO COMPUTE'
+  need(['direct', 'reasoned'].includes(operator) && secondRequest.messages.length === 1 && message.role === 'user' &&
+    payload.contract === 'hswm-semantic-context-predict/v1' && payload.frames.length === 1 &&
+    event.phase === 'JUDGE' && digest(event.analysis?.traceSha256) && typeof event.analysis.text === 'string' &&
+    payload.event === payload.frames[0].event && lines.at(-3) === marker && lines.at(-2) === payload.event,
+  'Archived judgment does not name one exact analysis trace')
+  return event.analysis
+}
+
+export const readArchivedAnalysis = (runtime, store, secondRequest, operator) => Effect.gen(function* () {
+  const analysis = yield* Effect.try(() => requestedAnalysis(secondRequest, operator))
+  const file = join(store, 'objects', analysis.traceSha256)
+  const stat = yield* Effect.tryPromise(() => lstat(file))
+  need(stat.isFile() && stat.size > 0 && stat.size <= 65536, 'Archived analysis is not one bounded native object')
+  const traceContent = { mediaType: traceMediaType, sha256: analysis.traceSha256, byteLength: stat.size }
+  const bytes = yield* runtime.readContent(traceContent)
+  const trace = decode(bytes)
+  need(sha256(bytes) === traceContent.sha256 && trace.contract === 'hswm-semantic-context-trace/v1' &&
+    trace.prediction === 'ANALYSIS_COMPLETE' && trace.uncertainty === analysis.text && trace.canonicalWrite === false,
+  'Archived analysis object does not match the second request')
+  return { ...trace, traceContent }
+})
+
+export const bindReplayedAnalysis = (runtime, rebuilt, original) => Effect.gen(function* () {
+  const { executionId: newId, requestContent: newRequest, traceContent: newTrace, ...measured } = rebuilt
+  const { executionId: oldId, requestContent: oldRequest, traceContent: oldTrace, ...archived } = original
+  need(typeof oldId === 'string' && oldId.length > 0 && typeof newId === 'string' && newId.length > 0 &&
+    same(measured, archived), 'Replayed analysis differs from the archived trace beyond execution identity')
+  const prev = decode(yield* runtime.readContent(oldRequest))
+  const next = decode(yield* runtime.readContent(newRequest))
+  const { executionId: prevId, ...oldBody } = prev
+  const { executionId: nextId, ...newBody } = next
+  need(prevId === oldId && nextId === newId && same(oldBody, newBody), 'Replayed analysis request differs from the archived native request')
+  const oldBytes = yield* runtime.readContent(oldTrace)
+  const newBytes = yield* runtime.readContent(newTrace)
+  need(same(decode(oldBytes), { executionId: oldId, requestContent: oldRequest, ...archived }) &&
+    same(decode(newBytes), { executionId: newId, requestContent: newRequest, ...measured }),
+  'Replay trace summaries do not match their native bytes')
+  return original
+})
+
+export const withAnalysisReplay = (r, rt, original) => {
+  let calls = 0
+  return {
+    ...r,
+    executeActivationLoop: (...args) => Effect.gen(function* () {
+      const step = ++calls
+      need(step <= 2, 'Unexpected third replay stage')
+      const answer = yield* r.executeActivationLoop(...args)
+      if (step === 2) return answer
+      const trace = yield* bindReplayedAnalysis(rt, answer.execution.trace, original)
+      return { ...answer, execution: { ...answer.execution, trace } }
+    })
+  }
+}
+
+export const withMemoryEvidence = (frozen, use) => Effect.gen(function* () {
+  const memory = yield* CanonicalAtomV2ContentStore
+  const runtime = { ...frozen, stageContent: memory.put,
+    readContent: descriptor => memory.get(descriptor).pipe(Effect.catchIf(
+      error => error.reason === 'CONTENT_NOT_FOUND', () => frozen.readContent(descriptor))),
+    submit: () => Effect.fail(new Error('Archive rehearsal cannot submit native writes'))
+  }
+  return yield* use(runtime)
+}).pipe(Effect.provide(makeCanonicalAtomV2ContentStoreMemoryLayer()))
+
+const matchesRecordedRequest = (request, wire, plan, model) => wire !== undefined &&
+  Buffer.from(request.body).equals(Buffer.from(wire.requestBody)) &&
+  wire.response.response.model === model && request.url === `${plan.transport}/chat/completions`
+
+/** Consume a verified recorded response locally, then release the untouched second stage. */
+export function replayFirstResponse(wire, plan, model, next, onReplayed) {
+  let replayed = false, released = false
+  return { postJson: request => Effect.suspend(() => {
+    if (!replayed) {
+      if (!matchesRecordedRequest(request, wire, plan, model)) {
+        return Effect.fail(new Error('Rebuilt first request differs from the recorded wire'))
+      }
+      replayed = true
+      onReplayed(wire.number)
+      return Effect.succeed(wire.responseBody)
+    }
+    if (released) return Effect.fail(new Error('Resumed treatment attempted a third provider stage'))
+    released = true
+    return next.postJson(request)
+  }) }
+}
+
+/** Preview only the recorded request. Its saved response is not interpreted here. */
+export const verifyRecordedTargetRequest = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
+  need([1, 2].includes(wires.length), 'Recorded target must be the first or second request')
+  const probe = interceptFirstRequest(), target = wires.at(-1)
+  let runtime = r, http = probe.http
+  if (wires.length === 2) {
+    const original = yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), target.request, operator)
+    runtime = withAnalysisReplay(r, rt, original)
+    http = replayFirstResponse(wires[0], plan, model, probe.http, () => {})
+  }
+  const outcome = yield* Effect.either(executeQuality(runtime, rt, c, operator, plan, model, http))
+  yield* Effect.try({ try: () => {
+    need(matchesRecordedRequest(probe.finish(outcome), target, plan, model),
+      'Rebuilt target request differs from the recorded wire')
+  }, catch: error => error })
+})
+
+export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
+  if (wires.length !== 2) return yield* Effect.fail(new Error('Recorded replay requires exactly two captured responses'))
+  const original = yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), wires[1].request, operator)
+  let cursor = 0
+  let mismatch
+  const http = { postJson: request => Effect.suspend(() => {
+    const expected = wires[cursor++]
+    if (!matchesRecordedRequest(request, expected, plan, model)) {
+      mismatch = new Error('Rebuilt request bytes, model or destination differ from the archived wire')
+      return Effect.fail(mismatch)
+    }
+    return Effect.succeed(expected.responseBody)
+  }) }
+  const outcome = yield* Effect.either(executeQuality(withAnalysisReplay(r, rt, original), rt, c, operator, plan, model, http))
+  if (mismatch) return yield* Effect.fail(mismatch)
+  if (outcome._tag === 'Left') return yield* Effect.fail(outcome.left)
+  const result = outcome.right
+  if (cursor !== 2 || result.analysis?.traceSha256 !== original.traceContent.sha256 ||
+    result.stages.length !== 2 || !result.stages[1].result?.execution?.trace) {
+    return yield* Effect.fail(new Error('Recorded replay did not verify both native stages'))
+  }
+  return result
+})

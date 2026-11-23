@@ -249,6 +249,7 @@ if (import.meta.main) {
         const snapshot = await inspect()
         result = { planSha256, status: snapshot.status, complete: snapshot.complete, responses: snapshot.observedResponses,
           skipped: snapshot.skipped.length, tokens: snapshot.observedTokens, unresolved: snapshot.unresolved,
+          ...(snapshot.preDispatchRefusals === undefined ? {} : { preDispatchRefusals: snapshot.preDispatchRefusals }),
           budgetProblem: snapshot.budgetProblem, modelCalls: 0 }
       } else if (['run-live', 'check'].includes(command) && args.length === 1) result = await execute(args[0], command === 'check')
       else throw new Error(usage)

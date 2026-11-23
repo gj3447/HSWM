@@ -187,8 +187,8 @@ test('CLI prepares a locked plan, rehearses locally and rejects an unauthorized 
     schedule, maxOutputTokens: plan.target.max_tokens, maximumTokensPerGroup: plan.design.maximumEvaluationTokensPerGroup,
     maximumTotalTokens: plan.maximumTotalTokens })
   await assert.rejects(wire.capture(schedule[0], Buffer.from('{}'), { count: 10, max_model_len: 4096 },
-    async () => { throw new Error('Fixture stops before the transport') }, async () => assert.fail('no provider dispatch')),
-  /Fixture stops before the transport/)
+    async () => {}, async () => { throw new Error('Fixture loses the transport outcome') }),
+  /Fixture loses the transport outcome/)
   const interrupted = await call('inspect-live', root)
   assert.equal(interrupted.status, 'COMPLETION_DELIVERY_UNRESOLVED')
   assert.equal(interrupted.dispatchIntents, 1)

@@ -12,10 +12,13 @@ const maximumBodyBytes = 1048576
 const safeInteger = value => Number.isSafeInteger(value) && value > 0
 const same = (a, b) => canonical(a) === canonical(b)
 const require = (condition, detail) => { if (!condition) throw new Error(detail) }
-const nameFor = (number, kind) => `${String(number).padStart(4, '0')}-${kind}.json`
+const padded = number => String(number).padStart(4, '0')
+const nameFor = (number, kind, retry) => `${padded(number)}${retry ? '-retry-' + padded(retry) : ''}-${kind}.json`
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 const bodyFor = body => ({ body: body.toString('base64'), bodySha256: sha256(body) })
-const identity = (planSha256, number, episode) => ({ contract, planSha256, number, episode })
+const retryIdentity = retry => retry ? { retry } : {}
+const identity = (planSha256, number, episode, retry) => ({ contract, planSha256, number, episode, ...retryIdentity(retry) })
+const refusalFor = (bound, requestSha256) => ({ ...bound, requestSha256, status: 'SCOPE_UNCONFIRMED_BEFORE_DISPATCH' })
 
 function recordedBody(record, allowEmpty = false) {
   require(typeof record.body === 'string', 'Completion record is missing exact wire bytes')
@@ -75,12 +78,15 @@ export async function openDocumentWireContinuation(directory, registration, expe
   requireContinuationBoundary(expected)
   const observed = await inspectDocumentWire(directory, registration)
   require(same(observed, expected), 'Recorded completion boundary changed before continuation')
-  return documentWireWriter(directory, registration, observed.observedResponses + (observed.skipped?.length ?? 0),
-    observed.observedTokens, observed.attempts)
+  const completed = observed.observedResponses + (observed.skipped?.length ?? 0)
+  const lastRefusal = observed.preDispatchRefusals?.at(-1)
+  return documentWireWriter(directory, registration, completed, observed.observedTokens,
+    observed.attempts, lastRefusal?.number === completed + 1 ? lastRefusal : null)
 }
 
-function documentWireWriter(directory, registration, completed, used, attempts) {
+function documentWireWriter(directory, registration, completed, used, attempts, previousRefusal = null) {
   const observed = new Map(attempts.map(row => [row.number, row.responseSha256]))
+  const nextRetry = () => previousRefusal === null ? 0 : (previousRefusal.retry ?? 0) + 1
   let busy = false, blocked = false
   const checkEpisode = episode => {
     require(!busy && !blocked, 'Provider completion delivery or usage remains unresolved')
@@ -91,37 +97,49 @@ function documentWireWriter(directory, registration, completed, used, attempts) 
     checkEpisode(episode)
     const number = completed + 1
     const skippedAfter = requireSkip(registration, number, trigger, observed)
+    const retry = nextRetry()
     busy = true
     blocked = true
     try {
       // A skip and dispatch must compete for the same next ordinal.
-      await publishCompletionRecord(directory, nameFor(number, 'intent'), {
-        ...identity(registration.planSha256, number, episode), skippedAfter, trigger
+      await publishCompletionRecord(directory, nameFor(number, 'intent', retry), {
+        ...identity(registration.planSha256, number, episode, retry), skippedAfter, trigger
       })
       completed++
+      previousRefusal = null
       blocked = false
     } finally { busy = false }
   }, capture: async (episode, request, tokenized, confirmScope, send) => {
     checkEpisode(episode)
     const body = Buffer.from(request)
     require(body.byteLength > 0 && body.byteLength <= maximumBodyBytes, 'Completion request exceeds the wire byte limit')
+    const bodyRecord = bodyFor(body)
+    require(previousRefusal === null || previousRefusal.requestSha256 === bodyRecord.bodySha256,
+      'Continuation must use the exact refused request')
     const promptTokens = tokenized.count, modelLimit = tokenized.max_model_len
     const reservation = reserve(registration, used, promptTokens, modelLimit)
     const number = completed + 1
-    const bound = identity(registration.planSha256, number, episode)
+    const retry = nextRetry()
+    const bound = identity(registration.planSha256, number, episode, retry)
     busy = true
     blocked = true
     try {
       // Exactly one writer can publish the next intent, including on resumed ledgers.
-      await publishCompletionRecord(directory, nameFor(number, 'intent'), { ...bound, promptTokens, modelLimit, reservation, ...bodyFor(body) })
-      await confirmScope()
+      await publishCompletionRecord(directory, nameFor(number, 'intent', retry), { ...bound, promptTokens, modelLimit, reservation, ...bodyRecord })
+      try { await confirmScope() } catch (error) {
+        // Only this boundary proves the transport was never invoked. Keep an
+        // immutable refusal, and require a fresh, authorized continuation.
+        await publishCompletionRecord(directory, nameFor(number, 'not-dispatched', retry), refusalFor(bound, bodyRecord.bodySha256))
+        throw error
+      }
       const raw = Buffer.from(await send(body))
       require(raw.byteLength <= maximumBodyBytes, 'Completion response exceeds the wire byte limit')
-      await publishCompletionRecord(directory, nameFor(number, 'response'), { ...bound, requestSha256: sha256(body), ...bodyFor(raw) })
+      await publishCompletionRecord(directory, nameFor(number, 'response', retry), { ...bound, requestSha256: bodyRecord.bodySha256, ...bodyFor(raw) })
       const measured = measure(registration, used, raw, promptTokens)
       observed.set(number, sha256(raw))
       used = measured.next
       completed++
+      previousRefusal = null
       blocked = measured.problem !== null
       return raw
     } finally { busy = false }
@@ -135,38 +153,53 @@ export async function inspectDocumentWire(directory, registration) {
   require(files.every(entry => entry.isFile()), 'Completion ledger may only contain regular files')
   const pendingFiles = files.filter(entry => /^\.pending-[a-f0-9-]{36}$/.test(entry.name))
   const names = new Set(files.map(entry => entry.name).filter(name => !/^\.pending-[a-f0-9-]{36}$/.test(name)))
-  const attempts = [], skipped = [], observed = new Map()
+  const attempts = [], skipped = [], preDispatchRefusals = [], observed = new Map()
   let used = 0, budgetProblem = null, unresolved = null
-  for (const [index, episode] of registration.schedule.entries()) {
+  episodes: for (const [index, episode] of registration.schedule.entries()) {
     const number = index + 1
-    const intentName = nameFor(number, 'intent'), responseName = nameFor(number, 'response')
-    if (!names.delete(intentName)) break
-    require(budgetProblem === null, 'Completion recorded after the last observed usage became invalid')
-    const expected = identity(registration.planSha256, number, episode)
-    const intent = await readCompletionRecord(join(directory, intentName))
-    if (Object.hasOwn(intent, 'skippedAfter')) {
-      const { skippedAfter, trigger, ...bound } = intent
-      require(same(bound, expected) && !names.has(responseName) &&
-        skippedAfter === requireSkip(registration, number, trigger, observed), 'Completion skip differs from the registered dependency')
-      skipped.push({ ...episode, number, skippedAfter, trigger })
-      continue
+    let refusedRequest = null
+    for (let retry = 0; ; retry++) {
+      const intentName = nameFor(number, 'intent', retry), responseName = nameFor(number, 'response', retry)
+      const refusalName = nameFor(number, 'not-dispatched', retry)
+      if (!names.delete(intentName)) break episodes
+      require(budgetProblem === null, 'Completion recorded after the last observed usage became invalid')
+      const expected = identity(registration.planSha256, number, episode, retry)
+      const intent = await readCompletionRecord(join(directory, intentName))
+      if (Object.hasOwn(intent, 'skippedAfter')) {
+        const { skippedAfter, trigger, ...bound } = intent
+        require(same(bound, expected) && !names.has(responseName) && !names.has(refusalName) &&
+          skippedAfter === requireSkip(registration, number, trigger, observed), 'Completion skip differs from the registered dependency')
+        skipped.push({ ...episode, number, skippedAfter, trigger })
+        continue episodes
+      }
+      const { body: _intentBytes, bodySha256, promptTokens, modelLimit, reservation, ...bound } = intent
+      require(same(bound, expected) && reservation === reserve(registration, used, promptTokens, modelLimit) &&
+        (refusedRequest === null || refusedRequest === bodySha256),
+      'Completion intent differs from the registered episode, reservation or refused request')
+      recordedBody(intent)
+      const binding = { ...episode, number, requestSha256: bodySha256, ...retryIdentity(retry) }
+      if (names.delete(refusalName)) {
+        const refusal = await readCompletionRecord(join(directory, refusalName))
+        require(!names.has(responseName) && same(refusal, refusalFor(expected, bodySha256)),
+          'Pre-dispatch refusal differs from its intent or conflicts with a response')
+        preDispatchRefusals.push(binding)
+        refusedRequest = bodySha256
+        continue
+      }
+      if (!names.delete(responseName)) {
+        unresolved = binding
+        break episodes
+      }
+      const response = await readCompletionRecord(join(directory, responseName))
+      const { body: _responseBytes, bodySha256: responseSha256, requestSha256, ...linked } = response
+      require(same(linked, expected) && requestSha256 === bodySha256, 'Completion response differs from its exact request')
+      const measured = measure(registration, used, recordedBody(response, true), promptTokens)
+      used = measured.next
+      budgetProblem = measured.problem
+      attempts.push({ ...binding, responseSha256, promptTokens, usage: measured.usage })
+      observed.set(number, responseSha256)
+      continue episodes
     }
-    const { body: _intentBytes, bodySha256, promptTokens, modelLimit, reservation, ...bound } = intent
-    require(same(bound, expected) && reservation === reserve(registration, used, promptTokens, modelLimit),
-      'Completion intent differs from the registered episode or reservation')
-    recordedBody(intent)
-    if (!names.delete(responseName)) {
-      unresolved = { ...episode, number, requestSha256: bodySha256 }
-      break
-    }
-    const response = await readCompletionRecord(join(directory, responseName))
-    const { body: _responseBytes, bodySha256: responseSha256, requestSha256, ...linked } = response
-    require(same(linked, expected) && requestSha256 === bodySha256, 'Completion response differs from its exact request')
-    const measured = measure(registration, used, recordedBody(response, true), promptTokens)
-    used = measured.next
-    budgetProblem = measured.problem
-    attempts.push({ ...episode, number, requestSha256, responseSha256, promptTokens, usage: measured.usage })
-    observed.set(number, responseSha256)
   }
   require(names.size === 0, 'Completion records are out of order or unbound')
   const complete = attempts.length + skipped.length === registration.schedule.length && unresolved === null
@@ -174,19 +207,21 @@ export async function inspectDocumentWire(directory, registration) {
     budgetProblem ?? (complete ? 'ALL_COMPLETION_RESPONSES_RECORDED' : 'COMPLETION_PREFIX_RECORDED')
   return { status, complete, dispatchIntents: attempts.length + Number(unresolved !== null), observedResponses: attempts.length,
     observedTokens: used, budgetProblem, unresolved, stagedArtifacts: pendingFiles.length, attempts,
+    ...(preDispatchRefusals.length === 0 ? {} : { preDispatchRefusals }),
     ...(registration.skipDependencies === undefined ? {} : { skipped }), newCalls: 0 }
 }
 
 export async function readRecordedDocumentResponse(directory, registration, attempt, rebuiltRequest) {
-  const { number, arm, mode, caseId } = attempt
+  const { number, arm, mode, caseId, retry = 0 } = attempt
   const episode = { arm, mode, caseId }
-  require(safeInteger(number) && same(episode, registration.schedule[number - 1]), 'Replay episode differs from the registered sequence')
-  const expected = identity(registration.planSha256, number, episode)
-  const intent = await readCompletionRecord(join(directory, nameFor(number, 'intent')))
+  require(safeInteger(number) && (retry === 0 || safeInteger(retry)) &&
+    same(episode, registration.schedule[number - 1]), 'Replay episode differs from the registered sequence')
+  const expected = identity(registration.planSha256, number, episode, retry)
+  const intent = await readCompletionRecord(join(directory, nameFor(number, 'intent', retry)))
   const { body: _body, bodySha256, promptTokens: _prompt, modelLimit: _limit, reservation: _reservation, ...bound } = intent
   require(same(bound, expected) && bodySha256 === attempt.requestSha256 && recordedBody(intent).equals(Buffer.from(rebuiltRequest)),
     'Rebuilt request differs from the exact recorded completion request')
-  const response = await readCompletionRecord(join(directory, nameFor(number, 'response')))
+  const response = await readCompletionRecord(join(directory, nameFor(number, 'response', retry)))
   const { body: _reply, bodySha256: responseSha256, requestSha256, ...linked } = response
   require(same(linked, expected) && requestSha256 === attempt.requestSha256 && responseSha256 === attempt.responseSha256,
     'Recorded completion response changed during replay')

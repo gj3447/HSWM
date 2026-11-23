@@ -7,7 +7,8 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { sha256 } from './domain.mts'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
-import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
+import { createDocumentWireLedger, inspectDocumentWire, openDocumentWireContinuation, publishCompletionRecord,
+  readRecordedDocumentResponse, verifyDocumentWireAudit } from './scifact-wire-ledger.mjs'
 
 const training = { arm: 'learned', mode: 'TRAIN', caseId: 'train-a' }
 const heldout = { arm: 'parent', mode: 'AUDIT', caseId: 'audit-a' }
@@ -103,6 +104,52 @@ test('resuming carries recorded token spend into the next reservation', async t 
   const resumed = await openDocumentWireContinuation(path, limits, prefix)
   await assert.rejects(resumed.capture(heldout, body, tokenized, allow, offline), /registered token limit/)
   assert.deepEqual(await inspectDocumentWire(path, limits), prefix)
+})
+
+test('a denied pre-dispatch authorization preserves the prefix and can resume without double dispatch', async t => {
+  const path = await fixture(t)
+  const writer = await createDocumentWireLedger(path, registration)
+  await writer.capture(training, body, tokenized, allow, async () => reply)
+  let dispatched = 0
+  const send = async raw => {
+    assert.deepEqual(raw, body)
+    dispatched++
+    return reply
+  }
+  await assert.rejects(writer.capture(heldout, body, tokenized,
+    async () => { throw new Error('Owner scope revoked before dispatch') }, send), /Owner scope revoked/)
+  assert.equal(dispatched, 0)
+  await assert.rejects(writer.capture(heldout, body, tokenized, allow, send), /usage remains unresolved/)
+  const prefix = await inspectDocumentWire(path, registration)
+  assert.equal(prefix.status, 'COMPLETION_PREFIX_RECORDED')
+  assert.equal(prefix.unresolved, null)
+  assert.equal(prefix.dispatchIntents, 1)
+  assert.equal(prefix.observedTokens, 15)
+  assert.deepEqual(prefix.preDispatchRefusals, [{ ...heldout, number: 2, requestSha256: sha256(body) }])
+
+  const mismatched = await openDocumentWireContinuation(path, registration, prefix)
+  await assert.rejects(mismatched.capture(heldout, Buffer.from('{}'), tokenized, allow, send), /exact refused request/)
+  assert.deepEqual(await inspectDocumentWire(path, registration), prefix)
+
+  const contenders = await Promise.all([openDocumentWireContinuation(path, registration, prefix),
+    openDocumentWireContinuation(path, registration, prefix)])
+  const results = await Promise.allSettled(contenders.map(resumed => resumed.capture(heldout, body, tokenized, allow, send)))
+  assert.equal(dispatched, 1)
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(results.find(result => result.status === 'rejected').reason.code, 'EEXIST')
+  const done = await inspectDocumentWire(path, registration)
+  assert.equal(done.complete, true)
+  assert.equal(done.dispatchIntents, 2)
+  assert.equal(done.observedTokens, 30)
+  assert.deepEqual(done.preDispatchRefusals, prefix.preDispatchRefusals)
+  assert.equal(done.attempts[1].retry, 1)
+  assert.deepEqual(await readRecordedDocumentResponse(path, registration, done.attempts[1], body), reply)
+  verifyDocumentWireAudit(done, done.attempts)
+
+  const conflicting = JSON.parse(await readFile(join(path, '0002-retry-0001-response.json'), 'utf8'))
+  delete conflicting.retry
+  await publishCompletionRecord(path, '0002-response.json', conflicting)
+  await assert.rejects(inspectDocumentWire(path, registration), /Pre-dispatch refusal differs/)
 })
 
 test('two resumed writers can publish only one intent for the next episode', async t => {

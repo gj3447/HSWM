@@ -17,7 +17,9 @@ const design = process.env.HSWM_PAIRED_CLI_TEST_DESIGN
 const tokenizer = process.env.HSWM_PAIRED_CLI_TEST_TOKENIZER
 const fixtureScript = `
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
 import { appendFile, readFile, writeFile } from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import { Socket } from 'node:net'
 import { loadRoutingTokenizer } from ${JSON.stringify(pathToFileURL(resolve(workspace, '_research/completion_evidence_learning_v1/routing-cost-local-tokenizer.mjs')).href)}
 Socket.prototype.connect = () => { throw new Error('unexpected network') }
@@ -27,6 +29,14 @@ const mode = process.env.HSWM_PAIRED_MOCK_MODE
 const revoke = async () => {
   const current = JSON.parse(await readFile(access))
   await writeFile(access, JSON.stringify({ ...current, revoked: true }))
+}
+if (mode === 'revoke-on-intent') {
+  const publish = fs.link
+  fs.link = async (source, destination) => {
+    await publish(source, destination)
+    if (destination.endsWith('/wire/0002-intent.json')) await revoke()
+  }
+  syncBuiltinESMExports()
 }
 globalThis.fetch = async (url, init) => {
   const request = init.body === undefined ? null : JSON.parse(Buffer.from(init.body))
@@ -46,14 +56,13 @@ globalThis.fetch = async (url, init) => {
     assert.equal(event.phase, 'JUDGE')
     return new Response('synthetic failure', { status: 503 })
   }
-  assert.equal(mode, 'revoke-on-response')
+  assert.equal(mode, 'revoke-on-intent')
   assert.equal(event.phase, 'ANALYZE')
   assert.equal(request.model, 'qwen3-4b-real')
   assert.equal(request.max_tokens, 384)
   assert.deepEqual(init.headers, { 'content-type': 'application/json' })
   const tokenize = await loadRoutingTokenizer(process.env.HSWM_PAIRED_CLI_TEST_TOKENIZER)
   const prompt = tokenize(request).length
-  await revoke()
   return Response.json({ model: 'qwen3-4b-real', usage: { prompt_tokens: prompt, completion_tokens: 1, total_tokens: prompt + 1 },
     choices: [{ message: { content: JSON.stringify({ prediction: 'ANALYSIS_COMPLETE',
       uncertainty: 'Test comparison of the exact claim and source. The supplied evidence has a different scope.' }) } }] })
@@ -115,11 +124,12 @@ test('managed CLI checks authority before probing, resumes the exact prefix, and
   await expectRefusal(['run-live', root], notReady)
   const fixtureApproval = { ...draft, revoked: false, expiresAt: new Date(Date.now() + 90000).toISOString(),
     approvalBasis: 'TEST_SCOPE_SUBSTITUTED_FETCH' }
+  const approve = () => setAccess({ ...fixtureApproval, expiresAt: new Date(Date.now() + 90000).toISOString() })
   await setAccess({ ...fixtureApproval, expiresAt: new Date(0).toISOString() })
   await expectRefusal(['run-live', root], notReady)
   await setAccess({ ...fixtureApproval, maximumTotalTokens: draft.maximumTotalTokens + 1 })
   await expectRefusal(['run-live', root], notReady)
-  await setAccess(fixtureApproval)
+  await approve()
   await expectRefusal(['run-live', root], /outside this registered managed project/, 'deny', unrelatedArtifacts)
   assert.deepEqual(await calls(), [])
 
@@ -143,20 +153,29 @@ test('managed CLI checks authority before probing, resumes the exact prefix, and
   assert.deepEqual((await calls()).map(call => call.method), ['GET'])
   assert.equal((await inspect()).responses, 0)
   await clear()
-  await setAccess(fixtureApproval)
-  await expectRefusal(['run-live', root], notReady, 'revoke-on-response')
+  await approve()
+  await expectRefusal(['run-live', root], notReady, 'revoke-on-intent')
   assert.deepEqual((await calls()).map(({ method, phase }) => [method, phase]), [['GET', null], ['POST', 'ANALYZE']])
-  assert.equal((await inspect()).responses, 1)
+  const denied = await inspect()
   const prior = await readFile(join(root, 'live/wire/0001-response.json'))
+  const deniedIntent = await read(join(root, 'live/wire/0002-intent.json'))
+  assert.equal(denied.status, 'COMPLETION_PREFIX_RECORDED')
+  assert.equal(denied.responses, 1)
+  assert.equal(denied.tokens, JSON.parse(Buffer.from(JSON.parse(prior).body, 'base64')).usage.total_tokens)
+  assert.equal(denied.unresolved, null)
+  assert.deepEqual(denied.preDispatchRefusals, [{ ...deniedIntent.episode, number: 2, requestSha256: deniedIntent.bodySha256 }])
   await clear()
-  await setAccess(fixtureApproval)
+  await approve()
   await expectRefusal(['run-live', root], /HTTP 503/, 'lose-next', nextArtifacts)
   assert.deepEqual((await calls()).map(({ method, phase }) => [method, phase]), [['GET', null], ['POST', 'JUDGE']])
   assert.deepEqual(await readFile(join(root, 'live/wire/0001-response.json')), prior)
   const unresolved = await inspect()
   assert.equal(unresolved.responses, 1)
   assert.equal(unresolved.unresolved.number, 2)
-  assert.deepEqual((await readdir(join(root, 'live/wire'))).sort(), ['0001-intent.json', '0001-response.json', '0002-intent.json'])
+  assert.equal(unresolved.unresolved.retry, 1)
+  assert.deepEqual((await readdir(join(root, 'live/wire'))).sort(), [
+    '0001-intent.json', '0001-response.json', '0002-intent.json', '0002-not-dispatched.json', '0002-retry-0001-intent.json'
+  ])
   await clear()
   await expectRefusal(['run-live', root], /unresolved provider delivery or usage/)
   assert.deepEqual(await calls(), [])

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
-import { execFile } from "node:child_process"
-import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { execFile, spawn } from "node:child_process"
+import { once } from "node:events"
+import { chmod, mkdtemp, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -8,10 +10,13 @@ import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { Effect } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
 import { readAuditResumeRows } from "./check.mjs"
-import { cases, sha256 } from "./domain.mts"
+import { cases, protocol, sha256 } from "./domain.mts"
 import { schedule } from "./guards.mts"
 import { controlledProtocol } from "./matched-observations.mts"
-import { claimEpisode, inventory, releaseEpisode } from "./run.mjs"
+import { claimEpisode, inventory, releaseEpisode, loadRuntime, policies, withStore, ledger } from "./run.mjs"
+import { sourceIds } from "./corpus.mjs"
+import { seed } from "./bootstrap.mjs"
+import { evidenceDispatchContract, evidenceDispatchDirectory } from "./evidence-dispatch-journal.mjs"
 
 const run = Effect.runPromise
 const filenames = ["request.json", "request.body", "response.json", "response.body", "tokens.json"]
@@ -107,4 +112,119 @@ test("the resume-audit CLI checks disclosure and an outstanding worker before an
   await assert.rejects(command(), error => error.code === 1 && /expired or revoked/.test(error.stderr))
   await write("access.json", { ...access, revoked: false })
   await assert.rejects(command(), error => error.code === 1 && /unlocked, unfinished/.test(error.stderr))
+})
+
+test("inspects the durable TRAIN prefix after the worker is killed with a second request in flight", { timeout: 60000 }, async t => {
+  const { root, write } = await fixture(t, 0)
+  const index = order.findIndex(episode => episode.mode === "TRAIN"), episode = order[index]
+  const firstCase = cases.find(candidate => candidate.id === episode.caseId)
+  assert.ok(firstCase?.sourceId)
+  for (const item of order.slice(0, index)) await write(`rows/${item.label}.json`, item)
+  for (const directory of ["stores", "stores/learned", evidenceDispatchDirectory]) await mkdir(join(root, directory), { mode: 0o700 })
+  const nodes = ["root", ...sourceIds].map(id => {
+    const edges = id === "root" ? sourceIds.map(next => ({
+      id: next, link: `root_${next}`, resource: next, enteredRole: "from", exitedRole: "to", next
+    })) : []
+    return { id, edges, source: `Exact locally authored passage for ${id} in the crash test.`, ancestors: id === "root" ? [] : ["root"],
+      navigation: { schema: "usl-agent-context/v1", focus: id, planDigest: `sha256:${"a".repeat(64)}`,
+        meanings: [{ name: "next", roles: [{ name: "from" }, { name: "to" }] }],
+        links: edges.map(edge => ({ name: edge.link, meaning: "next", participants: [
+          { role: "from", resource: id }, { role: "to", resource: edge.resource }
+        ] })), paths: edges.map(edge => ({ resource: edge.resource, steps: [{ link: edge.link,
+          meaning: "next", from: id, to: edge.resource, enteredRole: "from", exitedRole: "to" }] })),
+        interpretation: { semanticTruth: "NOT_EVALUATED", reachability: "NOT_OBSERVED", execution: "NOT_PLANNED" } } }
+  })
+  const model = "LOCAL_CRASH_FIXTURE", expiresAt = new Date(Date.now() + 120000).toISOString()
+  const cli = fileURLToPath(new URL("./run.mjs", import.meta.url))
+  const pins = [cli, fileURLToPath(new URL("./evidence-dispatch-journal.mjs", import.meta.url))]
+  const plan = { ...protocol, cases, schedule: order, root, expiresAt, model, nodes, dispatchJournal: evidenceDispatchContract,
+    pins: await Promise.all(pins.map(async path => ({ path, sha256: sha256(await readFile(path)) }))) }
+  await write("plan.json", plan)
+  const planSha256 = sha256(await readFile(join(root, "plan.json")))
+  await write("access.json", { revoked: false, expiresAt, planSha256 })
+  await write("model.json", { id: model })
+  const r = await run(loadRuntime())
+  await run(withStore(r, root, "learned", Effect.gen(function* () {
+    yield* seed(r, yield* r.CanonicalAtomV2DurableRuntime, nodes)
+  })))
+
+  const received = []
+  let worker, killed = false
+  const server = createServer((req, res) => {
+    const chunks = []
+    req.on("data", chunk => chunks.push(chunk))
+    req.on("end", () => {
+      received.push(Buffer.concat(chunks))
+      if (received.length === 1) {
+        res.setHeader("content-type", "application/json")
+        res.end(JSON.stringify({ usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 }, choices: [{
+          message: { content: JSON.stringify({ prediction: JSON.stringify({ action: "FOLLOW", edgeId: firstCase.sourceId }),
+            uncertainty: "local HTTP fixture" }) }
+        }] }))
+      } else if (received.length === 2) {
+        killed = worker.kill("SIGKILL")
+        req.socket.destroy()
+      } else req.socket.destroy()
+    })
+  })
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
+  await once(server.listen(0, "127.0.0.1"), "listening")
+  const storageOnly = "data:text/javascript," + encodeURIComponent("globalThis.fetch=()=>{throw new Error('unexpected network')}")
+  const local = "data:text/javascript," + encodeURIComponent(`
+    const fetchLocal=globalThis.fetch;
+    globalThis.fetch=(url,options)=>{
+      if(url==="http://127.0.0.1:18801/tokenize") return Promise.resolve(Response.json({count:20,max_model_len:8192}));
+      if(url==="http://127.0.0.1:18801/v1/chat/completions")
+        return fetchLocal("http://127.0.0.1:${server.address().port}/v1/chat/completions",options);
+      throw new Error("unexpected network route");
+    };
+  `)
+  const args = ["worker", root, episode.arm, episode.caseId, episode.label, episode.mode]
+  worker = spawn(process.execPath, ["--import", local, cli, ...args], { timeout: 30000, killSignal: "SIGKILL" })
+  let stderr = ""
+  worker.stderr.on("data", chunk => { stderr += chunk })
+  worker.stdout.resume()
+  t.after(() => { if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL") })
+  assert.deepEqual(await once(worker, "close"), [null, "SIGKILL"], stderr)
+  assert.equal(killed, true, stderr)
+  assert.equal(received.length, 2)
+  const workerClaim = JSON.parse(await readFile(join(root, "worker.lock"), "utf8"))
+  assert.equal(workerClaim.pid, worker.pid)
+  const snapshot = await inventory(root)
+  const inspect = () => promisify(execFile)(process.execPath, ["--import", storageOnly, cli, "inspect-dispatch", root], { timeout: 10000 })
+  const checked = JSON.parse((await inspect()).stdout)
+  assert.equal(checked.status, "DISPATCH_OUTCOME_UNKNOWN")
+  assert.equal(checked.observedTokens, 25)
+  assert.equal(checked.completed.length, 1)
+  assert.equal(checked.completed[0].requestSha256, sha256(received[0]))
+  assert.equal(checked.unresolved.ordinal, 2)
+  assert.equal(checked.unresolved.requestSha256, sha256(received[1]))
+  assert.deepEqual(checked.unresolved.episode, episode)
+  assert.equal(checked.unresolved.reservedTokens, 20 + protocol.maxTokens)
+  const after = await run(withStore(r, root, "learned", Effect.gen(function* () {
+    return yield* policies(yield* r.CanonicalAtomV2DurableRuntime)
+  }), true))
+  assert.equal(after.find(atom => atom.key.atomUid === "policy:root").key.revisionId, 1)
+  assert.equal(after.find(atom => atom.key.atomUid === `policy:${firstCase.sourceId}`).key.revisionId, 0)
+  assert.deepEqual(await inventory(root), snapshot)
+  await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, ...args], { timeout: 10000 }),
+    error => error.code === 1 && /EEXIST/.test(error.stderr))
+  assert.equal(received.length, 2)
+  // Removing only the fixture's second legacy projection must not hide its durable intent.
+  for (const part of ["tokens.json", "request.json", "request.body"]) await unlink(join(root, "wire", `2-${part}`))
+  await assert.rejects(run(ledger(root, plan)), /Durable dispatch evidence differs/)
+  const second = join(root, evidenceDispatchDirectory, "2-intent.json")
+  const tampered = JSON.parse(await readFile(second, "utf8"))
+  await chmod(second, 0o600)
+  await writeFile(second, JSON.stringify({ ...tampered, bodySha256: "0".repeat(64) }))
+  await chmod(second, 0o400)
+  const tamperedSnapshot = await inventory(root)
+  await assert.rejects(inspect(), error => error.code === 1 && /body does not match/.test(error.stderr))
+  assert.deepEqual(await inventory(root), tamperedSnapshot)
+  if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") {
+    console.log(JSON.stringify({ evidence: "EVIDENCE_WORKER_SIGKILL", signal: worker.signalCode, localHttpRequests: received.length,
+      observedResponses: checked.completed.length, confirmedTokens: checked.observedTokens, unresolvedOrdinal: checked.unresolved.ordinal,
+      unresolvedReservedTokens: checked.unresolved.reservedTokens, preservedPolicy: after.find(atom => atom.key.atomUid === "policy:root").key,
+      readOnlyInspection: true, tamperRejected: true, retryRefused: true, intentRejectedWithLegacyProjectionMissing: true, modelCalls: 0 }))
+  }
 })

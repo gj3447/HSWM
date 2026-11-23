@@ -1,14 +1,14 @@
 /** Preserve exact completion evidence across process failure. The caller owns provider authorization. */
-import { randomUUID } from 'node:crypto'
-import { constants } from 'node:fs'
-import { link, lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
+import { lstat, mkdir, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { canonical, sha256 } from './domain.mts'
 import { reportedTokens } from './scifact-document-accounting.mjs'
+import { publishCompletionRecord, readCompletionRecord, syncDirectory } from './completion-immutable-record.mjs'
+
+export { publishCompletionRecord, readCompletionRecord } from './completion-immutable-record.mjs'
 
 const contract = 'hswm-scifact-completion-wire/v1'
 const maximumBodyBytes = 1048576
-const maximumRecordBytes = 2 * maximumBodyBytes
 const safeInteger = value => Number.isSafeInteger(value) && value > 0
 const same = (a, b) => canonical(a) === canonical(b)
 const require = (condition, detail) => { if (!condition) throw new Error(detail) }
@@ -16,34 +16,6 @@ const nameFor = (number, kind) => `${String(number).padStart(4, '0')}-${kind}.js
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 const bodyFor = body => ({ body: body.toString('base64'), bodySha256: sha256(body) })
 const identity = (planSha256, number, episode) => ({ contract, planSha256, number, episode })
-
-async function syncDirectory(directory) {
-  const handle = await open(directory, 'r')
-  try { await handle.sync() } finally { await handle.close() }
-}
-
-export async function publishCompletionRecord(directory, name, record) {
-  const staged = join(directory, `.pending-${randomUUID()}`)
-  const handle = await open(staged, 'wx', 0o600)
-  try {
-    try {
-      await handle.writeFile(JSON.stringify(record))
-      await handle.chmod(0o400)
-      await handle.sync()
-    } finally { await handle.close() }
-    await link(staged, join(directory, name))
-    await syncDirectory(directory)
-  } finally { await unlink(staged) }
-}
-
-export async function readCompletionRecord(path) {
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
-  try {
-    const { size, mode } = await handle.stat()
-    require(size > 0 && size <= maximumRecordBytes && (mode & 0o777) === 0o400, 'Completion record has invalid size or mode')
-    return decode(await handle.readFile())
-  } finally { await handle.close() }
-}
 
 function recordedBody(record, allowEmpty = false) {
   require(typeof record.body === 'string', 'Completion record is missing exact wire bytes')

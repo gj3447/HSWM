@@ -2,14 +2,14 @@
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
-import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations, matchedEntryContrast, episodeSummary } from "./run.mjs"
+import { io, need, json, loadRuntime, withStore, policies, policyHash, inventory, readMatchedObservations, matchedEntryContrast, episodeSummary, ledger } from "./run.mjs"
 import { assess, parseAction, canonical, sha256, permittedStep, features, replayLinear, summarize, cases, protocol, allowedResources, evidenceChoices } from "./domain.mts"
 import { stepFor, target } from "./bootstrap.mjs"
 import { schedule, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
 import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, usesMatchedObservations } from "./matched-observations.mts"
 const same = (a, b) => canonical(a) === canonical(b)
 
-export const readAuditResumeRows = root => Effect.gen(function* () {
+export const readAuditResumeRows = (root, registered) => Effect.gen(function* () {
   const rootNames = yield* io(() => readdir(root))
   yield* need(!rootNames.includes("worker.lock") && !rootNames.includes("summary.json"),
     "Audit resumption requires an unlocked, unfinished episode boundary")
@@ -37,6 +37,7 @@ export const readAuditResumeRows = root => Effect.gen(function* () {
   const expectedWire = Array.from({ length: wireCount }, (_, i) => ["request.json", "request.body", "response.json", "response.body", "tokens.json"]
     .map(part => `${i + 1}-${part}`)).flat().sort()
   yield* need(same(names(wireFiles), expectedWire), "Unresolved or unregistered provider artifacts at audit checkpoint")
+  if (registered?.dispatchJournal !== undefined) yield* ledger(root, registered)
   return rows
 })
 
@@ -54,7 +55,7 @@ const checkStudy = (root, resume) => Effect.gen(function* () {
     const started = yield* json(join(root, "started.json"))
     yield* need(p.contract === controlledProtocol.contract && (started.stage === "FULL" || started.stage === "TRAIN_ONLY") &&
       started.planSha256 === sha256(planBytes), "Audit checkpoint differs from the started v4 study")
-    summary = { rows: yield* readAuditResumeRows(root) }
+    summary = { rows: yield* readAuditResumeRows(root, p) }
   } else {
     summary = yield* json(join(root, "summary.json"))
   }
@@ -199,8 +200,12 @@ const checkStudy = (root, resume) => Effect.gen(function* () {
   const wireFiles = yield* io(() => readdir(join(root, "wire")))
   yield* need(seenWire.size === wireFiles.filter(n => /^\d+-request.json$/.test(n)).length && seenWire.size <= p.maximumCalls && tokens <= p.maximumTotalTokens, "Call/token budget mismatch")
   yield* need(same(storeBefore, yield* io(() => inventory(join(root, "stores")))), "Checker changed native bytes")
+  if (p.dispatchJournal !== undefined) {
+    const durable = yield* ledger(root, p)
+    yield* need(durable.calls === seenWire.size && durable.tokens === tokens, "Durable dispatch tally differs from audited usage")
+  }
   if (resume) {
-    yield* need(same(replayRows, yield* readAuditResumeRows(root)), "Audit checkpoint changed during verification")
+    yield* need(same(replayRows, yield* readAuditResumeRows(root, p)), "Audit checkpoint changed during verification")
     return replayRows
   }
   const result = summarize(replayRows.filter(row => row.caseId.startsWith("test-")))

@@ -1,0 +1,99 @@
+/** Bound exact request and response bytes without relying on the worker's error handler. */
+import { lstat, readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { canonical, sha256 } from "./domain.mts"
+import { validateEpisode, validateTokenBudget, actualTokens } from "./guards.mts"
+import { publishCompletionRecord, readCompletionRecord } from "./completion-immutable-record.mjs"
+
+export const evidenceDispatchContract = "hswm-evidence-dispatch/v1"
+export const evidenceDispatchDirectory = "wire-dispatch"
+const maximumBodyBytes = 1048576
+const decode = bytes => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
+const require = (ok, detail) => { if (!ok) throw new Error(detail) }
+const journal = root => join(root, evidenceDispatchDirectory)
+const nameFor = (ordinal, kind) => `${ordinal}-${kind}.json`
+const identity = ({ planSha256, ordinal, episode }) => {
+  require(typeof planSha256 === "string" && /^[a-f0-9]{64}$/.test(planSha256) &&
+    Number.isSafeInteger(ordinal) && ordinal >= 1 && ordinal <= 999, "Invalid dispatch identity")
+  return { contract: evidenceDispatchContract, planSha256, ordinal, episode }
+}
+const encoded = (raw, allowEmpty = false) => {
+  const body = Buffer.from(raw)
+  require((allowEmpty || body.length > 0) && body.length <= maximumBodyBytes, "Dispatch body outside byte bounds")
+  return { body: body.toString("base64"), bodySha256: sha256(body), byteLength: body.length }
+}
+const recordedBytes = (record, allowEmpty = false) => {
+  const bytes = Buffer.from(record.body, "base64")
+  const bound = encoded(bytes, allowEmpty)
+  require(bound.body === record.body && bound.bodySha256 === record.bodySha256 && bound.byteLength === record.byteLength,
+    "Dispatch body does not match its recorded bytes and digest")
+  return bytes
+}
+
+export async function publishEvidenceIntent(root, next, raw, tokenized, observedTokens) {
+  const request = decode(raw)
+  validateEpisode(next.episode)
+  validateTokenBudget(tokenized, observedTokens, request.max_tokens)
+  const record = { ...identity(next), ...encoded(raw), count: tokenized.count, max_model_len: tokenized.max_model_len,
+    reservedTokens: tokenized.count + request.max_tokens }
+  await publishCompletionRecord(journal(root), nameFor(next.ordinal, "intent"), record)
+  return record.bodySha256
+}
+
+export async function publishEvidenceResponse(root, next, requestSha256, raw) {
+  await publishCompletionRecord(journal(root), nameFor(next.ordinal, "response"), {
+    ...identity(next), requestSha256, ...encoded(raw, true)
+  })
+}
+
+/** Reads only finalized log records. An absent response is not authority to resend the intent. */
+export async function inspectEvidenceDispatch(root, plan, planSha256) {
+  require(plan.dispatchJournal === evidenceDispatchContract, "Plan has no registered durable evidence dispatch journal")
+  const directory = journal(root)
+  const stat = await lstat(directory)
+  require(stat.isDirectory() && (stat.mode & 0o077) === 0, "Dispatch journal must be a private directory")
+  const files = await readdir(directory, { withFileTypes: true })
+  require(files.length <= 2 * plan.maximumCalls + 2 && files.every(file => file.isFile()), "Invalid dispatch journal inventory")
+  const pending = files.filter(file => /^\.pending-[a-f0-9-]{36}$/.test(file.name)).length
+  const finalized = files.map(file => file.name).filter(name => !/^\.pending-[a-f0-9-]{36}$/.test(name))
+  const matches = finalized.map(name => /^([1-9][0-9]{0,2})-(intent|response)\.json$/.exec(name))
+  require(matches.every(match => match && Number(match[1]) <= plan.maximumCalls), "Foreign dispatch artifact")
+  const ordinals = [...new Set(matches.map(match => Number(match[1])))].sort((a, b) => a - b)
+  require(ordinals.every((number, index) => number === index + 1), "Noncontiguous dispatch ordinals")
+  const present = new Set(finalized)
+  const completed = []
+  let unresolved = null, budgetProblem = null, observedTokens = 0
+  for (const ordinal of ordinals) {
+    require(unresolved === null && budgetProblem === null && present.has(nameFor(ordinal, "intent")),
+      "Provider record follows an unresolved intent or budget failure")
+    const source = await readCompletionRecord(join(directory, nameFor(ordinal, "intent")))
+    const episode = validateEpisode(source.episode)
+    const expected = identity({ planSha256, ordinal, episode })
+    require(canonical(identity(source)) === canonical(expected) && source.contract === expected.contract, "Wrong dispatch intent identity")
+    const request = decode(recordedBytes(source))
+    validateTokenBudget(source, observedTokens, request.max_tokens)
+    require(source.reservedTokens === source.count + request.max_tokens && typeof request.model === "string" &&
+      (plan.model === "UNIQUE_REGISTERED_MODEL" || request.model === plan.model), "Dispatch reservation or model mismatch")
+    const row = { ordinal, episode, requestSha256: source.bodySha256, requestBytes: source.byteLength, reservedTokens: source.reservedTokens }
+    if (!present.has(nameFor(ordinal, "response"))) {
+      unresolved = row
+      continue
+    }
+    const response = await readCompletionRecord(join(directory, nameFor(ordinal, "response")))
+    require(canonical(identity(response)) === canonical(expected) && response.contract === expected.contract &&
+      response.requestSha256 === source.bodySha256, "Response is not bound to the dispatch intent")
+    const raw = recordedBytes(response, true)
+    let tokens = null
+    try { tokens = actualTokens(decode(raw)) } catch { budgetProblem = "RESPONSE_USAGE_UNKNOWN" }
+    if (tokens === null) observedTokens = null
+    else {
+      observedTokens += tokens
+      if (!Number.isSafeInteger(observedTokens) || observedTokens > plan.maximumTotalTokens) budgetProblem = "RESPONSE_TOKEN_BUDGET_EXCEEDED"
+    }
+    completed.push({ ...row, responseSha256: response.bodySha256, responseBytes: response.byteLength, tokens })
+  }
+  return {
+    status: unresolved ? "DISPATCH_OUTCOME_UNKNOWN" : budgetProblem ?? (completed.length ? "RESPONSE_PREFIX_RECORDED" : "NO_DISPATCH_INTENT"),
+    planSha256, observedTokens, completed, unresolved, budgetProblem, pending
+  }
+}

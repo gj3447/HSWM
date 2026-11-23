@@ -12,6 +12,9 @@ import { buildCorpus } from "./corpus.mjs"
 import { schema, grant, config, key, target, stepFor, seed } from "./bootstrap.mjs"
 import { schedule, validateEpisode, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
 import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, sharedObservationArms, usesMatchedObservations } from "./matched-observations.mts"
+import { evidenceDispatchContract, evidenceDispatchDirectory, inspectEvidenceDispatch, publishEvidenceIntent,
+  publishEvidenceResponse } from "./evidence-dispatch-journal.mjs"
+import { syncDirectory } from "./completion-immutable-record.mjs"
 
 export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(e)) })
 export const need = (ok, message) => ok ? Effect.void : Effect.fail(new Error(message))
@@ -115,9 +118,13 @@ const prepare = (root, sourceInput, model = "UNIQUE_REGISTERED_MODEL", profile =
     pins.push({ path: resolve(path), sha256: sha256(yield* io(() => readFile(path))) })
   const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now() + profile.durationMs).toISOString()
   yield* io(() => mkdir(root, { mode: 0o700 }))
-  for (const dir of ["stores", "rows", "wire", "attempts"]) yield* io(() => mkdir(join(root, dir), { mode: 0o700 }))
+  for (const dir of ["stores", "rows", "wire", "attempts", evidenceDispatchDirectory]) {
+    yield* io(() => mkdir(join(root, dir), { mode: 0o700 }))
+  }
+  yield* io(() => syncDirectory(root))
   yield* verifyNativeStorage(root, (yield* loadRuntime()).NodePosixFileSystem)
   yield* save(join(root, "plan.json"), { ...profile, root, createdAt, expiresAt, model, uslRoot: usl, cases, schedule: schedule(), ...corpus, pins,
+    dispatchJournal: evidenceDispatchContract,
     nodeVersion: process.version, checkpoint: "NOT_ATTESTED", programLearning: false })
   yield* save(join(root, "access.json"), { planSha256: sha256(yield* io(() => readFile(join(root, "plan.json")))),
     approvalBasis: controlled ? "REQUIRED_FOR_TRAINING_FEEDBACK_IN_MODEL_INPUT" : "CURRENT_USER_REQUEST",
@@ -137,6 +144,7 @@ const prepare = (root, sourceInput, model = "UNIQUE_REGISTERED_MODEL", profile =
 export const scope = root => Effect.gen(function* () {
   const p = yield* json(join(root, "plan.json")), a = yield* json(join(root, "access.json"))
   yield* io(async () => validateProtocol(p))
+  yield* need(p.dispatchJournal === undefined || p.dispatchJournal === evidenceDispatchContract, "Unknown evidence dispatch journal contract")
   yield* need(p.root === root && a.revoked === false && Date.now() < Date.parse(a.expiresAt) && a.expiresAt === p.expiresAt &&
     a.planSha256 === sha256(yield* io(() => readFile(join(root, "plan.json")))), "NOT_READY: scope changed, expired or revoked")
   if (p.contract === controlledProtocol.contract)
@@ -146,12 +154,38 @@ export const scope = root => Effect.gen(function* () {
   for (const pin of p.pins) yield* need(sha256(yield* io(() => readFile(pin.path))) === pin.sha256, `NOT_READY: pinned bytes changed: ${pin.path}`)
   return p
 })
-export const ledger = root => Effect.gen(function* () {
+const dispatchSnapshot = (root, registered) => io(async () => {
+  const raw = await readFile(join(root, "plan.json"))
+  const plan = JSON.parse(raw)
+  validateProtocol(plan)
+  if (plan.root !== root || (registered !== undefined && canonical(plan) !== canonical(registered))) throw new Error("Dispatch plan binding changed")
+  const planSha256 = sha256(raw)
+  const access = JSON.parse(await readFile(join(root, "access.json")))
+  if (access.planSha256 !== planSha256) throw new Error("Dispatch plan digest differs from its registered access record")
+  return inspectEvidenceDispatch(root, plan, planSha256)
+})
+
+export const ledger = (root, registered) => Effect.gen(function* () {
   const names = yield* io(() => readdir(join(root, "wire"))), requests = names.filter(n => /^\d+-request.json$/.test(n)), responses = names.filter(n => /^\d+-response.json$/.test(n))
   yield* need(requests.length === responses.length && requests.map(n => Number(n.split("-")[0])).sort((a,b) => a-b).every((n,i) => n === i+1) &&
     requests.every(n => responses.includes(n.replace("request", "response"))), "Unresolved/misaligned previous provider call; no automatic retry")
   let tokens = 0
   for (const name of responses) { const reply = yield* json(join(root, "wire", name)); tokens += yield* io(async () => actualTokens(reply.response)) }
+  if (registered?.dispatchJournal === evidenceDispatchContract) {
+    const recorded = yield* dispatchSnapshot(root, registered)
+    yield* need(recorded.unresolved === null && recorded.budgetProblem === null && recorded.pending === 0 &&
+      recorded.completed.length === requests.length && recorded.observedTokens === tokens,
+    "Durable dispatch evidence differs from the completed wire prefix; no automatic retry")
+    yield* Effect.forEach(recorded.completed, row => Effect.gen(function* () {
+      const { ordinal } = row
+      const requestBody = yield* io(() => readFile(join(root, "wire", `${ordinal}-request.body`)))
+      const responseBody = yield* io(() => readFile(join(root, "wire", `${ordinal}-response.body`)))
+      const response = yield* json(join(root, "wire", `${ordinal}-response.json`))
+      yield* need(sha256(requestBody) === row.requestSha256 && sha256(responseBody) === row.responseSha256 &&
+        response.label === row.episode.label && response.arm === row.episode.arm && response.caseId === row.episode.caseId &&
+        canonical(response.response) === canonical(JSON.parse(responseBody)), "Completed wire bytes differ from the durable dispatch evidence")
+    }), { discard: true })
+  }
   return { calls: requests.length, tokens }
 })
 export const claimEpisode = (root, episode) => Effect.gen(function* () {
@@ -175,7 +209,7 @@ export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
   const { arm, caseId, label } = episode
   return { postJson: request => Effect.gen(function* () {
       yield* scope(root)
-      const used = yield* ledger(root), number = used.calls + 1
+      const used = yield* ledger(root, p), number = used.calls + 1
       yield* need(number <= p.maximumCalls && used.tokens < p.maximumTotalTokens, "Provider budget exhausted")
       const wire = JSON.parse(new TextDecoder().decode(request.body))
       yield* need(request.url === p.transport + "/chat/completions" && wire.model === selectedModel.id && wire.max_tokens === p.maxTokens, "Provider cell/transport differs from frozen registration")
@@ -190,7 +224,19 @@ export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
       yield* scope(root)
       yield* save(join(root, "wire", `${number}-request.json`), wire)
       yield* io(() => writeFile(join(root, "wire", `${number}-request.body`), request.body, { flag: "wx", mode: 0o600 }))
+      const durable = p.dispatchJournal === evidenceDispatchContract
+      const dispatch = durable ? { ordinal: number, episode, planSha256: yield* io(async () => {
+        const raw = await readFile(join(root, "plan.json"))
+        if (canonical(JSON.parse(raw)) !== canonical(p)) throw new Error("Dispatch plan changed before intent")
+        return sha256(raw)
+      }) } : null
+      const requestSha256 = dispatch === null ? null :
+        yield* io(() => publishEvidenceIntent(root, dispatch, request.body, tokenized, used.tokens))
+      if (dispatch !== null) {
+        yield* need(canonical(yield* scope(root)) === canonical(p), "Dispatch plan changed after intent")
+      }
       const start = performance.now(), response = yield* r.NativeAdaptiveHttpClient.postJson({ ...request, timeoutMs: 60000 })
+      if (dispatch !== null) yield* io(() => publishEvidenceResponse(root, dispatch, requestSha256, response))
       yield* io(() => writeFile(join(root, "wire", `${number}-response.body`), response, { flag: "wx", mode: 0o600 }))
       const reply = JSON.parse(new TextDecoder().decode(response))
       yield* save(join(root, "wire", `${number}-response.json`), { arm, caseId, label, elapsedMs: performance.now() - start, response: reply })
@@ -379,7 +425,7 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
     const row = yield* worker(root, "development", c, c.id, "AUDIT"); rows.push(row)
   }
   if (stage === "DEVELOPMENT_ONLY") {
-    const usage = yield* ledger(root)
+    const usage = yield* ledger(root, p)
     yield* need(usage.calls <= 4 && rows.every(row => row.policyBefore === row.policyAfter), "Development-only scope exceeded")
     return { status: "DEVELOPMENT_ONLY_NOT_EFFICACY", rows, calls: usage.calls, tokens: usage.tokens, wUpdates: 0 }
   }
@@ -421,15 +467,15 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
   } : {}
   yield* save(join(root, "pre-evaluation.json"), { copies, observationContent, snapshots, ...matched })
   if (stage === "TRAIN_ONLY") {
-    const usage = yield* ledger(root)
+    const usage = yield* ledger(root, p)
     return { status: "TRAIN_CHECKPOINT_READY", completedEpisodes: rows.length, ...usage }
   }
   return yield* runAudit(root, p, rows)
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check"].includes(command))
-    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch"].includes(command))
+    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
   if (command === "prepare-controlled") {
@@ -437,6 +483,7 @@ const main = () => Effect.gen(function* () {
     return yield* prepare(root, args[0], args[1], controlledProtocol)
   }
   yield* need(!(yield* io(() => lstat(root))).isSymbolicLink(), "Use the physical study directory for the native store")
+  if (command === "inspect-dispatch") return yield* dispatchSnapshot(root)
   if (command === "run") return yield* run(root)
   if (command === "develop") return yield* run(root, "DEVELOPMENT_ONLY")
   if (command === "train") return yield* run(root, "TRAIN_ONLY")
@@ -464,7 +511,7 @@ if (process.argv[1] && resolve(process.argv[1]) === self) {
   }).catch(async error => {
     const message = String(error)
     const root = process.argv[3] ? resolve(process.argv[3]) : null
-    if (root) { try { await recordWorkerFailure(root, process.argv[2], error) } catch {} }
+    if (root && process.argv[2] !== "inspect-dispatch") { try { await recordWorkerFailure(root, process.argv[2], error) } catch {} }
     process.stderr.write(message + "\n"); process.exitCode = 1
   })
 }

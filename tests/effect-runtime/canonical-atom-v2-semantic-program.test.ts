@@ -1657,6 +1657,10 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
   const sourceBytes = readFileSync(files.leafAlt)
   const sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes)
   const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex")
+  const repeatedSourceRoles = (frame: SemanticReadFrame) => frame.roles
+    .filter(role => role.key.atomUid === "source:leafAlt")
+    .map(role => [role.role, role.contentSha256])
+  const expectedSourceRoles = [["subject", sourceSha256], ["evidence", sourceSha256]]
   const learnedRule = " Treat the bound failed Node syntax check as an invalid verdict."
   const nodeChecks: Array<[string, number]> = []
   const syntaxCheck = (id: keyof typeof files) => {
@@ -1681,6 +1685,7 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     dispatches += 1
     if (captureWitness) postedBodies.push(request.body.slice())
     if (id === "leafAlt") {
+      expect(repeatedSourceRoles(frame)).toEqual(expectedSourceRoles)
       expect(frame.roles.find((role: SemanticReadFrame["roles"][number]) => role.role === "evidence"))
         .toMatchObject({ contentUtf8: sourceText, contentSha256: sourceSha256 })
     }
@@ -1729,12 +1734,11 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
   const initial = seed.pipe(Effect.andThen(Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const initialAtoms = (yield* runtime.snapshot).canonical.atoms
-    const subject = initialAtoms.find(atom => atom.key.atomUid === "subject")!
     const context = initialAtoms.find(atom => atom.key.atomUid === "context")!
     const source = atom("source:leafAlt", "semantic_participant", yield* runtime.stageContent("text/plain", sourceBytes), [], 0, true)
     const relation = atom("relation:leafAlt", "semantic_relation",
       yield* runtime.stageContent(HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encoder.encode(JSON.stringify(relationPayload("leafAlt")))),
-      semanticRefs(subject, context, source), 0, true)
+      semanticRefs(source, context, source), 0, true)
     const leafPrograms = new Map<string, CanonicalAtomV2>()
     for (const [id, responsibilityOwner] of [["shared", owner], ["groupAlt", groupOwner], ["leafAlt", owner], ["checker", groupOwner]] as const) {
       const original = programContent(["a"])
@@ -1875,6 +1879,7 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
       const body = JSON.parse(wire.messages[0].content)
       expect(body.contract).toBe("hswm-llm-semantic-learn/v1")
       expect(body.outcome).toMatchObject({ traceSha256: leaf.trace.traceSha256, observed })
+      expect(repeatedSourceRoles(body.frame)).toEqual(expectedSourceRoles)
       expect(body.frame.roles.find((role: SemanticReadFrame["roles"][number]) => role.role === "evidence"))
         .toMatchObject({ contentSha256: sourceSha256 })
       const { semanticText, disposition, uncertainty, exceptionRefs } = body.frame.relation.semantic
@@ -1890,7 +1895,16 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
             provenance: { sourceRef: leaf.trace.relationKey, evidenceSha256: outcome.outcomeContent.sha256 } })
           const refused = { ...proposal.candidate, command: { ...proposal.candidate.command, authorizationRef: "unlisted" } }
           expect(Either.isLeft(yield* Effect.either(runtime.submit(refused)))).toBe(true)
-          return yield* runtime.submit(proposal.candidate)
+          const groupAdmission = makeCanonicalAtomV2DurableRuntimeFileLayer(root, "journal:semantic-program:test",
+            schemaBytes.right, grants().map(grant => ({ ...grant, allowedWriteOwners: [groupOwner] })))
+          const crossed = yield* Effect.gen(function* () {
+            const groupRuntime = yield* CanonicalAtomV2DurableRuntime
+            return yield* groupRuntime.submit(proposal.candidate)
+          }).pipe(Effect.provide(groupAdmission), Effect.either)
+          expect(crossed).toMatchObject({ _tag: "Left", left: { reason: "OWNER_DENIED" } })
+          const result = yield* runtime.submit(proposal.candidate)
+          expect(proposal.affectedKeys).toEqual([leaf.trace.relationKey, key("source:leafAlt"), key("context")])
+          return result
         })
       })
     const admitted = yield* learn()
@@ -1899,6 +1913,8 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
       transitionId: "semantic-learn:" + leaf.trace.traceSha256, provenanceSha256: outcome.outcomeContent.sha256,
       writeSet: [key("relation:leafAlt", 1)]
     })
+    expect(admitted.receipt.commit.receipt.readSet.map(canonicalAtomV2KeyId).sort()).toEqual(
+      [key("context"), leaf.trace.relationKey, key("source:leafAlt")].map(canonicalAtomV2KeyId).sort())
     const duplicate = yield* Effect.either(learn())
     expect(Either.isLeft(duplicate) && "code" in duplicate.left && duplicate.left.code).toBe("FRAME_STALE")
     expect(learningCalls).toBe(1)
@@ -1964,7 +1980,8 @@ const work = Effect.gen(function* () {
     calls.push({ leaf: event.stepEvent, reservation: meter(request.body) + wire.max_tokens });
     if (event.stepEvent === "leafAlt") {
       reads = { relation: frame.relation.key, outcome: frame.relation.semantic.outcome?.sha256,
-        observed: frame.priorEvidence?.observed, source: frame.roles.find(role => role.role === "evidence")?.contentSha256 };
+        observed: frame.priorEvidence?.observed, source: frame.roles.find(role => role.role === "evidence")?.contentSha256,
+        sourceRoles: frame.roles.filter(role => role.key.atomUid === "source:leafAlt").map(role => [role.role, role.contentSha256]) };
     }
     const prediction = event.stepEvent === "leafAlt" && reads?.observed === "invalid" &&
       frame.relation.semantic.semanticText.endsWith(config.learnedRule) ? "invalid" : "valid";
@@ -2013,7 +2030,7 @@ console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(laye
     const stopped = yield* Effect.promise(() => runChild())
     expect(stopped.pid).not.toBe(process.pid)
     expect(stopped).toMatchObject({ status: "INTERRUPTED", root: form(2, 9).target.key,
-      reads: { relation: nextRelation, outcome: outcomeSha256, observed: "invalid", source: sourceSha256 },
+      reads: { relation: nextRelation, outcome: outcomeSha256, observed: "invalid", source: sourceSha256, sourceRoles: expectedSourceRoles },
       record: { failedLeaf: { path: ["copy", "a"], transport: "NOT_HANDED_TO_TRANSPORT" } }, canonicalUnchanged: true })
     expect(stopped.calls.map((item: { leaf: string }) => item.leaf)).toEqual(["shared", "leafAlt"])
     expect(stopped.record.completed).toHaveLength(2)
@@ -2038,6 +2055,12 @@ console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(laye
     const independentVerdict = syntaxCheck("leafAlt")
     const independentExitCode = nodeChecks.at(-1)![1]
     expect(independentVerdict).toBe(resumed.predictions[1])
+    if (process.env["HSWM_REPEAT_ROLE_EVIDENCE"] === "1") {
+      console.log(JSON.stringify({ evidence: "REPEATED_SOURCE_ROLES_LEARNING", sourceRoles: stopped.reads.sourceRoles,
+        readKeys: learnedCommit.commit.receipt.readSet, outcomeSha256, learnedRelation: nextRelation,
+        otherOwnerDenied: "OWNER_DENIED", resumedCalls: resumed.calls.map((item: { leaf: string }) => item.leaf),
+        resumedPredictions: resumed.predictions, independentExitCode, modelCalls: 0 }))
+    }
     const runtime = yield* CanonicalAtomV2DurableRuntime
     if (captureWitness) {
       const raw = yield* rawComposedWitness(runtime, resumed.witness,

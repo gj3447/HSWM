@@ -320,11 +320,14 @@ export const prepareLlmSemanticRelationRevision = (runtime: CanonicalAtomV2Durab
   const atom: CanonicalAtomV2 = Object.freeze({ _tag: "CanonicalAtomV2", contractVersion: HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, key: nextKey, kind: "semantic_relation", responsibilityOwner: frame.relation.owner, content, provenance: { mode: "DERIVATION" as const, evidenceSha256: outcome.outcomeContent.sha256, sourceRef: frame.relation.key }, lifecycle: "ADMITTED", references: Object.freeze([{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: frame.relation.key }, ...frame.roles.map((role) => ({ referenceType: role.referenceType, role: role.role, target: role.key }))]) })
   const envelope = describeCanonicalAtomV2Envelope(atom); if (Either.isLeft(envelope)) return yield* Effect.fail(fail("CONTENT_INVALID", "cannot bind semantic successor envelope"))
   const binding: CanonicalAtomV2WriteContentBinding = { key: atom.key, payload: content, envelope: envelope.right }
-  const command = { _tag: "CommitCanonicalAtomsV2" as const, contractVersion: HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, transitionId: `semantic-learn:${trace.traceSha256}`, expectedStateRevision: afterCall.stateRevision, schemaVersion: frame.relation.key.schemaVersion, actorClaim: "llm:semantic-engine", authorizationRef, scope, decidedAt, traceRef: null, readSet: [frame.relation.key, ...frame.roles.map((role) => role.key)], writes: [atom], provenanceSha256: outcome.outcomeContent.sha256 }
+  // The frame preserves each role occurrence, but the canonical read set is keyed by atom revision.
+  const readKeys = [frame.relation.key, ...frame.roles.map((role) => role.key)]
+  const readSet = Object.freeze([...new Map(readKeys.map(key => [canonicalAtomV2KeyId(key), key])).values()])
+  const command = { _tag: "CommitCanonicalAtomsV2" as const, contractVersion: HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, transitionId: `semantic-learn:${trace.traceSha256}`, expectedStateRevision: afterCall.stateRevision, schemaVersion: frame.relation.key.schemaVersion, actorClaim: "llm:semantic-engine", authorizationRef, scope, decidedAt, traceRef: null, readSet, writes: [atom], provenanceSha256: outcome.outcomeContent.sha256 }
   const candidate = makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, command, [binding])
   return Object.freeze({
     candidate,
-    affectedKeys: Object.freeze([frame.relation.key, ...frame.roles.map((role) => role.key)]),
+    affectedKeys: readSet,
     revisionEvidence,
     trace,
     outcome

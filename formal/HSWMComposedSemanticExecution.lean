@@ -390,13 +390,80 @@ private def checkFrame (request : String) : Except String (BoundFrame request) :
     else
       .error "native frame SHA-256 differs from exact request frame bytes"
 
-structure BoundDispatch where
+private def priorStatus := "CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED"
+
+private def evidenceText (record : Json) (name : String) : Except String String := do
+  let text ← stringField record name
+  let size := text.foldl (fun count char => count + if char.val > 0xffff then 2 else 1) 0
+  expect (!text.isEmpty && size <= 8192) ("invalid prior evidence text: " ++ name)
+  return text
+
+private def evidenceRecord (graph : Graph) (descriptor : Content) (mediaType : String) :
+    Except String Json := do
+  expect (descriptor.mediaType == mediaType && descriptor.byteLength > 0 && descriptor.byteLength <= 1048576)
+    "invalid prior evidence content descriptor"
+  Json.parse (← bodyFor graph descriptor)
+
+private def priorEvidence (graph : Graph) (semantic : Json) : Except String Json := do
+  let traceRef ← field semantic "trace"
+  let outcomeRef ← field semantic "outcome"
+  match traceRef, outcomeRef with
+  | .null, .null => return .null
+  | .null, _ | _, .null => throw "prior trace and outcome must be paired"
+  | _, _ =>
+    let traceDescriptor : Content ← fromJson? traceRef
+    let outcomeDescriptor : Content ← fromJson? outcomeRef
+    let trace ← evidenceRecord graph traceDescriptor "application/vnd.hswm.llm-semantic-trace-v1+json"
+    let outcome ← evidenceRecord graph outcomeDescriptor "application/vnd.hswm.llm-semantic-outcome-v1+json"
+    let prediction ← evidenceText trace "prediction"
+    let uncertainty ← evidenceText trace "uncertainty"
+    let observed ← evidenceText outcome "observed"
+    let source ← evidenceText outcome "source"
+    let predictionSha256 ← stringField trace "predictionSha256"
+    expect ((← stringField trace "contract") == "hswm-llm-semantic-trace/v1" &&
+      (← stringField outcome "contract") == "hswm-llm-semantic-outcome/v1" &&
+      (← stringField outcome "traceSha256") == traceDescriptor.sha256 &&
+      (← stringField outcome "predictionSha256") == predictionSha256 &&
+      (← stringField outcomeRef "status") == priorStatus &&
+      (← stringField outcome "status") == priorStatus &&
+      SHA256.digestUtf8 prediction == predictionSha256) "prior trace and outcome are not bound"
+    return Json.mkObj [("prediction", toJson prediction), ("uncertainty", toJson uncertainty),
+      ("observed", toJson observed), ("source", toJson source), ("status", toJson priorStatus)]
+
+structure RelationEvidence where
+  semantic : Json
+  prior : Json
+
+def relationEvidenceFor (graph : Graph) (key : Key) : Except String RelationEvidence := do
+  let atom ← exactAtom graph key
+  let semantic ← Json.parse (← bodyFor graph atom.content)
+  return ⟨semantic, ← priorEvidence graph semantic⟩
+
+structure BoundRelationEvidence (graph : Graph) (key : Key) (posted : Json) where
+  expected : RelationEvidence
+  replayed : relationEvidenceFor graph key = .ok expected
+  samePayload : posted.compress = expected.prior.compress
+
+private def checkRelationEvidence (graph : Graph) (key : Key) (semantic posted : Json) :
+    Except String (BoundRelationEvidence graph key posted) :=
+  match replayed : relationEvidenceFor graph key with
+  | .error detail => .error detail
+  | .ok expected => do
+    expect (semantic.compress == expected.semantic.compress)
+      "posted relation payload differs from its graph object"
+    if samePayload : posted.compress = expected.prior.compress then
+      return ⟨expected, replayed, samePayload⟩
+    else
+      throw "posted prior evidence differs from the stored trace and outcome"
+
+structure BoundDispatch (graph : Graph) where
   dispatch : Dispatch
   requestBody : BoundBody
   frame : BoundFrame requestBody.body
+  priorEvidence : BoundRelationEvidence graph dispatch.frame.relationKey frame.native.priorEvidence
 
 private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) :
-    Except String BoundDispatch := do
+    Except String (BoundDispatch graph) := do
   let transport ← Json.parse (← stringField observation "posted")
   let messages := (← (← field transport "messages").getArr?).toList
   let message ← exactlyOne messages "expected a single posted message"
@@ -418,10 +485,8 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   expect (!native.executionId.isEmpty && native.executionId == (← stringField storedTrace "executionId") &&
     native.event == (← stringField storedTrace "event") && decide (key = traceKey) &&
     native.sha256 == (← stringField storedTrace "frameSha256")) "posted frame differs from its stored trace"
-  let relationAtom ← exactAtom graph key
   let semantic ← field relation "semantic"
-  let expectedSemantic ← Json.parse (← bodyFor graph relationAtom.content)
-  expect (semantic.compress == expectedSemantic.compress) "posted relation payload differs from its graph object"
+  let evidence ← checkRelationEvidence graph key semantic native.priorEvidence
   let references : List String ← fromJson? (← field semantic "exceptionRefs")
   let roles ← native.roles.getArr?
   let selected ← roles.toList.mapM fun wireRole => do
@@ -434,13 +499,18 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   let ancestry : List Binding ← fromJson? (← field observation "ancestry")
   let stepEvent ← projectEvent inputEvent native.event
   let leaf : LeafFrame := ⟨key, ← stringField relation "owner", stepEvent, selected, references⟩
-  return ⟨⟨path, ancestry, revision, leaf⟩, requestBody, frame⟩
+  return ⟨⟨path, ancestry, revision, leaf⟩, requestBody, frame, evidence⟩
 
 structure RawProjection where
-  revision : Nat
+  graph : Graph
   program : Program
-  objects : BoundObjects
-  transports : List BoundDispatch
+  transports : List (BoundDispatch graph)
+
+def RawProjection.revision (projection : RawProjection) : Nat :=
+  projection.graph.revision
+
+def RawProjection.objects (projection : RawProjection) : BoundObjects :=
+  projection.graph.objects
 
 def RawProjection.observed (projection : RawProjection) : List Dispatch :=
   projection.transports.map (·.dispatch)
@@ -463,7 +533,7 @@ def projectRawWitness (input : Json) : Except String RawProjection := do
   expect (!dispatch.isEmpty && dispatch.length <= 16) "serialized witness has invalid step count"
   let observed := (← (← field input "observed").getArr?).toList
   expect (observed.length <= 16) "too many wire observations"
-  return ⟨graph.revision, program, graph.objects, ← observed.mapM (decodePosted graph inputEvent)⟩
+  return ⟨graph, program, ← observed.mapM (decodePosted graph inputEvent)⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -504,6 +574,17 @@ theorem raw_accepted_binds_native_frame (input : Json) (ok : rawAccepted input =
         SHA256.digestUtf8 (posted.frame.native.preimage posted.requestBody.body) = posted.frame.native.sha256 := by
   obtain ⟨projection, projected, _⟩ := raw_accepted_refines_occurrences input ok
   exact ⟨projection, projected, fun posted _ => ⟨posted.frame.parsed, posted.frame.digest⟩⟩
+
+/-- Every accepted dispatch reads the prior evidence from the exact relation key
+in the projected graph and agrees with its reconstructed frame payload. -/
+theorem raw_accepted_binds_prior_evidence (input : Json) (ok : rawAccepted input = .ok true) :
+    ∃ projection, projectRawWitness input = .ok projection ∧
+      ∀ posted ∈ projection.transports, ∃ expected,
+        relationEvidenceFor projection.graph posted.dispatch.frame.relationKey = .ok expected ∧
+        posted.frame.native.priorEvidence.compress = expected.prior.compress := by
+  obtain ⟨projection, projected, _⟩ := raw_accepted_refines_occurrences input ok
+  exact ⟨projection, projected, fun posted _ =>
+    ⟨posted.priorEvidence.expected, posted.priorEvidence.replayed, posted.priorEvidence.samePayload⟩⟩
 
 def contract := "hswm-composed-semantic-execution-witness/v1"
 

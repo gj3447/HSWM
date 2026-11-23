@@ -1,7 +1,12 @@
 import { Effect, Either } from "effect"
+import { createHash } from "node:crypto"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { evidenceActionUncertaintyFormat, predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
-import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { AdaptiveExecutorError } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-domain.js"
@@ -13,6 +18,7 @@ import type { EvidenceAction } from "../../src/hswm/effect-runtime/src/semantic-
 import type { ActivationLoopPorts } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { unwrap } from "./semantic-context-fixture.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
+import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 const definitions = [
@@ -59,9 +65,10 @@ describe("typed local actions and source integrity", () => {
 })
 const schemaBytes = unwrap(canonicalAtomV2SchemaContentBytes(evidenceExampleSchema))
 const schemaHash = unwrap(decodeCanonicalAtomV2SchemaContent(schemaBytes)).binding.content.sha256
-const layer = () => makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest("evidence-test", schemaBytes, [{
+const grants = [{
   authorizationRef: "traversal-example", schemaVersion: evidenceExampleSchema.schemaVersion, schemaContentSha256: schemaHash, scopes: ["isolated-example"]
-}])
+}]
+const layer = () => makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest("evidence-test", schemaBytes, grants)
 const fixture = <A, E>(work: (runtime: Runtime) => Effect.Effect<A, E, BoundedSubprocess>, transform?: (step: EvidenceStep, node: EvidenceExampleNode) => EvidenceStep) => Effect.runPromise(
   Effect.gen(function* () { const runtime = yield* CanonicalAtomV2DurableRuntime; yield* seedEvidenceExample(runtime, nodes, transform); return yield* work(runtime) })
     .pipe(Effect.provide(layer()), Effect.provideService(BoundedSubprocess, { observe: () => Effect.die("Memory-only test must not start a process") })))
@@ -117,9 +124,91 @@ it("holds insufficient evidence and does not manufacture a fact at hop/byte limi
   expect(hop.status).toBe("HOP_BUDGET"); expect(hop.answer).toBeNull()
   const bytes = yield* executeEvidenceTraversal(runtime, { ...request("AUDIT"), maximumEvidenceBytes: 1 }, scripted(runtime, calls))
   expect(bytes.status).toBe("EVIDENCE_BUDGET"); expect(calls).toHaveLength(1)
-  const wire = yield* Effect.either(executeEvidenceTraversal(runtime, { ...request("AUDIT"), maximumWireBytes: 1 }, scripted(runtime, calls)))
-  expect(Either.isLeft(wire)).toBe(true); expect(calls).toHaveLength(1)
+  const wire = yield* executeEvidenceTraversal(runtime, { ...request("AUDIT"), maximumWireBytes: 1 }, scripted(runtime, calls))
+  expect(wire).toMatchObject({ status: "HELD", answer: null, wireBytes: 0,
+    withheld: { reason: "WIRE_BUDGET", maximumWireBytes: 1, remainingWireBytes: 1, stepKey: request().entry } })
+  expect(calls).toHaveLength(1)
+  let failed = 0
+  const transportFailure = yield* executeEvidenceTraversal(runtime, request("AUDIT"), {
+    ...scripted(runtime), http: { postJson: () => Effect.sync(() => { failed++ }).pipe(Effect.zipRight(
+      Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Independent transport refusal" })))) }
+  }).pipe(Effect.either)
+  expect(transportFailure).toMatchObject({ _tag: "Left", left: { code: "CONTEXT_EXECUTION_FAILED" } })
+  expect(failed).toBe(1)
 })), 30000)
+
+it("reopens the exact wire hold and its completed TRAIN prefix at a byte boundary", () => Effect.runPromise(
+  Effect.acquireUseRelease(Effect.sync(() => mkdtempSync(join(tmpdir(), "hswm-evidence-wire-"))), root => Effect.gen(function* () {
+    const open = (writable: boolean) => makeCanonicalAtomV2DurableRuntimeFileLayer(root, "evidence-wire-hold", schemaBytes, writable ? grants : [])
+    const saved = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedEvidenceExample(runtime, nodes)
+      const start = yield* runtime.snapshot
+      const calls: string[] = []
+      let evaluations = 0, admissions = 0
+      const original = scripted(runtime, calls)
+      const ports = { ...original,
+        evaluate: () => Effect.sync(() => {
+          evaluations++
+          return { reward: 1, observed: "The first fixture action follows the registered bridge.",
+            source: "SCRIPTED_ROUTE_ASSERTION", continue: true }
+        }),
+        admit: (proposal: Parameters<typeof original.admit>[0]) =>
+          Effect.sync(() => { admissions++ }).pipe(Effect.zipRight(original.admit(proposal)))
+      }
+      const firstHold = yield* executeEvidenceTraversal(runtime, { ...request(), maximumWireBytes: 1 }, ports)
+      if (firstHold.withheld?.reason !== "WIRE_BUDGET") return yield* Effect.fail("Expected a local hold before the first call")
+      const maximumWireBytes = firstHold.withheld.attemptedRequest.byteLength
+      expect(maximumWireBytes).toBeGreaterThan(1)
+      expect(firstHold.hops).toHaveLength(0)
+      expect(calls).toHaveLength(0)
+      expect(evaluations).toBe(0)
+      expect(admissions).toBe(0)
+      expect(yield* runtime.snapshot).toEqual(start)
+      const result = yield* executeEvidenceTraversal(runtime, { ...request(), maximumWireBytes }, ports)
+      if (result.withheld?.reason !== "WIRE_BUDGET") return yield* Effect.fail("Expected the second request to be withheld")
+      const completed = result.hops[0]?.result
+      const trace = completed?.execution.trace
+      const learned = completed?.readback?.atom
+      if (!trace || !learned || !trace.transport) return yield* Effect.fail("Expected the exact completed first hop")
+      expect(result).toMatchObject({ status: "HELD", answer: null, wireBytes: maximumWireBytes, withheld: {
+        stepKey: evidenceExampleKey("step:bridge"), maximumWireBytes, remainingWireBytes: 0
+      } })
+      expect(result.hops.map(hop => hop.stepKey)).toEqual([request().entry])
+      expect(result.visited.map(node => node.sourceId)).toEqual(["root", "bridge"])
+      expect(calls).toHaveLength(1)
+      expect(Buffer.byteLength(calls[0]!)).toBe(maximumWireBytes)
+      expect(trace.transport.request.sha256).toBe(createHash("sha256").update(calls[0]!).digest("hex"))
+      expect(evaluations).toBe(1)
+      expect(admissions).toBe(1)
+      const after = yield* runtime.snapshot
+      expect(after.canonical.revision).toBe(start.canonical.revision + 1)
+      return { startRevision: start.canonical.revision, after, learned, trace, maximumWireBytes,
+        firstReceipt: firstHold.receiptContent, receipt: result.receiptContent, withheld: result.withheld,
+        calls: calls.length, evaluations, admissions }
+    }).pipe(Effect.provide(open(true)))
+    yield* Effect.gen(function* () {
+      const reader = yield* CanonicalAtomV2DurableRuntime
+      expect(yield* reader.snapshot).toEqual(saved.after)
+      const receipt = JSON.parse(new TextDecoder().decode(yield* reader.readContent(saved.receipt)))
+      const first = JSON.parse(new TextDecoder().decode(yield* reader.readContent(saved.firstReceipt)))
+      const heldBytes = yield* reader.readContent(saved.withheld.attemptedRequest)
+      expect(receipt.withheld).toEqual(saved.withheld)
+      expect(receipt.hops).toEqual([expect.objectContaining({ trace: saved.trace.traceContent, policyAfter: saved.learned.key })])
+      expect(first).toMatchObject({ status: "HELD", wireBytes: 0, hops: [] })
+      expect(JSON.parse(new TextDecoder().decode(heldBytes)).messages[0].content).toContain("Iven uses Sola port.")
+      expect(createHash("sha256").update(heldBytes).digest("hex")).toBe(saved.withheld.attemptedRequest.sha256)
+      expect(saved.after.canonical.atoms).toContainEqual(saved.learned)
+      if (process.env["HSWM_WIRE_HOLD_EVIDENCE"] === "1") {
+        console.log(JSON.stringify({ evidence: "EVIDENCE_WIRE_HOLD", initialRevision: saved.startRevision,
+          finalRevision: saved.after.canonical.revision, chargedBytes: saved.maximumWireBytes,
+          heldBytes: heldBytes.byteLength, heldStep: saved.withheld.stepKey.atomUid, heldWireSha256: saved.withheld.attemptedRequest.sha256,
+          policyAfter: saved.learned.key, completedHops: receipt.hops.length, calls: saved.calls, evaluations: saved.evaluations,
+          admissions: saved.admissions, refusedFirstCall: true }))
+      }
+    }).pipe(Effect.provide(open(false)))
+  }), root => Effect.sync(() => rmSync(root, { recursive: true, force: true }))).pipe(Effect.provide(NodePosixServicesLive))
+), 30000)
 it("refuses loss of earlier required evidence before executing the next hop", () => fixture(runtime => Effect.gen(function* () {
   const calls: string[] = [], result = yield* Effect.either(executeEvidenceTraversal(runtime, request("AUDIT"), scripted(runtime, calls)))
   expect(Either.isLeft(result)).toBe(true); expect(calls).toHaveLength(1)

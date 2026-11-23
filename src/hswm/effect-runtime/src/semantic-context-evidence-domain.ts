@@ -20,6 +20,13 @@ export const EvidenceStepSchema = Schema.Struct({
     .pipe(Schema.maxItems(8), Schema.filter(xs => new Set(xs.map(x => x.sourceId)).size === xs.length))
 })
 export type EvidenceStep = typeof EvidenceStepSchema.Type
+
+/** Integral byte counts are checked at the traversal boundary and measured on the actual body. */
+export const reserveEvidenceWire = (maximumBytes: number, chargedBytes: number, requestBytes: number): number | null => {
+  const next = chargedBytes + requestBytes
+  return next <= maximumBytes ? next : null
+}
+
 // A narrow consumer view; the original full USL packet remains in native content, unmodified.
 // USL owns compilation. This only checks that executable edges agree with its local witnesses.
 const NavigationView = Schema.Struct({

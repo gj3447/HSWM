@@ -167,6 +167,36 @@ theorem equal_local_payload_gives_equal_specified_invocation {Output : Type}
   cases same
   rfl
 
+/-- Admission over exact, measured request bytes. Decoding, I/O and transport
+are supplied by the runtime. The first unsupported request ends the prefix. -/
+def reserveWireBytes (limit charged bytes : Nat) : Option Nat :=
+  if charged + bytes ≤ limit then some (charged + bytes) else none
+
+def wirePrefix (limit : Nat) : Nat → List Nat → List Nat × Nat
+  | charged, [] => ([], charged)
+  | charged, bytes :: rest =>
+    match reserveWireBytes limit charged bytes with
+    | none => ([], charged)
+    | some next =>
+      let result := wirePrefix limit next rest
+      (bytes :: result.1, result.2)
+
+theorem wirePrefix_stops_at_overflow (over : limit < charged + bytes) :
+    wirePrefix limit charged (bytes :: rest) = ([], charged) := by
+  simp [wirePrefix, reserveWireBytes, Nat.not_le_of_lt over]
+
+theorem wirePrefix_keeps_exact_charge (within : charged ≤ limit) :
+    (wirePrefix limit charged offered).2 ≤ limit ∧
+      (wirePrefix limit charged offered).2 = charged + (wirePrefix limit charged offered).1.sum := by
+  induction offered generalizing charged with
+  | nil => simp [wirePrefix, within]
+  | cons bytes rest ih =>
+    by_cases fits : charged + bytes ≤ limit
+    · have tail := ih fits
+      simp only [wirePrefix, reserveWireBytes, if_pos fits, List.sum_cons]
+      exact ⟨tail.1, by simpa only [Nat.add_assoc] using tail.2⟩
+    · simp [wirePrefix, reserveWireBytes, fits, within]
+
 /-- String/key witnesses use the same schema as the actual decoded wire. -/
 def sampleKey (atomUid : String) : Key :=
   { schemaVersion := "v2", lineageId := "lineage", atomUid, revisionId := 1 }

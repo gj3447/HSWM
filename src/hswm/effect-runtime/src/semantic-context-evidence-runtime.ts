@@ -1,18 +1,22 @@
 /** Query-driven local retrieval using the existing native activation, owner admission and W loop. */
-import { Effect, Either, Schema } from "effect"
+import { Effect, Either, Ref, Schema } from "effect"
 import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import { makeCanonicalAtomV2ContentDescriptor, type CanonicalAtomV2ContentDescriptor } from "./canonical-atom-v2-content.js"
 import { contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { parseJson } from "./adaptive-domain.js"
 import { evidenceActionUncertaintyFormat } from "./adaptive-output-domain.js"
 import { decodeContextCell, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { executeActivationLoop, ActivationAssessmentSchema, type ActivationLoopPorts } from "./semantic-context-loop-runtime.js"
 import { ActivationFeaturesSchema, type ActivationFeatures } from "./semantic-context-activation-domain.js"
-import { EvidenceResourceScopeSchema, EvidenceStepSchema, inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
+import { EvidenceResourceScopeSchema, EvidenceStepSchema, inspectEvidenceAction, reserveEvidenceWire, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
 import { AdaptiveExecutorError } from "./adaptive-executor.js"
 
 export const EVIDENCE_STEP_MEDIA = "application/vnd.hswm.evidence-step-v1+json"
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
+type WireHold = { readonly reason: "WIRE_BUDGET"; readonly stepKey: CanonicalAtomV2Key;
+  readonly maximumWireBytes: number; readonly remainingWireBytes: number; readonly attemptedRequest: CanonicalAtomV2ContentDescriptor }
+type Withheld = WireHold | { readonly reason: "RESOURCE_OUTSIDE_SCOPE" }
 const invalid = (detail: string) => contextError("EVIDENCE_TRAVERSAL_INVALID", detail)
 const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
 const currentAtom = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
@@ -43,13 +47,14 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   readonly maximumHops: number; readonly maximumEvidenceBytes: number; readonly maximumWireBytes: number
   readonly allowedResources?: ReadonlyArray<string>
 }, ports: EvidenceTraversalPorts<E, R>) => Effect.gen(function* () {
+  const maximumWireBytes = request.maximumWireBytes
   const allowedResources = request.allowedResources === undefined ? undefined :
     yield* Schema.decodeUnknown(EvidenceResourceScopeSchema)(request.allowedResources)
   const resourceScope = allowedResources === undefined ? {} : { allowedResources }
   if (!Number.isInteger(request.maximumHops) || request.maximumHops < 1 || request.maximumHops > 8 ||
     !request.question.trim() || request.question.length > 4096 ||
     !Number.isSafeInteger(request.maximumEvidenceBytes) || request.maximumEvidenceBytes < 1 || request.maximumEvidenceBytes > 524288 ||
-    !Number.isSafeInteger(request.maximumWireBytes) || request.maximumWireBytes < 1 || request.maximumWireBytes > 8388608)
+    !Number.isSafeInteger(maximumWireBytes) || maximumWireBytes < 1 || maximumWireBytes > 8388608)
     return yield* Effect.fail(invalid("Explicit bounded question, hop, unique evidence and cumulative wire budgets required"))
   const hops: Array<{ readonly stepKey: CanonicalAtomV2Key; readonly decision: EvidenceAction | null; readonly rejection: string | null;
     readonly result: Effect.Effect.Success<ReturnType<typeof executeActivationLoop<E, R>>> }> = []
@@ -59,10 +64,11 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   let expectedResource: string | null = null
   const recheck = () => Effect.forEach(pinned, pin => currentAtom(runtime, pin.key).pipe(Effect.flatMap(atom =>
     atom.content.sha256 === pin.sha256 ? Effect.void : Effect.fail(invalid("Visited binding changed during this traversal")))), { discard: true })
-  const finish = (status: "ANSWERED" | "ABSTAINED" | "HELD" | "INVALID_ACTION" | "CYCLE" | "HOP_BUDGET" | "EVIDENCE_BUDGET", answer: string | null = null, withheld = false) => Effect.gen(function* () {
+  const finish = (status: "ANSWERED" | "ABSTAINED" | "HELD" | "INVALID_ACTION" | "CYCLE" | "HOP_BUDGET" | "EVIDENCE_BUDGET",
+    answer: string | null = null, withheld?: Withheld) => Effect.gen(function* () {
     const record = { contract: "hswm-evidence-traversal/v1", questionSha256: contextHash(request.question), mode: request.mode,
       status, answer, evidenceBytes, wireBytes, maximumHops: request.maximumHops, ...resourceScope,
-      ...(withheld ? { withheld: { reason: "RESOURCE_OUTSIDE_SCOPE" as const } } : {}),
+      ...(withheld === undefined ? {} : { withheld }),
       visited: visited.map(({ text: _text, ...v }) => v),
       hops: hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection, trace: h.result.execution.trace?.traceContent ?? null,
         assessment: h.result.assessment, policyBefore: h.result.execution.selection.policyKey, policyAfter: h.result.readback?.atom.key ?? null })) }
@@ -76,7 +82,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     if (hops.some(h => same(h.stepKey, cursor))) return yield* finish("CYCLE")
     yield* recheck()
     const { atom, step } = yield* readEvidenceStep(runtime, cursor)
-    if (allowedResources !== undefined && !allowedResources.includes(step.resource)) return yield* finish("HELD", null, true)
+    if (allowedResources !== undefined && !allowedResources.includes(step.resource)) return yield* finish("HELD", null, { reason: "RESOURCE_OUTSIDE_SCOPE" })
     if (step.spec.minimumConfidence !== 0 || step.spec.minimumMargin !== 0)
       return yield* Effect.fail(invalid("Native W scores are not calibrated Jev probabilities; probability thresholds cannot be silently ignored"))
     if (expectedResource !== null && step.resource !== expectedResource)
@@ -127,13 +133,21 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
         ...(allowedResources === undefined ? {} : { uncertainty_format: evidenceActionUncertaintyFormat }) }
     }
     let decision: EvidenceAction | null = null, rejection: string | null = null
-    const result = yield* executeActivationLoop(runtime, plan, { decision: { policyKey: policy.key, features, mode: request.mode === "TRAIN" ? "EXPLORE" : "EXPLOIT" },
+    const withheldWire = yield* Ref.make<WireHold | null>(null)
+    const attempt = yield* executeActivationLoop(runtime, plan, { decision: { policyKey: policy.key, features, mode: request.mode === "TRAIN" ? "EXPLORE" : "EXPLOIT" },
       mode: request.mode, target: ports.target(policy.key), cell, presentation: allowedResources === undefined ? "source_evidence_tail" : "evidence_action_compact" }, {
       ...ports,
       http: { postJson: call => Effect.gen(function* () {
-        if (wireBytes + call.body.byteLength > request.maximumWireBytes)
+        const reserved = reserveEvidenceWire(maximumWireBytes, wireBytes, call.body.byteLength)
+        if (reserved === null) {
+          const attemptedRequest = yield* makeCanonicalAtomV2ContentDescriptor("application/vnd.hswm.context-wire-request-v1+json", call.body)
+            .pipe(Either.mapLeft(() => new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cannot describe the withheld request body" })))
+          const hold: WireHold = { reason: "WIRE_BUDGET", stepKey: cursor,
+            maximumWireBytes, remainingWireBytes: maximumWireBytes - wireBytes, attemptedRequest }
+          yield* Ref.set(withheldWire, hold)
           return yield* Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cumulative traversal wire budget exceeded before provider call" }))
-        wireBytes += call.body.byteLength
+        }
+        wireBytes = reserved
         return yield* ports.http.postJson(call)
       }) },
       evaluate: execution => Effect.gen(function* () {
@@ -150,14 +164,24 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
           continue: rejection ? false : external.continue,
           observed: contextJson({ outcome, actionIntegrity: rejection ?? "VALID" }) }
       })
-    })
+    }).pipe(Effect.either)
+    if (Either.isLeft(attempt)) {
+      // Only the local gate sets this marker. A failure from a dispatched request stays a failure.
+      const withheld = yield* Ref.get(withheldWire)
+      if (withheld === null) return yield* Effect.fail(attempt.left)
+      yield* recheck()
+      // The activation adapter has staged the exact body before reaching the gate.
+      yield* runtime.readContent(withheld.attemptedRequest)
+      return yield* finish("HELD", null, withheld)
+    }
+    const result = attempt.right
     hops.push({ stepKey: cursor, decision, rejection, result })
     yield* recheck()
     if (result.execution.trace === null) return yield* finish("HELD")
     // Read the captured result without interpreting a model's uncertainty as success.
     const checked = inspectEvidenceAction(result.execution.trace?.prediction ?? "", step, visited, allowedResources)
     if (Either.isLeft(checked)) return yield* checked.left.code === "RESOURCE_OUTSIDE_SCOPE" ?
-      finish("HELD", null, true) : finish("INVALID_ACTION")
+      finish("HELD", null, { reason: "RESOURCE_OUTSIDE_SCOPE" }) : finish("INVALID_ACTION")
     if (!result.assessment.continue) return yield* finish("HELD")
     const action = checked.right.action
     if (action.action === "ANSWER") return yield* finish("ANSWERED", action.answer)

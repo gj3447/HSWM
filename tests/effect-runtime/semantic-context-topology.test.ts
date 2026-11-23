@@ -14,7 +14,7 @@ import { prepareSemanticContext, executeSelectedSemanticContext } from "../../sr
 import { contextHash, type ContextPlan, type ContextSpec } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
-import { encodePairedActivationFeatures } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
+import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
 import { reviewContextRetirement, synthesizeObservationGuard } from "../../src/hswm/effect-runtime/src/semantic-context-topology-domain.js"
 import { finiteProgramAccepts } from "../../src/hswm/effect-runtime/src/semantic-context-finite-domain.js"
@@ -392,6 +392,17 @@ it("uses a recorded Node failure to retire a redundant incidence and reopens mat
     expect((yield* runtime.snapshot).canonical.atoms.filter(atom => atom.kind !== "semantic_context_policy")).toEqual(originalAtoms)
   }))), 120000)
 
+it("satisfies the exact normalized contrast on all sixteen binary observation tables", () => {
+  for (const base of [0, 1]) for (const a of [0, 1]) for (const b of [0, 1]) for (const both of [0, 1]) {
+    const { allocated, whole } = allocatePairedContrast({ base, a, b, both })
+    expect(allocated.a + allocated.b).toBe(whole)
+    const quarterA = 2 * (allocated.a + 1), quarterB = 2 * (allocated.b + 1)
+    expect(Number.isInteger(quarterA) && quarterA >= 0 && quarterA <= 4).toBe(true)
+    expect(Number.isInteger(quarterB) && quarterB >= 0 && quarterB <= 4).toBe(true)
+    expect(quarterA - quarterB).toBe(2 * (a - b))
+  }
+})
+
 it.each(["bias", "event-fields"] as const)("admits %s paired rule credit before holdout and measures the next native activation", featureMode =>
   run(fixture((runtime, root) => Effect.gen(function* () {
     const directory = join(root, "credit-cases")
@@ -542,6 +553,18 @@ it.each(["bias", "event-fields"] as const)("admits %s paired rule credit before 
       { candidateId:"a", observations:4, a:[[5,3,2],[3,4,1],[2,1,3]], b:[3.25,2.75,1.25] }
     ]
     expect(learned.policy.arms).toEqual(expectedArms)
+    let standalone = yield* initializeActivation(primaryPlan, learningConfig)
+    for (const item of cases.filter(item => item.partition === "TRAIN")) {
+      const features = yield* encodePairedActivationFeatures(learningConfig, item.event)
+      const a = observed.find(row => row.caseId === item.id && row.arm === "a")!
+      const b = observed.find(row => row.caseId === item.id && row.arm === "b")!
+      const aSuccess = Number((a.prediction === "1") === (a.exit === 0))
+      const bSuccess = Number((b.prediction === "1") === (b.exit === 0))
+      const digest = contextHash({ eventSha256:item.eventSha256, aTrace:a.traceSha256, bTrace:b.traceSha256 })
+      standalone = yield* updateActivation(standalone, "a", features, aSuccess, digest)
+      standalone = yield* updateActivation(standalone, "b", features, bSuccess, digest)
+    }
+    expect(standalone.arms.map(({ a }) => a)).toEqual(learned.policy.arms.map(({ a }) => a))
     const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
     const viaCli = yield* Effect.try(() => JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], {
       cwd, encoding:"utf8", timeout:30000, maxBuffer:65536, input:JSON.stringify({ contract:"hswm-context-activation-cli/v1",
@@ -620,6 +643,23 @@ console.log(JSON.stringify(result));`
     expect(nextRows).toHaveLength(7)
     expect(nextRows.every(row => row.policyRevision === 1 && row.evidence.sha256 === learned.pairedCreditEvidence.sha256)).toBe(true)
     expect(nextRows.filter(row => (row.prediction === "1") === (row.exit === 0))).toHaveLength(featureMode === "bias" ? 5 : 6)
+    const creditRankingChecks = []
+    for (const item of auditCases) {
+      const plan = yield* prepareSemanticContext(runtime, { ...deployment, event:item.event })
+      const features = yield* encodePairedActivationFeatures(learningConfig, item.event)
+      for (const mode of ["EXPLOIT", "EXPLORE"] as const) {
+        const coupled = yield* selectContextActivation(runtime, plan, { policyKey:learned.policyKey, features, mode })
+        const raw = yield* chooseActivation(plan, standalone, features, mode)
+        expect(coupled.candidateId).toBe(raw.candidateId)
+        if (mode === "EXPLOIT") expect(coupled.candidateId).toBe(nextRows.find(row => row.id === item.id)?.chosen)
+        const gap = (scores: typeof raw.scores) =>
+          scores.find(arm => arm.candidateId === "a")!.score - scores.find(arm => arm.candidateId === "b")!.score
+        const pairedGap = gap(coupled.scores), standaloneGap = gap(raw.scores)
+        expect(pairedGap).toBeCloseTo(standaloneGap / 2, 12)
+        creditRankingChecks.push({ id:item.id, mode, selected:raw.candidateId, pairedGap, standaloneGap })
+      }
+    }
+    expect(creditRankingChecks).toHaveLength(14)
     if (featureMode === "bias") expect(nextRows.every(row => row.chosen === "a")).toBe(true)
     else {
       expect(nextRows.find(row => row.id === "audit-b.cjs")?.chosen).toBe("b")

@@ -32,6 +32,7 @@ import { runArgvProcessMain } from "../../src/hswm/effect-runtime/src/effect-pro
 import { schema as sourceSchema, unwrap } from "./semantic-context-fixture.js"
 import { assessPairedContextCredit, interventionArms, interventionRoots, type PairedContextCreditPlan,
   type PairedContextObservation } from "../../_research/cross_layer_map_v1/paired-context-credit.mjs"
+import { exportCueInsideTemplate } from "../../_research/cross_layer_map_v1/export-template-scope.mjs"
 import { assessAssignedOutcomes, assignmentSchedule, sealBlockedAssignment, verifyBlockedDesign,
   type AssignmentOutcome, type BlockedAssignment } from "../../_research/cross_layer_map_v1/blocked-context-assignment.mjs"
 
@@ -808,8 +809,7 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     const freshFiles = inputs(freshSources).map((file, index) => {
       if (!exportTemplate) return file
       const source = freshCases[index]!
-      const fence = String.fromCharCode(96)
-      const withinTemplate = file.source.startsWith(fence + "\n") && file.source.endsWith("\n" + fence + ";\n")
+      const withinTemplate = exportCueInsideTemplate(file.source)
       expect(withinTemplate).toBe(source.variant === "template")
       return { ...file, event: JSON.stringify({ ...JSON.parse(file.event), exportInsideTemplate: Number(withinTemplate) }) }
     })
@@ -1220,7 +1220,10 @@ console.log(JSON.stringify(result));`
         expect(checked.learned).toHaveLength(16)
         expect(checked.fixed).toHaveLength(16)
         expect(checked.fixedContextual).toHaveLength(16)
-        if (exportTemplate) expect(checked.featureNames).toEqual(["bias", "exportInCjs", "exportInsideTemplate"])
+        if (exportTemplate) {
+          expect(checked.featureNames).toEqual(["bias", "exportInCjs", "exportInsideTemplate"])
+          expect(checked.rule).toHaveLength(16)
+        }
         expect((yield* runtime.snapshot).journalHead).toEqual(biasHead)
         yield* Effect.gen(function* () {
           const journal = yield* CanonicalAtomV2DurableRuntime

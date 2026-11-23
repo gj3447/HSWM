@@ -189,7 +189,7 @@ const partition = input => ({
   audit: input.audit.map(({ id, sha256, event }) => ({ id, sha256, event })),
   lower: Object.fromEntries(branches.map(branch => [branch, binds(input.lower[branch])])),
   encoder: configFor(input),
-  auditPolicies: ['learned', 'fixed-bias', 'fixed-contextual'],
+  auditPolicies: ['learned', 'fixed-bias', 'fixed-contextual', ...(input.exportTemplate ? ['template-rule'] : [])],
   maximumDelegations: 1, lowerMaximumRules: 2,
 })
 const trainUpper = input => Effect.gen(function* () {
@@ -241,21 +241,28 @@ const auditUpper = input => Effect.gen(function* () {
   need(same(policy.config, configFor(input)), 'Upper input representation changed at reopening')
   need(policy.arms.reduce((total, arm) => total + arm.observations, 0) === input.train.length &&
     policy.feedbackSha256 === saved.observed.at(-1)?.feedbackSha256, 'Reopened upper W did not consume its own observations')
-  const evaluate = (policyKey, fixedBranch) => Effect.forEach(input.audit, file =>
-    forecast(runtime, input, policyKey, file, 'EXPLOIT', fixedBranch).pipe(Effect.map(({ result }) => result)))
+  const evaluate = (policyKey, selectBranch = () => undefined) => Effect.forEach(input.audit, file =>
+    forecast(runtime, input, policyKey, file, 'EXPLOIT', selectBranch(file)).pipe(Effect.map(({ result }) => result)))
   const learned = yield* evaluate(saved.trained)
-  const fixed = yield* evaluate(null, 'bias')
-  const fixedContextual = yield* evaluate(null, 'contextual')
+  const fixed = yield* evaluate(null, () => 'bias')
+  const fixedContextual = yield* evaluate(null, () => 'contextual')
+  const rule = input.exportTemplate ? yield* evaluate(null, file => {
+    const marker = parse(file.event).exportInsideTemplate
+    need(marker === 0 || marker === 1, 'Missing parsed template scope for the manual rule')
+    return marker === 1 ? 'bias' : 'contextual'
+  }) : undefined
   const outcomes = rows => rows.map(row => [row.sourceSha256, row.exit])
-  need(same(outcomes(learned), outcomes(fixed)) && same(outcomes(learned), outcomes(fixedContextual)),
+  need(same(outcomes(learned), outcomes(fixed)) && same(outcomes(learned), outcomes(fixedContextual)) &&
+    (!rule || same(outcomes(learned), outcomes(rule))),
     'Upper policies were not checked against the same independent sources')
   const controls = { bias: fixed, contextual: fixedContextual }
-  need(learned.every((row, index) => controls[row.lower.branch][index].prediction === row.prediction),
-    'Learned routing did not reproduce its selected fixed delegate')
+  need([learned, ...(rule ? [rule] : [])].every(rows => rows.every((row, index) =>
+    controls[row.lower.branch][index].prediction === row.prediction)),
+  'A conditional route did not reproduce its selected fixed delegate')
   need((yield* runtime.snapshot).journalHead.sha256 === opening.journalHead.sha256, 'Audit wrote to the upper journal')
   return { pid: process.pid, key: saved.trained, journalHeadSha256: opening.journalHead.sha256,
     armObservations: policy.arms.map(({ candidateId, observations }) => ({ candidateId, observations })),
-    learned, fixed, fixedContextual, featureNames: policy.config.featureNames, modelCalls: 0 }
+    learned, fixed, fixedContextual, ...(rule ? { rule } : {}), featureNames: policy.config.featureNames, modelCalls: 0 }
 })
 
 if (import.meta.main) {

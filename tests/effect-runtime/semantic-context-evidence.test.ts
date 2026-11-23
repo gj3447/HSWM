@@ -696,6 +696,14 @@ it("signs the exact native Learn transition with its configured Permit scope in 
   const recorded = yield* verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext(
     signed.envelopeBytes, signed.expectedBindings, issuer.trustSnapshotBytes, clock().toISOString())
   expect(recorded.envelope.claims.priorHead.recordDigest).toBe(initial.journalHead.sha256)
+  const mutable = { ...proposal }
+  const changedWhileReading: Runtime = { ...runtime, readContent: descriptor => Effect.sync(() => {
+    if (descriptor.sha256 === proposal.outcomeContent.sha256) mutable.candidate = wrongProposal.candidate
+  }).pipe(Effect.zipRight(runtime.readContent(descriptor))) }
+  const pinned = yield* port.prepareSignedRequest(changedWhileReading, plan, mutable, 0)
+  expect(mutable.candidate).toBe(wrongProposal.candidate)
+  expect(pinned.expectedBindings.proposalDigest).toBe(signed.expectedBindings.proposalDigest)
+  expect(pinned.expectedBindings.expectedNextHead).toEqual(signed.expectedBindings.expectedNextHead)
   const wrongScope = verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext(signed.envelopeBytes,
     { ...signed.expectedBindings, scope: "isolated-example:other" }, issuer.trustSnapshotBytes, clock().toISOString())
   expect(Either.isLeft(wrongScope)).toBe(true)
@@ -741,6 +749,7 @@ it("signs the exact native Learn transition with its configured Permit scope in 
       nextRevision: replay.state.canonical.revision, predictedHeadSha256: signed.expectedBindings.expectedNextHead.recordDigest,
       actualMemoryHeadSha256: replay.receipt.record.sha256, signedExecutionIntentSha256: signed.expectedBindings.executionIntentDigest,
       signatureVerified: true, modifiedReadSetRejected: true, wrongScopeRejected: true,
-      changedAuthorityBindingsRejected: revisedAuthorities.length, staleHeadAfterSignatureRejected: true, diskPermitConsumptions: 0, modelCalls: 0 }))
+      changedAuthorityBindingsRejected: revisedAuthorities.length, staleHeadAfterSignatureRejected: true,
+      inputReplacementDuringReplayIsolated: true, diskPermitConsumptions: 0, modelCalls: 0 }))
   }
 })), 25000)

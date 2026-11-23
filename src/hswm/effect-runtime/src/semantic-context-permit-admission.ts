@@ -62,30 +62,42 @@ export const makeLocalActivationPermitAdmission = (
   const authority = Object.freeze({ ...policy })
   const permits = makeLocalPermitCommitStore(root, verifier, clock)
   const prepare = (runtime: Runtime, plan: ContextPlan, proposal: ActivationProposal) => Effect.gen(function* () {
-    const { command, writeBindings, schemaContentSha256 } = proposal.candidate
-    const atom = command.writes[0]
-    if (command.writes.length !== 1 || !atom || atom.kind !== "semantic_context_policy" ||
-        atom.responsibilityOwner !== authority.owner || command.authorizationRef !== authority.authorizationRef ||
-        command.scope !== authority.scope || schemaContentSha256 !== runtime.schemaContent.content.sha256 ||
-        canonicalAtomV2KeyId(atom.key) !== canonicalAtomV2KeyId(proposal.policyKey) ||
-        proposal.outcomeContent.mediaType !== feedbackMedia || proposal.outcomeContent.byteLength > 262144 ||
-        proposal.outcomeContent.sha256 !== atom.provenance.evidenceSha256)
+    const received = proposal.candidate
+    const { command: supplied } = received
+    const suppliedAtom = supplied.writes[0]
+    const feedbackContent = { ...proposal.outcomeContent }
+    if (supplied.writes.length !== 1 || !suppliedAtom || suppliedAtom.kind !== "semantic_context_policy" ||
+        suppliedAtom.responsibilityOwner !== authority.owner || supplied.authorizationRef !== authority.authorizationRef ||
+        supplied.scope !== authority.scope || received.schemaContentSha256 !== runtime.schemaContent.content.sha256 ||
+        canonicalAtomV2KeyId(suppliedAtom.key) !== canonicalAtomV2KeyId(proposal.policyKey) ||
+        feedbackContent.mediaType !== feedbackMedia || feedbackContent.byteLength > 262144 ||
+        feedbackContent.sha256 !== suppliedAtom.provenance.evidenceSha256)
       return yield* Effect.fail(invalid("Expected one owner-scoped native learning candidate and its exact feedback"))
-    const raw = yield* runtime.readContent(proposal.outcomeContent)
+    const targetKey = { ...suppliedAtom.key }
+    const decidedAt = supplied.decidedAt
+    const planSha256 = plan.planSha256
+    const suppliedPolicySha256 = contextHash(proposal.policy)
+    const proposalDigest = yield* canonicalJsonSha256(received)
+    const raw = yield* runtime.readContent(feedbackContent)
     const feedback = yield* Schema.decodeUnknown(Feedback)(yield* parseJson(new TextDecoder().decode(raw)))
     const reproduced = yield* prepareActivationLearning(runtime, plan, {
       traceContent: feedback.traceContent, reward: feedback.reward, observed: feedback.observed, source: feedback.source
-    }, { key: atom.key, owner: authority.owner, authorizationRef: authority.authorizationRef,
-      scope: authority.scope, decidedAt: command.decidedAt })
-    const proposalDigest = yield* canonicalJsonSha256(proposal.candidate)
+    }, { key: targetKey, owner: authority.owner, authorizationRef: authority.authorizationRef,
+      scope: authority.scope, decidedAt })
     if (proposalDigest !== (yield* canonicalJsonSha256(reproduced.candidate)) ||
-        reproduced.outcomeContent.sha256 !== proposal.outcomeContent.sha256 ||
-        contextHash(reproduced.policy) !== contextHash(proposal.policy))
+        reproduced.outcomeContent.sha256 !== feedbackContent.sha256 || contextHash(reproduced.policy) !== suppliedPolicySha256 ||
+        plan.planSha256 !== planSha256)
       return yield* Effect.fail(invalid("Learning candidate differs from the exact native feedback replay"))
+    // Predict and submit the same runtime-owned candidate, never a caller object
+    // that can be replaced while a signer or journal operation is in flight.
+    const candidate = reproduced.candidate
+    const { command, writeBindings, schemaContentSha256 } = candidate
+    const atom = command.writes[0]
+    if (!atom) return yield* Effect.fail(invalid("Native learning replay did not produce its expected atom"))
     const executionIntentDigest = yield* canonicalJsonSha256({
       action: "native-activation-learn", proposalDigest, executionId: feedback.executionId,
-      stepTraceSha256: feedback.traceContent.sha256, feedbackSha256: proposal.outcomeContent.sha256,
-      planSha256: plan.planSha256,
+      stepTraceSha256: feedback.traceContent.sha256, feedbackSha256: feedbackContent.sha256,
+      planSha256,
       authority: { owner: authority.owner, authorizationRef: authority.authorizationRef, scope: authority.scope,
         authorizer: authority.authorizer, keyPolicyVersion: authority.keyPolicyVersion, revocationEpoch: authority.revocationEpoch }
     })
@@ -101,7 +113,7 @@ export const makeLocalActivationPermitAdmission = (
     const lineageId = "permit:" + before.journalLineageId
     const predecessor = { lineageId, stateDigest: sha256(preStateBytes), recordDigest: before.journalHead.sha256 }
     const successor = { lineageId, stateDigest: sha256(postStateBytes), recordDigest: expectedRecord.sha256 }
-    return { schemaContentSha256, atom, feedback, proposalDigest, executionIntentDigest,
+    return { candidate, schemaContentSha256, atom, feedback, feedbackSha256: feedbackContent.sha256, proposalDigest, executionIntentDigest,
       preStateBytes, postStateBytes, predecessor, successor, expectedRecord }
   })
   const signPrepared = (prepared: Effect.Effect.Success<ReturnType<typeof prepare>>, sequence: number) =>
@@ -141,7 +153,7 @@ export const makeLocalActivationPermitAdmission = (
     })
   const admit = (runtime: Runtime, plan: ContextPlan, proposal: ActivationProposal) => Effect.gen(function* () {
     const prepared = yield* prepare(runtime, plan, proposal)
-    const { predecessor, successor, executionIntentDigest, expectedRecord, feedback } = prepared
+    const { predecessor, successor, executionIntentDigest, expectedRecord, feedback, feedbackSha256 } = prepared
     const history = yield* permits.recover()
     const previous = history.commits.at(-1)
     const pending = previous !== undefined &&
@@ -157,10 +169,10 @@ export const makeLocalActivationPermitAdmission = (
       return yield* permits.commit(signed)
     })
     yield* requirePredecessor(runtime, prepared)
-    const committed = yield* runtime.submit(proposal.candidate)
+    const committed = yield* runtime.submit(prepared.candidate)
     if (committed.receipt.record.sha256 !== expectedRecord.sha256 || committed.state.journalHead.sha256 !== expectedRecord.sha256)
       return yield* Effect.fail(invalid("Native commit does not match the exact Permit successor"))
-    return { committed, permit, stepTraceSha256: feedback.traceContent.sha256, feedbackSha256: proposal.outcomeContent.sha256,
+    return { committed, permit, stepTraceSha256: feedback.traceContent.sha256, feedbackSha256,
       consumption: pending ? "RECOVERED_CONSUMPTION" as const : "NEW_CONSUMPTION" as const }
   })
   return { admit, prepareSignedRequest, recoverPermits: permits.recover }

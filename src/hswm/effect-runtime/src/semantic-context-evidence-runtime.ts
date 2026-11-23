@@ -14,6 +14,7 @@ import { AdaptiveExecutorError, type AdaptiveHttpRequest } from "./adaptive-exec
 
 export const EVIDENCE_STEP_MEDIA = "application/vnd.hswm.evidence-step-v1+json"
 const checkpointMedia = "application/vnd.hswm.evidence-hop-checkpoint-v1+json"
+const episodePrefixMedia = "application/vnd.hswm.evidence-episode-prefix-v1+json"
 const wireMedia = "application/vnd.hswm.context-wire-request-v1+json"
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 type WireHold = { readonly reason: "WIRE_BUDGET"; readonly stepKey: CanonicalAtomV2Key;
@@ -39,7 +40,8 @@ const HopCheckpoint = Schema.Struct({
   spec: ContextSpecSchema, features: ActivationFeaturesSchema, mode: Schema.Literal("TRAIN", "AUDIT"), cell: Schema.Unknown,
   attemptedRequest: CanonicalAtomV2ContentSchema,
   visited: Schema.Array(Schema.Struct({ sourceId: Schema.NonEmptyString, key: CanonicalAtomV2KeySchema, sha256: digest })).pipe(Schema.maxItems(64)),
-  previous: Schema.NullOr(Schema.Struct({ trace: CanonicalAtomV2ContentSchema, policyAfter: Schema.NullOr(CanonicalAtomV2KeySchema) }))
+  previous: Schema.NullOr(Schema.Struct({ trace: CanonicalAtomV2ContentSchema, policyAfter: Schema.NullOr(CanonicalAtomV2KeySchema) })),
+  episodePrefix: Schema.optional(CanonicalAtomV2ContentSchema)
 })
 const evidenceText = (bytes: Uint8Array) => Effect.try({
   try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes), catch: () => invalid("Evidence must be complete UTF-8")
@@ -85,7 +87,7 @@ const bindAssessment = (runtime: Runtime, execution: Parameters<ActivationLoopPo
 /** Re-evaluate one archived response at its exact native head; the only transport is local byte comparison. */
 export const replayArchivedEvidenceHop = <E, R>(runtime: Runtime, rawCheckpoint: unknown,
   archive: { readonly requestSha256: string; readonly response: Uint8Array; readonly mode: "TRAIN" | "AUDIT" },
-  ports: Pick<ActivationLoopPorts<E, R>, "evaluate" | "admit"> & { readonly target: (policyKey: CanonicalAtomV2Key) => unknown }) => Effect.gen(function* () {
+  ports: Pick<ActivationLoopPorts<E, R>, "evaluate" | "admit" | "beforeAdmit"> & { readonly target: (policyKey: CanonicalAtomV2Key) => unknown }) => Effect.gen(function* () {
   const content = yield* Schema.decodeUnknown(CanonicalAtomV2ContentSchema)(rawCheckpoint, { onExcessProperty: "error" })
   if (content.mediaType !== checkpointMedia || content.byteLength > 262144 || archive.response.byteLength < 1 || archive.response.byteLength > 1048576)
     return yield* Effect.fail(invalid("Expected bounded archived response and native checkpoint"))
@@ -265,10 +267,13 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
             const head = yield* runtime.snapshot
             if (head.canonical.revision !== plan.stateRevision) return yield* Effect.fail(invalid("Native head changed before dispatch checkpoint"))
             const previous = hops.at(-1)?.result
+            const episodePrefix = yield* stage(runtime, episodePrefixMedia, {
+              contract: "hswm-evidence-episode-prefix/v1", hops, evidenceBytes, wireBytes, maximumHops: request.maximumHops
+            })
             const bound: typeof HopCheckpoint.Type = { contract: "hswm-evidence-hop-checkpoint/v1",
               journalLineageId: head.journalLineageId, headSha256: head.journalHead.sha256, stateRevision: plan.stateRevision,
               stepKey: cursor, policyKey: policy.key, planSha256: plan.planSha256, spec: plan.spec, features, mode: request.mode,
-              cell, attemptedRequest, visited: visited.map(({ text: _text, ...v }) => v),
+              cell, attemptedRequest, episodePrefix, visited: visited.map(({ text: _text, ...v }) => v),
               previous: previous?.execution.trace ? { trace: previous.execution.trace.traceContent, policyAfter: previous.readback?.atom.key ?? null } : null }
             return yield* stage(runtime, checkpointMedia, bound)
           }).pipe(Effect.mapError(() => transportError("Native dispatch checkpoint could not be staged")))

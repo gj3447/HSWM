@@ -41,6 +41,92 @@ export const readAuditResumeRows = (root, registered) => Effect.gen(function* ()
   return rows
 })
 
+const verifyNativeEpisode = ({ root, r, p, row, c, model, question, sources, seenWire, tokens, runtime }) => Effect.gen(function* () {
+  const native = content => runtime.readContent(content).pipe(Effect.map(b => JSON.parse(new TextDecoder().decode(b))))
+  const state = (yield* runtime.snapshot).canonical, receipt = yield* native(row.result.receiptContent)
+  let rowTokens = 0, updates = 0, duplicate = null
+  yield* need(receipt.status === row.status && receipt.answer === row.result.answer && receipt.hops.length === row.result.hops.length &&
+    receipt.questionSha256 === r.contextHash(question), "Native traversal receipt mismatch")
+  yield* need(same(receipt.allowedResources, allowedResources(c)) && same(receipt.withheld ?? null, row.result.withheld ?? null), "Resource scope/withholding mismatch")
+  yield* need(same(receipt.hops, row.result.hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection,
+    trace: h.result.execution.trace?.traceContent ?? null, assessment: h.result.assessment,
+    policyBefore: h.result.execution.selection.policyKey, policyAfter: h.result.readback?.atom.key ?? null }))), "Saved actions/assessments differ from native receipt")
+  const current = new Map(row.before.map(s => [s.key.atomUid, structuredClone(s.policy)]))
+  for (let index = 0; index < row.result.hops.length; index++) {
+    const h = row.result.hops[index], trace = h.result.execution.trace, wireId = row.wireIds[index], step = h.stepKey.atomUid.slice(5), selection = h.result.execution.selection
+    yield* need(!!trace && wireId === seenWire.size + 1 && permittedStep(c, step), "Missing, reordered or out-of-scope call")
+    seenWire.add(wireId)
+    const stored = yield* native(trace.traceContent), request = yield* native(stored.requestContent), response = yield* native(stored.responseContent)
+    yield* need(request.presentation === p.presentation, "Unexpected presentation version")
+    const wire = yield* native(stored.transport.request), reply = yield* native(stored.transport.response)
+    const expectedOptions = evidenceChoices(stepFor(p.nodes.find(n => n.id === step)), sources, allowedResources(c))
+    const format = r.evidenceActionUncertaintyFormat
+    yield* need(wire.model === model.id && wire.max_tokens === p.maxTokens &&
+      request.uncertaintyFormat === format && same(request.predictionOptions, expectedOptions) &&
+      same(wire.response_format, r.predictionResponseFormat(expectedOptions, format)) &&
+      expectedOptions.includes(trace.prediction), "Finite action space differs from current source/scope, or prediction was repaired")
+    yield* need(sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-request.body`)))) === stored.transport.request.sha256 &&
+      sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-response.body`)))) === stored.transport.response.sha256, "Raw wire bytes differ from native hashes")
+    const actualRequest = yield* json(join(root, "wire", `${wireId}-request.json`)), actualResponse = yield* json(join(root, "wire", `${wireId}-response.json`))
+    const expectedPrompt = yield* r.renderContextPrompt(h.result.execution.assembly, p.presentation)
+    yield* need(same(wire, actualRequest) && same(reply, actualResponse.response) && actualResponse.label === row.label &&
+      request.prompt === expectedPrompt && expectedPrompt === wire.messages[0].content && same(request.assembly, h.result.execution.assembly) &&
+      same(JSON.parse(reply.choices[0].message.content), response) && stored.prediction === trace.prediction && response.prediction === trace.prediction,
+      "Native execution differs from actual provider wire")
+    const tokenized = yield* json(join(root, "wire", `${wireId}-tokens.json`))
+    yield* io(async () => validateTokenBudget(tokenized, tokens + rowTokens, wire.max_tokens))
+    rowTokens += yield* io(async () => actualTokens(reply))
+    const x = features(c.question, index, p.nodes.find(n => n.id === step).edges.length)
+    const event = r.contextJson({ question, hop: index, remainingHops: p.maximumHops - index, previous: row.result.hops[index - 1]?.result.execution.trace?.traceContent.sha256 ?? null, allowedResources: allowedResources(c) })
+    yield* need(same(selection.features.values, x) && selection.features.eventSha256 === r.contextHash(event) &&
+      request.assembly.payload.event === event, "Features or provider event differ from the frozen question, hop or TRAIN observation input")
+    const used = current.get(selection.policyKey.atomUid)
+    yield* need(!!used && selection.policySha256 === r.contextHash(used), "Selected W differs from reopened state")
+    const outcome = assess(c, step, parseAction(trace.prediction), sources), expectedReward = h.rejection ? 0 : Number(outcome.correct)
+    const actionOutcome = yield* native(JSON.parse(h.result.assessment.observed).outcome)
+    const visited = row.result.hops.slice(0, index + 1).map(prior => { const id = prior.stepKey.atomUid.slice(5); return { sourceId: id, sha256: sha256(sources[id]), text: sources[id] } })
+    const integrity = r.inspectEvidenceAction(trace.prediction, stepFor(p.nodes.find(n => n.id === step)), visited, allowedResources(c))
+    yield* need((Either.isLeft(integrity) ? integrity.left.code : null) === h.rejection &&
+      same(h.decision, Either.isLeft(integrity) ? null : integrity.right.action) &&
+      actionOutcome.actionIntegrity === (h.rejection ?? "VALID"), "Action integrity differs from activated source replay")
+    yield* need(same(JSON.parse(actionOutcome.external.observed), { caseId: c.id, ...outcome }) && h.result.assessment.reward === expectedReward,
+      "External reward not reproduced from original action/source")
+    if (row.mode === "AUDIT") yield* need(h.result.proposal === null && h.result.readback === null, "AUDIT wrote a successor")
+    else {
+      const proposal = h.result.proposal
+      yield* need(!!proposal && !!h.result.readback && proposal.policyKey.revisionId === selection.policyKey.revisionId + 1, "TRAIN successor/readback absent")
+      const expectedArms = replayLinear(used.arms, selection.candidateId, x, expectedReward)
+      const expected = { ...used, arms: expectedArms, feedbackSha256: proposal.outcomeContent.sha256 }
+      yield* need(same(expected, proposal.policy) && same(expected, h.result.readback.policy), "Independent LinUCB replay differs from saved W")
+      const atom = state.atoms.find(a => same(a.key, proposal.policyKey))
+      yield* need(!!atom && same(yield* native(atom.content), expected), "Successor not present in native durable state")
+      const feedback = yield* native(proposal.outcomeContent)
+      yield* need(feedback.reward === expectedReward && same(feedback.traceContent, trace.traceContent), "Native feedback/trace mismatch")
+      current.set(selection.policyKey.atomUid, expected); updates++
+      if (duplicate === null) duplicate = { c, step, event, trace, assessment: h.result.assessment }
+    }
+  }
+  for (const saved of row.after) yield* need(same(saved.policy, current.get(saved.key.atomUid)), "Episode end W differs from arithmetic replay")
+  return { rowTokens, updates, duplicate }
+})
+
+/** A recovered TRAIN row must pass the same trace, assessment and W checks as an ordinary row. */
+export const verifyRecoveredEpisode = ({ root, r, p, row, c, tokensBefore }) => Effect.gen(function* () {
+  yield* need(row.mode === "TRAIN" && row.wireIds.length > 0 && row.wireIds.length <= p.maximumHops &&
+    row.wireIds.length === row.result.hops.length && row.wireIds[0] >= 1 && Number.isSafeInteger(tokensBefore) && tokensBefore >= 0,
+    "Invalid recovered row verification boundary")
+  const model = yield* json(join(root, "model.json"))
+  yield* need(typeof model.id === "string" && (p.model === "UNIQUE_REGISTERED_MODEL" || model.id === p.model),
+    "Recovered episode model identity differs")
+  const sources = Object.fromEntries(p.nodes.map(node => [node.id, node.source]))
+  const seenWire = new Set(Array.from({ length: row.wireIds[0] - 1 }, (_, index) => index + 1))
+  const verified = yield* withStore(r, root, row.arm, Effect.gen(function* () {
+    const runtime = yield* r.CanonicalAtomV2DurableRuntime
+    return yield* verifyNativeEpisode({ root, r, p, row, c, model, question: c.question, sources, seenWire, tokens: tokensBefore, runtime })
+  }), true)
+  yield* need(verified.rowTokens === row.tokens && verified.updates === row.result.hops.length, "Recovered episode costs or writes differ")
+})
+
 const checkStudy = (root, resume) => Effect.gen(function* () {
   const planBytes = yield* io(() => readFile(join(root, "plan.json")))
   const p = JSON.parse(planBytes), pre = yield* json(join(root, "pre-evaluation.json"))
@@ -98,77 +184,19 @@ const checkStudy = (root, resume) => Effect.gen(function* () {
     const last = row.result.hops.at(-1), judged = assess(c, last?.stepKey.atomUid.slice(5) ?? "root", last?.decision ?? null, sources)
     const correct = ["ANSWERED", "ABSTAINED"].includes(row.status) && judged.correct
     yield* need(correct === short.correct && correct === row.correct && row.status === row.result.status, "Outcome recomputation mismatch")
-    let rowTokens = 0
-    yield* withStore(r, root, row.arm, Effect.gen(function* () {
-      const runtime = yield* r.CanonicalAtomV2DurableRuntime, native = content => runtime.readContent(content).pipe(Effect.map(b => JSON.parse(new TextDecoder().decode(b))))
-      const state = (yield* runtime.snapshot).canonical, receipt = yield* native(row.result.receiptContent)
+    const verified = yield* withStore(r, root, row.arm, Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
       let question = c.question
       if (usesMatchedObservations(p, row.arm, c.split)) {
         const observation = yield* readMatchedObservations(runtime, pre.matchedObservationContent)
         yield* need(observation === projectTrainingObservations(expectedObservations), "Model input observations do not match the verified training outcomes")
         question = yield* io(async () => questionWithTrainingObservations(c.question, observation))
       }
-      yield* need(receipt.status === row.status && receipt.answer === row.result.answer && receipt.hops.length === row.result.hops.length &&
-        receipt.questionSha256 === r.contextHash(question), "Native traversal receipt mismatch")
-      yield* need(same(receipt.allowedResources, allowedResources(c)) && same(receipt.withheld ?? null, row.result.withheld ?? null), "Resource scope/withholding mismatch")
-      yield* need(same(receipt.hops, row.result.hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection,
-        trace: h.result.execution.trace?.traceContent ?? null, assessment: h.result.assessment,
-        policyBefore: h.result.execution.selection.policyKey, policyAfter: h.result.readback?.atom.key ?? null }))), "Saved actions/assessments differ from native receipt")
-      const current = new Map(row.before.map(s => [s.key.atomUid, structuredClone(s.policy)]))
-      for (let index = 0; index < row.result.hops.length; index++) {
-        const h = row.result.hops[index], trace = h.result.execution.trace, wireId = row.wireIds[index], step = h.stepKey.atomUid.slice(5), selection = h.result.execution.selection
-        yield* need(!!trace && wireId === seenWire.size + 1 && permittedStep(c, step), "Missing, reordered or out-of-scope call")
-        seenWire.add(wireId)
-        const stored = yield* native(trace.traceContent), request = yield* native(stored.requestContent), response = yield* native(stored.responseContent)
-        yield* need(request.presentation === p.presentation, "Unexpected presentation version")
-        const wire = yield* native(stored.transport.request), reply = yield* native(stored.transport.response)
-        const expectedOptions = evidenceChoices(stepFor(p.nodes.find(n => n.id === step)), sources, allowedResources(c))
-        const format = r.evidenceActionUncertaintyFormat
-        yield* need(wire.model === model.id && wire.max_tokens === p.maxTokens &&
-          request.uncertaintyFormat === format && same(request.predictionOptions, expectedOptions) &&
-          same(wire.response_format, r.predictionResponseFormat(expectedOptions, format)) &&
-          expectedOptions.includes(trace.prediction), "Finite action space differs from current source/scope, or prediction was repaired")
-        yield* need(sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-request.body`)))) === stored.transport.request.sha256 &&
-          sha256(yield* io(() => readFile(join(root, "wire", `${wireId}-response.body`)))) === stored.transport.response.sha256, "Raw wire bytes differ from native hashes")
-        const actualRequest = yield* json(join(root, "wire", `${wireId}-request.json`)), actualResponse = yield* json(join(root, "wire", `${wireId}-response.json`))
-        const expectedPrompt = yield* r.renderContextPrompt(h.result.execution.assembly, p.presentation)
-        yield* need(same(wire, actualRequest) && same(reply, actualResponse.response) && actualResponse.label === row.label &&
-          request.prompt === expectedPrompt && expectedPrompt === wire.messages[0].content && same(request.assembly, h.result.execution.assembly) &&
-          same(JSON.parse(reply.choices[0].message.content), response) && stored.prediction === trace.prediction && response.prediction === trace.prediction,
-          "Native execution differs from actual provider wire")
-        const tokenized = yield* json(join(root, "wire", `${wireId}-tokens.json`))
-        yield* io(async () => validateTokenBudget(tokenized, tokens + rowTokens, wire.max_tokens))
-        rowTokens += yield* io(async () => actualTokens(reply))
-        const x = features(c.question, index, p.nodes.find(n => n.id === step).edges.length)
-        const event = r.contextJson({ question, hop: index, remainingHops: p.maximumHops - index, previous: row.result.hops[index - 1]?.result.execution.trace?.traceContent.sha256 ?? null, allowedResources: allowedResources(c) })
-        yield* need(same(selection.features.values, x) && selection.features.eventSha256 === r.contextHash(event) &&
-          request.assembly.payload.event === event, "Features or provider event differ from the frozen question, hop or TRAIN observation input")
-        const used = current.get(selection.policyKey.atomUid)
-        yield* need(!!used && selection.policySha256 === r.contextHash(used), "Selected W differs from reopened state")
-        const outcome = assess(c, step, parseAction(trace.prediction), sources), expectedReward = h.rejection ? 0 : Number(outcome.correct)
-        const actionOutcome = yield* native(JSON.parse(h.result.assessment.observed).outcome)
-        const visited = row.result.hops.slice(0, index + 1).map(prior => { const id = prior.stepKey.atomUid.slice(5); return { sourceId: id, sha256: sha256(sources[id]), text: sources[id] } })
-        const integrity = r.inspectEvidenceAction(trace.prediction, stepFor(p.nodes.find(n => n.id === step)), visited, allowedResources(c))
-        yield* need((Either.isLeft(integrity) ? integrity.left.code : null) === h.rejection && actionOutcome.actionIntegrity === (h.rejection ?? "VALID"), "Action integrity differs from activated source replay")
-        yield* need(same(JSON.parse(actionOutcome.external.observed), { caseId: c.id, ...outcome }) && h.result.assessment.reward === expectedReward,
-          "External reward not reproduced from original action/source")
-        if (row.mode === "AUDIT") yield* need(h.result.proposal === null && h.result.readback === null, "AUDIT wrote a successor")
-        else {
-          const proposal = h.result.proposal
-          yield* need(!!proposal && !!h.result.readback && proposal.policyKey.revisionId === selection.policyKey.revisionId + 1, "TRAIN successor/readback absent")
-          const expectedArms = replayLinear(used.arms, selection.candidateId, x, expectedReward)
-          const expected = { ...used, arms: expectedArms, feedbackSha256: proposal.outcomeContent.sha256 }
-          yield* need(same(expected, proposal.policy) && same(expected, h.result.readback.policy), "Independent LinUCB replay differs from saved W")
-          const atom = state.atoms.find(a => same(a.key, proposal.policyKey))
-          yield* need(!!atom && same(yield* native(atom.content), expected), "Successor not present in native durable state")
-          const feedback = yield* native(proposal.outcomeContent)
-          yield* need(feedback.reward === expectedReward && same(feedback.traceContent, trace.traceContent), "Native feedback/trace mismatch")
-          current.set(selection.policyKey.atomUid, expected); updates++
-          if (duplicate === null) duplicate = { c, step, event, trace, assessment: h.result.assessment }
-        }
-      }
-      for (const saved of row.after) yield* need(same(saved.policy, current.get(saved.key.atomUid)), "Episode end W differs from arithmetic replay")
+      return yield* verifyNativeEpisode({ root, r, p, row, c, model, question, sources, seenWire, tokens, runtime })
     }), true)
+    const { rowTokens } = verified
+    updates += verified.updates
+    duplicate ??= verified.duplicate
     yield* need(rowTokens === row.tokens && rowTokens === short.tokens, "Episode cost mismatch")
     tokens += rowTokens
     if (row.mode === "TRAIN") expectedObservations.push({ caseId: row.caseId, question: c.question,

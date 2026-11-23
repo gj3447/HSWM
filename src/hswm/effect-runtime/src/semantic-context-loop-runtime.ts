@@ -21,6 +21,8 @@ export interface ActivationLoopPorts<E, R> {
   readonly http: AdaptiveHttpClientShape
   /** External outcome contract; never the executing model's confidence. */
   readonly evaluate: (execution: ActivationExecution) => Effect.Effect<ActivationAssessment, E, R>
+  readonly beforeAdmit?: (prepared: { readonly execution: ActivationExecution; readonly assessment: ActivationAssessment;
+    readonly proposal: ActivationProposal }) => Effect.Effect<void, E, R>
   readonly admit: (proposal: ActivationProposal) => Effect.Effect<unknown, E, R>
 }
 
@@ -39,6 +41,7 @@ export const executeActivationLoop = <E, R>(runtime: Runtime, plan: ContextPlan,
     traceContent: execution.trace.traceContent, reward: assessment.reward,
     observed: assessment.observed, source: assessment.source
   }, request.target)
+  if (ports.beforeAdmit) yield* ports.beforeAdmit({ execution, assessment, proposal })
   // No automatic retry: a rejected/uncertain commit retains its staged execution and feedback.
   yield* ports.admit(proposal)
   const fresh = yield* prepareSemanticContext(runtime, plan.spec)

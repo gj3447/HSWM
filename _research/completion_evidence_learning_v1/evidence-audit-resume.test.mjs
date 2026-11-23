@@ -160,13 +160,13 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
         uncertainty: "local HTTP fixture" }) }
     }]
   }))
-  let worker, killed = false
+  let worker, killed = false, allowFollowup = false
   const server = createServer((req, res) => {
     const chunks = []
     req.on("data", chunk => chunks.push(chunk))
     req.on("end", () => {
       received.push(Buffer.concat(chunks))
-      if (received.length === 1) {
+      if (received.length === 1 || allowFollowup && received.length === 3) {
         res.setHeader("content-type", "application/json")
         res.end(JSON.stringify({ usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 }, choices: [{
           message: { content: JSON.stringify({ prediction: JSON.stringify({ action: "FOLLOW", edgeId: firstCase.sourceId }),
@@ -178,7 +178,8 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
           killed = worker.kill("SIGKILL")
           req.socket.destroy()
         }
-      } else req.socket.destroy()
+      } else if (allowFollowup && received.length === 4) res.end(secondResponse)
+      else req.socket.destroy()
     })
   })
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
@@ -196,8 +197,8 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     };
     syncBuiltinESMExports();
   ` : ""
-  const local = "data:text/javascript," + encodeURIComponent(`
-    ${crashPoint}
+  const loopbackImport = failpoint => "data:text/javascript," + encodeURIComponent(`
+    ${failpoint}
     const fetchLocal=globalThis.fetch;
     globalThis.fetch=(url,options)=>{
       if(url==="http://127.0.0.1:18801/tokenize") return Promise.resolve(Response.json({count:20,max_model_len:8192}));
@@ -207,7 +208,7 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     };
   `)
   const args = ["worker", root, episode.arm, episode.caseId, episode.label, episode.mode]
-  worker = spawn(process.execPath, ["--import", local, cli, ...args], { timeout: 30000, killSignal: "SIGKILL" })
+  worker = spawn(process.execPath, ["--import", loopbackImport(crashPoint), cli, ...args], { timeout: 30000, killSignal: "SIGKILL" })
   let stderr = ""
   worker.stderr.on("data", chunk => { stderr += chunk })
   worker.stdout.resume()
@@ -350,6 +351,55 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
         requestSha256: response.requestSha256, responseSha256: response.responseSha256,
         score: resumed.score, mismatchRejectedBeforeEvaluation: true, missingCheckpointRefused: true,
         concurrentReplaySucceeded: accepted.length, duplicateRefused: true, workerClaimRetained: true }))
+    }
+    const finalized = () => promisify(execFile)(process.execPath,
+      ["--import", storageOnly, cli, "finalize-archived-episode", root, "2"], { timeout: 20000 })
+    const proofFile = join(root, "replay-proofs", `2-${reopened.canonical.atoms.find(atom =>
+      r.canonicalAtomV2KeyId(atom.key) === r.canonicalAtomV2KeyId(resumed.policyAfter)).provenance.evidenceSha256}.json`)
+    const proofBytes = await readFile(proofFile)
+    const proof = JSON.parse(proofBytes)
+    await chmod(proofFile, 0o600)
+    await writeFile(proofFile, JSON.stringify({ ...proof, assessment: { ...proof.assessment, reward: 1 - proof.assessment.reward } }))
+    await chmod(proofFile, 0o400)
+    await assert.rejects(finalized(), error => error.code === 1 && /differs from committed feedback/.test(error.stderr))
+    assert.deepEqual(await inventory(join(root, "rows")), originalRows)
+    assert.deepEqual(await readFile(join(root, "worker.lock")), originalClaim)
+    await chmod(proofFile, 0o600)
+    await writeFile(proofFile, proofBytes)
+    await chmod(proofFile, 0o400)
+    const closers = await Promise.allSettled([finalized(), finalized()])
+    const closed = closers.filter(outcome => outcome.status === "fulfilled")
+    assert.equal(closed.length, 1, JSON.stringify(closers))
+    assert.equal(closers.filter(outcome => outcome.status === "rejected" && outcome.reason.code === 1).length, 1)
+    const closedSummary = JSON.parse(closed[0].value.stdout)
+    assert.equal(closedSummary.workerClaimReleased, true)
+    assert.equal(closedSummary.providerCalls, 0)
+    await assert.rejects(readFile(join(root, "worker.lock")), { code: "ENOENT" })
+    const row = JSON.parse(await readFile(join(root, "rows", `${episode.label}.json`), "utf8"))
+    assert.deepEqual(row.wireIds, [1, 2])
+    assert.equal(row.tokens, 51)
+    assert.equal(row.status, "ANSWERED")
+    assert.equal(row.afterRevision, reopened.canonical.revision)
+    assert.equal(row.result.hops[0].result.execution.trace.traceContent.sha256, resumed.prior.trace.sha256)
+    assert.deepEqual(row.result.hops[1].result.execution.trace.traceContent, resumed.trace)
+    assert.equal(row.beforeRevision + 2, row.afterRevision)
+    assert.equal(received.length, 2)
+    const next = order[index + 1]
+    allowFollowup = true
+    const afterNext = await promisify(execFile)(process.execPath,
+      ["--import", loopbackImport(""), cli, "worker", root, next.arm, next.caseId, next.label, next.mode], { timeout: 25000 })
+    const followed = JSON.parse(afterNext.stdout)
+    const nextRow = JSON.parse(await readFile(join(root, "rows", `${next.label}.json`), "utf8"))
+    assert.equal(followed.policyBefore, closedSummary.policyAfter)
+    assert.deepEqual(nextRow.result.hops[1].result.execution.selection.policyKey, resumed.policyAfter)
+    assert.deepEqual(nextRow.wireIds, [3, 4])
+    assert.equal(received.length, 4)
+    if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") {
+      console.log(JSON.stringify({ evidence: "EVIDENCE_ARCHIVED_EPISODE_FINALIZED", wireIds: row.wireIds,
+        beforeRevision: row.beforeRevision, afterRevision: row.afterRevision, recoveredTokens: row.tokens,
+        concurrentFinalizersSucceeded: closed.length, changedAssessmentRefused: true, workerClaimReleased: true,
+        finalizationProviderCalls: 0, nextWireIds: nextRow.wireIds, nextUsedPolicy: nextRow.result.hops[1].result.execution.selection.policyKey,
+        localHttpRequests: received.length, nextPolicyChainMatched: true, modelCalls: 0 }))
     }
     return
   }

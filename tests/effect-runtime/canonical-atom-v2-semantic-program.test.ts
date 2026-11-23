@@ -707,3 +707,101 @@ it.effect("continues only the untouched suffix after reopening and admits one co
     expect((yield* runtime.snapshot).canonical).toEqual(before)
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))
+
+it.effect("carries the verified input and output token reservation across continuation", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const files = { a: join(root, "budget-a.mjs"), b: join(root, "budget-b.mjs") }
+    writeFileSync(files.a, "export const witness = 5;\n", { flag: "wx", mode: 0o600 })
+    writeFileSync(files.b, "export const witness = ;\n", { flag: "wx", mode: 0o600 })
+    const eventOf = (wire: Uint8Array) => {
+      const parsed = JSON.parse(new TextDecoder().decode(wire))
+      expect(parsed.max_tokens).toBe(64)
+      return JSON.parse(parsed.messages[0].content).frame.event
+    }
+    const delivered: Array<[string,number]> = []
+    const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+      const event = eventOf(request.body)
+      const checked = spawnSync(process.execPath, ["--check", event === "event:a" ? files.a : files.b],
+        { env: {}, timeout: 3000, encoding: "utf8" })
+      expect(checked.error).toBeUndefined()
+      expect(checked.signal).toBeNull()
+      expect(checked.status).toBe(event === "event:a" ? 0 : 1)
+      delivered.push([event,checked.status!])
+      return response()
+    }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4,
+      kernels: { "kernel:fixture": cell }, http }
+    const scope = yield* describeComposedSemanticProgramScope(input)
+    const authorization = { scopeSha256: scope.scopeSha256,
+      grants: scope.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
+        owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
+      }))) }
+    const tokenBudget = { maximumTokens: 158, meterId: "fixture-role-token-count/v1",
+      countInputTokens: (wire: Uint8Array) => Effect.sync(() => eventOf(wire) === "event:a" ? 12 : 18) }
+    const stopped = yield* runScopedComposedSemanticProgram({
+      ...input, authorization, tokenBudget, revalidateLeaf: ({ leaf }) => Effect.succeed(leaf.path.at(-1) === "a")
+    }).pipe(Effect.either)
+    if (!Either.isLeft(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure) || !stopped.left.receipt ||
+        !stopped.left.record.tokenBudget) return yield* Effect.fail("Missing metered prefix")
+    const { receipt, record } = stopped.left
+    const prior = record.tokenBudget!
+    expect(prior.reservedTokens).toBe(76)
+    expect(prior.reservations.map(r => r.inputTokens)).toEqual([12])
+    const priorWire = yield* runtime.readContent(prior.reservations[0]!.wireContent)
+    expect(eventOf(priorWire)).toBe("event:a")
+    let claims = 0
+    const claimContinuation: ComposedContinuationClaim = ({ receipt }) => Effect.try(() => {
+      writeFileSync(join(root, "budget-claim-" + receipt.sha256), "claimed\n", { flag: "wx", mode: 0o600, flush: true })
+      const parent = openSync(root, "r")
+      try { fsyncSync(parent) } finally { closeSync(parent) }
+      claims += 1
+      return true
+    })
+    const continuation = { ...input, authorization, priorFailureReceipt: receipt, claimContinuation }
+    const omitted = yield* continueScopedComposedSemanticProgram(continuation).pipe(Effect.either)
+    expect(Either.isLeft(omitted) && "code" in omitted.left && omitted.left.code).toBe("COMPOSITION_CONTINUATION_REFUSED")
+    const altered = yield* runtime.stageContent(receipt.mediaType, encoder.encode(JSON.stringify({
+      ...record, tokenBudget: { ...prior, reservedTokens: 65, reservations: [{ ...prior.reservations[0], inputTokens: 1 }] }
+    })))
+    const refused = yield* continueScopedComposedSemanticProgram({
+      ...continuation, priorFailureReceipt: altered, tokenBudget
+    }).pipe(Effect.either)
+    expect(Either.isLeft(refused) && "code" in refused.left && refused.left.code).toBe("COMPOSITION_CONTINUATION_REFUSED")
+    const wrongWire = yield* runtime.stageContent(prior.reservations[0]!.wireContent.mediaType, encoder.encode(JSON.stringify({
+      ...JSON.parse(new TextDecoder().decode(priorWire)), model: "different fixture model"
+    })))
+    const unrelatedBody = yield* runtime.stageContent(receipt.mediaType, encoder.encode(JSON.stringify({
+      ...record, tokenBudget: { ...prior, reservations: [{ ...prior.reservations[0], wireContent: wrongWire }] }
+    })))
+    const wrongTrace = yield* continueScopedComposedSemanticProgram({
+      ...continuation, priorFailureReceipt: unrelatedBody, tokenBudget
+    }).pipe(Effect.either)
+    expect(Either.isLeft(wrongTrace) && "code" in wrongTrace.left && wrongTrace.left.code).toBe("COMPOSITION_CONTINUATION_REFUSED")
+    expect(claims).toBe(0)
+    const resumed = yield* continueScopedComposedSemanticProgram({ ...continuation, tokenBudget })
+      .pipe(Effect.provide(layer(root)), Effect.either)
+    if (!Either.isLeft(resumed) || !(resumed.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Expected the cumulative cap to stop the next leaf")
+    }
+    expect(resumed.left.record).toMatchObject({ continuedFrom: receipt.sha256, failureCode: "COMPOSITION_TOKEN_BUDGET_DENIED",
+      failedLeaf: { path: ["copy","a"], transport: "NOT_HANDED_TO_TRANSPORT" },
+      tokenBudget: { maximumTokens: 158, reservedTokens: 158 } })
+    expect(resumed.left.record.completed.map(leaf => leaf.path)).toEqual([["group","leaf","a"],["group","leaf","b"]])
+    expect(resumed.left.record.tokenBudget?.reservations.map(r => r.inputTokens)).toEqual([12,18])
+    expect(claims).toBe(1)
+    expect(delivered).toEqual([["event:a",0],["event:b",1]])
+    const complete = yield* runScopedComposedSemanticProgram({ ...input, authorization, tokenBudget: { ...tokenBudget, maximumTokens: 316 } })
+    expect(complete.tokenBudget).toMatchObject({ maximumTokens: 316, reservedTokens: 316 })
+    expect(complete.tokenBudget?.reservations.map(r => r.inputTokens)).toEqual([12,18,12,18])
+    const unavailable = yield* runScopedComposedSemanticProgram({ ...input, authorization, tokenBudget: {
+      ...tokenBudget, countInputTokens: () => Effect.fail("fixture meter unavailable")
+    } }).pipe(Effect.either)
+    if (!Either.isLeft(unavailable) || !(unavailable.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Expected the unavailable meter to stop before transport")
+    }
+    expect(unavailable.left.record).toMatchObject({ failureCode: "COMPOSITION_TOKEN_BUDGET_DENIED",
+      failedLeaf: { transport: "NOT_HANDED_TO_TRANSPORT" }, tokenBudget: { reservedTokens: 0, reservations: [] } })
+    expect(delivered).toHaveLength(6)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))

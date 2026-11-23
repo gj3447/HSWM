@@ -750,6 +750,8 @@ export {
   type ComposedLeafAuthorizationCheck,
   type ComposedContinuationClaim,
   type ContinueScopedComposedSemanticProgramInput,
+  type ComposedTokenBudget,
+  type ComposedTokenBudgetRecord,
   type RunScopedComposedSemanticProgramInput,
   type SemanticProgramAncestor,
 } from "./canonical-atom-v2-semantic-program-runtime.js"

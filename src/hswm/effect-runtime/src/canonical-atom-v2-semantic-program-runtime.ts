@@ -154,7 +154,29 @@ export interface ComposedSemanticProgramAuthorization {
 export interface RunScopedComposedSemanticProgramInput extends RunComposedSemanticProgramInput {
   readonly authorization: ComposedSemanticProgramAuthorization
   readonly revalidateLeaf?: ComposedLeafAuthorizationCheck
+  readonly tokenBudget?: ComposedTokenBudget
 }
+
+/** The host supplies a local encoder for the actual outbound request. */
+export interface ComposedTokenBudget {
+  readonly maximumTokens: number
+  readonly meterId: string
+  readonly countInputTokens: (wireBody: Uint8Array) => Effect.Effect<number, unknown>
+}
+
+interface ComposedTokenReservation {
+  readonly wireContent: CanonicalAtomV2["content"]
+  readonly inputTokens: number
+}
+
+export interface ComposedTokenBudgetRecord {
+  readonly maximumTokens: number
+  readonly meterId: string
+  readonly reservedTokens: number
+  readonly reservations: readonly ComposedTokenReservation[]
+}
+
+const tokenWireMediaType = "application/vnd.hswm.composed-budget-request-v1+json"
 
 /** An optional host check for revocable permission at the transport boundary. */
 export type ComposedLeafAuthorizationCheck = (input: {
@@ -191,6 +213,7 @@ export interface ComposedSemanticProgramExecution {
   readonly stateRevision: number
   readonly traces: ReadonlyArray<ComposedSemanticProgramTrace>
   readonly continuedFrom?: string
+  readonly tokenBudget?: ComposedTokenBudgetRecord
   readonly completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT"
 }
 
@@ -211,6 +234,7 @@ export interface ComposedProgramFailureRecord {
   readonly plannedLeaves: number
   readonly scopeSha256?: string
   readonly continuedFrom?: string
+  readonly tokenBudget?: ComposedTokenBudgetRecord
   readonly completed: ReadonlyArray<Readonly<{
     readonly path: readonly string[]
     readonly ancestry: readonly SemanticProgramAncestor[]
@@ -380,7 +404,12 @@ const continuationReceipt = Schema.Struct({
   contract: Schema.Literal("hswm-composed-program-failure/v1"), phase: Schema.Literal("LEAF"),
   root: ancestorSchema, stateRevision: Schema.Number, plannedLeaves: Schema.Number, scopeSha256: Schema.String,
   completed: Schema.Array(Schema.Struct({ ...leafReceiptFields, traceContent: CanonicalAtomV2ContentSchema })).pipe(Schema.maxItems(HSWM_SEMANTIC_PROGRAM_MAX_STEPS)),
-  failedLeaf: Schema.Struct({ ...leafReceiptFields, transport: Schema.Literal("NOT_HANDED_TO_TRANSPORT") })
+  failedLeaf: Schema.Struct({ ...leafReceiptFields, transport: Schema.Literal("NOT_HANDED_TO_TRANSPORT") }),
+  tokenBudget: Schema.optional(Schema.Struct({
+    maximumTokens: Schema.Number, meterId: Schema.String, reservedTokens: Schema.Number,
+    reservations: Schema.Array(Schema.Struct({ wireContent: CanonicalAtomV2ContentSchema, inputTokens: Schema.Number }))
+      .pipe(Schema.maxItems(HSWM_SEMANTIC_PROGRAM_MAX_STEPS))
+  }))
 })
 type LeafAddress = Pick<ComposedSemanticProgramTrace, "path" | "ancestry" | "target">
 const sameAncestor = (a: SemanticProgramAncestor, b: SemanticProgramAncestor) =>
@@ -392,8 +421,18 @@ const matchesLeaf = (recorded: LeafAddress, planned: PreparedComposedDispatch["b
   recorded.ancestry.every((entry, index) => sameAncestor(entry, planned.ancestry[index]!))
 
 const refuseContinuation = (detail: string) => failure("COMPOSITION_CONTINUATION_REFUSED", detail)
+const denyTokenBudget = (detail: string) => failure("COMPOSITION_TOKEN_BUDGET_DENIED", detail)
+const countWireTokens = (budget: ComposedTokenBudget, body: Uint8Array) => Effect.gen(function* () {
+  if (body.byteLength < 1 || body.byteLength > 1048576) return yield* Effect.fail(denyTokenBudget("Transport body is outside the metering bound"))
+  const measured = yield* Effect.either(Effect.try(() => budget.countInputTokens(Uint8Array.from(body))).pipe(Effect.flatten))
+  if (Either.isLeft(measured) || !Number.isSafeInteger(measured.right) || measured.right < 1) {
+    return yield* Effect.fail(denyTokenBudget("Host input-token count is unavailable or invalid"))
+  }
+  return measured.right
+})
+
 const restoreCompleted = (runtime: CanonicalAtomV2DurableRuntime["Type"], prepared: PreparedComposedDispatch,
-  scopeSha256: string, receipt: CanonicalAtomV2["content"]) => Effect.gen(function* () {
+  scopeSha256: string, receipt: CanonicalAtomV2["content"], budget?: ComposedTokenBudget) => Effect.gen(function* () {
   if (receipt.mediaType !== HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE || receipt.byteLength < 1 || receipt.byteLength > 262144) {
     return yield* Effect.fail(refuseContinuation("Expected a bounded stored composition failure receipt"))
   }
@@ -408,23 +447,49 @@ const restoreCompleted = (runtime: CanonicalAtomV2DurableRuntime["Type"], prepar
       !next || !matchesLeaf(record.failedLeaf, next)) {
     return yield* Effect.fail(refuseContinuation("Stored failure does not bind the current scope and next leaf"))
   }
+  const savedBudget = record.tokenBudget
+  if (Boolean(savedBudget) !== Boolean(budget) ||
+      (savedBudget && budget && (savedBudget.meterId !== budget.meterId || savedBudget.maximumTokens !== budget.maximumTokens ||
+        savedBudget.reservations.length !== record.completed.length))) {
+    return yield* Effect.fail(refuseContinuation("Continuation requires the same metering configuration and complete reservations"))
+  }
+  let reservedTokens = 0
+  const reservations: ComposedTokenReservation[] = []
   const seen = new Set<string>()
-  return yield* Effect.forEach(record.completed, (item, index) => Effect.gen(function* () {
+  const traces = yield* Effect.forEach(record.completed, (item, index) => Effect.gen(function* () {
     const planned = prepared.bound[index]!
     if (!matchesLeaf(item, planned) || seen.has(item.traceContent.sha256)) {
       return yield* Effect.fail(refuseContinuation("Stored completion prefix changed order, scope or trace identity"))
     }
     seen.add(item.traceContent.sha256)
+    const saved = savedBudget?.reservations[index]
+    let wireBody: Uint8Array | undefined
+    if (saved && budget) {
+      if (saved.wireContent.mediaType !== tokenWireMediaType) return yield* Effect.fail(refuseContinuation("Invalid metered request media type"))
+      wireBody = yield* runtime.readContent(saved.wireContent)
+      const count = yield* countWireTokens(budget, wireBody).pipe(
+        Effect.mapError(() => refuseContinuation("Stored request token reservation cannot be measured")))
+      reservedTokens += count + planned.cell.max_tokens
+      if (count !== saved.inputTokens || !Number.isSafeInteger(reservedTokens) || reservedTokens > budget.maximumTokens) {
+        return yield* Effect.fail(refuseContinuation("Stored input-token reservation differs from the exact request"))
+      }
+      reservations.push(Object.freeze({ inputTokens: count, wireContent: Object.freeze({ ...saved.wireContent }) }))
+    }
     const trace = yield* readLlmSemanticTraceForFrame(runtime, item.traceContent, {
       target: planned.step.target, event: planned.event, cell: planned.cell,
-      frameSha256: planned.frameSha256, frameContentSha256: planned.frameContentSha256
+      frameSha256: planned.frameSha256, frameContentSha256: planned.frameContentSha256, ...(wireBody ? { wireBody } : {})
     }).pipe(Effect.mapError(() => refuseContinuation("Stored leaf trace does not verify against the current plan")))
     return Object.freeze({ path: planned.path, ancestry: planned.ancestry, target: planned.step.target, trace })
   }))
+  if (savedBudget && savedBudget.reservedTokens !== reservedTokens) {
+    return yield* Effect.fail(refuseContinuation("Stored total token reservation differs from the verified prefix"))
+  }
+  return { traces, reservations, reservedTokens }
 })
 
 const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean, authorization?: ComposedSemanticProgramAuthorization,
-  revalidateLeaf?: ComposedLeafAuthorizationCheck, continuation?: { readonly receipt: CanonicalAtomV2["content"]; readonly claim: ComposedContinuationClaim }) => {
+  revalidateLeaf?: ComposedLeafAuthorizationCheck, continuation?: { readonly receipt: CanonicalAtomV2["content"]; readonly claim: ComposedContinuationClaim },
+  budget?: ComposedTokenBudget) => {
   const captured = captureComposedScope(input)
   const { http } = input
   return Effect.gen(function* () {
@@ -432,18 +497,28 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
     const prepared = yield* prepareComposedDispatch(runtime, captured)
     const { root, stateRevision, bound } = prepared
     const approved = authorization ? yield* checkComposedAuthorization(prepared, authorization) : null
+    if (budget && (!Number.isSafeInteger(budget.maximumTokens) || budget.maximumTokens < 1 ||
+        typeof budget.meterId !== "string" || budget.meterId.length < 1 || budget.meterId.length > 256)) {
+      return yield* Effect.fail(denyTokenBudget("Invalid composed token budget or meter identity"))
+    }
     const stableState = checkComposedSnapshot(runtime, stateRevision)
     const traces: Array<ComposedSemanticProgramTrace> = []
+    const reservations: ComposedTokenReservation[] = []
+    let reservedTokens = 0
+    const budgetRecord = () => budget ? { tokenBudget: Object.freeze({ maximumTokens: budget.maximumTokens,
+      meterId: budget.meterId, reservedTokens, reservations: Object.freeze([...reservations]) }) } : {}
     if (continuation) {
       if (approved === null) return yield* Effect.fail(refuseContinuation("Continuation requires the current scoped authorization"))
-      const prefix = yield* restoreCompleted(runtime, prepared, approved.scopeSha256, continuation.receipt)
+      const prefix = yield* restoreCompleted(runtime, prepared, approved.scopeSha256, continuation.receipt, budget)
       const claimed = yield* Effect.either(Effect.try(() => continuation.claim({
         scopeSha256: approved.scopeSha256, receipt: continuation.receipt
       })).pipe(Effect.flatten))
       if (Either.isLeft(claimed) || claimed.right !== true) {
         return yield* Effect.fail(refuseContinuation("Host did not grant the single continuation claim"))
       }
-      traces.push(...prefix)
+      traces.push(...prefix.traces)
+      reservations.push(...prefix.reservations)
+      reservedTokens = prefix.reservedTokens
     }
     const startingLeaf = traces.length
     const failExecution = (original: ComposedLeafFailure, failedLeaf: ComposedFailedLeaf | null) => Effect.gen(function* () {
@@ -453,6 +528,7 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
         root, stateRevision, plannedLeaves: bound.length,
         ...(approved ? { scopeSha256: approved.scopeSha256 } : {}),
         ...(continuation ? { continuedFrom: continuation.receipt.sha256 } : {}),
+        ...budgetRecord(),
         completed: Object.freeze(traces.map(({ path, ancestry, target, trace }) =>
           Object.freeze({ path, ancestry, target, traceContent: Object.freeze({ ...trace.traceContent }) }))),
         phase: failedLeaf === null ? "FINAL_STATE_CHECK" as const : "LEAF" as const, failedLeaf,
@@ -473,6 +549,19 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
         return Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Composed leaf stopped before transport" }))
       }
       const leafHttp: AdaptiveHttpClientShape = retainFailure ? { postJson: request => Effect.gen(function* () {
+        let reservation: ComposedTokenReservation | undefined
+        let nextTotal = reservedTokens
+        if (budget) {
+          const measured = yield* Effect.either(countWireTokens(budget, request.body))
+          if (Either.isLeft(measured)) return yield* stopAtHandoff(measured.left)
+          nextTotal += measured.right + cell.max_tokens
+          if (!Number.isSafeInteger(nextTotal) || nextTotal > budget.maximumTokens) {
+            return yield* stopAtHandoff(denyTokenBudget("Next leaf reservation exceeds the composed token budget"))
+          }
+          const saved = yield* Effect.either(runtime.stageContent(tokenWireMediaType, request.body))
+          if (Either.isLeft(saved)) return yield* stopAtHandoff(saved.left)
+          reservation = Object.freeze({ inputTokens: measured.right, wireContent: Object.freeze({ ...saved.right }) })
+        }
         if (approved && revalidateLeaf) {
           const active = yield* Effect.either(Effect.try(() => revalidateLeaf({
             scopeSha256: approved.scopeSha256, leaf: approved.scope.leaves[index]!
@@ -480,8 +569,14 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
           if (Either.isLeft(active) || active.right !== true) {
             return yield* stopAtHandoff(failure("COMPOSITION_SCOPE_DENIED", "Host leaf permission is no longer confirmed at handoff"))
           }
+        }
+        if (budget || approved && revalidateLeaf) {
           const current = yield* Effect.either(stableState)
           if (Either.isLeft(current)) return yield* stopAtHandoff(current.left)
+        }
+        if (reservation) {
+          reservedTokens = nextTotal
+          reservations.push(reservation)
         }
         transport = "HANDED_TO_TRANSPORT"
         return yield* http.postJson(request).pipe(Effect.tap(() => Effect.sync(() => { transport = "RESPONSE_RETURNED" })))
@@ -500,6 +595,7 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
     if (Either.isLeft(final)) return yield* failExecution(final.left, null)
     return Object.freeze({ root, stateRevision, traces: Object.freeze(traces),
       ...(continuation ? { continuedFrom: continuation.receipt.sha256 } : {}),
+      ...budgetRecord(),
       completion: "ALL_STEPS_EXECUTED_WITHOUT_CANONICAL_STATE_DRIFT" as const }) satisfies ComposedSemanticProgramExecution
   })
 }
@@ -517,10 +613,11 @@ const captureAuthorization = (authorization: ComposedSemanticProgramAuthorizatio
 })
 /** Dispatch only after all host-supplied owner and leaf-path grants validate. */
 export const runScopedComposedSemanticProgram = (input: RunScopedComposedSemanticProgramInput) =>
-  runComposed(input, true, captureAuthorization(input.authorization), input.revalidateLeaf)
+  runComposed(input, true, captureAuthorization(input.authorization), input.revalidateLeaf, undefined,
+    input.tokenBudget === undefined ? undefined : Object.freeze({ ...input.tokenBudget }))
 
 /** Continue the untouched suffix under the identical scope and a one-use host claim. */
 export const continueScopedComposedSemanticProgram = (input: ContinueScopedComposedSemanticProgramInput) =>
   runComposed(input, true, captureAuthorization(input.authorization), input.revalidateLeaf, {
     receipt: Object.freeze({ ...input.priorFailureReceipt }), claim: input.claimContinuation
-  })
+  }, input.tokenBudget === undefined ? undefined : Object.freeze({ ...input.tokenBudget }))

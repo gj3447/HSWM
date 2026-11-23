@@ -194,7 +194,7 @@ const semanticKernelSha256 = (cell: LlmSemanticCell): string =>
 /** Read a stored response only within the exact current frame and kernel scope. */
 export const readLlmSemanticTraceForFrame = (runtime: CanonicalAtomV2DurableRuntime["Type"], content: ContentDescriptor,
   expected: { readonly target: CanonicalAtomV2Key; readonly event: string; readonly frameSha256: string;
-    readonly frameContentSha256: string; readonly cell: LlmSemanticCell }) => Effect.gen(function* () {
+    readonly frameContentSha256: string; readonly cell: LlmSemanticCell; readonly wireBody?: Uint8Array }) => Effect.gen(function* () {
   const trace = yield* readRecord(runtime, content, HSWM_LLM_SEMANTIC_TRACE_MEDIA_TYPE)
   const executionId = trace["executionId"], request = trace["request"], response = trace["response"]
   const backendConfigurationSha256 = semanticKernelSha256(expected.cell)
@@ -210,6 +210,16 @@ export const readLlmSemanticTraceForFrame = (runtime: CanonicalAtomV2DurableRunt
       sha(bytes(wire["frame"])) !== expected.frameContentSha256 ||
       sha(bytes(wire["requiredOutput"])) !== sha(bytes({ prediction: "string", uncertainty: "string" }))) {
     return yield* Effect.fail(fail("FRAME_STALE", "Stored leaf request differs from its trace and current frame"))
+  }
+  if (expected.wireBody) {
+    const posted = yield* utf8(expected.wireBody).pipe(Either.flatMap(strictJson))
+    const messages = record(posted) ? posted["messages"] : undefined
+    const message = Array.isArray(messages) && messages.length === 1 ? messages[0] : undefined
+    if (!record(posted) || posted["model"] !== expected.cell.model || posted["max_tokens"] !== expected.cell.max_tokens ||
+        !record(message) || message["role"] !== "user" || typeof message["content"] !== "string" ||
+        sha(message["content"]) !== request.sha256) {
+      return yield* Effect.fail(fail("FRAME_STALE", "Stored transport body differs from its scoped leaf request"))
+    }
   }
   const answer = yield* readRecord(runtime, response, "application/vnd.hswm.llm-semantic-response-v1+json")
   const { prediction, uncertainty } = yield* strictPrediction(JSON.stringify(answer))

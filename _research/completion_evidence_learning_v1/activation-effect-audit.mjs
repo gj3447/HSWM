@@ -10,10 +10,10 @@ import { io, json, loadRuntime, need, policies, policyHash, withStore } from './
 const same = (a, b) => canonical(a) === canonical(b)
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 
-/** Remove only execution metadata that the v3 renderer exposes alongside the source program. */
+/** Remove only execution metadata exposed alongside the source program. */
 export function semanticRequest(wire, expectedPrevious) {
   if (wire.messages.length !== 1 || wire.messages[0].role !== 'user') {
-    throw new Error('Expected the single v3 user prompt')
+    throw new Error('Expected the single archived role-pool user prompt')
   }
   const lines = wire.messages[0].content.split('\n')
   const pool = JSON.parse(lines[1])
@@ -22,7 +22,7 @@ export function semanticRequest(wire, expectedPrevious) {
   if (pool.contract !== 'hswm-context-role-pool/v1' || lines[eventLine - 1] !== 'EVENT' ||
       lines[eventLine] !== pool.event || event.previous !== expectedPrevious ||
       !pool.frames.every(frame => frame.event === pool.event)) {
-    throw new Error('Prompt does not bind the v3 role pool and previous trace')
+    throw new Error('Prompt does not bind the archived role pool and previous trace')
   }
   const { selectionSha256: _selection, ...payload } = pool
   const normalizedEvent = JSON.stringify({ ...event, previous: null })
@@ -37,6 +37,24 @@ export function semanticRequest(wire, expectedPrevious) {
   return { ...wire, messages: [{ ...wire.messages[0], content: lines.join('\n') }] }
 }
 
+/** Compare only while the observed history of model inputs and outputs agrees. */
+export function firstDivergence(baseline, candidate) {
+  for (let i = 0; i < Math.max(baseline.length, candidate.length); i++) {
+    const left = baseline[i], right = candidate[i], hop = i + 1
+    if (!left || !right) return { kind: "PATH_LENGTH_CHANGED", hop }
+    if (left.step !== right.step) return { kind: "CONTEXT_CHANGED", hop }
+    if (left.operator !== right.operator) {
+      return { kind: "OPERATOR_CHANGED", hop, step: left.step, before: left.operator, after: right.operator }
+    }
+    if (left.semanticSha256 !== right.semanticSha256) return { kind: "SEMANTIC_INPUT_CHANGED", hop, step: left.step }
+    if (left.providerContentSha256 !== right.providerContentSha256) {
+      return { kind: left.wireSha256 === right.wireSha256
+        ? "SAME_WIRE_DIFFERENT_RESPONSE" : "SAME_SEMANTIC_INPUT_DIFFERENT_RESPONSE", hop, step: left.step }
+    }
+  }
+  return { kind: "MATCHED_INPUT_AND_RESPONSE" }
+}
+
 const comparison = (baseline, candidate) => {
   let pairedCalls = 0
   let byteIdenticalCalls = 0
@@ -45,9 +63,11 @@ const comparison = (baseline, candidate) => {
   let changedOperatorCalls = 0
   const changedRoutes = []
   const discordantCases = []
+  const firstDifferences = []
   for (const control of baseline) {
     const treatment = candidate.find(row => row.caseId === control.caseId)
     if (!treatment) throw new Error(`Missing paired case ${control.caseId}`)
+    firstDifferences.push({ caseId: control.caseId, ...firstDivergence(control.hops, treatment.hops) })
     if (control.correct !== treatment.correct) discordantCases.push({ caseId: control.caseId, baseline: control.correct, candidate: treatment.correct })
     if (!same(control.hops.map(h => h.step), treatment.hops.map(h => h.step))) {
       changedRoutes.push(control.caseId)
@@ -62,7 +82,10 @@ const comparison = (baseline, candidate) => {
       if (left.operator !== right.operator) changedOperatorCalls++
     }
   }
-  return { pairedCalls, byteIdenticalCalls, semanticInputIdenticalCalls, changedPolicyCalls, changedOperatorCalls, changedRoutes, discordantCases }
+  const firstDifferenceCounts = {}
+  for (const { kind } of firstDifferences) firstDifferenceCounts[kind] = (firstDifferenceCounts[kind] ?? 0) + 1
+  return { pairedCalls, byteIdenticalCalls, semanticInputIdenticalCalls, changedPolicyCalls, changedOperatorCalls, changedRoutes, discordantCases,
+    firstDifferences, firstDifferenceCounts }
 }
 
 const observe = (runtime, row, c, sources, root, seen) => Effect.gen(function* () {
@@ -93,10 +116,12 @@ const observe = (runtime, row, c, sources, root, seen) => Effect.gen(function* (
     const policyBytes = yield* runtime.readContent(selection.policyContent)
     const previous = row.result.hops[index - 1]?.result.execution.trace.traceContent.sha256 ?? null
     yield* need(sha256(requestBytes) === stored.transport.request.sha256 && sha256(responseBytes) === stored.transport.response.sha256 &&
-      wire.messages[0].content === request.prompt && answer.prediction === trace.prediction && sha256(policyBytes) === selection.policyContent.sha256,
+      wire.messages[0].content === request.prompt && answer.prediction === trace.prediction && answer.uncertainty === trace.uncertainty &&
+      sha256(policyBytes) === selection.policyContent.sha256,
       'Wire or W differs from the native content commitment')
     hops.push({ step: hop.stepKey.atomUid, operator: selection.candidateId,
-      policySha256: sha256(policyBytes), wireSha256: sha256(requestBytes), semanticSha256: sha256(canonical(semanticRequest(wire, previous))) })
+      policySha256: sha256(policyBytes), wireSha256: sha256(requestBytes), semanticSha256: sha256(canonical(semanticRequest(wire, previous))),
+      providerContentSha256: sha256(canonical({ prediction: answer.prediction, uncertainty: answer.uncertainty })) })
   }
   const last = receipt.hops.at(-1)
   const correct = ['ANSWERED', 'ABSTAINED'].includes(receipt.status) &&
@@ -105,15 +130,17 @@ const observe = (runtime, row, c, sources, root, seen) => Effect.gen(function* (
   return { caseId: row.caseId, correct, hops }
 })
 
-const audit = root => Effect.gen(function* () {
+export const auditActivationEffects = root => Effect.gen(function* () {
   const runtime = yield* loadRuntime()
   const access = yield* json(join(root, 'access.json'))
   const bytes = yield* io(() => readFile(join(root, 'plan.json')))
   const plan = JSON.parse(utf8.decode(bytes))
-  yield* need(plan.contract === 'hswm-completion-evidence-study/v3' && plan.root === root && access.planSha256 === sha256(bytes), 'v3 plan/access binding mismatch')
+  yield* need(['hswm-completion-evidence-study/v2', 'hswm-completion-evidence-study/v3'].includes(plan.contract) &&
+    plan.root === root && access.planSha256 === sha256(bytes), 'Archived plan/access binding mismatch')
   const evaluator = fileURLToPath(new URL('./domain.mts', import.meta.url))
   const evaluatorHash = sha256(yield* io(() => readFile(evaluator)))
-  yield* need(plan.pins.some(pin => pin.path === evaluator && pin.sha256 === evaluatorHash), 'The historical outcome evaluator has drifted')
+  const pins = plan.pins.filter(pin => pin.path.endsWith('/_research/completion_evidence_learning_v1/domain.mts'))
+  yield* need(pins.length === 1 && pins[0].sha256 === evaluatorHash, 'The historical outcome evaluator has drifted')
   const pre = yield* json(join(root, 'pre-evaluation.json'))
   const summary = yield* json(join(root, 'summary.json'))
   const sources = Object.fromEntries(plan.nodes.map(n => [n.id, n.source]))
@@ -176,11 +203,11 @@ const audit = root => Effect.gen(function* () {
 if (import.meta.main) {
   const [, , directory, ...extra] = process.argv
   if (!directory || directory === '--help' || extra.length) {
-    process.stdout.write('Usage: node _research/completion_evidence_learning_v1/activation-effect-audit.mjs ARCHIVED_V3_STUDY\n')
+    process.stdout.write('Usage: node _research/completion_evidence_learning_v1/activation-effect-audit.mjs ARCHIVED_V2_OR_V3_STUDY\n')
     process.exitCode = directory === '--help' ? 0 : 2
   } else {
     try {
-      const result = await Effect.runPromise(audit(await realpath(directory)))
+      const result = await Effect.runPromise(auditActivationEffects(await realpath(directory)))
       process.stdout.write(`${JSON.stringify(result)}\n`)
     } catch (error) {
       process.stderr.write(`${error.message}\n`)

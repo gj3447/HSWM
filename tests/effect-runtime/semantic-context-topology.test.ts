@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { execFile, execFileSync, spawnSync } from "node:child_process"
 import { createHash, randomInt } from "node:crypto"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
 import { Deferred, Effect, Either } from "effect"
 import { expect, it } from "vitest"
@@ -763,8 +763,45 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     })
     const trainingFiles = inputs(train), auditFiles = inputs(holdout)
     expect(new Set([...trainingFiles, ...auditFiles].map(file => file.sha256)).size).toBe(16)
+    const manifestPath = process.env["HSWM_COALITION_FRESH_MANIFEST"]
+    const manifestPin = process.env["HSWM_COALITION_FRESH_SHA256"]
+    expect(Boolean(manifestPath)).toBe(Boolean(manifestPin))
+    type FrozenCase = { path: string; sourceSha256: string; gitBlobSha1: string; bytes: number;
+      group: "cjs-import" | "cjs-export" | "esm-return" | "esm-no-return"; goal: "CJS" | "ESM" }
+    let freshCases: readonly FrozenCase[] = []
+    const freshSources: Array<readonly [string, string]> = []
+    if (manifestPath && manifestPin) {
+      const raw = readFileSync(manifestPath)
+      expect(digest(raw)).toBe(manifestPin)
+      const manifest = JSON.parse(raw.toString("utf8")) as { contract: string; cases: FrozenCase[] }
+      expect(manifest.contract).toBe("hswm-coalition-test262-holdout/v1")
+      freshCases = manifest.cases
+      expect(freshCases.length).toBeGreaterThanOrEqual(8)
+      expect(freshCases.length).toBeLessThanOrEqual(24)
+      const directory = dirname(manifestPath)
+      for (const [index, source] of freshCases.entries()) {
+        expect(source.sourceSha256).toMatch(/^[a-f0-9]{64}$/u)
+        const bytes = readFileSync(join(directory, source.sourceSha256 + ".js"))
+        expect(bytes.length).toBe(source.bytes)
+        expect(digest(bytes)).toBe(source.sourceSha256)
+        expect(createHash("sha1").update("blob " + bytes.length + "\x00").update(bytes).digest("hex")).toBe(source.gitBlobSha1)
+        const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
+        expect(Buffer.from(text)).toEqual(bytes)
+        freshSources.push(["sealed-" + index + (source.goal === "CJS" ? ".cjs" : ".mjs"), text])
+      }
+    }
+    const freshFiles = inputs(freshSources)
+    const allSources = [...trainingFiles, ...auditFiles, ...freshFiles]
+    expect(new Set(allSources.map(file => file.sha256)).size).toBe(allSources.length)
+    for (const [index, file] of freshFiles.entries()) {
+      const source = freshCases[index]!
+      const features = JSON.parse(file.event)
+      expect([features.importInCjs, features.exportInCjs, features.returnInEsm]).toEqual({
+        "cjs-import": [1,0,0], "cjs-export": [0,1,0], "esm-return": [0,0,1], "esm-no-return": [0,0,0],
+      }[source.group])
+    }
     mkdirSync(directory, { mode: 0o700 })
-    for (const file of [...trainingFiles, ...auditFiles]) writeFileSync(file.path, file.source, { flag: "wx", mode: 0o600 })
+    for (const file of allSources) writeFileSync(file.path, file.source, { flag: "wx", mode: 0o600 })
     const { canonical } = yield* runtime.snapshot
     const common = canonical.atoms.find(atom => atom.key.atomUid === "rule:mandatory")!
     const factorKeys = ["a", "b", "c"].map(id => key("rule:coalition:" + id))
@@ -940,7 +977,8 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
       // Freeze all reward bindings and assessment identities before dispatching any held-out forecast.
       const preflight = yield* journal.stageContent("application/json", Buffer.from(JSON.stringify({
         contract: "hswm-test-coalition-reward-control-plan/v1", measured, orderedPairs, rewardBindings,
-        holdout: auditFiles.map(file => ({ id: file.id, sourceSha256: file.sha256, eventSha256: contextHash(file.event) })),
+        holdout: [...auditFiles, ...freshFiles].map(file => ({ id: file.id, sourceSha256: file.sha256, eventSha256: contextHash(file.event) })),
+        ...(manifestPin ? { publicManifestSha256: manifestPin } : {}),
         maximumRules: 2, outputLimit: cell.max_tokens
       })))
       const policies = yield* Effect.forEach(rewardBindings, condition => Effect.gen(function* () {
@@ -985,6 +1023,15 @@ import { executeContextActivation, readActivationPolicy, selectContextActivation
 import { encodePairedActivationFeatures } from './dist/semantic-context-activation-domain.js';
 import { expandCompactFiniteContext } from './dist/semantic-context-finite-presentation-domain.js';
 const input = JSON.parse(process.argv[1]);
+const lowerRule = [
+  "import { readFileSync } from 'node:fs'",
+  "import { createHash } from 'node:crypto'",
+  "const raw = readFileSync(0)",
+  "const { columns, allowedRows, outputVariable, inputs } = JSON.parse(raw)",
+  "const values = new Map(inputs)",
+  "const outputs = ['1','0'].filter(output => allowedRows.some(row => columns.every((column, i) => row[i] === (column.id === outputVariable ? output : values.get(column.id)))))",
+  "console.log(JSON.stringify({ pid: process.pid, inputSha256: createHash('sha256').update(raw).digest('hex'), outputs }))"
+].join(';');
 const result = await Effect.runPromise(Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
   return yield* Effect.forEach(input.files, file => Effect.gen(function* () {
@@ -1004,6 +1051,8 @@ const result = await Effect.runPromise(Effect.gen(function* () {
       })];
     const verification = {contract:'hswm-finite-execution-guard/v1',rules};
     let bodyBytes = 0;
+    let independentRuleRuns = 0;
+    let lowerInputBytes = 0;
     const run = yield* executeContextActivation(runtime,plan,decision,input.cell,{postJson:wire=>Effect.sync(()=>{
       bodyBytes = wire.body.byteLength;
       const [,data,,guard] = JSON.parse(Buffer.from(wire.body).toString('utf8')).messages[0].content.split('\\n');
@@ -1011,12 +1060,32 @@ const result = await Effect.runPromise(Effect.gen(function* () {
       const compact=JSON.parse(data); const expanded=expandCompactFiniteContext(compact);
       assert.equal(expanded._tag,'Right'); assert.equal(expanded.right.event,file.event);
       const event=JSON.parse(file.event);
-      const prediction=['1','0'].find(output=>compact.frames.every(({table},i)=>{
+      let prediction=['1','0'].find(output=>compact.frames.every(({table},i)=>{
         const rule=rules[i];
         const tuple=table.columns.map(({id})=>id==='x'?output:String(event[rule.inputs.find(b=>b.variable===id).eventField]));
         return table.allowedRows.some(row=>row.every((value,column)=>value===tuple[column]));
       }));
       assert.notEqual(prediction,undefined);
+      if (input.independentRules) {
+        const outputs = compact.frames.map(({table},i) => {
+          const rule = rules[i];
+          const request = Buffer.from(JSON.stringify({ ...table, outputVariable: rule.outputVariable,
+            inputs: rule.inputs.map(binding => [binding.variable, String(event[binding.eventField])]) }));
+          const lower = spawnSync(process.execPath, ['--input-type=module','-e',lowerRule],
+            { input: request, env: {}, timeout: 3000, encoding:'utf8', maxBuffer: 65536 });
+          assert.equal(lower.error,undefined); assert.equal(lower.signal,null); assert.equal(lower.status,0,lower.stderr);
+          const received = JSON.parse(lower.stdout);
+          assert.notEqual(received.pid, process.pid);
+          assert.equal(received.inputSha256,createHash('sha256').update(request).digest('hex'));
+          lowerInputBytes += request.length;
+          return received;
+        });
+        assert.equal(new Set(outputs.map(row => row.pid)).size, rules.length);
+        independentRuleRuns = outputs.length;
+        const combined = ['1','0'].find(value => outputs.every(row => row.outputs.includes(value)));
+        assert.equal(combined, prediction);
+        prediction = combined;
+      }
       return Buffer.from(JSON.stringify({choices:[{message:{content:JSON.stringify({prediction,uncertainty:'COALITION_FIXTURE'})}}]}));
     })},'finite_table_compact',verification);
     const source = readFileSync(file.path);
@@ -1029,17 +1098,18 @@ const result = await Effect.runPromise(Effect.gen(function* () {
       revision:selected.policyKey.revisionId,evidenceSha256:policy.coalitionOutcomeEvidence?.sha256 ?? null,
       creditTrainingSha256:creditBasis?.trainingSha256 ?? null,
       feedbackSha256:policy.feedbackSha256,
-      traceSha256:run.trace.traceContent.sha256,bodyBytes};
+      traceSha256:run.trace.traceContent.sha256,bodyBytes,independentRuleRuns,lowerInputBytes,processId:process.pid};
   }));
 }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root,'loop-test',Buffer.from(JSON.stringify(input.schema)))),
   Effect.provide(NodePosixServicesLive)));
 console.log(JSON.stringify(result));`
-    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number; creditTrainingSha256: string | null; feedbackSha256: string | null }
-    const probe = (journal: string, policyKey: typeof base.key, files: readonly typeof auditFiles[number][]) => Effect.try(() =>
+    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number; creditTrainingSha256: string | null;
+      feedbackSha256: string | null; independentRuleRuns: number; lowerInputBytes: number; processId: number }
+    const probe = (journal: string, policyKey: typeof base.key, files: readonly typeof auditFiles[number][], independentRules = false) => Effect.try(() =>
       JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
-        root: journal, schema, deploy, policyKey, common: common.key, factorKeys, gates, cell,
+        root: journal, schema, deploy, policyKey, common: common.key, factorKeys, gates, cell, independentRules,
         files: files.map(({ source: _source, ...file }) => file)
-      })], { cwd, encoding: "utf8", timeout: 35000, maxBuffer: 65536 })) as Readback[])
+      })], { cwd, encoding: "utf8", timeout: independentRules ? 90000 : 35000, maxBuffer: 65536 })) as Readback[])
     const identity = (item: typeof auditFiles[number]) => ({ id: item.id, sourceSha256: item.sha256, eventSha256: contextHash(item.event) })
     const blocks = [0,2,4,6].map(index => [identity(auditFiles[index]!), identity(auditFiles[index + 1]!)] as const)
     const assignment = sealBlockedAssignment(blocks, {
@@ -1127,12 +1197,46 @@ console.log(JSON.stringify(result));`
         trainingEvents: caseRecords.length, revision: learned.policyKey.revisionId, confirmedHoldout: count(activated),
         controlHoldout: count(additive), holdoutCases: activated.length, modelCalls: 0 }))
     }
+    if (freshFiles.length > 0) {
+      const freshRuns = [
+        { id: "treatment", key: learned.policyKey, journal: root, feedbackSha256: learned.coalitionOutcomeEvidence.sha256 },
+        ...preparedControls.policies.map(item => ({ id: item.condition.id, key: item.atom.key,
+          journal: rewardControls, feedbackSha256: item.feedbackSha256 }))
+      ]
+      const forecasts = yield* Effect.forEach(freshRuns, run => Effect.gen(function* () {
+        const outcomes = yield* probe(run.journal, run.key, freshFiles, true)
+        expect(outcomes.map(row => row.sourceSha256)).toEqual(freshCases.map(row => row.sourceSha256))
+        expect(outcomes.every(row => row.independentRuleRuns === 3 && row.lowerInputBytes > 0 &&
+          row.feedbackSha256 === run.feedbackSha256 && row.processId !== process.pid)).toBe(true)
+        return { condition: run.id, outcomes }
+      }))
+      const [treatment, ...permuted] = forecasts
+      if (!treatment) return yield* Effect.fail("Missing fresh reference forecasts")
+      for (const row of permuted) expect(externalOutcome(row.outcomes)).toEqual(externalOutcome(treatment.outcomes))
+      const summary = forecasts.map(run => ({
+        condition: run.condition, chosen: [...new Set(run.outcomes.map(row => row.chosen))],
+        correct: count(run.outcomes),
+        disagreements: run.outcomes.filter((row, index) => row.prediction !== treatment.outcomes[index]!.prediction).length,
+        upperBytes: run.outcomes.reduce((total, row) => total + row.bodyBytes, 0),
+        lowerBytes: run.outcomes.reduce((total, row) => total + row.lowerInputBytes, 0),
+        groups: Object.fromEntries([...new Set(freshCases.map(row => row.group))].map(group =>
+          [group, count(run.outcomes.filter((_, index) => freshCases[index]!.group === group))])),
+      }))
+      console.log(JSON.stringify({ evidence: "COALITION_TEST262_FRESH_CONTROLS", manifestSha256: manifestPin,
+        cases: freshCases.length, ruleBudget: 2, independentRuleRuns: forecasts.reduce((total, run) =>
+          total + run.outcomes.reduce((sum, row) => sum + row.independentRuleRuns, 0), 0),
+        summary, forecasts, modelCalls: 0 }))
+      yield* Effect.gen(function* () {
+        const journal = yield* CanonicalAtomV2DurableRuntime
+        expect((yield* journal.snapshot).journalHead).toEqual(preparedControls.head)
+      }).pipe(Effect.provide(layer(rewardControls)))
+    }
     expect((yield* runtime.snapshot).canonical).toEqual(preAudit)
     yield* Effect.gen(function* () {
       const journal = yield* CanonicalAtomV2DurableRuntime
       expect((yield* journal.snapshot).canonical).toEqual(frozen)
     }).pipe(Effect.provide(layer(control)))
-  }))), 120000)
+  }))), process.env["HSWM_COALITION_FRESH_MANIFEST"] ? 280000 : 120000)
 
 it("restricts synthesis to the exact recorded multi-role input", () => run(fixture(runtime => Effect.gen(function* () {
   const event = '{"exception":1,"mode":"cold"}'

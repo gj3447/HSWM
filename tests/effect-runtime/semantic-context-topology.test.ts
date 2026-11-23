@@ -18,6 +18,7 @@ import { prepareActivationInitialization, executeContextActivation, prepareActiv
 import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { coalitionAssessmentArms, coalitionAssessmentSpec, CoalitionActivationTrainingSchema, prepareCoalitionActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
+import type { rollupCredit } from "../../src/hswm/effect-runtime/src/semantic-context-coalition-credit-domain.js"
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { prepareContextTopologyRetry, reprepareContextTopologyChange } from "../../src/hswm/effect-runtime/src/semantic-context-topology-retry.js"
@@ -878,13 +879,24 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     const learned = yield* prepareCoalitionActivationLearning(runtime, current, training, successor)
     expect(learned.policy.arms.map(arm => [arm.candidateId, arm.observations, arm.b[0]])).toEqual([["ab",8,5],["ac",8,7],["bc",8,6]])
     const receipt = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(learned.coalitionOutcomeEvidence)))
+    expect(receipt.creditBasis).toEqual({ trainingSha256: contextHash(receipt.training), factorKeys })
     const observedRows = receipt.measured as Array<{ values: Record<typeof coalitionAssessmentArms[number], number>;
-      interactions: Record<"ab" | "ac" | "bc" | "abc", number> }>
+      interactions: Record<"ab" | "ac" | "bc" | "abc", number>;
+      credit: Either.Either.Right<ReturnType<typeof rollupCredit>> }>
     for (const row of observedRows) {
       const { base, a, b, c, abc } = row.values
       const { ab, ac, bc, abc: thirdOrder } = row.interactions
       expect(base + (a - base) + (b - base) + (c - base) + ab + ac + bc + thirdOrder).toBe(abc)
+      expect(row.credit.pairScores).toEqual({ ab: row.values.ab, ac: row.values.ac, bc: row.values.bc })
+      expect(row.credit.direct.mergedTotal).toBe(abc - base)
+      expect(Object.values(row.credit.nested).map(view => view.mergedTotal)).toEqual([abc - base, abc - base, abc - base])
     }
+    const scopedTerms = observedRows.flatMap(row => row.credit.terms.map(term => term.id))
+    expect(scopedTerms).toHaveLength(56)
+    expect(new Set(scopedTerms).size).toBe(56)
+    const directTotal = observedRows.reduce((total, row) => total + row.credit.direct.mergedTotal, 0)
+    const beforeMerge = observedRows.reduce((total, row) => total + row.credit.direct.totalWithoutMerge, 0)
+    expect([beforeMerge, directTotal]).toEqual([15, 6])
     const totals = Object.fromEntries(coalitionAssessmentArms.map(arm => [arm, observedRows.reduce((n,row)=>n+row.values[arm],0)]))
     expect(totals).toEqual({ base:1, a:5, b:4, c:3, ab:5, ac:7, bc:6, abc:7 })
     expect(observedRows.reduce((n,row)=>n+row.interactions.ab,0)).toBe(-3)
@@ -922,6 +934,9 @@ const result = await Effect.runPromise(Effect.gen(function* () {
   return yield* Effect.forEach(input.files, file => Effect.gen(function* () {
     const plan = yield* prepareSemanticContext(runtime,{ ...input.deploy,event:file.event });
     const { policy } = yield* readActivationPolicy(runtime,plan,input.policyKey);
+    const creditBasis = policy.coalitionOutcomeEvidence
+      ? JSON.parse(Buffer.from(yield* runtime.readContent(policy.coalitionOutcomeEvidence)).toString('utf8')).creditBasis
+      : null;
     const decision = { policyKey:input.policyKey,mode:'EXPLOIT',features:yield* encodePairedActivationFeatures(policy.config,file.event) };
     const selected = yield* selectContextActivation(runtime,plan,decision);
     const chosen = plan.spec.candidates.find(c => c.id===selected.candidateId);
@@ -956,12 +971,13 @@ const result = await Effect.runPromise(Effect.gen(function* () {
     return {id:file.id,sourceSha256:file.sha256,eventSha256:decision.features.eventSha256,policyKey:selected.policyKey,
       chosen:selected.candidateId,exit:check.status,prediction:run.trace.prediction,
       revision:selected.policyKey.revisionId,evidenceSha256:policy.coalitionOutcomeEvidence?.sha256 ?? null,
+      creditTrainingSha256:creditBasis?.trainingSha256 ?? null,
       traceSha256:run.trace.traceContent.sha256,bodyBytes};
   }));
 }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root,'loop-test',Buffer.from(JSON.stringify(input.schema)))),
   Effect.provide(NodePosixServicesLive)));
 console.log(JSON.stringify(result));`
-    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number }
+    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number; creditTrainingSha256: string | null }
     const probe = (journal: string, policyKey: typeof base.key, files: readonly typeof auditFiles[number][]) => Effect.try(() =>
       JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
         root: journal, schema, deploy, policyKey, common: common.key, factorKeys, gates, cell,
@@ -1007,12 +1023,22 @@ console.log(JSON.stringify(result));`
     const additive = order([...assignedC, ...crossedC])
     expect(activated).toHaveLength(8)
     expect(activated.every(row => row.chosen === "ac" && row.revision === 1 &&
-      row.evidenceSha256 === learned.coalitionOutcomeEvidence.sha256)).toBe(true)
-    expect(additive.every(row => row.chosen === additiveChoice && row.revision === 0 && row.evidenceSha256 === null)).toBe(true)
+      row.evidenceSha256 === learned.coalitionOutcomeEvidence.sha256 &&
+      row.creditTrainingSha256 === receipt.creditBasis.trainingSha256)).toBe(true)
+    expect(additive.every(row => row.chosen === additiveChoice && row.revision === 0 &&
+      row.evidenceSha256 === null && row.creditTrainingSha256 === null)).toBe(true)
     expect([...activated, ...additive].every(row => Number.isSafeInteger(row.bodyBytes) && row.bodyBytes > 0)).toBe(true)
     expect(activated.map(row => [row.id,row.sourceSha256,row.exit])).toEqual(additive.map(row => [row.id,row.sourceSha256,row.exit]))
     const count = (rows: Readback[]) => rows.filter(row => (row.prediction === "1") === (row.exit === 0)).length
     expect([count(activated), count(additive)]).toEqual([6,5])
+    if (process.env["HSWM_NATIVE_COALITION_ROLLUP_EVIDENCE"] === "1") {
+      console.log(JSON.stringify({ evidence: "COALITION_ROLLUP_NATIVE_W_READBACK", beforeMerge, directTotal,
+        trainingEvents: caseRecords.length, trainingExecutions: caseRecords.length * coalitionAssessmentArms.length,
+        scopedTerms: scopedTerms.length, pairTotals: Object.fromEntries(["ab", "ac", "bc"].map(arm => [arm, totals[arm]])),
+        creditBasis: receipt.creditBasis, revision: learned.policyKey.revisionId,
+        readbackCases: activated.length, selected: activated[0]?.chosen,
+        jointHoldout: count(activated), controlHoldout: count(additive), modelCalls: 0 }))
+    }
     if (process.env["HSWM_COALITION_EXECUTION_ID_EVIDENCE"] === "1") {
       console.log(JSON.stringify({ evidence: "COALITION_EXECUTION_ID_BINDING", duplicatedExecutionIdRefused: true,
         distinctReceiptHashes: [originalCase.traces.ab.sha256, aliasedTrace.sha256],

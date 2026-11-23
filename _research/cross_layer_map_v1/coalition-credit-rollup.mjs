@@ -2,79 +2,21 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 
+import {
+  coalitionCreditPairs as pairs, coalitionCreditSubsets as subsets,
+  mergeCreditViews as merge, rollupCredit as rollup,
+} from '../../src/hswm/effect-runtime/src/semantic-context-coalition-credit-domain.ts'
+
 const contract = 'hswm-coalition-credit-rollup/v1'
-// A bit is a rule incidence in the original intervention cube.
-const subsets = ['base', 'a', 'b', 'ab', 'c', 'ac', 'bc', 'abc']
-const pairs = ['ab', 'ac', 'bc']
 const digest = raw => createHash('sha256').update(raw).digest('hex')
 const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
 const require = (condition, detail) => { if (!condition) throw new Error(detail) }
-const sum = terms => terms.reduce((total, term) => total + term.amount, 0)
-
-export function mergeCreditViews(views) {
-  const terms = new Map()
-  for (const view of views) {
-    for (const term of view) {
-      const prior = terms.get(term.id)
-      require(!prior || (prior.subset === term.subset && prior.amount === term.amount),
-        'Conflicting credit for the same scoped contribution')
-      terms.set(term.id, term)
-    }
-  }
-  return [...terms.values()].sort((left, right) =>
-    subsets.indexOf(left.subset) - subsets.indexOf(right.subset) || left.id.localeCompare(right.id))
+const unwrap = result => {
+  if (result._tag === 'Left') throw new Error(result.left)
+  return result.right
 }
-
-function compareViews(views, merged) {
-  const occurrences = views.flat()
-  const totalWithoutMerge = sum(occurrences)
-  return {
-    totalWithoutMerge,
-    mergedTotal: sum(merged),
-    duplicateReferences: occurrences.length - merged.length,
-    repeatedAbsoluteCredit: occurrences.reduce((total, term) => total + Math.abs(term.amount), 0) -
-      merged.reduce((total, term) => total + Math.abs(term.amount), 0),
-  }
-}
-
-export function rollupCredit(values, basis) {
-  require(Object.keys(values).length === subsets.length && subsets.every(subset => values[subset] === 0 || values[subset] === 1),
-    'Expected the complete binary outcome cube')
-  require(hash(basis.receiptSha256) && hash(basis.scopeSha256) && hash(basis.eventSha256), 'Expected exact credit provenance')
-
-  const terms = []
-  for (const [mask, subset] of subsets.entries()) {
-    const properSubsets = terms.filter((_, priorMask) => (priorMask & mask) === priorMask)
-    terms.push({ id: digest(JSON.stringify([basis.receiptSha256, basis.scopeSha256, basis.eventSha256, subset])),
-      subset, amount: values[subset] - sum(properSubsets) })
-  }
-  const lower = pairs.map(pair => {
-    const mask = subsets.indexOf(pair)
-    return terms.filter((_, subset) => subset > 0 && (subset & mask) === subset)
-  })
-  const whole = [terms.at(-1)]
-  const directViews = [...lower, whole]
-  const expectedEffect = values.abc - values.base
-  const direct = mergeCreditViews(directViews)
-  require(direct.length === terms.length - 1 && sum(direct) === expectedEffect,
-    'Credit merge does not recover the full observed effect')
-  const nested = Object.fromEntries(pairs.map((sharedPair, sharedIndex) => {
-    const shared = lower[sharedIndex]
-    const parents = lower.filter((_, index) => index !== sharedIndex)
-      .map(other => mergeCreditViews([shared, other]))
-    const views = [...parents, whole]
-    const combined = mergeCreditViews(views)
-    require(direct.length === combined.length &&
-      direct.every((term, index) => term.id === combined[index].id && term.amount === combined[index].amount),
-    'Nested credit differs from direct credit')
-    return [sharedPair, compareViews(views, combined)]
-  }))
-
-  const pairScores = Object.fromEntries(pairs.map((pair, index) => [pair, values.base + sum(lower[index])]))
-  require(pairs.every(pair => pairScores[pair] === values[pair]), 'Pair credit differs from the observed joint outcome')
-  return { baseline: values.base, expectedEffect, terms: direct, pairScores,
-    direct: compareViews(directViews, direct), nested }
-}
+export const mergeCreditViews = views => unwrap(merge(views))
+export const rollupCredit = (values, basis) => unwrap(rollup(values, basis))
 
 export function measureCreditRollup(raw, expectedSha256) {
   require(hash(expectedSha256) && digest(raw) === expectedSha256, 'Wrong frozen coalition evidence digest')

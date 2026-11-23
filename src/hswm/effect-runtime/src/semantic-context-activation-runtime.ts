@@ -13,6 +13,7 @@ import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, PAIRED_ACTIVATION_CREDIT_MED
 import { renderVerifiedContextPrompt, ContextPresentationSchema, type ContextPresentation } from "./semantic-context-presentation-domain.js"
 import { FiniteExecutionGuardSchema, prepareFiniteExecutionGuard, checkFiniteExecution } from "./semantic-context-finite-execution-domain.js"
 import { PredictionOptionsSchema, UncertaintyFormatSchema, predictionResponseFormat, validUncertaintyFormat } from "./adaptive-output-domain.js"
+import { coalitionCreditPairs as deployableCoalitions, rollupCredit } from "./semantic-context-coalition-credit-domain.js"
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 const encode = (x: unknown) => new TextEncoder().encode(contextJson(x))
@@ -193,7 +194,6 @@ export const ActivationFeedbackSchema = Schema.Struct({ traceContent: CanonicalA
 
 const pairArms = ["base", "a", "b", "both"] as const
 export const coalitionAssessmentArms = ["base", "a", "b", "c", "ab", "ac", "bc", "abc"] as const
-const deployableCoalitions = ["ab", "ac", "bc"] as const
 const pairedCandidates = (plan: ContextPlan) => [...plan.spec.candidates].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 const sha = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))
 const binary = Schema.Literal("0", "1")
@@ -374,20 +374,30 @@ export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextP
 export const prepareCoalitionActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
   const training = yield* decode(CoalitionActivationTrainingSchema, raw)
   const { atom, policy } = yield* readFreshMatchedPolicy(runtime, plan, training.policyKey)
-  const { choices } = yield* coalitionLayout(plan)
+  const { choices, extras } = yield* coalitionLayout(plan)
   const outcomes = yield* readMatchedTraining(runtime, plan, policy, training.cases, coalitionAssessmentArms, coalitionAssessmentSpec)
-  const measured = outcomes.map(row => {
-    const { base, a, b, c, ab, ac, bc, abc } = row.values
-    return { ...row, interactions: { ab: ab - a - b + base, ac: ac - a - c + base, bc: bc - b - c + base,
-      abc: abc - ab - ac - bc + a + b + c - base } }
+  const scopeSha256 = activationScopeHash(plan)
+  const trainingSha256 = contextHash(training)
+  const factorKeys = yield* Effect.forEach(extras.abc, uid => {
+    const binding = plan.bindings.find(candidate => candidate.key.atomUid === uid)
+    return binding ? Effect.succeed(binding.key) : Effect.fail(invalid("Missing coalition rule from the current scope"))
   })
+  const measured = yield* Effect.forEach(outcomes, row =>
+    rollupCredit(row.values, { receiptSha256: trainingSha256, scopeSha256, eventSha256: row.eventSha256 }).pipe(
+      Either.mapLeft(invalid),
+      Either.map(credit => ({
+        ...row, credit,
+        interactions: Object.fromEntries(credit.terms.filter(term => term.subset.length > 1).map(term => [term.subset, term.amount])),
+      }))
+    ))
   const evidence = yield* runtime.stageContent(COALITION_ACTIVATION_OUTCOME_MEDIA, encode({
-    contract: "hswm-coalition-activation-outcomes/v1", training, scopeSha256: activationScopeHash(plan), measured, choices,
+    contract: "hswm-coalition-activation-outcomes/v1", training, scopeSha256, measured, choices,
+    creditBasis: { trainingSha256, factorKeys },
     objective: "EXPECTED_OBSERVED_TWO_RULE_COALITION_SUCCESS"
   }))
   let learned: ActivationPolicy = policy
   for (const item of measured) for (const { arm, candidate } of choices) {
-    learned = yield* updateActivation(learned, candidate!, item.features, item.values[arm], evidence.sha256)
+    learned = yield* updateActivation(learned, candidate!, item.features, item.credit.pairScores[arm], evidence.sha256)
   }
   const successor = yield* decodeActivationPolicy({ ...learned, coalitionOutcomeEvidence: evidence })
   const proposal = yield* prepareWrite(runtime, plan, successor, target, atom)

@@ -1179,7 +1179,7 @@ console.log(JSON.stringify(result));`
         const launcher = resolve(import.meta.dirname, "../../_research/cross_layer_map_v1/scaled-coalition-w.mjs")
         const invokeUpper = (phase: "train" | "audit", options: object) => Effect.try(() =>
           JSON.parse(execFileSync(process.execPath, [launcher, phase], {
-            input: JSON.stringify(options), env: {}, encoding: "utf8", maxBuffer: 262144, timeout: 120000,
+            input: JSON.stringify(options), env: {}, encoding: "utf8", maxBuffer: 262144, timeout: phase === "audit" ? 160000 : 120000,
           })))
         const trained = yield* invokeUpper("train", upperInput)
         const checked = yield* invokeUpper("audit", { ...upperInput, trained })
@@ -1191,6 +1191,7 @@ console.log(JSON.stringify(result));`
         expect(checked.key).toEqual(trained.trained)
         expect(checked.learned).toHaveLength(16)
         expect(checked.fixed).toHaveLength(16)
+        expect(checked.fixedContextual).toHaveLength(16)
         expect((yield* runtime.snapshot).journalHead).toEqual(biasHead)
         yield* Effect.gen(function* () {
           const journal = yield* CanonicalAtomV2DurableRuntime

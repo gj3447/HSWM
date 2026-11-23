@@ -10,7 +10,7 @@ import {
   canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput,
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content-bound.js'
 import { NodePosixServicesLive } from '../../src/hswm/effect-runtime/dist/effect-posix-services.js'
-import { prepareSemanticContext } from '../../src/hswm/effect-runtime/dist/semantic-context-runtime.js'
+import { executeSelectedSemanticContext, prepareSemanticContext } from '../../src/hswm/effect-runtime/dist/semantic-context-runtime.js'
 import {
   executeContextActivation, prepareActivationInitialization, prepareActivationLearning, readActivationPolicy,
 } from '../../src/hswm/effect-runtime/dist/semantic-context-activation-runtime.js'
@@ -64,7 +64,6 @@ const schemaBytes = unwrap(canonicalAtomV2SchemaContentBytes(schema))
 const schemaPin = digest(schemaBytes)
 const key = (atomUid, revisionId = 0) => ({ schemaVersion, lineageId: lineage, atomUid, revisionId })
 const learnedKey = revision => key('policy:upper-learned', revision)
-const fixedKey = key('policy:upper-fixed')
 const target = key => ({ key, owner, authorizationRef, scope, decidedAt })
 const grant = (authorizationRef, allowedWriteOwners) => ({
   authorizationRef, allowedWriteOwners, schemaVersion, schemaContentSha256: schemaPin, scopes: [scope],
@@ -140,13 +139,12 @@ const seedUpper = (runtime, input, lock) => Effect.gen(function* () {
   }, writes.map(atom => ({ key: atom.key, payload: atom.content, envelope: unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
 })
 
-const forecast = (runtime, input, policyKey, file, mode) => Effect.gen(function* () {
+const forecast = (runtime, input, policyKey, file, mode, fixedBranch) => Effect.gen(function* () {
   rawFile(file)
   const plan = yield* prepareSemanticContext(runtime, spec(file.event))
-  const decision = { policyKey, mode, features: yield* encodePairedActivationFeatures(config, file.event) }
   const calls = []
   let upperBytes = 0
-  const execution = yield* executeContextActivation(runtime, plan, decision, cell, { postJson: request => Effect.sync(() => {
+  const http = { postJson: request => Effect.sync(() => {
     need(calls.length === 0, 'Exceeded the upper delegation budget')
     upperBytes = request.body.byteLength
     const wire = parse(request.body)
@@ -162,7 +160,13 @@ const forecast = (runtime, input, policyKey, file, mode) => Effect.gen(function*
     return bytes({ choices: [{ message: { content: JSON.stringify({
       prediction: calls[0].prediction, uncertainty: 'one pinned local delegate',
     }) } }] })
-  }) })
+  }) }
+  const execution = fixedBranch
+    ? yield* executeSelectedSemanticContext(runtime, plan, { planSha256: plan.planSha256, status: 'SELECTED',
+      candidateId: fixedBranch }, cell, http)
+    : yield* executeContextActivation(runtime, plan, {
+      policyKey, mode, features: yield* encodePairedActivationFeatures(config, file.event),
+    }, cell, http)
   need(calls.length === 1 && execution.trace && execution.selection.candidateId === calls[0].branch,
     'Upper forecast has no exact lower trace')
   const exit = measureNode(file)
@@ -180,15 +184,13 @@ const partition = input => ({
   train: input.train.map(({ id, sha256, event }) => ({ id, sha256, event })),
   audit: input.audit.map(({ id, sha256, event }) => ({ id, sha256, event })),
   lower: Object.fromEntries(branches.map(branch => [branch, binds(input.lower[branch])])),
+  auditPolicies: ['learned', 'fixed-bias', 'fixed-contextual'],
   maximumDelegations: 1, lowerMaximumRules: 2,
 })
 const trainUpper = input => Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime
   const lock = yield* runtime.stageContent('application/json', bytes(partition(input)))
   yield* seedUpper(runtime, input, lock)
-  const start = yield* prepareSemanticContext(runtime, spec(input.train[0].event))
-  const fixed = yield* prepareActivationInitialization(runtime, start, config, target(fixedKey))
-  yield* runtime.submit(fixed.candidate)
   const current = yield* prepareSemanticContext(runtime, spec(input.train[0].event))
   const initial = yield* prepareActivationInitialization(runtime, current, config, target(learnedKey(0)))
   yield* runtime.submit(initial.candidate)
@@ -233,16 +235,21 @@ const auditUpper = input => Effect.gen(function* () {
   const { policy } = yield* readActivationPolicy(runtime, plan, saved.trained)
   need(policy.arms.reduce((total, arm) => total + arm.observations, 0) === input.train.length &&
     policy.feedbackSha256 === saved.observed.at(-1)?.feedbackSha256, 'Reopened upper W did not consume its own observations')
-  const evaluate = policyKey => Effect.forEach(input.audit, file =>
-    forecast(runtime, input, policyKey, file, 'EXPLOIT').pipe(Effect.map(({ result }) => result)))
+  const evaluate = (policyKey, fixedBranch) => Effect.forEach(input.audit, file =>
+    forecast(runtime, input, policyKey, file, 'EXPLOIT', fixedBranch).pipe(Effect.map(({ result }) => result)))
   const learned = yield* evaluate(saved.trained)
-  const fixed = yield* evaluate(fixedKey)
-  need(same(learned.map(row => [row.sourceSha256, row.exit]), fixed.map(row => [row.sourceSha256, row.exit])),
+  const fixed = yield* evaluate(null, 'bias')
+  const fixedContextual = yield* evaluate(null, 'contextual')
+  const outcomes = rows => rows.map(row => [row.sourceSha256, row.exit])
+  need(same(outcomes(learned), outcomes(fixed)) && same(outcomes(learned), outcomes(fixedContextual)),
     'Upper policies were not checked against the same independent sources')
+  const controls = { bias: fixed, contextual: fixedContextual }
+  need(learned.every((row, index) => controls[row.lower.branch][index].prediction === row.prediction),
+    'Learned routing did not reproduce its selected fixed delegate')
   need((yield* runtime.snapshot).journalHead.sha256 === opening.journalHead.sha256, 'Audit wrote to the upper journal')
   return { pid: process.pid, key: saved.trained, journalHeadSha256: opening.journalHead.sha256,
     armObservations: policy.arms.map(({ candidateId, observations }) => ({ candidateId, observations })),
-    learned, fixed, modelCalls: 0 }
+    learned, fixed, fixedContextual, modelCalls: 0 }
 })
 
 if (import.meta.main) {

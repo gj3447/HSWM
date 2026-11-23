@@ -354,18 +354,53 @@ const evaluateEpisode = (p, c, sources) => execution => Effect.sync(() => {
   return { reward: Number(judged.correct), observed: JSON.stringify({ caseId: c.id, ...judged }), source: p.evaluator, continue: true }
 })
 
+const continuationContract = "hswm-evidence-worker-continuation/v1"
+const continuationDirectory = root => join(root, "worker-continuations")
+const previousDispatch = entry => ({ ordinal: entry.ordinal, worker: entry.worker,
+  checkpointSha256: entry.checkpoint.sha256, responseSha256: entry.responseSha256 })
+
+const witnessContinuation = async (root, episode, planSha256, originalPid, entry) => {
+  const directory = continuationDirectory(root)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  const info = await lstat(directory)
+  if (!info.isDirectory() || (info.mode & 0o077)) throw new Error("Continuation witness directory must be private")
+  await syncDirectory(root)
+  await publishCompletionRecord(directory, `${process.pid}.json`, { contract: continuationContract, episode,
+    planSha256, originalPid, worker: { host: hostname(), pid: process.pid }, previous: previousDispatch(entry) })
+}
+
+const proveContinuationWorker = (root, entry, completed, planSha256, originalPid) => Effect.gen(function* () {
+  let current = entry
+  while (current.worker.pid !== originalPid) {
+    const witness = yield* io(async () => {
+      const directory = continuationDirectory(root), info = await lstat(directory)
+      if (!info.isDirectory() || (info.mode & 0o077)) throw new Error("Continuation witness directory must be private")
+      return readCompletionRecord(join(directory, `${current.worker.pid}.json`))
+    })
+    const prior = completed.find(row => row.ordinal === witness.previous?.ordinal)
+    yield* need(witness.contract === continuationContract && witness.planSha256 === planSha256 &&
+      witness.originalPid === originalPid && canonical(witness.episode) === canonical(entry.episode) &&
+      canonical(witness.worker) === canonical(current.worker) && current.worker.host === hostname() &&
+      prior?.checkpoint && prior.worker?.host === hostname() && prior.ordinal < current.ordinal &&
+      canonical(prior.episode) === canonical(entry.episode) && canonical(previousDispatch(prior)) === canonical(witness.previous),
+    "Dispatch worker is missing an exact continuation from the original attempt")
+    current = prior
+  }
+})
+
 const stoppedArchive = (root, p, ordinal) => Effect.gen(function* () {
   const { planSha256 } = yield* dispatchRegistration(root, p)
-  const { entry, response } = yield* io(() => readEvidenceHopForReplay(root, p, planSha256, ordinal))
+  const { entry, response, completed } = yield* io(() => readEvidenceHopForReplay(root, p, planSha256, ordinal))
   const { episode, worker } = entry
   const { pid, ...held } = yield* json(join(root, "worker.lock"))
-  yield* need(worker.host === hostname() && worker.pid === pid && canonical(held) === canonical(episode) &&
+  yield* need(worker.host === hostname() && Number.isSafeInteger(pid) && pid > 1 && canonical(held) === canonical(episode) &&
     canonical(yield* json(join(root, "attempts", `${episode.label}.json`))) === canonical({ ...episode, pid }),
   "Archived hop must belong to the native attempt on this host")
+  yield* proveContinuationWorker(root, entry, completed, planSha256, pid)
   const gone = yield* io(async () => {
-    try { process.kill(pid, 0); return false } catch (error) { if (error.code === "ESRCH") return true; throw error }
+    try { process.kill(worker.pid, 0); return false } catch (error) { if (error.code === "ESRCH") return true; throw error }
   })
-  yield* need(gone, "Original worker is still running")
+  yield* need(gone, "Archived dispatch worker is still running")
   return { entry, response, planSha256, pid }
 })
 
@@ -505,9 +540,9 @@ const finishPublishedHandoff = (root, p, handoff, bytes, verifiedHere) => Effect
   return { ...episodeSummary(row), workerClaimReleased: true, alreadyFinalized: false, providerCalls: 0 }
 })
 
-const completedWorkerHandoff = (entry, planSha256, headSha256, bytes) => ({
+const completedWorkerHandoff = (entry, planSha256, headSha256, bytes, pid = entry.worker.pid) => ({
   contract: episodeHandoffContract, origin: "WORKER", planSha256, ordinal: entry.ordinal, episode: entry.episode,
-  worker: entry.worker, checkpoint: entry.checkpoint, headSha256, rowSha256: sha256(bytes),
+  worker: { host: entry.worker.host, pid }, checkpoint: entry.checkpoint, headSha256, rowSha256: sha256(bytes),
 })
 
 const saveWorkerHandoff = (root, p, episode, row, headSha256) => Effect.acquireUseRelease(
@@ -529,16 +564,16 @@ const saveWorkerHandoff = (root, p, episode, row, headSha256) => Effect.acquireU
     yield* io(() => syncDirectory(root))
   }), handle => io(() => handle.close()).pipe(Effect.orDie))
 
-const finishStagedWorkerHandoff = (root, p, r, c, entry, planSha256, existing, bytes, wireIds, tokens, tokensBefore) =>
+const finishStagedWorkerHandoff = (root, p, r, c, entry, planSha256, pid, existing, bytes, wireIds, tokens, tokensBefore) =>
   Effect.gen(function* () {
     const row = JSON.parse(bytes)
     const episode = { arm: row.arm, caseId: row.caseId, label: row.label, mode: row.mode }
-    yield* need(canonical(episode) === canonical(entry.episode) && row.pid === entry.worker.pid &&
+    yield* need(canonical(episode) === canonical(entry.episode) && row.pid === pid &&
       canonical(row.wireIds) === canonical(wireIds) && row.tokens === tokens, "Staged worker row differs from its settled dispatch")
     const { verifyRecoveredEpisode } = yield* io(() => import("./check.mjs"))
     yield* verifyRecoveredEpisode({ root, r, p, row, c, tokensBefore })
     const head = yield* withStore(r, root, episode.arm, Effect.flatMap(r.CanonicalAtomV2DurableRuntime, runtime => runtime.snapshot), true)
-    const handoff = completedWorkerHandoff(entry, planSha256, head.journalHead.sha256, bytes)
+    const handoff = completedWorkerHandoff(entry, planSha256, head.journalHead.sha256, bytes, pid)
     yield* need(head.canonical.revision === row.afterRevision && (existing === null || canonical(existing) === canonical(handoff)),
       "Staged worker row differs from its native head or saved handoff")
     yield* need(canonical(yield* scope(root)) === canonical(p) &&
@@ -551,7 +586,51 @@ const finishStagedWorkerHandoff = (root, p, r, c, entry, planSha256, existing, b
     return yield* finishPublishedHandoff(root, p, handoff, stored, true)
   })
 
-const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
+const episodePorts = (r, root, p, runtime, episode, c, sources, selectedModel, wireIds) => {
+  const http = measuredHttp(root, p, r, selectedModel, episode, wireIds)
+  return {
+    http, ...(p.dispatchJournal === evidenceDispatchContract ? {
+      checkpointedHttp: http.postJson,
+      ...(episode.mode === "TRAIN" ? { beforeAdmit: prepared => preserveWorkerTrainingProof(root, p, episode, wireIds.at(-1), prepared) } : {}),
+    } : {}),
+    admit: proposal => runtime.submit(proposal.candidate), target: key => target(key.atomUid, key.revisionId + 1),
+    predictionOptions: (_plan, step) => io(async () => evidenceChoices(step, sources, allowedResources(c))),
+    features: traversalFeatures(r, c), evaluate: evaluateEpisode(p, c, sources),
+  }
+}
+
+const continueHeldEvidence = (r, root, p, runtime, c, entry, planSha256, pid, question, hops, priorWireIds) => Effect.gen(function* () {
+  const episode = entry.episode, wireIds = priorWireIds.slice()
+  const selectedModel = yield* json(join(root, "model.json"))
+  const sources = Object.fromEntries(p.nodes.map(n => [n.id, n.source]))
+  const ports = episodePorts(r, root, p, runtime, episode, c, sources, selectedModel, wireIds)
+  const lease = { written: false }
+  const checkpointedHttp = (call, checkpoint) => Effect.gen(function* () {
+    if (!lease.written) {
+      yield* need(canonical(yield* scope(root)) === canonical(p) &&
+        canonical(yield* readWorkerClaim(root)) === canonical({ ...episode, pid }),
+      "Continuation authorization or original claim changed before dispatch")
+      yield* io(() => witnessContinuation(root, episode, planSha256, pid, entry))
+      lease.written = true
+    }
+  }).pipe(Effect.mapError(error => new r.AdaptiveExecutorError({ code: "HTTP_FAILED", detail: String(error) })),
+    Effect.zipRight(ports.checkpointedHttp(call, checkpoint)))
+  const input = traversalInput(p, c, question, episode.mode, { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens })
+  const result = yield* r.executeEvidenceTraversal(runtime, input, { ...ports, checkpointedHttp },
+    { checkpoint: entry.checkpoint, responseSha256: entry.responseSha256, hops })
+  const snapshot = yield* dispatchSnapshot(root, p)
+  const complete = snapshot.completed.filter(row => row.episode.label === episode.label)
+  const last = complete.at(-1)
+  const pendingCalls = wireIds.length - priorWireIds.length
+  yield* need(snapshot.unresolved === null && snapshot.budgetProblem === null && snapshot.pending === 0 &&
+    last?.ordinal === wireIds.at(-1) && canonical(wireIds) === canonical(complete.map(row => row.ordinal)) &&
+    result.wireBytes === complete.reduce((sum, row) => sum + row.requestBytes, 0) &&
+    (pendingCalls === 0 ? last.worker.pid === entry.worker.pid : last.worker.pid === process.pid),
+  "Continued episode does not match its exact settled dispatch and cumulative usage")
+  return { result, wireIds, tokens: complete.reduce((sum, row) => sum + row.tokens, 0), entry: last, pendingCalls }
+})
+
+const finalizeHeldEpisode = (root, p, ordinal, resume = false) => Effect.gen(function* () {
   const { planSha256: registeredPlan } = yield* dispatchRegistration(root, p)
   const existing = yield* io(() => readEpisodeHandoff(root, ordinal))
   if (existing !== null) {
@@ -584,7 +663,7 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
   const stagedWorkerRow = yield* io(() => readWorkerHandoffRow(root, ordinal))
   if (stagedWorkerRow !== null) {
     yield* need(!published, "Staged worker row is visible without its published handoff")
-    return yield* finishStagedWorkerHandoff(root, p, r, c, entry, planSha256, existing, stagedWorkerRow, wireIds, tokens,
+    return yield* finishStagedWorkerHandoff(root, p, r, c, entry, planSha256, pid, existing, stagedWorkerRow, wireIds, tokens,
       frozenLedger.tokens - tokens)
   }
   yield* need(existing?.origin !== "WORKER", "Worker handoff is missing its staged row")
@@ -640,7 +719,7 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
     const decision = Either.isRight(integrity) ? integrity.right.action : null
     const rejection = Either.isLeft(integrity) ? integrity.left.code : null
     const status = terminalStatus(decision, rejection, result.assessment.continue, wireIds.length === p.maximumHops)
-    yield* need(status !== null, "Archived response does not end the episode")
+    yield* need(status !== null || resume, "Archived response does not end the episode")
     const hops = [...prefix.hops, { stepKey: checkpoint.stepKey, decision, rejection, result }]
     yield* need(canonical(visited.map(source => source.sourceId)) === canonical(hops.map(hop => hop.stepKey.atomUid.slice(5))) &&
       prefix.evidenceBytes === visited.reduce((sum, source) => sum + Buffer.byteLength(source.text), 0) &&
@@ -664,9 +743,25 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
     "Recovered episode does not match the ordered native commits")
     const keys = new Set(history.slice(0, beforeRevision).flatMap(receipt => receipt.commit.writeBindings.map(write => r.canonicalAtomV2KeyId(write.key))))
     const before = yield* policyRows(runtime, head.canonical.atoms.filter(item => keys.has(r.canonicalAtomV2KeyId(item.key))))
+    const question = yield* registeredEpisodeQuestion(runtime, root, p, c, episode.arm)
+    const sources = Object.fromEntries(p.nodes.map(n => [n.id, n.source]))
+    if (status === null) {
+      yield* need(existing === null && !published, "Continuation requires an unclosed original attempt")
+      const continued = yield* continueHeldEvidence(r, root, p, runtime, c, entry, planSha256, pid, question, hops, wireIds)
+      const final = yield* runtime.snapshot
+      const after = yield* policyRows(runtime, final.canonical.atoms)
+      const last = continued.result.hops.at(-1)
+      const observed = assess(c, last?.stepKey.atomUid.slice(5) ?? "root", last?.decision ?? null, sources)
+      const correct = ["ANSWERED", "ABSTAINED"].includes(continued.result.status) && observed.correct
+      const row = { ...episode, pid, freshProcess: true, correct, status: continued.result.status, result: continued.result,
+        wireIds: continued.wireIds, calls: continued.wireIds.length, tokens: continued.tokens,
+        policyBefore: policyHash(before), policyAfter: policyHash(after), before, after, beforeRevision, afterRevision: final.canonical.revision }
+      yield* verifyRecoveredEpisode({ root, r, p, row, c, tokensBefore: frozenLedger.tokens - tokens })
+      yield* need((yield* runtime.snapshot).journalHead.sha256 === final.journalHead.sha256, "Native head moved during continuation verification")
+      return { row, headSha256: final.journalHead.sha256, entry: continued.entry, resumedCalls: continued.pendingCalls }
+    }
     const after = yield* policyRows(runtime, head.canonical.atoms)
     const answer = status === "ANSWERED" ? decision.answer : null
-    const question = yield* registeredEpisodeQuestion(runtime, root, p, c, episode.arm)
     const receipt = { contract: "hswm-evidence-traversal/v1", questionSha256: r.contextHash(question), mode: episode.mode, status, answer,
       evidenceBytes: prefix.evidenceBytes, wireBytes: prefix.wireBytes, maximumHops: p.maximumHops, allowedResources: allowedResources(c),
       ...(rejection === "RESOURCE_OUTSIDE_SCOPE" ? { withheld: { reason: rejection } } : {}), visited: checkpoint.visited,
@@ -674,36 +769,40 @@ const finalizeHeldEpisode = (root, p, ordinal) => Effect.gen(function* () {
         assessment: hop.result.assessment, policyBefore: hop.result.execution.selection.policyKey, policyAfter: hop.result.readback?.atom.key ?? null })) }
     const receiptContent = yield* runtime.stageContent("application/vnd.hswm.evidence-traversal-v1+json", new TextEncoder().encode(r.contextJson(receipt)))
     const traversal = { ...receipt, hops, receiptContent }
-    const sources = Object.fromEntries(p.nodes.map(node => [node.id, node.source]))
     const correct = ["ANSWERED", "ABSTAINED"].includes(status) && assess(c, checkpoint.stepKey.atomUid.slice(5), decision, sources).correct
     const row = { ...episode, pid, freshProcess: true, correct, status, result: traversal, wireIds, calls: wireIds.length, tokens,
       policyBefore: policyHash(before), policyAfter: policyHash(after), before, after, beforeRevision, afterRevision: head.canonical.revision }
     yield* verifyRecoveredEpisode({ root, r, p, row, c, tokensBefore: frozenLedger.tokens - tokens })
     yield* need((yield* runtime.snapshot).journalHead.sha256 === head.journalHead.sha256, "Native head changed during episode verification")
-    return { row, headSha256: head.journalHead.sha256 }
+    return { row, headSha256: head.journalHead.sha256, entry, resumedCalls: null }
   }))
   yield* need(canonical(yield* scope(root)) === canonical(p) && canonical(yield* json(join(root, "worker.lock"))) === canonical({ ...episode, pid }),
     "Episode claim changed before final publication")
   const rowBytes = Buffer.from(JSON.stringify(verified.row))
   yield* need(rowBytes.byteLength <= 8388608, "Recovered episode row exceeds the handoff limit")
-  const handoff = { contract: episodeHandoffContract, planSha256, ordinal, episode, worker: entry.worker,
-    checkpoint: entry.checkpoint, headSha256: verified.headSha256, rowSha256: sha256(rowBytes) }
+  const continued = verified.resumedCalls !== null
+  const handoff = continued ? completedWorkerHandoff(verified.entry, planSha256, verified.headSha256, rowBytes, pid) :
+    { contract: episodeHandoffContract, planSha256, ordinal, episode, worker: { host: entry.worker.host, pid },
+      checkpoint: entry.checkpoint, headSha256: verified.headSha256, rowSha256: sha256(rowBytes) }
   yield* need(existing === null || canonical(existing) === canonical(handoff), "Rebuilt row differs from the saved handoff")
+  if (continued) yield* io(() => stageWorkerHandoffRow(root, handoff.ordinal, verified.row, rowBytes))
   if (published) {
     const old = yield* io(() => readPublishedEpisode(root, episode.label))
     yield* need(old !== null && old.equals(rowBytes), "Existing row differs from the verified recovered episode")
   }
   if (existing === null) yield* io(() => publishEpisodeHandoff(root, handoff))
-  if (!published) yield* io(() => publishHandoffRow(root, ordinal, episode.label, verified.row, rowBytes))
+  if (!published) yield* io(() => publishHandoffRow(root, handoff.ordinal, episode.label, verified.row, rowBytes, handoff.origin))
   const stored = yield* io(() => readPublishedEpisode(root, episode.label))
   yield* need(stored !== null, "Recovered row did not become visible")
-  return yield* finishPublishedHandoff(root, p, handoff, stored, true)
+  const summary = yield* finishPublishedHandoff(root, p, handoff, stored, true)
+  return verified.resumedCalls === null ? summary : { ...summary, providerCalls: verified.resumedCalls,
+    resumedFromOrdinal: ordinal, finalOrdinal: handoff.ordinal }
 })
 
-const finalizeArchivedEpisode = (root, ordinal) => Effect.gen(function* () {
+const finalizeArchivedEpisode = (root, ordinal, resume = false) => Effect.gen(function* () {
   const p = yield* scope(root)
   return yield* Effect.acquireUseRelease(io(() => openEpisodeHandoffGate(root)),
-    () => finalizeHeldEpisode(root, p, ordinal), handle => io(() => handle.close()).pipe(Effect.orDie))
+    () => finalizeHeldEpisode(root, p, ordinal, resume), handle => io(() => handle.close()).pipe(Effect.orDie))
 })
 
 const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
@@ -713,19 +812,9 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   const sources = Object.fromEntries(p.nodes.map(n => [n.id, n.source])), wireIds = []
   const { row, headSha256 } = yield* withStore(r, root, arm, Effect.gen(function* () {
     const runtime = yield* r.CanonicalAtomV2DurableRuntime, before = yield* policies(runtime), beforeRevision = (yield* runtime.snapshot).canonical.revision
-    const http = measuredHttp(root, p, r, selectedModel, episode, wireIds)
     const question = yield* registeredEpisodeQuestion(runtime, root, p, c, arm)
     const input = traversalInput(p, c, question, mode, { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens })
-    const result = yield* r.executeEvidenceTraversal(runtime, input, {
-      http, ...(p.dispatchJournal === evidenceDispatchContract ? {
-        checkpointedHttp: http.postJson,
-        ...(mode === "TRAIN" ? { beforeAdmit: prepared => preserveWorkerTrainingProof(root, p, episode, wireIds.at(-1), prepared) } : {}),
-      } : {}),
-      admit: proposal => runtime.submit(proposal.candidate), target: k => target(k.atomUid, k.revisionId + 1),
-      predictionOptions: (_plan, step) => io(async () => evidenceChoices(step, sources, allowedResources(c))),
-      features: traversalFeatures(r, c),
-      evaluate: evaluateEpisode(p, c, sources)
-    })
+    const result = yield* r.executeEvidenceTraversal(runtime, input, episodePorts(r, root, p, runtime, episode, c, sources, selectedModel, wireIds))
     const after = yield* policies(runtime), head = yield* runtime.snapshot, afterRevision = head.canonical.revision
     yield* need(mode !== "AUDIT" || policyHash(before) === policyHash(after) && beforeRevision === afterRevision, "AUDIT changed canonical state")
     const last = result.hops.at(-1), judged = assess(c, last?.stepKey.atomUid.slice("step:".length) ?? "root", last?.decision ?? null, sources)
@@ -852,8 +941,8 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch", "replay-archived-hop", "finalize-archived-episode"].includes(command))
-    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | replay-archived-hop ROOT ORDINAL | finalize-archived-episode ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch", "replay-archived-hop", "finalize-archived-episode", "resume-archived-episode"].includes(command))
+    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | replay-archived-hop ROOT ORDINAL | finalize-archived-episode ROOT ORDINAL | resume-archived-episode ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
   if (command === "prepare-controlled") {
@@ -871,9 +960,9 @@ const main = () => Effect.gen(function* () {
     yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Replay requires one exact dispatch ordinal")
     return yield* replayArchivedHop(root, Number(args[0]))
   }
-  if (command === "finalize-archived-episode") {
-    yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Finalization requires one exact dispatch ordinal")
-    return yield* finalizeArchivedEpisode(root, Number(args[0]))
+  if (command === "finalize-archived-episode" || command === "resume-archived-episode") {
+    yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Recovery requires one exact dispatch ordinal")
+    return yield* finalizeArchivedEpisode(root, Number(args[0]), command === "resume-archived-episode")
   }
   if (command === "run") return yield* run(root)
   if (command === "develop") return yield* run(root, "DEVELOPMENT_ONLY")

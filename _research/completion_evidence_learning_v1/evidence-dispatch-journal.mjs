@@ -183,5 +183,5 @@ export async function readEvidenceHopForReplay(root, plan, planSha256, ordinal) 
   const expected = identity({ planSha256, ordinal, episode: entry.episode })
   require(archived.contract === expected.contract && canonical(identity(archived)) === canonical(expected) &&
     archived.requestSha256 === entry.requestSha256 && archived.bodySha256 === entry.responseSha256, "Archived response changed before replay")
-  return { entry, response: recordedBytes(archived) }
+  return { entry, response: recordedBytes(archived), completed: snapshot.completed }
 }

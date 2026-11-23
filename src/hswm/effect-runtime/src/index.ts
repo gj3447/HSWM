@@ -762,6 +762,7 @@ export {
   type RunScopedComposedSemanticProgramInput,
   type SemanticProgramAncestor,
 } from "./canonical-atom-v2-semantic-program-runtime.js"
+export { makeFileComposedContinuationClaim } from "./canonical-atom-v2-composed-continuation-claim.js"
 export {
   makeLlmSemanticGraphLoopAdmission,
   type LlmSemanticGraphLoopAdmissionInput,

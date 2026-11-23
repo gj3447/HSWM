@@ -1,14 +1,17 @@
-import { closeSync, fsyncSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { spawnSync } from "node:child_process"
+import { closeSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { promisify } from "node:util"
 
 import { expect, it } from "@effect/vitest"
 import { Effect, Either, Layer } from "effect"
 
 import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
+import { NodePosixFileSystemLive } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
+import { makeFileComposedContinuationClaim } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-composed-continuation-claim.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
@@ -662,21 +665,17 @@ it.effect("continues only the untouched suffix after reopening and admits one co
     expect(record.scopeSha256).toBe(planned.scopeSha256)
     expect(record.failedLeaf?.transport).toBe("NOT_HANDED_TO_TRANSPORT")
     expect(deliveries).toEqual([["event:a",0]])
+    const claimsDirectory = join(root, "continuation-claims")
+    mkdirSync(claimsDirectory, { mode: 0o700 })
+    const claimFile = yield* makeFileComposedContinuationClaim(claimsDirectory).pipe(Effect.provide(NodePosixFileSystemLive))
     let claims = 0, granted = 0
-    const claimContinuation: ComposedContinuationClaim = ({ scopeSha256, receipt: presented }) => Effect.try(() => {
+    const claimContinuation: ComposedContinuationClaim = ({ scopeSha256, receipt: presented }) => Effect.gen(function* () {
       claims += 1
       expect(scopeSha256).toBe(planned.scopeSha256)
       expect(presented).toEqual(receipt)
-      try {
-        writeFileSync(join(root, "claim-" + presented.sha256), "claimed\n", { flag: "wx", mode: 0o600, flush: true })
-        const parent = openSync(root, "r")
-        try { fsyncSync(parent) } finally { closeSync(parent) }
-        granted += 1
-        return true
-      } catch (error) {
-        if (error instanceof Error && "code" in error && error.code === "EEXIST") return false
-        throw error
-      }
+      const accepted = yield* claimFile({ scopeSha256, receipt: presented })
+      if (accepted) granted += 1
+      return accepted
     })
     const unknown = yield* runScopedComposedSemanticProgram({ ...input, authorization, http: {
       postJson: () => Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "fixture delivery unknown" }))
@@ -713,6 +712,8 @@ it.effect("continues only the untouched suffix after reopening and admits one co
     const outcomes = yield* Effect.all([resume(), resume()], { concurrency: 2 }).pipe(Effect.provide(layer(root)))
     const succeeded = outcomes.filter(Either.isRight), refused = outcomes.filter(Either.isLeft)
     expect([succeeded.length, refused.length, claims, granted]).toEqual([1,1,2,1])
+    expect(JSON.parse(readFileSync(join(claimsDirectory, receipt.sha256 + ".json"), "utf8")))
+      .toEqual({ contract: "hswm-composed-continuation-claim/v1", scopeSha256: planned.scopeSha256, receipt })
     expect(refused[0]?.left).toMatchObject({ code: "COMPOSITION_CONTINUATION_REFUSED" })
     const result = succeeded[0]!.right
     expect(result.continuedFrom).toBe(receipt.sha256)
@@ -723,6 +724,21 @@ it.effect("continues only the untouched suffix after reopening and admits one co
     expect((yield* runtime.snapshot).canonical).toEqual(before)
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))
+
+it.effect("refuses a claim after replacement of the bound private directory", () => withRoot(root =>
+  Effect.gen(function* () {
+    const directory = join(root, "continuation-claims")
+    mkdirSync(directory, { mode: 0o700 })
+    const claim = yield* makeFileComposedContinuationClaim(directory)
+    const original = join(root, "original-claims")
+    renameSync(directory, original)
+    mkdirSync(directory, { mode: 0o700 })
+    const receipt = { sha256: "a".repeat(64), mediaType: HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE, byteLength: 1 }
+    const denied = yield* Effect.either(claim({ receipt, scopeSha256: "b".repeat(64) }))
+    expect(Either.isLeft(denied) && denied.left).toMatchObject({ code: "COMPOSITION_CONTINUATION_REFUSED" })
+    expect(() => readFileSync(join(directory, receipt.sha256 + ".json"))).toThrow(/ENOENT/)
+  }).pipe(Effect.provide(NodePosixFileSystemLive))
+))
 
 it.effect("carries the verified input and output token reservation across continuation", () => withRoot(root =>
   seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
@@ -928,7 +944,7 @@ it.effect("matches a reopened nested role and exception witness to the actual po
     }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))
 
-it.effect("learns from a formed three-role coalition and uses the exact member revision after restart", () => withRoot(root => {
+it.effect("learns from a formed three-role coalition and resumes only the untouched leaf after restart", () => withRoot(root => {
   const roles = ["group", "leaf", "copy"]
   const files = {
     shared: join(root, "shared.mjs"), groupAlt: join(root, "group-alt.mjs"),
@@ -1119,11 +1135,15 @@ it.effect("learns from a formed three-role coalition and uses the exact member r
   }).pipe(Effect.provide(layer(root)))))
   return learned.pipe(Effect.flatMap(({ outcomeSha256, nextRelation }) => Effect.gen(function* () {
     const { http: _fixtureHttp, ...dispatchInput } = input
-    const replay = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+    const claimDirectory = join(root, "formed-continuation-claims")
+    mkdirSync(claimDirectory, { mode: 0o700 })
+    const child = `
 import { Socket } from "node:net";
-import { Effect } from "./node_modules/effect/dist/esm/index.js";
+import { Effect, Either } from "./node_modules/effect/dist/esm/index.js";
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "./dist/canonical-atom-v2-durable-runtime.js";
-import { describeComposedSemanticProgramScope, runScopedComposedSemanticProgram } from "./dist/canonical-atom-v2-semantic-program-runtime.js";
+import { ComposedSemanticProgramFailure, continueScopedComposedSemanticProgram,
+  describeComposedSemanticProgramScope, runScopedComposedSemanticProgram } from "./dist/canonical-atom-v2-semantic-program-runtime.js";
+import { makeFileComposedContinuationClaim } from "./dist/canonical-atom-v2-composed-continuation-claim.js";
 import { NodePosixServicesLive } from "./dist/effect-posix-services.js";
 Socket.prototype.connect = () => { throw Error("Network disabled for replay"); };
 globalThis.fetch = () => { throw Error("Network disabled for replay"); };
@@ -1132,12 +1152,14 @@ const work = Effect.gen(function* () {
   const runtime = yield* CanonicalAtomV2DurableRuntime;
   const revision = (yield* runtime.snapshot).canonical.revision;
   let reads;
-  let calls = 0;
+  const calls = [];
+  const meter = body => Math.ceil(body.byteLength / 64);
+  const tokenBudget = { meterId: "fixture-byte-block-v1", maximumTokens: 20000, countInputTokens: body => Effect.succeed(meter(body)) };
   const http = { postJson: request => Effect.sync(() => {
-    calls++;
     const wire = JSON.parse(Buffer.from(request.body).toString("utf8"));
     const { frame } = JSON.parse(wire.messages[0].content);
     const event = JSON.parse(frame.event);
+    calls.push({ leaf: event.stepEvent, reservation: meter(request.body) + wire.max_tokens });
     if (event.stepEvent === "leafAlt") {
       reads = { relation: frame.relation.key, outcome: frame.relation.semantic.outcome?.sha256,
         observed: frame.priorEvidence?.observed, source: frame.roles.find(role => role.role === "evidence")?.contentSha256 };
@@ -1151,23 +1173,61 @@ const work = Effect.gen(function* () {
   const grants = planned.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
     owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
   })));
-  const result = yield* runScopedComposedSemanticProgram({ ...input, authorization: { scopeSha256: planned.scopeSha256, grants } });
-  return { pid: process.pid, root: result.root.key, reads, calls, canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision,
-    predictions: result.traces.map(row => row.trace.prediction) };
+  const scoped = { ...input, authorization: { scopeSha256: planned.scopeSha256, grants }, tokenBudget };
+  if (!config.receipt) {
+    const stopped = yield* Effect.either(runScopedComposedSemanticProgram({ ...scoped,
+      revalidateLeaf: ({leaf}) => Effect.succeed(leaf.path[0] !== "copy") }));
+    if (Either.isRight(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure) || !stopped.left.receipt) {
+      throw Error("Expected an interruption before transport with a durable failure receipt");
+    }
+    return { status: "INTERRUPTED", pid: process.pid, root: stopped.left.record.root.key, reads, calls,
+      receipt: stopped.left.receipt, record: stopped.left.record, scopeSha256: planned.scopeSha256,
+      canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision };
+  }
+  const claimContinuation = yield* makeFileComposedContinuationClaim(config.claimDirectory);
+  const continued = yield* Effect.either(continueScopedComposedSemanticProgram({ ...scoped,
+    priorFailureReceipt: config.receipt, claimContinuation }));
+  if (Either.isLeft(continued)) return { status: "REFUSED", pid: process.pid, error: continued.left.code, calls };
+  const result = continued.right;
+  return { status: "COMPLETED", pid: process.pid, root: result.root.key, reads, calls, continuedFrom: result.continuedFrom,
+    canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision, tokenBudget: result.tokenBudget,
+    traces: result.traces.map(row => row.trace.traceContent), predictions: result.traces.map(row => row.trace.prediction) };
 });
 const layer = makeCanonicalAtomV2DurableRuntimeFileLayer(config.root, "journal:semantic-program:test", Uint8Array.from(config.schema), config.grants);
 console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)))));
-`, JSON.stringify({ root, input: dispatchInput, schema: [...schemaBytes.right], grants: grants(), learnedRule })],
-    { cwd: resolve(import.meta.dirname, "../../src/hswm/effect-runtime"), encoding: "utf8", timeout: 10000 })
-    expect(replay.error).toBeUndefined()
-    expect(replay.status, replay.stderr).toBe(0)
-    const reread = JSON.parse(replay.stdout)
-    expect(reread.pid).not.toBe(process.pid)
-    expect(reread).toMatchObject({ root: form(2, 9).target.key,
+`
+    const exec = promisify(execFile)
+    const runChild = (receipt?: CanonicalAtomV2["content"]) => exec(process.execPath,
+      ["--input-type=module", "--eval", child, JSON.stringify({
+        root, input: dispatchInput, schema: [...schemaBytes.right], grants: grants(), learnedRule, claimDirectory, receipt
+      })], { cwd: resolve(import.meta.dirname, "../../src/hswm/effect-runtime"), encoding: "utf8", timeout: 10000 })
+      .then(({ stdout }) => JSON.parse(stdout))
+    const stopped = yield* Effect.promise(() => runChild())
+    expect(stopped.pid).not.toBe(process.pid)
+    expect(stopped).toMatchObject({ status: "INTERRUPTED", root: form(2, 9).target.key,
       reads: { relation: nextRelation, outcome: outcomeSha256, observed: "invalid", source: sourceSha256 },
-      predictions: ["valid", "invalid", "valid"], calls: 3, canonicalUnchanged: true })
+      record: { failedLeaf: { path: ["copy", "a"], transport: "NOT_HANDED_TO_TRANSPORT" } }, canonicalUnchanged: true })
+    expect(stopped.calls.map((item: { leaf: string }) => item.leaf)).toEqual(["shared", "leafAlt"])
+    expect(stopped.record.completed).toHaveLength(2)
+    const responses = yield* Effect.promise(() => Promise.all([runChild(stopped.receipt), runChild(stopped.receipt)]))
+    expect(new Set([process.pid, stopped.pid, ...responses.map(response => response.pid)]).size).toBe(4)
+    const resumed = responses.find(response => response.status === "COMPLETED")
+    const refused = responses.find(response => response.status === "REFUSED")
+    expect(refused).toMatchObject({ status: "REFUSED", error: "COMPOSITION_CONTINUATION_REFUSED", calls: [] })
+    expect(resumed).toMatchObject({ status: "COMPLETED", root: form(2, 9).target.key, continuedFrom: stopped.receipt.sha256,
+      predictions: ["valid", "invalid", "valid"], canonicalUnchanged: true })
+    expect(resumed.reads).toBeUndefined()
+    expect(resumed.calls.map((item: { leaf: string }) => item.leaf)).toEqual(["checker"])
+    expect(resumed.traces.slice(0, 2)).toEqual(stopped.record.completed.map((item: { traceContent: unknown }) => item.traceContent))
+    expect(resumed.tokenBudget.reservations.slice(0, 2)).toEqual(stopped.record.tokenBudget.reservations)
+    expect(resumed.tokenBudget.reservedTokens).toBe(stopped.record.tokenBudget.reservedTokens + resumed.calls[0].reservation)
+    expect(JSON.parse(readFileSync(join(claimDirectory, stopped.receipt.sha256 + ".json"), "utf8"))).toEqual({
+      contract: "hswm-composed-continuation-claim/v1", scopeSha256: stopped.scopeSha256, receipt: stopped.receipt
+    })
+    const duplicate = yield* Effect.promise(() => runChild(stopped.receipt))
+    expect(duplicate).toMatchObject({ status: "REFUSED", error: "COMPOSITION_CONTINUATION_REFUSED", calls: [] })
     expect(readFileSync(files.leafAlt, "utf8")).toBe(sourceText)
-    expect(syntaxCheck("leafAlt")).toBe(reread.predictions[1])
+    expect(syntaxCheck("leafAlt")).toBe(resumed.predictions[1])
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const checker = (yield* runtime.snapshot).canonical.atoms.find(a => a.key.atomUid === "program:checker")!
     const advanced = { ...atom("program:checker", HSWM_SEMANTIC_PROGRAM_KIND, checker.content, [

@@ -716,6 +716,7 @@ export {
   HSWM_SEMANTIC_PROGRAM_MAX_BYTES,
   HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE,
   HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE,
+  HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE,
   HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH,
   SemanticProgramError,
   decodeSemanticProgramContent,
@@ -725,6 +726,12 @@ export {
   type ResolvedSemanticProgramStep,
   type ResolvedSemanticProgram,
 } from "./canonical-atom-v2-semantic-program.js"
+export {
+  prepareSemanticCoalition,
+  SEMANTIC_COALITION_BINDING,
+  SEMANTIC_COALITION_OFFER_KIND,
+  SEMANTIC_COALITION_OFFER_MEDIA
+} from "./canonical-atom-v2-semantic-coalition.js"
 
 export {
   runSemanticProgram,

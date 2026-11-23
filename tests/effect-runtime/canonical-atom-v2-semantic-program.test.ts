@@ -13,7 +13,8 @@ import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, 
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, readLlmSemanticTraceForFrame, type LlmSemanticCell, type SemanticReadFrame } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
-import { HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
+import { HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
+import { prepareSemanticCoalition, SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND, SEMANTIC_COALITION_OFFER_MEDIA } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-coalition.js"
 import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
   continueScopedComposedSemanticProgram, describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
   runScopedComposedSemanticProgram, runSemanticProgram, type ComposedContinuationClaim } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program-runtime.js"
@@ -45,9 +46,20 @@ const schema: HSWMCanonicalSchemaV2 = {
       ] },
       { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: ["semantic_relation"], minimum: 0, maximum: 1 }] }
     ] },
+    { kind: SEMANTIC_COALITION_OFFER_KIND, form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner, groupOwner], minimumArity: 2, referenceContracts: [
+      { referenceType: SEMANTIC_COALITION_BINDING, roles: [
+        { role: "context", targetKinds: ["semantic_participant"], minimum: 1, maximum: 1 },
+        { role: "member", targetKinds: [HSWM_SEMANTIC_PROGRAM_KIND], minimum: 1, maximum: 1 }
+      ] },
+      { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: [SEMANTIC_COALITION_OFFER_KIND], minimum: 0, maximum: 1 }] }
+    ] },
     { kind: HSWM_SEMANTIC_PROGRAM_KIND, form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner, groupOwner], minimumArity: 1, referenceContracts: [
       { referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, roles: ["a", "b"].map(role => ({ role, targetKinds: ["semantic_relation"], minimum: 0, maximum: 1 })) },
       { referenceType: HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, roles: ["group", "leaf", "copy"].map(role => ({ role, targetKinds: [HSWM_SEMANTIC_PROGRAM_KIND], minimum: 0, maximum: 1 })) },
+      { referenceType: HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, roles: [
+        { role: "context", targetKinds: ["semantic_participant"], minimum: 0, maximum: 1 },
+        { role: "offer", targetKinds: [SEMANTIC_COALITION_OFFER_KIND], minimum: 0, maximum: 4 }
+      ] },
       { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: [HSWM_SEMANTIC_PROGRAM_KIND], minimum: 0, maximum: 1 }] }
     ] }
   ]
@@ -915,3 +927,122 @@ it.effect("matches a reopened nested role and exception witness to the actual po
       }
     }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))
+
+it.effect("forms and reopens a three-role native coalition from local offers under changing reservations", () => withRoot(root => {
+  const roles = ["group", "leaf", "copy"]
+  const files = {
+    shared: join(root, "shared.mjs"), groupAlt: join(root, "group-alt.mjs"),
+    leafAlt: join(root, "leaf-alt.mjs"), checker: join(root, "checker.mjs")
+  }
+  for (const [id, path] of Object.entries(files)) {
+    writeFileSync(path, id === "leafAlt" ? "export const invalid = ;\n" : "export const valid = 1;\n", { flag: "wx", mode: 0o600 })
+  }
+  const nodeChecks: Array<[string, number]> = []
+  const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+    const wire = JSON.parse(new TextDecoder().decode(request.body))
+    const frame = JSON.parse(wire.messages[0].content).frame
+    const event = JSON.parse(frame.event)
+    expect(event.inputEvent).toBe("same bounded syntax review")
+    const id = event.stepEvent as keyof typeof files
+    const path = files[id]
+    expect(typeof path).toBe("string")
+    const checked = spawnSync(process.execPath, ["--check", path], { env: {}, timeout: 3000 })
+    expect(checked.error).toBeUndefined()
+    expect(checked.signal).toBeNull()
+    expect(checked.status).not.toBeNull()
+    nodeChecks.push([id, checked.status!])
+    return encoder.encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+      prediction: checked.status === 0 ? "valid" : "invalid", uncertainty: "local Node exit status"
+    }) } }] }))
+  }) }
+  const input = { programUid: "program:formed", maximumDepth: 2, maximumSteps: 3,
+    inputEvent: "same bounded syntax review", kernels: { "kernel:fixture": cell }, http }
+  const form = (revisionId: number, maximumReservation: number, context = key("context")) => ({ context, roles, maximumReservation,
+    target: { key: key(input.programUid, revisionId), owner, authorizationRef, scope, decidedAt: "2026-09-28T00:00:00.000Z" } })
+  const dispatch = (denyGroup: boolean) => Effect.gen(function* () {
+    const planned = yield* describeComposedSemanticProgramScope(input)
+    const grants = planned.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
+      owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
+    })))
+    if (denyGroup) {
+      const denied = yield* Effect.either(runScopedComposedSemanticProgram({ ...input, authorization: { scopeSha256: planned.scopeSha256,
+        grants: grants.filter(grant => grant.owner !== groupOwner) } }))
+      expect(Either.isLeft(denied) && "code" in denied.left && denied.left.code).toBe("COMPOSITION_SCOPE_DENIED")
+      expect(nodeChecks).toEqual([])
+    }
+    return yield* runScopedComposedSemanticProgram({ ...input, authorization: { scopeSha256: planned.scopeSha256, grants } })
+  })
+  const initial = seed.pipe(Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const leafPrograms = new Map<string, CanonicalAtomV2>()
+    for (const [id, responsibilityOwner] of [["shared", owner], ["groupAlt", groupOwner], ["leafAlt", owner], ["checker", groupOwner]] as const) {
+      const body = { ...programContent(["a"]), steps: [{ ...programContent(["a"]).steps[0]!, event: id }] }
+      const content = yield* runtime.stageContent(HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, encoder.encode(JSON.stringify(body)))
+      leafPrograms.set(id, { ...atom(`program:${id}`, HSWM_SEMANTIC_PROGRAM_KIND, content,
+        [{ referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, role: "a", target: key("relation:a") }], 0, true), responsibilityOwner })
+    }
+    const offer = (id: string, role: string, member: string, reservation: number, context = key("context"), revision = 0) => Effect.gen(function* () {
+      const program = leafPrograms.get(member)!
+      const content = yield* runtime.stageContent(SEMANTIC_COALITION_OFFER_MEDIA,
+        encoder.encode(JSON.stringify({ contract: "hswm-semantic-coalition-offer/v1", role, reservation })))
+      return { ...atom(`offer:${id}`, SEMANTIC_COALITION_OFFER_KIND, content, [
+        ...(revision === 0 ? [] : [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: key(`offer:${id}`, revision - 1) }]),
+        { referenceType: SEMANTIC_COALITION_BINDING, role: "context", target: context },
+        { referenceType: SEMANTIC_COALITION_BINDING, role: "member", target: program.key }
+      ], revision, true), responsibilityOwner: program.responsibilityOwner }
+    })
+    const offers = [yield* offer("group-shared", "group", "shared", 1), yield* offer("group-alt", "group", "groupAlt", 3),
+      yield* offer("leaf-shared", "leaf", "shared", 1), yield* offer("leaf-alt", "leaf", "leafAlt", 6),
+      yield* offer("checker", "copy", "checker", 2), yield* offer("other-context", "group", "shared", 4, key("subject"))]
+    yield* submit(runtime, [...leafPrograms.values(), ...offers], "seed:coalition-offers", [key("context"), key("subject"), key("relation:a")])
+    const before = (yield* runtime.snapshot).canonical
+    const reads: string[] = []
+    const tracked = { ...runtime, readContent: (c: CanonicalAtomV2["content"]) => { reads.push(c.sha256); return runtime.readContent(c) } }
+    expect(yield* prepareSemanticCoalition(tracked, form(0, 5))).toMatchObject({ status: "HELD", reason: "NO_AFFORDABLE_DISTINCT_MEMBERS" })
+    expect(reads).not.toContain(offers.at(-1)!.content.sha256)
+    expect(yield* prepareSemanticCoalition(runtime, form(0, 6, key("subject")))).toMatchObject({ status: "HELD", missingRoles: ["leaf", "copy"] })
+    const first = yield* prepareSemanticCoalition(runtime, form(0, 6))
+    if (first.status !== "FORMED") throw new Error("Expected a feasible three-role coalition")
+    expect(first.receipt.reservation).toBe(6)
+    expect(first.receipt.selected.map(item => item.atomUid)).toEqual(["offer:group-alt", "offer:leaf-shared", "offer:checker"])
+    expect((yield* runtime.snapshot).canonical).toEqual(before)
+    const denied = { ...first.candidate, command: { ...first.candidate.command, authorizationRef: "unknown" } }
+    expect(Either.isLeft(yield* Effect.either(runtime.submit(denied)))).toBe(true)
+    yield* runtime.submit(first.candidate)
+    expect((yield* dispatch(true)).traces.map(item => item.trace.prediction)).toEqual(["valid", "valid", "valid"])
+    const stale = yield* prepareSemanticCoalition(runtime, form(1, 9))
+    if (stale.status !== "FORMED") throw new Error("Expected affordable unchanged reservation")
+    yield* submit(runtime, [yield* offer("group-alt", "group", "groupAlt", 8, key("context"), 1)], "change:group-reservation",
+      [key("offer:group-alt"), key("program:groupAlt"), key("context")])
+    expect(Either.isLeft(yield* Effect.either(runtime.submit(stale.candidate)))).toBe(true)
+    const former = yield* Effect.either(describeComposedSemanticProgramScope(input))
+    expect(Either.isLeft(former) && "code" in former.left && former.left.code).toBe("TARGET_NOT_CURRENT")
+    expect(nodeChecks).toHaveLength(3)
+    const changed = yield* prepareSemanticCoalition(runtime, form(1, 9))
+    if (changed.status !== "FORMED") throw new Error("Expected another affordable coalition")
+    const retainedRoster = changed.receipt.offers.filter(o => first.receipt.selected.some(k => k.atomUid === o.offer.atomUid))
+    expect(retainedRoster.reduce((sum, o) => sum + o.reservation, 0)).toBe(11)
+    expect(changed.receipt.reservation).toBe(9)
+    expect(changed.receipt.selected.map(item => item.atomUid)).toEqual(["offer:group-shared", "offer:leaf-alt", "offer:checker"])
+    yield* runtime.submit(changed.candidate)
+    return changed.evidence
+  })), Effect.provide(layer(root)))
+  return initial.pipe(Effect.flatMap(evidence => Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const current = (yield* runtime.snapshot).canonical.atoms.find(a => a.key.atomUid === input.programUid && a.key.revisionId === 1)!
+    expect(current.provenance.evidenceSha256).toBe(evidence.sha256)
+    const receipt = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(evidence)))
+    expect(receipt.selected.map((offer: CanonicalAtomV2Key) => offer.atomUid)).toEqual(["offer:group-shared", "offer:leaf-alt", "offer:checker"])
+    expect((yield* dispatch(false)).traces.map(item => item.trace.prediction)).toEqual(["valid", "invalid", "valid"])
+    expect(nodeChecks).toEqual([["groupAlt", 0], ["shared", 0], ["checker", 0], ["shared", 0], ["leafAlt", 1], ["checker", 0]])
+    const checker = (yield* runtime.snapshot).canonical.atoms.find(a => a.key.atomUid === "program:checker")!
+    const advanced = { ...atom("program:checker", HSWM_SEMANTIC_PROGRAM_KIND, checker.content, [
+      { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: checker.key }, ...checker.references
+    ], 1), responsibilityOwner: checker.responsibilityOwner }
+    yield* submit(runtime, [advanced], "change:member-revision", [checker.key, key("relation:a")])
+    expect(yield* prepareSemanticCoalition(runtime, form(2, 9))).toMatchObject({ status: "HELD", missingRoles: ["copy"] })
+    const oldComposition = yield* Effect.either(describeComposedSemanticProgramScope(input))
+    expect(Either.isLeft(oldComposition) && "code" in oldComposition.left && oldComposition.left.code).toBe("TARGET_NOT_CURRENT")
+    expect(nodeChecks).toHaveLength(6)
+  }).pipe(Effect.provide(layer(root)))))
+}).pipe(Effect.provide(noSubprocess)), 60000)

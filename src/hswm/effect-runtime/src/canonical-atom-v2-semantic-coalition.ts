@@ -1,0 +1,126 @@
+/** Form a bounded local member proposal. Native admission and leaf grants own execution. */
+import { Effect, Either, Schema } from "effect"
+import { parseJson } from "./adaptive-domain.js"
+import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
+import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "./canonical-atom-v2-content-bound.js"
+import {
+  CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION,
+  HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE,
+  type CanonicalAtomV2, type CanonicalAtomV2Key
+} from "./canonical-atom-v2-schema.js"
+import {
+  HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE,
+  HSWM_SEMANTIC_PROGRAM_KIND, SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND, resolveCurrentSemanticAtom, SemanticProgramError
+} from "./canonical-atom-v2-semantic-program.js"
+import { contextHash, contextJson } from "./semantic-context-domain.js"
+
+export const SEMANTIC_COALITION_OFFER_MEDIA = "application/vnd.hswm.semantic-coalition-offer-v1+json"
+export { SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND }
+const ReceiptMedia = "application/vnd.hswm.semantic-coalition-formation-v1+json"
+const maximumOffers = 16
+const role = Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/))
+const reservation = Schema.Number.pipe(Schema.int(), Schema.between(1, 4096))
+const OfferSchema = Schema.Struct({ contract: Schema.Literal("hswm-semantic-coalition-offer/v1"), role, reservation })
+const FormationSchema = Schema.Struct({ context: CanonicalAtomV2KeySchema,
+  roles: Schema.Array(role).pipe(Schema.minItems(3), Schema.maxItems(4), Schema.filter(xs => new Set(xs).size === xs.length)),
+  maximumReservation: Schema.Number.pipe(Schema.int(), Schema.between(0, 16384)),
+  target: Schema.Struct({ key: CanonicalAtomV2KeySchema, owner: Schema.NonEmptyString, authorizationRef: Schema.NonEmptyString,
+    scope: Schema.NonEmptyString, decidedAt: Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)) })
+})
+
+type Runtime = CanonicalAtomV2DurableRuntime["Type"]
+type Offer = { readonly atom: CanonicalAtomV2; readonly member: CanonicalAtomV2; readonly role: string; readonly reservation: number }
+const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
+const invalid = (detail: string) => new SemanticProgramError({ code: "CONTENT_INVALID", detail })
+const utf8 = new TextEncoder()
+
+/** Minimize total declared reservation over distinct members, with stable role and offer order. */
+const chooseMembers = (groups: ReadonlyArray<ReadonlyArray<Offer>>, limit: number) => {
+  const result: { best: { members: ReadonlyArray<Offer>; reservation: number } | null } = { best: null }
+  const search = (members: ReadonlyArray<Offer>, total: number) => {
+    if (total > limit || (result.best && total >= result.best.reservation)) return
+    const group = groups[members.length]
+    if (!group) {
+      result.best = { members, reservation: total }
+      return
+    }
+    for (const offer of group) {
+      if (!members.some(selected => same(selected.member.key, offer.member.key))) search([...members, offer], total + offer.reservation)
+    }
+  }
+  search([], 0)
+  return result.best
+}
+
+export const prepareSemanticCoalition = (runtime: Runtime, raw: unknown) => Effect.gen(function* () {
+  const input = yield* Schema.decodeUnknown(FormationSchema)(raw, { onExcessProperty: "error" })
+  const state = (yield* runtime.snapshot).canonical
+  const context = yield* resolveCurrentSemanticAtom(state.atoms, input.context.atomUid)
+  if (!same(context.key, input.context)) return yield* Effect.fail(invalid("The coalition context revision is stale"))
+  const offers: Offer[] = []
+  const contextRef = (ref: CanonicalAtomV2["references"][number]) =>
+    ref.referenceType === SEMANTIC_COALITION_BINDING && ref.role === "context" && same(ref.target, context.key)
+  const uids = [...new Set(state.atoms.filter(atom => atom.kind === SEMANTIC_COALITION_OFFER_KIND &&
+    atom.references.some(contextRef)).map(atom => atom.key.atomUid))].sort()
+  let currentOffers = 0
+  for (const uid of uids) {
+    const atom = yield* resolveCurrentSemanticAtom(state.atoms, uid)
+    if (atom.kind !== SEMANTIC_COALITION_OFFER_KIND) return yield* Effect.fail(invalid("An offer lineage changed kind"))
+    if (!atom.references.some(contextRef)) continue
+    currentOffers += 1
+    if (currentOffers > maximumOffers) return yield* Effect.fail(invalid("Local coalition offer limit exceeded"))
+    const refs = atom.references.filter(ref => ref.referenceType !== HSWM_SUPERSEDES_REFERENCE_TYPE)
+    const memberRef = refs.find(ref => ref.referenceType === SEMANTIC_COALITION_BINDING && ref.role === "member")
+    if (refs.length !== 2 || !memberRef || atom.content.mediaType !== SEMANTIC_COALITION_OFFER_MEDIA || atom.content.byteLength > 4096)
+      return yield* Effect.fail(invalid("Invalid owner-bound coalition offer"))
+    const bytes = yield* runtime.readContent(atom.content)
+    const value = yield* Effect.try({ try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes), catch: () => invalid("Coalition offer is not UTF-8") })
+    const data = yield* Schema.decodeUnknown(OfferSchema)(yield* parseJson(value), { onExcessProperty: "error" })
+    if (!input.roles.includes(data.role)) continue
+    const member = yield* resolveCurrentSemanticAtom(state.atoms, memberRef.target.atomUid)
+    if (!same(member.key, memberRef.target)) continue
+    if (member.kind !== HSWM_SEMANTIC_PROGRAM_KIND || member.responsibilityOwner !== atom.responsibilityOwner)
+      return yield* Effect.fail(invalid("Coalition member must be offered by its program owner"))
+    offers.push({ atom, member, role: data.role, reservation: data.reservation })
+  }
+  const groups = input.roles.map(role => offers.filter(offer => offer.role === role))
+  const selected = chooseMembers(groups, input.maximumReservation)
+  if (!selected) return { status: "HELD" as const, missingRoles: input.roles.filter((_, index) => groups[index]!.length === 0),
+    reason: groups.some(group => group.length === 0) ? "ROLE_UNAVAILABLE" as const : "NO_AFFORDABLE_DISTINCT_MEMBERS" as const }
+
+  const target = input.target
+  const previous = resolveCurrentSemanticAtom(state.atoms, target.key.atomUid)
+  const predecessor = Either.isRight(previous) ? previous.right : null
+  if ((Either.isLeft(previous) && previous.left.code !== "PROGRAM_MISSING") ||
+      (predecessor === null ? target.key.revisionId !== 0 :
+        predecessor.kind !== HSWM_SEMANTIC_PROGRAM_KIND || predecessor.content.mediaType !== HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE ||
+        predecessor.responsibilityOwner !== target.owner || !same({ ...target.key, revisionId: target.key.revisionId - 1 }, predecessor.key)) ||
+      offers.some(offer => offer.member.key.atomUid === target.key.atomUid))
+    return yield* Effect.fail(invalid("Coalition target is not an independent current composition lineage"))
+  const bindings = offers.map(offer => ({ offer: offer.atom.key, offerContent: offer.atom.content, member: offer.member.key,
+    memberContent: offer.member.content, role: offer.role, reservation: offer.reservation }))
+  const receipt = { contract: "hswm-semantic-coalition-formation/v1", revision: state.revision, context: context.key, contextContent: context.content,
+    roles: input.roles, maximumReservation: input.maximumReservation, reservationsAreDeclared: true,
+    offers: bindings, selected: selected.members.map(offer => offer.atom.key), reservation: selected.reservation }
+  const evidence = yield* runtime.stageContent(ReceiptMedia, utf8.encode(contextJson(receipt)))
+  const content = yield* runtime.stageContent(HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE,
+    utf8.encode(contextJson({ contract: "hswm-composed-semantic-program/v1", members: input.roles })))
+  const atom: CanonicalAtomV2 = { _tag: "CanonicalAtomV2", contractVersion: HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION,
+    key: target.key, kind: HSWM_SEMANTIC_PROGRAM_KIND, responsibilityOwner: target.owner, content, lifecycle: "ADMITTED",
+    provenance: { mode: "DERIVATION", sourceRef: predecessor?.key ?? context.key, evidenceSha256: evidence.sha256 },
+    references: [
+      ...(predecessor ? [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: predecessor.key }] : []),
+      ...selected.members.map(offer => ({ referenceType: HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, role: offer.role, target: offer.member.key })),
+      { referenceType: HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, role: "context", target: context.key },
+      ...selected.members.map(offer => ({ referenceType: HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, role: "offer", target: offer.atom.key }))
+    ] }
+  const keys = [context.key, ...offers.flatMap(offer => [offer.atom.key, offer.member.key]), ...(predecessor ? [predecessor.key] : [])]
+  const candidate = makeCanonicalAtomV2ContentBoundInput(runtime.schemaContent.content.sha256, {
+    _tag: "CommitCanonicalAtomsV2", contractVersion: HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION,
+    transitionId: `semantic-coalition:${contextHash([target, evidence.sha256])}`, expectedStateRevision: state.revision,
+    schemaVersion: target.key.schemaVersion, actorClaim: "semantic-coalition:owner-adapter", authorizationRef: target.authorizationRef,
+    scope: target.scope, decidedAt: target.decidedAt, traceRef: null, readSet: [...new Map(keys.map(key => [canonicalAtomV2KeyId(key), key])).values()],
+    writes: [atom], provenanceSha256: evidence.sha256
+  }, [{ key: atom.key, payload: content, envelope: yield* describeCanonicalAtomV2Envelope(atom) }])
+  return { status: "FORMED" as const, candidate, programKey: atom.key, receipt, evidence }
+})

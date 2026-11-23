@@ -21,6 +21,9 @@ export const HSWM_SEMANTIC_PROGRAM_MAX_BYTES = 32_768 as const
 export const HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE =
   "application/vnd.hswm.composed-semantic-program-v1+json" as const
 export const HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE = "hswm:composed-program:member" as const
+export const HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE = "hswm:composed-program:formation" as const
+export const SEMANTIC_COALITION_OFFER_KIND = "semantic_coalition_offer" as const
+export const SEMANTIC_COALITION_BINDING = "hswm:coalition:binding" as const
 export const HSWM_COMPOSED_SEMANTIC_PROGRAM_MAX_DEPTH = 4 as const
 
 export interface SemanticProgramStep {
@@ -195,12 +198,26 @@ export const resolveComposedSemanticProgramMembers = (
     return Either.left(fail("CONTENT_INVALID", "composition requires distinct, bounded ordered member roles"))
   }
   const refs = program.references.filter(ref => ref.referenceType !== HSWM_SUPERSEDES_REFERENCE_TYPE)
-  if (refs.length !== roles.length || refs.some((ref, idx) =>
+  const memberRefs = refs.slice(0, roles.length)
+  if (memberRefs.length !== roles.length || memberRefs.some((ref, idx) =>
     ref.referenceType !== HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE || ref.role !== roles[idx])) {
     return Either.left(fail("REFERENCE_INVALID", "ordered composition references differ from the declared members"))
   }
+  const [context, ...offers] = refs.slice(roles.length)
+  if (context !== undefined) {
+    if (roles.length < 3 || roles.length > 4 || context.referenceType !== HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE ||
+      context.role !== "context" || offers.length !== memberRefs.length || offers.some(ref =>
+        ref.referenceType !== HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE || ref.role !== "offer") ||
+      new Set(memberRefs.map(ref => canonicalAtomV2KeyId(ref.target))).size !== memberRefs.length) {
+      return Either.left(fail("REFERENCE_INVALID", "formed composition requires one context and one ordered offer per distinct member"))
+    }
+    const anchor = resolveCurrentSemanticAtom(atoms, context.target.atomUid)
+    if (Either.isLeft(anchor)) return Either.left(anchor.left)
+    if (canonicalAtomV2KeyId(anchor.right.key) !== canonicalAtomV2KeyId(context.target))
+      return Either.left(fail("TARGET_NOT_CURRENT", "coalition context revision changed"))
+  }
   const members: Array<ComposedSemanticProgramMember> = []
-  for (const ref of refs) {
+  for (const [index, ref] of memberRefs.entries()) {
     const member = resolveCurrentSemanticAtom(atoms, ref.target.atomUid)
     if (Either.isLeft(member)) return Either.left(member.left)
     if (member.right.kind !== HSWM_SEMANTIC_PROGRAM_KIND) {
@@ -208,6 +225,19 @@ export const resolveComposedSemanticProgramMembers = (
     }
     if (canonicalAtomV2KeyId(member.right.key) !== canonicalAtomV2KeyId(ref.target)) {
       return Either.left(fail("TARGET_NOT_CURRENT", `composition member revision is stale: ${ref.role}`))
+    }
+    const offerRef = offers[index]
+    if (context !== undefined && offerRef !== undefined) {
+      const offer = resolveCurrentSemanticAtom(atoms, offerRef.target.atomUid)
+      if (Either.isLeft(offer)) return Either.left(offer.left)
+      if (canonicalAtomV2KeyId(offer.right.key) !== canonicalAtomV2KeyId(offerRef.target))
+        return Either.left(fail("TARGET_NOT_CURRENT", `coalition offer revision changed: ${ref.role}`))
+      const ties = offer.right.references.filter(binding => binding.referenceType === SEMANTIC_COALITION_BINDING)
+      if (offer.right.kind !== SEMANTIC_COALITION_OFFER_KIND || offer.right.responsibilityOwner !== member.right.responsibilityOwner || ties.length !== 2 ||
+        !ties.some(binding => binding.role === "context" && canonicalAtomV2KeyId(binding.target) === canonicalAtomV2KeyId(context.target)) ||
+        !ties.some(binding => binding.role === "member" && canonicalAtomV2KeyId(binding.target) === canonicalAtomV2KeyId(ref.target))) {
+        return Either.left(fail("REFERENCE_INVALID", "coalition offer does not bind its declared context and member"))
+      }
     }
     members.push(Object.freeze({ role: ref.role, program: member.right }))
   }

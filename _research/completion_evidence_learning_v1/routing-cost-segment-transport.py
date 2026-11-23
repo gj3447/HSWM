@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Recover passive client transport spans from an interrupted routing-cost run.
 
-The routing benchmark's transport clock records only ordered HTTP path and
-timestamps.  It intentionally contains no request body or label.  This tool
-maps that order onto the frozen schedule and independently checks the local
-wire archive.  A saved row proves the expected case/operator; an orphan wire
+Legacy transport clocks map ordered HTTP paths and timestamps onto the frozen
+schedule. Current clocks bind each pair to the actual durable completion
+request and its arm-local wire number. Earlier saved wires stay outside a new
+clock's measurement.  A saved row proves the expected case/operator; an orphan wire
 pair is recorded as generated without a row.  It never calls the model.
 
 For a continuation, pass the complete original plan through ``--original-plan``
@@ -98,7 +98,7 @@ def transport_requests(records: list[dict[str, Any]]) -> list[tuple[dict[str, An
     return output
 
 
-def local_wire_index(children_root: Path) -> tuple[dict[tuple[str, str], list[dict[str, Any]]], dict[tuple[str, int], dict[str, Any]]]:
+def local_wire_index(children_root: Path, bind_body: bool = False) -> tuple[dict[tuple[str, str], list[dict[str, Any]]], dict[tuple[str, int], dict[str, Any]]]:
     by_label: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     by_arm_number: dict[tuple[str, int], dict[str, Any]] = {}
     for arm in ARMS:
@@ -124,6 +124,11 @@ def local_wire_index(children_root: Path) -> tuple[dict[tuple[str, str], list[di
             item = {"arm": arm, "id": wire_id, "label": envelope["label"], "request_sha256": digest(request_path),
                     "response_sha256": digest(response_path), "response_body_sha256": digest(body_path),
                     "provider_elapsed_ms": envelope.get("elapsedMs")}
+            if bind_body:
+                request_body = child / "wire" / f"{wire_id}-request.body"
+                if json.loads(request_body.read_bytes()) != read(request_path):
+                    die(f"raw request body does not match the envelope for {arm}/{wire_id}")
+                item["request_body_sha256"] = digest(request_body)
             if (arm, wire_id) in by_arm_number:
                 die(f"duplicate wire {arm}/{wire_id}")
             by_arm_number[(arm, wire_id)] = item
@@ -133,6 +138,33 @@ def local_wire_index(children_root: Path) -> tuple[dict[tuple[str, str], list[di
             if not actual or any(item is None for item in actual) or any(item["label"] != row.get("label") for item in actual):
                 die(f"saved row has invalid wire IDs {arm}/{row.get('caseId')}")
     return by_label, by_arm_number
+
+
+def bind_transport_wires(requests, wires_by_number):
+    measured = defaultdict(list)
+    order = []
+    seen = set()
+    for token, completion in requests:
+        identity = completion.get("wire")
+        if not isinstance(identity, dict) or identity != token.get("wire"):
+            die("tokenize and completion timing do not identify the same routing wire")
+        arm, number = identity.get("arm"), identity.get("number")
+        if arm not in ARMS or type(number) is not int or number < 1:
+            die("transport timing has an invalid routing wire identity")
+        key = (arm, number)
+        wire = wires_by_number.get(key)
+        if wire is None or key in seen:
+            die("transport timing refers to an unknown or duplicate routing wire")
+        token_body_digest = token.get("bodySha256")
+        if (identity.get("label") != wire["label"] or
+            identity.get("requestSha256") != wire["request_body_sha256"] or
+            completion.get("bodySha256") != wire["request_body_sha256"] or
+            not isinstance(token_body_digest, str) or not re.fullmatch(r"[a-f0-9]{64}", token_body_digest)):
+            die("transport timing differs from the exact sent routing request")
+        seen.add(key)
+        measured[(arm, wire["label"])].append(wire)
+        order.append(key)
+    return measured, order
 
 
 def observed_operations(schedule: list[dict[str, Any]], start: int, wire_by_label: dict[tuple[str, str], list[dict[str, Any]]],
@@ -195,27 +227,38 @@ def segment(root: Path, start: int, output: Path, prior: Path | None, original_p
     plan_bytes = plan_path.read_bytes()
     plan, clock = json.loads(plan_bytes), read(clock_file)
     plan_sha256 = sha256(plan_bytes).hexdigest()
-    if plan.get("contract") != "hswm-live-routing-cost/v1" or clock.get("contract") != "hswm-routing-cost-transport-clock/v1":
+    bound = clock.get("contract") == "hswm-routing-cost-transport-clock/v2"
+    if plan.get("contract") != "hswm-live-routing-cost/v1" or not (bound or clock.get("contract") == "hswm-routing-cost-transport-clock/v1"):
         die("unsupported routing plan or transport clock")
     schedule = frozen_schedule(plan.get("cases", []))
     requests = transport_requests(clock.get("records", []))
     if start < 0 or start >= len(schedule):
         die("operation start does not fit the frozen schedule")
-    wire_by_label, wires_by_number = local_wire_index(child_root)
-    if len(wires_by_number) != len(requests):
-        die("passive transport request count differs from saved child wire count")
-    selected = observed_operations(schedule, start, wire_by_label, len(requests))
+    wire_by_label, wires_by_number = local_wire_index(child_root, bind_body=bound)
+    if bound:
+        measured, observed_order = bind_transport_wires(requests, wires_by_number)
+    else:
+        if len(wires_by_number) != len(requests):
+            die("passive transport request count differs from saved child wire count")
+        measured, observed_order = wire_by_label, None
+    selected = observed_operations(schedule, start, measured, len(requests))
     prior_sha256 = load_prior(prior, start, plan_sha256, schedule) if prior else None
     operations = []
     request_offset = 0
     for relative, planned in enumerate(selected):
-        wires = sorted(wire_by_label[(planned["arm"], planned["label"])], key=lambda item: item["id"])
+        key = (planned["arm"], planned["label"])
+        wires = sorted(measured[key], key=lambda item: item["id"])
         item = {**planned, "wire_ids": [wire["id"] for wire in wires], "wires": wires}
         row_path = child_root / item["arm"] / "rows" / f"{item['label']}.json"
         row = read(row_path) if row_path.is_file() else None
         item["row_status"] = "ROW_SAVED" if row is not None else "ORPHAN_GENERATED"
-        if row is not None and (row.get("operator") != item["operator"] or row.get("wireIds") != item["wire_ids"]):
+        all_wire_ids = [wire["id"] for wire in sorted(wire_by_label[key], key=lambda wire: wire["id"])]
+        if row is not None and (row.get("operator") != item["operator"] or row.get("wireIds") != all_wire_ids):
             die(f"saved row differs from frozen operation {item['arm']}/{item['case_id']}")
+        if bound:
+            if observed_order[request_offset:request_offset + len(wires)] != [(item["arm"], wire["id"]) for wire in wires]:
+                die("transport timing order differs from the frozen routing operation order")
+            item["transport_coverage"] = "COMPLETE_SAVED_OPERATION" if row is not None and item["wire_ids"] == all_wire_ids else "OBSERVED_COMPLETIONS_ONLY"
         item["row_sha256"] = digest(row_path) if row is not None else None
         operation_requests = requests[request_offset:request_offset + len(wires)]
         request_offset += len(wires)
@@ -236,17 +279,26 @@ def segment(root: Path, start: int, output: Path, prior: Path | None, original_p
         group["saved_rows"] += operation["row_status"] == "ROW_SAVED"
         group["orphans"] += operation["row_status"] == "ORPHAN_GENERATED"
         group["transport_ms"] += operation["transport"]["span_ms"]
+    next_start = start + len(operations)
+    if bound and operations and operations[-1]["row_status"] == "ORPHAN_GENERATED":
+        last = operations[-1]
+        if len(wire_by_label[(last["arm"], last["label"])]) < 2:
+            next_start = last["schedule_index"]
+    mapping = ("exact Undici completion body digest and tagged arm-local wire ordinal in frozen schedule order" if bound else
+               "passive clock order, frozen schedule, and per-child sequential wire IDs; the passive clock has no request-body digest")
+    timing = ("Client transport spans cover only the recorded requests in this clock. Unmeasured calls in a resumed operation remain outside the span." if bound else
+              "client transport spans start at tokenizer request creation and end at final completion body receipt. Native end-to-end timing is unavailable because run-events.json was not written. Provider/server energy requires separate meter integration.")
     result = {
         "schema": "hswm-routing-cost-segment-transport/v1",
         "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "artifact_root": str(root), "children_root": str(child_root), "original_plan": str(plan_path),
         "root_plan_sha256": plan_sha256, "transport_clock": str(clock_file), "transport_clock_sha256": digest(clock_file),
         **({"prior_segment_sha256": prior_sha256} if prior_sha256 is not None else {}),
-        "operation_start": start, "operation_count": len(operations), "next_operation_start": start + len(operations),
+        "operation_start": start, "operation_count": len(operations), "next_operation_start": next_start,
         "scheduled_operation_count": len(schedule), "operations": operations, "groups": groups,
-        "mapping_basis": "passive clock order, frozen schedule, and per-child sequential wire IDs; the passive clock has no request-body digest",
+        "mapping_basis": mapping,
         "timing_units": {"absolute_utc": "RFC3339 UTC string", "monotonic": "milliseconds since transport-clock start", "span_ms": "milliseconds"},
-        "timing_limitations": "client transport spans start at tokenizer request creation and end at final completion body receipt. Native end-to-end timing is unavailable because run-events.json was not written. Provider/server energy requires separate meter integration.",
+        "timing_limitations": timing,
     }
     output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with output.open("x", encoding="utf-8") as handle:

@@ -3,11 +3,12 @@
  *
  * Load with Node's --import flag and set HSWM_TRANSPORT_CLOCK_OUTPUT to a new
  * path inside the managed artifact directory.  It subscribes only to Undici
- * diagnostics events, makes no request, and writes no bodies, headers, prompts,
- * responses, credentials, or query text.
+ * diagnostics events, makes no request, and records only timing, routing wire
+ * identity and streaming body digests. It persists no body contents or headers.
  */
+import { createHash } from "node:crypto"
 import { channel } from "node:diagnostics_channel"
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs"
+import { realpathSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, resolve } from "node:path"
 import { performance } from "node:perf_hooks"
 
@@ -21,6 +22,7 @@ if (!target.startsWith(parent + "/")) throw new Error("transport clock output mu
 const startedMonotonicMs = performance.now()
 const records = new WeakMap()
 const completed = []
+const pendingWires = new Map()
 
 const endpoint = request => {
   const origin = String(request?.origin ?? "")
@@ -33,37 +35,52 @@ const endpoint = request => {
 
 const stamp = () => ({ utc: new Date().toISOString(), monotonicMs: Number((performance.now() - startedMonotonicMs).toFixed(3)) })
 
-const capture = request => {
-  const existing = records.get(request)
-  if (existing) return existing
-  const route = endpoint(request)
-  if (!route) return null
-  const record = { ...route, created: stamp(), headers: null, complete: null, error: null, statusCode: null }
-  records.set(request, record)
-  completed.push(record)
-  return record
-}
+channel("hswm:routing-transport-wire").subscribe(({ path, arm, number, label, requestSha256 }) => {
+  if (!["/tokenize", "/v1/chat/completions"].includes(path) || !["always_reasoned", "fixed_router"].includes(arm) ||
+    !Number.isSafeInteger(number) || number < 1 || typeof label !== "string" || !/^[a-f0-9]{64}$/.test(requestSha256)) return
+  pendingWires.set(path, { arm, number, label, requestSha256 })
+})
 
-channel("undici:request:create").subscribe(({ request }) => { capture(request) })
+channel("undici:request:create").subscribe(({ request }) => {
+  const route = endpoint(request)
+  if (route === null) return
+  const wire = route.method === "POST" ? pendingWires.get(route.path) ?? null : null
+  if (wire !== null) pendingWires.delete(route.path)
+  const record = { ...route, wire, bodySha256: null, created: stamp(), headers: null, complete: null, error: null, statusCode: null }
+  records.set(request, { record, body: route.method === "POST" ? createHash("sha256") : null, hasChunks: false })
+  completed.push(record)
+})
+channel("undici:request:bodyChunkSent").subscribe(({ request, chunk }) => {
+  const state = records.get(request)
+  if (!state?.body || !ArrayBuffer.isView(chunk)) return
+  state.body.update(chunk)
+  state.hasChunks = true
+})
+channel("undici:request:bodySent").subscribe(({ request }) => {
+  const state = records.get(request)
+  if (!state?.body) return
+  if (state.hasChunks) state.record.bodySha256 = state.body.digest("hex")
+  state.body = null
+})
 channel("undici:request:headers").subscribe(({ request, response }) => {
-  const record = capture(request)
+  const record = records.get(request)?.record
   if (!record) return
   record.headers = stamp()
   if (Number.isInteger(response?.statusCode)) record.statusCode = response.statusCode
 })
 channel("undici:request:trailers").subscribe(({ request }) => {
-  const record = capture(request)
+  const record = records.get(request)?.record
   if (record) record.complete = stamp()
 })
 channel("undici:request:error").subscribe(({ request, error }) => {
-  const record = capture(request)
+  const record = records.get(request)?.record
   if (record) record.error = { ...stamp(), code: typeof error?.code === "string" ? error.code : null, name: typeof error?.name === "string" ? error.name : "Error" }
 })
 
 process.once("exit", () => {
   const report = {
-    contract: "hswm-routing-cost-transport-clock/v1",
-    scope: "PASSIVE_LOOPBACK_UNDICI_EVENT_TIMING",
+    contract: "hswm-routing-cost-transport-clock/v2",
+    scope: "PASSIVE_LOOPBACK_UNDICI_TIMING_AND_SENT_BODY_DIGESTS",
     startedAt: new Date(Date.now() - performance.now() + startedMonotonicMs).toISOString(),
     finishedAt: new Date().toISOString(),
     records: completed,

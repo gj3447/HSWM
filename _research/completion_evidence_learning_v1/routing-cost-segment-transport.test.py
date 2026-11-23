@@ -77,6 +77,37 @@ class TransportTests(unittest.TestCase):
                 SEGMENT.segment(second, 1, self.root / "rejected.json", prior, self.plan_path, None, None)
             self.assertFalse((self.root / "rejected.json").exists())
 
+    def test_bound_clock_reports_only_new_wires_even_when_earlier_bodies_match(self):
+        root = self.segment_fixture("bound", 0)
+        child = root / "live-cost" / "always_reasoned"
+        wire = child / "wire"
+        example = SEGMENT.read(wire / "1-response.json")
+        request = SEGMENT.read(wire / "1-request.json")
+        dump(wire / "2-request.json", request)
+        dump(wire / "2-response.json", example)
+        dump(wire / "2-response.body", example["response"])
+        request_bytes = (wire / "1-request.json").read_bytes()
+        for number in (1, 2):
+            (wire / f"{number}-request.body").write_bytes(request_bytes)
+        dump(child / "rows" / f"{example['label']}.json",
+             {"caseId": "case-a", "operator": "reasoned", "label": example["label"], "wireIds": [1, 2]})
+        body = SEGMENT.digest(wire / "2-request.body")
+        records = paired_records(4)
+        for entry in records:
+            entry.update(bodySha256=body, wire={"arm": "always_reasoned", "number": 2,
+                         "label": example["label"], "requestSha256": body})
+        clock = root / "run-transport-clock.json"
+        dump(clock, {"contract": "hswm-routing-cost-transport-clock/v2", "records": records})
+        result = SEGMENT.segment(root, 0, self.root / "bound.json", None, self.plan_path, None, None)
+        self.assertEqual(result["operations"][0]["wire_ids"], [2])
+        self.assertEqual(result["operations"][0]["transport_coverage"], "OBSERVED_COMPLETIONS_ONLY")
+        self.assertEqual(result["next_operation_start"], 1)
+        records[1]["bodySha256"] = "0" * 64
+        dump(clock, {"contract": "hswm-routing-cost-transport-clock/v2", "records": records})
+        with self.assertRaisesRegex(ValueError, "differs from the exact sent"):
+            SEGMENT.segment(root, 0, self.root / "refused.json", None, self.plan_path, None, None)
+        self.assertFalse((self.root / "refused.json").exists())
+
     def test_completed_request_times_are_required_and_disjoint(self):
         records = paired_records(2)
         records[1]["complete"] = None

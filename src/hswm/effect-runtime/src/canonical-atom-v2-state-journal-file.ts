@@ -282,6 +282,20 @@ const initialize = (fs: PosixFileSystemShape, rootPath: string): JournalEffect<I
     return Object.freeze({ root, objects, slots })
   })
 
+/** Open an already-provisioned journal without directory creation or fsync. */
+const initializeReadOnly = (fs: PosixFileSystemShape, rootPath: string): JournalEffect<Identity> =>
+  Effect.gen(function* () {
+    if (!isAbsolute(rootPath)) return yield* Effect.fail(error("INITIALIZE", "ROOT_UNSAFE", "journal root must be absolute"))
+    const requested = resolve(rootPath)
+    const requestedIdentity = yield* fs.identity(requested, FS_OPERATION)
+    if (requestedIdentity.kind !== "DIRECTORY") return yield* Effect.fail(error("INITIALIZE", "ROOT_UNSAFE", "requested journal root must be a plain directory"))
+    const rootRealPath = yield* fs.realpath(requested, FS_OPERATION)
+    const root = yield* inspectDirectory(fs, rootRealPath, "INITIALIZE")
+    const objects = yield* inspectDirectory(fs, join(root.path, OBJECTS), "INITIALIZE")
+    const slots = yield* inspectDirectory(fs, join(root.path, SLOTS), "INITIALIZE")
+    return Object.freeze({ root, objects, slots })
+  })
+
 const boundedReadFailure = (operation: "RECOVER" | "PUBLISH") => (cause: PosixIoError): StoreError | PosixIoError =>
   cause.code === "NOT_REGULAR_FILE" || cause.code === "MODE_INVALID"
     ? error(operation, "FILE_TYPE_INVALID", "journal entry must be immutable regular 0400 file")
@@ -660,7 +674,8 @@ const makeLayer = <R>(
   interruption: PublicationInterruptionForTest,
   ioFaultPlan: ReadonlyArray<CanonicalAtomV2StateJournalFileIoFaultForTest>,
   beforeSlotLink: BeforeSlotLinkForTest,
-  minimumInjectedRevision: number
+  minimumInjectedRevision: number,
+  readOnly = false
 ): Layer.Layer<CanonicalAtomV2StateJournalStore, CanonicalAtomV2StateJournalStoreError, R> =>
   Layer.effect(CanonicalAtomV2StateJournalStore, Effect.gen(function* () {
     if (
@@ -672,7 +687,7 @@ const makeLayer = <R>(
       return yield* Effect.fail(error("INITIALIZE", "ROOT_UNSAFE", "journal configuration is invalid"))
     }
     const fs = yield* acquireFileSystem
-    const identity = yield* initialize(fs, rootPath).pipe(
+    const identity = yield* (readOnly ? initializeReadOnly(fs, rootPath) : initialize(fs, rootPath)).pipe(
       Effect.catchTag("PosixIoError", () => Effect.fail(error("INITIALIZE", "IO_FAILED", "journal initialization failed")))
     )
     const injectIoFault = yield* makeIoFaultInjectorForTest(ioFaultPlan)
@@ -688,7 +703,9 @@ const makeLayer = <R>(
       recoverWithin: (limits) => recover(fs, identity, journalLineageId, schemaContentSha256, limits).pipe(
         Effect.catchTag("PosixIoError", () => Effect.fail(error("RECOVER", "IO_FAILED", "bounded journal recovery failed")))
       ),
-      publish: (input) => publish(context, input)
+      publish: (input) => readOnly
+        ? Effect.fail(error("PUBLISH", "IO_FAILED", "Journal is read-only"))
+        : publish(context, input)
     })
   }))
 
@@ -699,6 +716,14 @@ export const makeCanonicalAtomV2StateJournalFileStoreLayer = (
   schemaContentSha256: string
 ): Layer.Layer<CanonicalAtomV2StateJournalStore, CanonicalAtomV2StateJournalStoreError> =>
   makeLayer(Effect.succeed(NodePosixFileSystem), rootPath, journalLineageId, schemaContentSha256, null, [], null, 0)
+
+/** Read-only open for projections: it never provisions missing journal paths. */
+export const makeCanonicalAtomV2StateJournalReadOnlyFileStoreLayer = (
+  rootPath: string,
+  journalLineageId: string,
+  schemaContentSha256: string
+): Layer.Layer<CanonicalAtomV2StateJournalStore, CanonicalAtomV2StateJournalStoreError> =>
+  makeLayer(Effect.succeed(NodePosixFileSystem), rootPath, journalLineageId, schemaContentSha256, null, [], null, 0, true)
 
 /** Effect-native service form of the file store; the Layer requires the POSIX filesystem service. */
 export const makeCanonicalAtomV2StateJournalFileStoreLayerFromService = (

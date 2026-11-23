@@ -1,0 +1,35 @@
+{
+  "grouped": {
+    "always_reasoned": {
+      "energy_hi_j": 4878.407999999821,
+      "energy_j": 4712.849076919258,
+      "energy_lo_j": 4496.245999999344,
+      "power_j": 4385.202678921454,
+      "sampled_spans": 19,
+      "transport_full": 160511.56799999982
+    },
+    "fixed_router": {
+      "energy_hi_j": 4922.660000003874,
+      "energy_j": 4759.829113859683,
+      "energy_lo_j": 4555.170000001788,
+      "power_j": 4400.710912280568,
+      "sampled_spans": 19,
+      "transport_full": 165791.46700000006
+    }
+  },
+  "meter_sha256": "5c93f235aae78de606627f17751afaa74ee1c516f5f89335d2bd535030f95cc1",
+  "natively_saved_rows_verified_against_pure_scorer": 38,
+  "observation_kind": "PREFIX_19_PAIRED_DEVICE_COST_AND_REASSESSMENT",
+  "orphan_reassessed": [
+    {
+      "arm": "fixed_router",
+      "caseId": "scifact-268-970012",
+      "correct": false,
+      "finalBodySha256": "a11473a78c6417eb5e526972b58368224ed978838b7aea78a3e28d4fed8dfb24",
+      "labelCorrect": false,
+      "operator": "direct",
+      "source": "ORPHAN_GENERATED"
+    }
+  ],
+  "transport_sha256": "d3f5dabb212e32083057adf063e79647ce1719ace72d58a7f10e2cd8c1050775"
+}

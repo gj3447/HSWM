@@ -6,12 +6,13 @@ import { type CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-
 import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "./canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Content } from "./canonical-atom-v2-schema.js"
 import { contextError, contextHash, contextJson, type ContextPlan, type SemanticContextError } from "./semantic-context-domain.js"
-import { assembleSelectedSemanticContext, checkSemanticContextPlan, executeSelectedSemanticContext, prepareSemanticContext } from "./semantic-context-runtime.js"
+import { assembleSelectedSemanticContext, checkSemanticContextPlan, executeSelectedSemanticContext, prepareSemanticContext, semanticContextRequestMedia } from "./semantic-context-runtime.js"
 import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, PAIRED_ACTIVATION_CREDIT_MEDIA, COALITION_ACTIVATION_OUTCOME_MEDIA, ActivationFeaturesSchema, ActivationModeSchema,
   activationScopeHash, allocatePairedContrast, chooseActivation, decodeActivationPolicy, encodePairedActivationFeatures, initializeActivation,
   updateActivation, type ActivationPolicy } from "./semantic-context-activation-domain.js"
 import { renderVerifiedContextPrompt, ContextPresentationSchema, type ContextPresentation } from "./semantic-context-presentation-domain.js"
 import { FiniteExecutionGuardSchema, prepareFiniteExecutionGuard, checkFiniteExecution } from "./semantic-context-finite-execution-domain.js"
+import { PredictionOptionsSchema, UncertaintyFormatSchema, predictionResponseFormat, validUncertaintyFormat } from "./adaptive-output-domain.js"
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 const encode = (x: unknown) => new TextEncoder().encode(contextJson(x))
@@ -343,6 +344,14 @@ export const prepareCoalitionActivationLearning = (runtime: Runtime, plan: Conte
   return { ...proposal, coalitionOutcomeEvidence: evidence }
 })
 
+const CanonicalRequest = Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown })
+const PresentedRequest = Schema.Struct({ ...CanonicalRequest.fields, presentation: ContextPresentationSchema,
+  prompt: Schema.String, promptBytes: Schema.Number })
+const GuardedRequest = Schema.Struct({ ...PresentedRequest.fields, verification: FiniteExecutionGuardSchema })
+const ChoicesRequest = Schema.Struct({ ...PresentedRequest.fields, predictionOptions: PredictionOptionsSchema,
+  verification: Schema.optional(FiniteExecutionGuardSchema) })
+const FormattedRequest = Schema.Struct({ ...ChoicesRequest.fields, uncertaintyFormat: UncertaintyFormatSchema })
+
 /** A current executed decision is required; stale/duplicate feedback cannot update a successor. */
 export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, rawFeedback: unknown, target: unknown) => Effect.gen(function* () {
   const feedback = yield* decode(ActivationFeedbackSchema, rawFeedback)
@@ -350,29 +359,38 @@ export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, r
   const trace = yield* Schema.decodeUnknownEither(Schema.Struct({ contract: Schema.Literal("hswm-semantic-context-trace/v1"), executionId: Schema.NonEmptyString,
     planSha256: Schema.String, selectionSha256: Schema.String, assemblySha256: Schema.String, requestContent: CanonicalAtomV2ContentSchema,
     responseContent: CanonicalAtomV2ContentSchema, prediction: Schema.String, uncertainty: Schema.String, observedStatus: Schema.Literal("PREDICTION_ONLY"), canonicalWrite: Schema.Literal(false) }))(traceRaw)
-  const v3 = trace.requestContent.mediaType === "application/vnd.hswm.semantic-context-request-v3+json"
-  const v2 = v3 || trace.requestContent.mediaType === "application/vnd.hswm.semantic-context-request-v2+json"
-  const requestRaw = yield* readJson(runtime, trace.requestContent, v3 ? "application/vnd.hswm.semantic-context-request-v3+json" : v2 ? "application/vnd.hswm.semantic-context-request-v2+json" : "application/vnd.hswm.semantic-context-request-v1+json", 1048576)
-  const request = yield* v3 ? decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown,
-    presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number, verification: FiniteExecutionGuardSchema }), requestRaw) : v2 ? decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown,
-    presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number }), requestRaw) :
-    decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown }), requestRaw)
+  const media = semanticContextRequestMedia, requestMedia = trace.requestContent.mediaType
+  if (!Object.values(media).some(value => value === requestMedia)) return yield* Effect.fail(invalid("Unsupported context request media"))
+  const requestRaw = yield* readJson(runtime, trace.requestContent, requestMedia, 1048576)
+  const request = yield* requestMedia === media.formatted
+    ? decode(FormattedRequest, requestRaw).pipe(Either.map(value => ({ ...value, version: "formatted" as const })))
+    : requestMedia === media.choices
+      ? decode(ChoicesRequest, requestRaw).pipe(Either.map(value => ({ ...value, version: "choices" as const })))
+      : requestMedia === media.guarded
+        ? decode(GuardedRequest, requestRaw).pipe(Either.map(value => ({ ...value, version: "guarded" as const })))
+        : requestMedia === media.presented
+          ? decode(PresentedRequest, requestRaw).pipe(Either.map(value => ({ ...value, version: "presented" as const })))
+          : decode(CanonicalRequest, requestRaw).pipe(Either.map(value => ({ ...value, version: "canonical" as const })))
   const assembly = yield* Schema.decodeUnknownEither(Schema.Struct({ selection: Schema.Unknown }))(request.assembly)
   const decision = yield* Schema.decodeUnknownEither(ActivationDecisionSchema)(assembly.selection)
   const prepared = yield* assembleContextActivation(runtime, plan, decision)
-  const guarded = v3 ? yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema }))(requestRaw) : null
-  if (v2) {
-    const presented = yield* Schema.decodeUnknownEither(Schema.Struct({ presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number }))(requestRaw)
-    if (!prepared.assembly || presented.prompt !== (yield* renderVerifiedContextPrompt(prepared.assembly, presented.presentation, guarded?.verification)) ||
-      presented.promptBytes !== new TextEncoder().encode(presented.prompt).byteLength || presented.promptBytes > plan.spec.maximumContextBytes) return yield* Effect.fail(invalid("Stored presentation does not reproduce the complete bounded prompt"))
+  const guard = "verification" in request ? request.verification : undefined
+  if (request.version !== "canonical") {
+    if (!prepared.assembly || request.prompt !== (yield* renderVerifiedContextPrompt(prepared.assembly, request.presentation, guard)) ||
+      request.promptBytes !== new TextEncoder().encode(request.prompt).byteLength || request.promptBytes > plan.spec.maximumContextBytes) return yield* Effect.fail(invalid("Stored presentation does not reproduce the complete bounded prompt"))
     const wire = yield* Schema.decodeUnknownEither(Schema.Struct({ transport: Schema.Struct({ request: CanonicalAtomV2ContentSchema, response: CanonicalAtomV2ContentSchema }) }))(traceRaw)
     const sent = yield* readJson(runtime, wire.transport.request, "application/vnd.hswm.context-wire-request-v1+json", 1048576)
     const received = yield* readJson(runtime, wire.transport.response, "application/vnd.hswm.context-wire-response-v1+json", 65536)
-    const requestBody = yield* Schema.decodeUnknownEither(Schema.Struct({ messages: Schema.Array(Schema.Struct({ role: Schema.Literal("user"), content: Schema.String })).pipe(Schema.itemsCount(1)) }))(sent)
+    const requestBody = yield* Schema.decodeUnknownEither(Schema.Struct({ messages: Schema.Array(Schema.Struct({ role: Schema.Literal("user"), content: Schema.String })).pipe(Schema.itemsCount(1)), response_format: Schema.optional(Schema.Unknown) }))(sent)
     const responseBody = yield* Schema.decodeUnknownEither(Schema.Struct({ choices: Schema.Array(Schema.Struct({ message: Schema.Struct({ content: Schema.String }) })).pipe(Schema.minItems(1)) }))(received)
     const actual = yield* parseJson(responseBody.choices[0]?.message.content ?? "")
     const actualPrediction = yield* decode(Schema.Struct({ prediction: Schema.String, uncertainty: Schema.String }), actual)
-    if (requestBody.messages[0]?.content !== presented.prompt || actualPrediction.prediction !== trace.prediction || actualPrediction.uncertainty !== trace.uncertainty) return yield* Effect.fail(invalid("Wire request/response differs from the bound execution"))
+    const options = request.version === "formatted" || request.version === "choices" ? request.predictionOptions : undefined
+    const format = request.version === "formatted" ? request.uncertaintyFormat : undefined
+    const expectedFormat = options === undefined ? null : predictionResponseFormat(options, format)
+    if (contextHash(requestBody.response_format ?? null) !== contextHash(expectedFormat) ||
+      options !== undefined && (!options.includes(actualPrediction.prediction) || !validUncertaintyFormat(actualPrediction.uncertainty, format))) return yield* Effect.fail(invalid("Wire output differs from the bound prediction options or uncertainty format"))
+    if (requestBody.messages[0]?.content !== request.prompt || actualPrediction.prediction !== trace.prediction || actualPrediction.uncertainty !== trace.uncertainty) return yield* Effect.fail(invalid("Wire request/response differs from the bound execution"))
   }
   if (!prepared.assembly || request.executionId !== trace.executionId || trace.planSha256 !== plan.planSha256 ||
     contextHash(assembly.selection) !== contextHash(prepared.selection) || trace.selectionSha256 !== contextHash(prepared.selection) ||
@@ -380,7 +398,7 @@ export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, r
   const responseRaw = yield* readJson(runtime, trace.responseContent, "application/vnd.hswm.semantic-context-response-v1+json", 65536)
   const response = yield* decode(Schema.Struct({ prediction: Schema.String, uncertainty: Schema.String }), responseRaw)
   if (response.prediction !== trace.prediction || response.uncertainty !== trace.uncertainty) return yield* Effect.fail(invalid("Trace prediction differs from stored response"))
-  const verification = guarded ? checkFiniteExecution(yield* prepareFiniteExecutionGuard(prepared.assembly.payload, guarded.verification), response.prediction) : null
+  const verification = guard === undefined ? null : checkFiniteExecution(yield* prepareFiniteExecutionGuard(prepared.assembly.payload, guard), response.prediction)
   if (verification) {
     const stored = yield* Schema.decodeUnknownEither(Schema.Struct({ verification: Schema.Unknown }))(traceRaw)
     if (contextHash(stored.verification) !== contextHash(verification)) return yield* Effect.fail(invalid("Stored finite verdict does not reproduce the source/event/prediction"))

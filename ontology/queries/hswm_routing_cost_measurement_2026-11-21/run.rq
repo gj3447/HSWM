@@ -1,0 +1,16 @@
+PREFIX kb: <https://hswm.invalid/kg-bundle-rdf/v1/>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# Reconstruct the declared execution and its physical/accounting observation boundaries.
+SELECT ?run ?status ?observedAt ?model ?wMode ?sampling ?primary ?trigger ?protocolPath ?protocolSha ?priorPath ?priorSha WHERE {
+  ?runNode a role:RCM_RUN ; kb:uid ?run ; p:run_status ?status ; p:observed_at ?observedAt ;
+    p:primary_cases ?primary ; p:trigger_cases ?trigger ; r:HAS_CONCEPT ?condition ; r:REFERENCES ?protocol .
+  ?condition a role:RCM_CONDITION .
+  OPTIONAL { ?condition p:model_id ?model . }
+  OPTIONAL { ?condition p:w_mode ?wMode . }
+  OPTIONAL { ?condition p:sampling ?sampling . }
+  ?protocol a role:RCM_SOURCE ; p:source_path ?protocolPath ; p:source_sha256 ?protocolSha .
+  OPTIONAL { ?runNode r:REFERENCES ?prior . ?prior a role:RCM_SOURCE ; p:source_path ?priorPath ; p:source_sha256 ?priorSha . FILTER(?prior != ?protocol) }
+}

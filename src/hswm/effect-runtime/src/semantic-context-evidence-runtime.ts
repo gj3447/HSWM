@@ -4,10 +4,11 @@ import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-
 import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 import { contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { parseJson } from "./adaptive-domain.js"
-import { prepareSemanticContext } from "./semantic-context-runtime.js"
+import { evidenceActionUncertaintyFormat } from "./adaptive-output-domain.js"
+import { decodeContextCell, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { executeActivationLoop, ActivationAssessmentSchema, type ActivationLoopPorts } from "./semantic-context-loop-runtime.js"
 import { ActivationFeaturesSchema, type ActivationFeatures } from "./semantic-context-activation-domain.js"
-import { EvidenceStepSchema, inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
+import { EvidenceResourceScopeSchema, EvidenceStepSchema, inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
 import { AdaptiveExecutorError } from "./adaptive-executor.js"
 
 export const EVIDENCE_STEP_MEDIA = "application/vnd.hswm.evidence-step-v1+json"
@@ -35,11 +36,16 @@ export const readEvidenceStep = (runtime: Runtime, key: CanonicalAtomV2Key) => E
 export interface EvidenceTraversalPorts<E, R> extends ActivationLoopPorts<E, R> {
   readonly features: (plan: ContextPlan, step: EvidenceStep) => Effect.Effect<ActivationFeatures, E, R>
   readonly target: (policyKey: CanonicalAtomV2Key) => unknown
+  readonly predictionOptions?: (plan: ContextPlan, step: EvidenceStep) => Effect.Effect<ReadonlyArray<string>, E, R>
 }
 export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   readonly entry: CanonicalAtomV2Key; readonly question: string; readonly mode: "TRAIN" | "AUDIT"; readonly cell: unknown
   readonly maximumHops: number; readonly maximumEvidenceBytes: number; readonly maximumWireBytes: number
+  readonly allowedResources?: ReadonlyArray<string>
 }, ports: EvidenceTraversalPorts<E, R>) => Effect.gen(function* () {
+  const allowedResources = request.allowedResources === undefined ? undefined :
+    yield* Schema.decodeUnknown(EvidenceResourceScopeSchema)(request.allowedResources)
+  const resourceScope = allowedResources === undefined ? {} : { allowedResources }
   if (!Number.isInteger(request.maximumHops) || request.maximumHops < 1 || request.maximumHops > 8 ||
     !request.question.trim() || request.question.length > 4096 ||
     !Number.isSafeInteger(request.maximumEvidenceBytes) || request.maximumEvidenceBytes < 1 || request.maximumEvidenceBytes > 524288 ||
@@ -53,9 +59,10 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   let expectedResource: string | null = null
   const recheck = () => Effect.forEach(pinned, pin => currentAtom(runtime, pin.key).pipe(Effect.flatMap(atom =>
     atom.content.sha256 === pin.sha256 ? Effect.void : Effect.fail(invalid("Visited binding changed during this traversal")))), { discard: true })
-  const finish = (status: "ANSWERED" | "ABSTAINED" | "HELD" | "INVALID_ACTION" | "CYCLE" | "HOP_BUDGET" | "EVIDENCE_BUDGET", answer: string | null = null) => Effect.gen(function* () {
+  const finish = (status: "ANSWERED" | "ABSTAINED" | "HELD" | "INVALID_ACTION" | "CYCLE" | "HOP_BUDGET" | "EVIDENCE_BUDGET", answer: string | null = null, withheld = false) => Effect.gen(function* () {
     const record = { contract: "hswm-evidence-traversal/v1", questionSha256: contextHash(request.question), mode: request.mode,
-      status, answer, evidenceBytes, wireBytes, maximumHops: request.maximumHops,
+      status, answer, evidenceBytes, wireBytes, maximumHops: request.maximumHops, ...resourceScope,
+      ...(withheld ? { withheld: { reason: "RESOURCE_OUTSIDE_SCOPE" as const } } : {}),
       visited: visited.map(({ text: _text, ...v }) => v),
       hops: hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection, trace: h.result.execution.trace?.traceContent ?? null,
         assessment: h.result.assessment, policyBefore: h.result.execution.selection.policyKey, policyAfter: h.result.readback?.atom.key ?? null })) }
@@ -69,6 +76,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     if (hops.some(h => same(h.stepKey, cursor))) return yield* finish("CYCLE")
     yield* recheck()
     const { atom, step } = yield* readEvidenceStep(runtime, cursor)
+    if (allowedResources !== undefined && !allowedResources.includes(step.resource)) return yield* finish("HELD", null, true)
     if (step.spec.minimumConfidence !== 0 || step.spec.minimumMargin !== 0)
       return yield* Effect.fail(invalid("Native W scores are not calibrated Jev probabilities; probability thresholds cannot be silently ignored"))
     if (expectedResource !== null && step.resource !== expectedResource)
@@ -77,7 +85,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
       return yield* Effect.fail(invalid("Continuation dropped a required rule or its source/exception roles"))
     required = step.spec.mandatoryRelationUids
     const event = contextJson({ question: request.question, hop: index, remainingHops: request.maximumHops - index,
-      previous: hops.at(-1)?.result.execution.trace?.traceContent.sha256 ?? null })
+      previous: hops.at(-1)?.result.execution.trace?.traceContent.sha256 ?? null, ...resourceScope })
     const plan = yield* prepareSemanticContext(runtime, { ...step.spec, event })
     const mandatory = plan.bindings.filter(b => required.includes(b.key.atomUid)).flatMap(b => b.participants)
     if (!mandatory.some(p => same(p.key, cursor)) || !mandatory.some(p => same(p.key, step.navigation)))
@@ -111,9 +119,16 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
       return yield* Effect.fail(invalid("Expected one existing policy lineage at this step"))
     const policy = policies.reduce((a, b) => a.key.revisionId > b.key.revisionId ? a : b)
     const features = yield* Schema.decodeUnknown(ActivationFeaturesSchema)(yield* ports.features(plan, step), { onExcessProperty: "error" })
+    let cell = request.cell
+    if (ports.predictionOptions) {
+      const baseCell = yield* decodeContextCell(cell)
+      if (baseCell.prediction_options !== undefined) return yield* Effect.fail(invalid("Conflicting static and step-bound prediction options"))
+      cell = { ...baseCell, prediction_options: yield* ports.predictionOptions(plan, step),
+        ...(allowedResources === undefined ? {} : { uncertainty_format: evidenceActionUncertaintyFormat }) }
+    }
     let decision: EvidenceAction | null = null, rejection: string | null = null
     const result = yield* executeActivationLoop(runtime, plan, { decision: { policyKey: policy.key, features, mode: request.mode === "TRAIN" ? "EXPLORE" : "EXPLOIT" },
-      mode: request.mode, target: ports.target(policy.key), cell: request.cell, presentation: "source_evidence_tail" }, {
+      mode: request.mode, target: ports.target(policy.key), cell, presentation: allowedResources === undefined ? "source_evidence_tail" : "evidence_action_compact" }, {
       ...ports,
       http: { postJson: call => Effect.gen(function* () {
         if (wireBytes + call.body.byteLength > request.maximumWireBytes)
@@ -123,7 +138,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
       }) },
       evaluate: execution => Effect.gen(function* () {
         // No evaluator may turn invalid/unvisited citations into positive native learning credit.
-        const checked = inspectEvidenceAction(execution.trace?.prediction ?? "", step, visited)
+        const checked = inspectEvidenceAction(execution.trace?.prediction ?? "", step, visited, allowedResources)
         decision = Either.isRight(checked) ? checked.right.action : null
         rejection = execution.trace === null ? "NOT_EXECUTED" : Either.isLeft(checked) ? checked.left.code : null
         const external = yield* Schema.decodeUnknown(ActivationAssessmentSchema)(yield* ports.evaluate(execution), { onExcessProperty: "error" })
@@ -140,8 +155,9 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     yield* recheck()
     if (result.execution.trace === null) return yield* finish("HELD")
     // Read the captured result without interpreting a model's uncertainty as success.
-    const checked = inspectEvidenceAction(result.execution.trace?.prediction ?? "", step, visited)
-    if (Either.isLeft(checked)) return yield* finish("INVALID_ACTION")
+    const checked = inspectEvidenceAction(result.execution.trace?.prediction ?? "", step, visited, allowedResources)
+    if (Either.isLeft(checked)) return yield* checked.left.code === "RESOURCE_OUTSIDE_SCOPE" ?
+      finish("HELD", null, true) : finish("INVALID_ACTION")
     if (!result.assessment.continue) return yield* finish("HELD")
     const action = checked.right.action
     if (action.action === "ANSWER") return yield* finish("ANSWERED", action.answer)

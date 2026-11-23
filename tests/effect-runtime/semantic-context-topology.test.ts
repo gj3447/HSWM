@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { Effect, Either } from "effect"
 import { expect, it } from "vitest"
+import { predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { type CanonicalAtomV2, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
@@ -72,7 +73,10 @@ const run = <A, E>(e: Effect.Effect<A, E, import("../../src/hswm/effect-runtime/
 const afterSpec = { ...spec, candidates: spec.candidates.map(c => c.id === "a" ? { ...c, relationUids: ["rule:a", "rule:mandatory"] } : c) }
 const frames = (runtime: CanonicalAtomV2DurableRuntime["Type"]) => Effect.forEach(["rule:mandatory", "rule:a", "rule:duplicate", "rule:b"], uid => readLlmSemanticFrame(runtime, uid, spec.event))
 
-it.each(["canonical_json", "execution_tail", "finite_table_tail", "finite_table_compact"] as const)("guards %s, preserves failed evidence, rejects positive credit and reopens zero-reward learning", presentation => run(fixture((runtime, root) => Effect.gen(function* () {
+it.each([["canonical_json", false], ["execution_tail", false], ["finite_table_tail", false],
+  ["finite_table_compact", false], ["finite_table_compact", true]] as const)(
+  "guards %s (formatted=%s), preserves failed evidence, rejects positive credit and reopens zero-reward learning",
+  (presentation, formatted) => run(fixture((runtime, root) => Effect.gen(function* () {
   const guardedSpec = { ...spec, event: '{"exception":0}' }
   let plan = yield* prepareSemanticContext(runtime, guardedSpec)
   yield* runtime.submit((yield* prepareActivationInitialization(runtime, plan, config, target("policy:w"))).candidate)
@@ -80,11 +84,15 @@ it.each(["canonical_json", "execution_tail", "finite_table_tail", "finite_table_
   const guard = { contract: "hswm-finite-execution-guard/v1", rules: ["mandatory", "a", "duplicate"].map(name => ({
     relationKey: key(`rule:${name}`), inputs: [{ variable: "e", eventField: "exception" }], outputVariable: "x"
   })) }
-  const cell = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED", max_tokens: 32 }
+  const choices = ["0", "1"]
+  const format = "sentence_indices_v1"
+  const cell = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED", max_tokens: 32,
+    ...(formatted ? { prediction_options: choices, uncertainty_format: format } : {}) }
+  const uncertainty = formatted ? "EVIDENCE: 0" : "SCRIPTED_GUARD_TEST"
   let calls = 0
   const http = (prediction: string) => ({ postJson: () => Effect.sync(() => {
     calls++
-    return new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction, uncertainty: "SCRIPTED_GUARD_TEST" }) } }] }))
+    return new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction, uncertainty }) } }] }))
   }) })
   const before = yield* runtime.snapshot
   const invalid = yield* Effect.either(contextActivationProcess({ contract: "hswm-context-activation-cli/v1", action: "execute", durableRoot: root,
@@ -104,9 +112,24 @@ it.each(["canonical_json", "execution_tail", "finite_table_tail", "finite_table_
   expect(yield* runtime.snapshot).toEqual(before)
   const trace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(violation.traceContent)))
   const request = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent)))
-  expect(trace.requestContent.mediaType).toBe("application/vnd.hswm.semantic-context-request-v3+json")
+  expect(trace.requestContent.mediaType).toBe(formatted ? "application/vnd.hswm.semantic-context-request-v5+json" :
+    "application/vnd.hswm.semantic-context-request-v3+json")
   expect(request.verification).toEqual(guard)
   expect(request.prompt).toContain("EXPLICIT INPUT/OUTPUT BINDINGS")
+  if (formatted) {
+    expect(request.predictionOptions).toEqual(choices)
+    expect(request.uncertaintyFormat).toBe(format)
+    const body = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(trace.transport.request)))
+    expect(body.response_format).toEqual(predictionResponseFormat(choices, format))
+    const changedFormat = yield* runtime.stageContent(trace.transport.request.mediaType, new TextEncoder().encode(JSON.stringify({
+      ...body, response_format: predictionResponseFormat(choices)
+    })))
+    const changedTrace = yield* runtime.stageContent(violation.traceContent.mediaType, new TextEncoder().encode(JSON.stringify({
+      ...trace, transport: { ...trace.transport, request: changedFormat }
+    })))
+    expect(Either.isLeft(yield* Effect.either(prepareActivationLearning(runtime, plan, { traceContent: changedTrace, reward: 0,
+      observed: "zero reward", source: "SCRIPTED_GUARD_TEST" }, target("policy:w", 1))))).toBe(true)
+  }
   const bounded = yield* prepareSemanticContext(runtime, { ...guardedSpec, maximumContextBytes: request.promptBytes - 1 })
   const overBudget = yield* Effect.either(executeSelectedSemanticContext(runtime, bounded,
     { planSha256: bounded.planSha256, status: "SELECTED", candidateId: "a" }, cell, http("1"), presentation, guard))

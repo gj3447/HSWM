@@ -1,0 +1,18 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# Positive difference = less time, energy or tokens for the fixed router.
+SELECT ?run ?panel ?metric ?unit ?baseline ?routed ?saved ?percentSaved WHERE {
+  ?runNode a role:RCM_RUN ; p:name ?run ; r:HAS_CONCEPT ?base, ?choice .
+  ?base a role:RCM_METRIC ; p:metric_name ?metric ; p:unit ?unit ; p:panel ?panel ;
+        p:arm "always_reasoned" ; p:measurement_status "MEASURED" ; p:value ?baseline .
+  ?choice a role:RCM_METRIC ; p:metric_name ?metric ; p:unit ?unit ; p:panel ?panel ;
+          p:arm "fixed_router" ; p:measurement_status "MEASURED" ; p:value ?routed .
+  # These are the only matched cohorts. Segment counters may have different denominators.
+  VALUES ?panel { "primary" "trigger" "primary_paired_prefix_19" }
+  VALUES ?metric { "total_tokens" "provider_http_ms" "transport_span_ms" "physical_energy_joules" }
+  FILTER (?baseline > 0)
+  BIND (?baseline - ?routed AS ?saved)
+  BIND (100 * ?saved / ?baseline AS ?percentSaved)
+} ORDER BY ?panel ?metric

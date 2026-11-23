@@ -1,0 +1,17 @@
+{
+  "client_active_wall_ms": 1061952.516,
+  "client_cpu_sys_s": 32.86401,
+  "client_cpu_user_s": 151.567944,
+  "power_integral": {
+    "attribution": "WHOLE_DGX_GPU_DEVICE_ONLY; not exclusive to qwen3-4b-real or this routing workload",
+    "estimated_board_energy_j": 17789.40411696789,
+    "integrated_interval_s": 1061.472246808,
+    "maximum_gap_s": 1.0325146690011024,
+    "method": "trapezoidal integration of one-second NVIDIA board-power samples",
+    "status": "OBSERVED_WHOLE_DGX_GPU_BOARD_INTERVAL"
+  },
+  "power_samples_private_sha256": "c695e7ddca37e4b85c3742352bc7575711fd118a51546302a74ed3fb303ff040",
+  "process_peak_rss_kib": 192728,
+  "scope": "All measured phases of first managed allocation, first setup through failed run; and separately the complete companion whole-device power sampling period.",
+  "stage_clock_private_sha256": "34d85479fa0443935b2c77bd5d9b51321966297ab30ce0283fd9c65d219ad9bc"
+}

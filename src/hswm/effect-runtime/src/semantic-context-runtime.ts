@@ -4,14 +4,35 @@ import { Effect, Either, Ref, Schema } from "effect"
 import { AdaptiveHttpClient, AdaptiveExecutorError, executeAdaptiveCell, type AdaptiveHttpClientShape } from "./adaptive-executor.js"
 import type { CanonicalAtomV2Content } from "./canonical-atom-v2-schema.js"
 import { parseJson } from "./adaptive-domain.js"
+import { PredictionOptionsSchema, UncertaintyFormatSchema, validUncertaintyFormat } from "./adaptive-output-domain.js"
 import { type CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { readLlmSemanticFrame, type SemanticReadFrame } from "./canonical-atom-v2-llm-semantic-runtime.js"
-import { decodeLifecycleCell } from "./semantic-lifecycle-domain.js"
+import { LifecycleCellSchema, decodeLifecycleCell, lifecycleFailure } from "./semantic-lifecycle-domain.js"
 import { buildContextPlan, selectContext, contextError, contextHash, contextByteLength, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { renderVerifiedContextPrompt, type ContextPresentation } from "./semantic-context-presentation-domain.js"
 import { prepareFiniteExecutionGuard, checkFiniteExecution, FiniteExecutionViolation } from "./semantic-context-finite-execution-domain.js"
 
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
+const ContextCellSchema = Schema.Struct({ ...LifecycleCellSchema.fields,
+  prediction_options: Schema.optional(PredictionOptionsSchema), uncertainty_format: Schema.optional(UncertaintyFormatSchema) })
+export const decodeContextCell = (raw: unknown) => Schema.decodeUnknownEither(ContextCellSchema)(raw, { onExcessProperty: "error" }).pipe(
+  Either.mapLeft(() => lifecycleFailure("CELL_INVALID", "Invalid bounded cell")),
+  Either.flatMap(({ prediction_options: options, uncertainty_format: format, ...cell }) => {
+    if (options === undefined && format !== undefined) return Either.left(lifecycleFailure("CELL_INVALID", "Uncertainty format requires finite prediction options"))
+    return decodeLifecycleCell(cell).pipe(Either.map(base => ({ ...base,
+      ...(options === undefined ? {} : { prediction_options: options }),
+      ...(format === undefined ? {} : { uncertainty_format: format }) })))
+  })
+)
+
+export const semanticContextRequestMedia = {
+  canonical: "application/vnd.hswm.semantic-context-request-v1+json",
+  presented: "application/vnd.hswm.semantic-context-request-v2+json",
+  guarded: "application/vnd.hswm.semantic-context-request-v3+json",
+  choices: "application/vnd.hswm.semantic-context-request-v4+json",
+  formatted: "application/vnd.hswm.semantic-context-request-v5+json"
+} as const
+
 const encode = (value: unknown) => new TextEncoder().encode(contextJson(value))
 export const prepareSemanticContext = (runtime: Runtime, specification: unknown) => Effect.gen(function* () {
   const snapshot = yield* runtime.snapshot
@@ -59,7 +80,7 @@ const PredictionSchema = Schema.Struct({
 })
 /** This call stages immutable evidence only. It has no canonical submit or W-update path. */
 export const executeSelectedSemanticContext = <S extends BoundSelection>(runtime: Runtime, plan: ContextPlan, selection: S, rawCell: unknown, http: AdaptiveHttpClientShape, presentation: ContextPresentation = "canonical_json", verification?: unknown) => Effect.gen(function* () {
-  const cell = yield* decodeLifecycleCell(rawCell)
+  const cell = yield* decodeContextCell(rawCell)
   const prepared = yield* assembleSelectedSemanticContext(runtime, plan, selection)
   if (prepared.assembly === null) return { ...prepared, trace: null }
   const assembly = prepared.assembly
@@ -68,12 +89,19 @@ export const executeSelectedSemanticContext = <S extends BoundSelection>(runtime
   const promptBytes = new TextEncoder().encode(prompt).byteLength
   if (promptBytes > plan.spec.maximumContextBytes) return yield* Effect.fail(contextError("CONTEXT_BUDGET_EXCEEDED", "Complete presented prompt exceeds the budget; no truncation"))
   const executionId = yield* Effect.sync(randomUUID)
-  // v3 binds validation semantics; v1/v2 bytes and unguarded behavior remain unchanged.
-  const requestContent = yield* runtime.stageContent(finite ? "application/vnd.hswm.semantic-context-request-v3+json" : presentation === "canonical_json" ? "application/vnd.hswm.semantic-context-request-v1+json" : "application/vnd.hswm.semantic-context-request-v2+json",
-    encode(finite ? { executionId, assembly, presentation, prompt, promptBytes, verification: finite.guard } :
-      presentation === "canonical_json" ? { executionId, assembly } : { executionId, assembly, presentation, prompt, promptBytes }))
+  const media = semanticContextRequestMedia
+  const options = cell.prediction_options, format = cell.uncertainty_format
+  const requestMedia = format !== undefined ? media.formatted : options !== undefined ? media.choices :
+    finite ? media.guarded : presentation === "canonical_json" ? media.canonical : media.presented
+  const captured = requestMedia === media.canonical ? { executionId, assembly } : {
+    executionId, assembly, presentation, prompt, promptBytes,
+    ...(options === undefined ? {} : { predictionOptions: options }),
+    ...(format === undefined ? {} : { uncertaintyFormat: format }),
+    ...(finite ? { verification: finite.guard } : {})
+  }
+  const requestContent = yield* runtime.stageContent(requestMedia, encode(captured))
   const observedWire = yield* Ref.make<{ readonly request: CanonicalAtomV2Content; readonly response: CanonicalAtomV2Content } | null>(null)
-  const observedHttp: AdaptiveHttpClientShape = presentation === "canonical_json" && !finite ? http : { postJson: request => Effect.gen(function* () {
+  const observedHttp: AdaptiveHttpClientShape = requestMedia === media.canonical ? http : { postJson: request => Effect.gen(function* () {
     // Observe exact bodies at the injected transport boundary; never persist headers or credentials.
     const sent = yield* runtime.stageContent("application/vnd.hswm.context-wire-request-v1+json", request.body)
     const received = yield* http.postJson(request)
@@ -87,13 +115,15 @@ export const executeSelectedSemanticContext = <S extends BoundSelection>(runtime
   yield* checkSemanticContextPlan(runtime, plan)
   const decoded = yield* parseJson(response.output).pipe(Either.mapLeft(() => contextError("PREDICTION_INVALID", "Expected strict prediction JSON")))
   const prediction = yield* Schema.decodeUnknownEither(PredictionSchema)(decoded, { onExcessProperty: "error" }).pipe(Either.mapLeft(() => contextError("PREDICTION_INVALID", "Expected prediction and uncertainty only")))
+  if (options !== undefined && !options.includes(prediction.prediction)) return yield* Effect.fail(contextError("PREDICTION_OUTSIDE_OPTIONS", "Provider output is outside the finite prediction space"))
+  if (options !== undefined && !validUncertaintyFormat(prediction.uncertainty, format)) return yield* Effect.fail(contextError("PREDICTION_INVALID", "Provider output differs from the bound uncertainty format"))
   const responseContent = yield* runtime.stageContent("application/vnd.hswm.semantic-context-response-v1+json", new TextEncoder().encode(response.output))
   const trace = {
     contract: "hswm-semantic-context-trace/v1" as const, executionId,
     planSha256: plan.planSha256, selectionSha256: contextHash(prepared.selection), assemblySha256: assembly.assemblySha256,
     requestContent, responseContent, prediction: prediction.prediction, uncertainty: prediction.uncertainty,
     backendConfigurationSha256: contextHash(cell), observedStatus: "PREDICTION_ONLY" as const,
-    ...(presentation !== "canonical_json" || finite ? { transport: yield* Ref.get(observedWire) } : {}),
+    ...(requestMedia !== media.canonical ? { transport: yield* Ref.get(observedWire) } : {}),
     ...(finite ? { verification: checkFiniteExecution(finite, prediction.prediction) } : {}),
     modelUsage: "UNREPORTED_BY_THIS_ADAPTER" as const, canonicalWrite: false as const
   }

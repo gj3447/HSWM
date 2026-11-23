@@ -1,0 +1,48 @@
+@prefix kb: <https://hswm.invalid/kg-bundle-rdf/v1/> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+[] a sh:NodeShape ; sh:targetClass role:RCP_ROOT ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_PLACEMENT ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] .
+[] a sh:NodeShape ; sh:targetClass role:RCP_PLACEMENT ;
+  sh:property [ sh:path p:placement_status ; sh:in ("ELIGIBLE" "NOT_ELIGIBLE" "BLOCKED") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_CANDIDATE ] ; sh:qualifiedMinCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path p:placement_status ; sh:hasValue "ELIGIBLE" ] ;
+      sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_CANDIDATE ;
+        sh:property [ sh:path p:candidate_status ; sh:hasValue "ELIGIBLE" ] ] ; sh:qualifiedMinCount 1 ] ]
+    [ sh:property [ sh:path p:placement_status ; sh:in ("NOT_ELIGIBLE" "BLOCKED") ] ;
+      sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_CANDIDATE ;
+        sh:property [ sh:path p:candidate_status ; sh:hasValue "ELIGIBLE" ] ] ; sh:qualifiedMaxCount 0 ] ]
+  ) .
+[] a sh:NodeShape ; sh:targetClass role:RCP_CANDIDATE ;
+  sh:property [ sh:path p:candidate_status ; sh:in ("ELIGIBLE" "NOT_ELIGIBLE" "UNKNOWN") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ] ; sh:qualifiedMinCount 5 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ; sh:property [ sh:path p:requirement_kind ; sh:hasValue "CPU" ] ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ; sh:property [ sh:path p:requirement_kind ; sh:hasValue "RAM" ] ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ; sh:property [ sh:path p:requirement_kind ; sh:hasValue "STORAGE" ] ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ; sh:property [ sh:path p:requirement_kind ; sh:hasValue "MODEL" ] ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ; sh:property [ sh:path p:requirement_kind ; sh:hasValue "SCOPE" ] ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path p:candidate_status ; sh:in ("NOT_ELIGIBLE" "UNKNOWN") ] ]
+    [ sh:property [ sh:path p:candidate_status ; sh:hasValue "ELIGIBLE" ] ;
+      sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCP_REQUIREMENT ;
+        sh:property [ sh:path p:requirement_status ; sh:hasValue "MET" ] ] ; sh:qualifiedMinCount 5 ] ]
+  ) .
+[] a sh:NodeShape ; sh:targetClass role:RCP_OBSERVATION ;
+  sh:property [ sh:path p:observation_kind ; sh:in ("CLIENT" "GPU_SERVER" "STORAGE" "ADMISSION" "SCOPE") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:observation_status ; sh:in ("MEASURED" "UNAVAILABLE" "BLOCKED" "STALE") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:class role:RCP_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] .
+[] a sh:NodeShape ; sh:targetClass role:RCP_REQUIREMENT ;
+  sh:property [ sh:path p:requirement_kind ; sh:in ("CPU" "RAM" "STORAGE" "MODEL" "SCOPE") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:requirement_status ; sh:in ("MET" "UNMET" "UNKNOWN") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:REFERENCES ; sh:class role:RCP_OBSERVATION ; sh:minCount 1 ] .
+[] a sh:NodeShape ; sh:targetClass role:RCP_RUN_INTENT ;
+  sh:property [ sh:path p:intent_status ; sh:in ("WAITING" "START_INTENT" "SUCCEEDED" "FAILED" "UNKNOWN") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:observed_new_calls ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:class role:RCP_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] .
+[] a sh:NodeShape ; sh:targetClass kb:Relation ;
+  sh:property [ sh:path kb:authorityClass ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path kb:status ; sh:hasValue "DOCUMENTED" ; sh:maxCount 1 ] .

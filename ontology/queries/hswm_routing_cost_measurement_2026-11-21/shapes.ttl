@@ -1,0 +1,68 @@
+@prefix kb: <https://hswm.invalid/kg-bundle-rdf/v1/> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix h: <https://hswm.invalid/routing-cost-measurement/v1/> .
+
+h:Node a sh:NodeShape ; sh:targetClass kb:Node ;
+  sh:property [ sh:path p:standard_graph_role ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in ("RCM_ROOT" "RCM_RUN" "RCM_CONDITION" "RCM_METRIC" "RCM_SOURCE" "RCM_SEGMENT") ] ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+  sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+h:Root a sh:NodeShape ; sh:targetClass role:RCM_ROOT ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCM_RUN ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] .
+
+h:Run a sh:NodeShape ; sh:targetClass role:RCM_RUN ;
+  sh:property [ sh:path p:run_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("MEASURED" "BLOCKED" "PARTIAL") ] ;
+  sh:property [ sh:path p:observed_at ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:primary_cases ; sh:hasValue 24 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:trigger_cases ; sh:hasValue 6 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCM_CONDITION ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:RCM_METRIC ] ; sh:qualifiedMinCount 1 ] ;
+  sh:property [ sh:path r:REFERENCES ; sh:qualifiedValueShape [ sh:class role:RCM_SOURCE ] ; sh:qualifiedMinCount 1 ] .
+
+h:Segment a sh:NodeShape ; sh:targetClass role:RCM_SEGMENT ;
+  sh:property [ sh:path p:segment_id ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:segment_status ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:observed_calls ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:class role:RCM_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+h:Condition a sh:NodeShape ; sh:targetClass role:RCM_CONDITION ;
+  sh:property [ sh:path p:arms ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:w_mode ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+h:Metric a sh:NodeShape ; sh:targetClass role:RCM_METRIC ;
+  sh:property [ sh:path p:metric_id ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:metric_name ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:unit ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:measurement_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("MEASURED" "NOT_MEASURED" "BLOCKED") ] ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:class role:RCM_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path p:measurement_status ; sh:hasValue "MEASURED" ] ;
+      sh:property [ sh:path p:value ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ([ sh:datatype xsd:integer ] [ sh:datatype xsd:double ]) ] ;
+      sh:property [ sh:path p:reason ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path p:measurement_status ; sh:in ("NOT_MEASURED" "BLOCKED") ] ;
+      sh:property [ sh:path p:value ; sh:maxCount 0 ] ;
+      sh:property [ sh:path p:reason ; sh:minCount 1 ; sh:maxCount 1 ] ]
+  ) .
+
+h:Source a sh:NodeShape ; sh:targetClass role:RCM_SOURCE ;
+  sh:property [ sh:path p:source_binding_role ; sh:hasValue "MEASUREMENT_EVIDENCE" ; sh:maxCount 1 ] .
+
+h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;
+  sh:property [ sh:path kb:authorityClass ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path kb:status ; sh:hasValue "DOCUMENTED" ; sh:maxCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "MEASUREMENT_RUN" ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_ROOT ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_RUN ] ]
+    [ sh:property [ sh:path kb:scope ; sh:in ("RUN_CONDITION" "RUN_METRIC") ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_RUN ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "METRIC_SOURCE" ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_SOURCE" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_METRIC ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_SOURCE ] ]
+    [ sh:property [ sh:path kb:scope ; sh:in ("RUN_PROTOCOL" "PRIOR_MEASUREMENT_RECEIPT") ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_RUN ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_SOURCE ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "RUN_SEGMENT" ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_RUN ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_SEGMENT ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "SEGMENT_SOURCE" ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_SOURCE" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_SEGMENT ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_SOURCE ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "CONTINUES_SEGMENT" ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_SEGMENT ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_SEGMENT ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "MEASURED_DURING" ] ; sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:from ; sh:class role:RCM_METRIC ] ; sh:property [ sh:path kb:to ; sh:class role:RCM_SEGMENT ] ]
+  ) .

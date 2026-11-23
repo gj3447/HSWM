@@ -1,0 +1,1067 @@
+{
+  "schema_version": "hswm-routing-cost-placement/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-routing-cost-placement-20261122",
+  "status": "PLACEMENT_PROJECTION",
+  "nonclaim": "NOT_RESOURCE_POOLING_NOT_ADMISSION_PERMISSION_NOT_EXECUTION",
+  "authority_boundary": "Candidate capabilities and live admission are distinct. Eligibility requires every declared requirement to be MET.",
+  "artifact_bindings": [
+    {
+      "path": "_research/completion_evidence_learning_v1/routing-cost-continuation-20261121.md",
+      "sha256": "b85cea55e054874f07df2565d017c0d95af1278a8caa3f35d8443bb7d989ad72"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+      "sha256": "07c29ea12bb3b387feb9f95b88006f274c627dfda974fd120ba43eb8cb6e1222"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+      "sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+      "sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda"
+    },
+    {
+      "path": "scripts/build_hswm_routing_cost_placement_ontology.py",
+      "sha256": "559ee851b8482db431721917d462504c49a3214d29814bbbe0d79e9963e7ca5d"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 27,
+    "relations": 53,
+    "anchors": 1
+  },
+  "anchors": [
+    {
+      "uid": "sym:AbstractNode:hswm-routing-cost-measurement-20261121",
+      "name": "routing-cost measurement run",
+      "required_labels": [
+        "AbstractNode"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-routing-cost-placement-20261122",
+      "labels": [
+        "AbstractNode"
+      ],
+      "properties": {
+        "name": "HSWM 비용 측정 OMC 배치 판정",
+        "description": "후속 실행 후보와 현재 admission 조건을 분리한 source-bound projection.",
+        "standard_graph_role": "RCP_ROOT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "PLACEMENT_OBSERVATION_NOT_EXECUTION_OR_EFFECT",
+        "projection_nonclaim": "NOT_CANON_NOT_ADMISSION_PERMISSION_NOT_RESOURCE_POOLING"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "e42566151d07451b908cc95dc60c6dce",
+        "description": "OMC can observe and plan resource placement, but it must retain the existing native admission boundary. Neither candidate satisfies all five requirements at this source-cut.",
+        "standard_graph_role": "RCP_PLACEMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "placement_status": "NOT_ELIGIBLE",
+        "observed_at": "2026-11-22T11:02:19Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "CURRENT_OBSERVATION_ONLY",
+        "continuation_original_run_id": "e42566151d07451b908cc95dc60c6dce",
+        "continuation_remaining_calls": 42,
+        "continuation_maximum_new_tokens": 247984,
+        "continuation_model_id": "qwen3-4b-real",
+        "continuation_transport": "http://127.0.0.1:18801/v1",
+        "continuation_storage_profile": "hswm-native",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "description": "Placement report.",
+        "standard_graph_role": "RCP_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "source_binding_role": "PLACEMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-hswm-native",
+        "description": "The exact registered HSWM client/storage path and OMC suffix program exist, but the live admission observation has CPU and protected-memory blockers.",
+        "standard_graph_role": "RCP_CANDIDATE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "candidate_id": "dev01-hswm-native",
+        "candidate_status": "NOT_ELIGIBLE",
+        "candidate_role": "CLIENT_AND_NATIVE_RUNNER",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-qwen-receiver",
+        "description": "The source-cut records a Qwen receiver, while this continuation has no registered native execution profile, compatible storage contract or fresh scope on DGX.",
+        "standard_graph_role": "RCP_CANDIDATE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "candidate_id": "dgx-qwen-receiver",
+        "candidate_status": "NOT_ELIGIBLE",
+        "candidate_role": "GPU_MODEL_SERVICE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-2c6b7cb3ee6ce7bdf31e02e681a7d7737c3d0a89a6d50f3c03f1a98182c451d4",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-admission-20261122",
+        "description": "host:dev-01",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "dev01-admission-20261122",
+        "observation_kind": "ADMISSION",
+        "observation_status": "BLOCKED",
+        "observed_at": "2026-11-22T10:58:18Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+        "detail_host_id": "host:dev-01",
+        "detail_storage_profile": "hswm-native",
+        "detail_load1": 28.5146484375,
+        "detail_maximum_load1": 12,
+        "detail_available_memory_bytes": 12409239268,
+        "detail_minimum_available_memory_bytes": 12884901888,
+        "detail_maximum_request_bytes": 0,
+        "detail_requested_ram_bytes": 1073741824,
+        "detail_can_attempt_admission": false,
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-source-c7f43f352d404f900274084fd0c93b37bf9872e4c127d775743387941308174a",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "description": "Placement observation evidence.",
+        "standard_graph_role": "RCP_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+        "source_binding_role": "PLACEMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-87450574b5f9123a1d7f03b7d5c5cf6c3f0387cb8e7f7f084d31dc340c3ffac7",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-model-path-20261122",
+        "description": "host:dev-01",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "dev01-model-path-20261122",
+        "observation_kind": "CLIENT",
+        "observation_status": "MEASURED",
+        "observed_at": "2026-11-22T10:58:18Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+        "detail_host_id": "host:dev-01",
+        "detail_transport": "http://127.0.0.1:18801/v1",
+        "detail_model_id": "qwen3-4b-real",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-01526087e045b0d31e921ad05c1767ed1be52f0173fd716222bae17e7caaf048",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-storage-profile-20261122",
+        "description": "host:dev-01",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "dev01-storage-profile-20261122",
+        "observation_kind": "STORAGE",
+        "observation_status": "MEASURED",
+        "observed_at": "2026-11-22T10:58:18Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+        "detail_host_id": "host:dev-01",
+        "detail_storage_profile": "hswm-native",
+        "detail_bulk_storage_available": true,
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-receiver-20261122",
+        "description": "host:dgx",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "dgx-receiver-20261122",
+        "observation_kind": "GPU_SERVER",
+        "observation_status": "STALE",
+        "observed_at": "2026-11-22T10:42:14Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+        "detail_host_id": "host:dgx",
+        "detail_model_alias": "qwen3-4b-real",
+        "detail_receiver_status": "READY_AT_OBSERVATION",
+        "detail_ttl_seconds": 90,
+        "detail_registered_native_continuation_profile": "UNAVAILABLE",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-43c0cfb0c0174a22b5e09e6a49a8b5094d2f9cf0bf0dc02cc7df6d6e10011016",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fresh-scope-20261122",
+        "description": "routing-cost-continuation",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "fresh-scope-20261122",
+        "observation_kind": "SCOPE",
+        "observation_status": "UNAVAILABLE",
+        "observed_at": "2026-11-22T10:58:18Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-continuation-20261121.md",
+        "source_sha256": "b85cea55e054874f07df2565d017c0d95af1278a8caa3f35d8443bb7d989ad72",
+        "detail_scope_requires": "fresh admission after current placement is eligible",
+        "detail_existing_execution_scope_reusable": false,
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-source-e1ab92a59be64304f9452e24d0fd3321e81292bf3df81b6f1ae23267327ca875",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/routing-cost-continuation-20261121.md",
+        "description": "Placement observation evidence.",
+        "standard_graph_role": "RCP_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-continuation-20261121.md",
+        "source_sha256": "b85cea55e054874f07df2565d017c0d95af1278a8caa3f35d8443bb7d989ad72",
+        "source_binding_role": "PLACEMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-8bbb3c5ccfafa9414d6244b4c73d1ce067bce377b580f8cd367787acc4fcebd3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-omc-suffix-program-20261122",
+        "description": "host:dev-01",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "dev01-omc-suffix-program-20261122",
+        "observation_kind": "SCOPE",
+        "observation_status": "MEASURED",
+        "observed_at": "2026-11-22T10:58:18Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-observation-20261122.json",
+        "source_sha256": "b845ad9ba99780cabfb322e97a10db35865a71c1a82cf30937203ca465cebdda",
+        "detail_host_id": "host:dev-01",
+        "detail_program_id": "hswm-routing-cost-suffix",
+        "detail_plan_status": "WAITING",
+        "detail_registered_memory_bytes": 1073741824,
+        "detail_registered_disk_bytes": 1073741824,
+        "detail_registered_timeout_seconds": 3500,
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-observation-09d9138745c5b5eb22d016d37f5f2bb1bbbdba459a2f1a7998c0abd52f6725c4",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-omc-attempt-20261122",
+        "description": "host:dev-01",
+        "standard_graph_role": "RCP_OBSERVATION",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "observation_id": "dev01-omc-attempt-20261122",
+        "observation_kind": "ADMISSION",
+        "observation_status": "BLOCKED",
+        "observed_at": "2026-11-22T11:02:19Z",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+        "source_sha256": "6d8c2f006034d2f99e3461e141eac46fa386f43dcbe55e925c9ee597f73ca0e9",
+        "detail_host_id": "host:dev-01",
+        "detail_program_id": "hswm-routing-cost-suffix",
+        "detail_run_id": "hswm-resume-e4256",
+        "detail_omc_status": "WAITING",
+        "detail_observed_new_calls": 0,
+        "detail_load1": 31.02294921875,
+        "detail_maximum_load1": 12,
+        "detail_available_memory_bytes": 13528333052,
+        "detail_minimum_available_memory_bytes": 12884901888,
+        "detail_maximum_request_bytes": 643431164,
+        "detail_requested_ram_bytes": 1073741824,
+        "detail_storage_profile": "hswm-native",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-source-af0c6ce9b05ea70472c649de01c9083793bfd4f8acd63685b25a0076df751b3b",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+        "description": "Placement observation evidence.",
+        "standard_graph_role": "RCP_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+        "source_sha256": "6d8c2f006034d2f99e3461e141eac46fa386f43dcbe55e925c9ee597f73ca0e9",
+        "source_binding_role": "PLACEMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-9fcacf436ab5669b7a31ec449acc5a806a340c627ff6b2098737bc1d8f903058",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-cpu",
+        "description": "load1 31.02 exceeds the admission limit 12.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dev01-cpu",
+        "requirement_kind": "CPU",
+        "requirement_status": "UNMET",
+        "candidate_id": "dev01-hswm-native",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-0b88719b65369e831bb4e1e0794b1be3749216a4dccd8bfdf5886076fdbd18d9",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-ram",
+        "description": "The owner admission maximum request is 643,431,164 bytes, below the required 1 GiB reservation.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dev01-ram",
+        "requirement_kind": "RAM",
+        "requirement_status": "UNMET",
+        "candidate_id": "dev01-hswm-native",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-b4b9f0a83c1a1abc5061eb3a5bfc01cab3eaebc144e5cd2d8416392a668ebaa3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-storage",
+        "description": "The required managed hswm-native storage profile is the registered source path.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dev01-storage",
+        "requirement_kind": "STORAGE",
+        "requirement_status": "MET",
+        "candidate_id": "dev01-hswm-native",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-d2e54de7aa9deb2f74dffc5d590c2c9c8022b40bd3048ca9ddf1059d85e7deff",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-model",
+        "description": "The current continuation is pinned to the local qwen3-4b-real loopback path.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dev01-model",
+        "requirement_kind": "MODEL",
+        "requirement_status": "MET",
+        "candidate_id": "dev01-hswm-native",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-7758f4f94425f708232774490efb48f2aefe3ad0a192b52e6e7b9d16eb47416b",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dev01-scope",
+        "description": "The source-pinned OMC suffix program is registered and the current run intent is WAITING. Its plan does not bypass admission.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dev01-scope",
+        "requirement_kind": "SCOPE",
+        "requirement_status": "MET",
+        "candidate_id": "dev01-hswm-native",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-73670b0daf0aa55a5b1f209df59fc5674e7960e742e643e6b50dd4aca29506bf",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-cpu",
+        "description": "The model-receiver observation is not an owner admission for this batch.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dgx-cpu",
+        "requirement_kind": "CPU",
+        "requirement_status": "UNKNOWN",
+        "candidate_id": "dgx-qwen-receiver",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-ff34f4c73d0142987843f64c059ddb1c9658955114f81b65f35b760836fd3326",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-ram",
+        "description": "Host memory observation is not a reservation for the continuation.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dgx-ram",
+        "requirement_kind": "RAM",
+        "requirement_status": "UNKNOWN",
+        "candidate_id": "dgx-qwen-receiver",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-8651608a6127efae4e8fa78b8441b09d8193ad8d23184dfb625e8f90d3015e44",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-storage",
+        "description": "No registered source-pinned HSWM continuation storage profile exists on DGX.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dgx-storage",
+        "requirement_kind": "STORAGE",
+        "requirement_status": "UNMET",
+        "candidate_id": "dgx-qwen-receiver",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-f6922a0e330dce89014e0ee00e6ba25589d7607f1abcdd8b14a5196689fa11ac",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-model",
+        "description": "The receiver observation exceeded its 90-second freshness window before this placement source-cut.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dgx-model",
+        "requirement_kind": "MODEL",
+        "requirement_status": "UNKNOWN",
+        "candidate_id": "dgx-qwen-receiver",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-requirement-938b80af5e602fa5ae91e695703cf22feeb5f94cfa705dc08aeb30377f02c293",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "dgx-scope",
+        "description": "No native continuation program registration or fresh least-privilege execution scope exists for DGX.",
+        "standard_graph_role": "RCP_REQUIREMENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "requirement_id": "dgx-scope",
+        "requirement_kind": "SCOPE",
+        "requirement_status": "UNMET",
+        "candidate_id": "dgx-qwen-receiver",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-placement-20261122.json",
+        "source_sha256": "3dd90dcb5a65ba13cceddd64cc8e513f5ce90ca183422e60884be363afbecf9b",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-run-intent-14d6bec473c2b63c4451d1cc08dbfe5b277863a8a0f2544eeec8cc11bb2d638d",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "hswm-resume-e4256",
+        "description": "OMC run readback for the remaining experiment.",
+        "standard_graph_role": "RCP_RUN_INTENT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "intent_id": "hswm-resume-e4256",
+        "intent_status": "WAITING",
+        "observed_at": "2026-11-22T11:07:40.017779+00:00",
+        "original_responses": 78,
+        "remaining_calls": 42,
+        "maximum_new_tokens": 247984,
+        "count_basis": "OMC_WAITING_AND_EXCLUSIVE_LEAF_START_MARKER_ABSENT",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+        "source_sha256": "07c29ea12bb3b387feb9f95b88006f274c627dfda974fd120ba43eb8cb6e1222",
+        "observed_new_calls": 0,
+        "wait_returned_status": "WAITING",
+        "wait_limit_seconds": 1200,
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-routing-placement-source-12ca85afc74b42daee851ca1a9c96084c41ae64b150bd19fad15910e9b95e806",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+        "description": "OMC run intent and readback.",
+        "standard_graph_role": "RCP_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "source_path": "_research/completion_evidence_learning_v1/routing-cost-omc-attempt-20261122.json",
+        "source_sha256": "07c29ea12bb3b387feb9f95b88006f274c627dfda974fd120ba43eb8cb6e1222",
+        "source_binding_role": "PLACEMENT_EVIDENCE",
+        "claim_boundary": "SCOPED_PLACEMENT_OBSERVATION_ONLY",
+        "projection_nonclaim": "NOT_ADMISSION_PERMISSION_NOT_EXECUTION_NOT_EFFECT"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-routing-cost-placement-20261122",
+      "to_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_DECISION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:AbstractNode:hswm-routing-cost-measurement-20261121",
+      "type": "REFERENCES",
+      "scope": "MEASUREMENT_CONTEXT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "REFERENCES",
+      "scope": "PLACEMENT_REPORT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_CANDIDATE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_CANDIDATE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-2c6b7cb3ee6ce7bdf31e02e681a7d7737c3d0a89a6d50f3c03f1a98182c451d4",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-2c6b7cb3ee6ce7bdf31e02e681a7d7737c3d0a89a6d50f3c03f1a98182c451d4",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-c7f43f352d404f900274084fd0c93b37bf9872e4c127d775743387941308174a",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-87450574b5f9123a1d7f03b7d5c5cf6c3f0387cb8e7f7f084d31dc340c3ffac7",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-87450574b5f9123a1d7f03b7d5c5cf6c3f0387cb8e7f7f084d31dc340c3ffac7",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-c7f43f352d404f900274084fd0c93b37bf9872e4c127d775743387941308174a",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-01526087e045b0d31e921ad05c1767ed1be52f0173fd716222bae17e7caaf048",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-01526087e045b0d31e921ad05c1767ed1be52f0173fd716222bae17e7caaf048",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-c7f43f352d404f900274084fd0c93b37bf9872e4c127d775743387941308174a",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-c7f43f352d404f900274084fd0c93b37bf9872e4c127d775743387941308174a",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-43c0cfb0c0174a22b5e09e6a49a8b5094d2f9cf0bf0dc02cc7df6d6e10011016",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-43c0cfb0c0174a22b5e09e6a49a8b5094d2f9cf0bf0dc02cc7df6d6e10011016",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-e1ab92a59be64304f9452e24d0fd3321e81292bf3df81b6f1ae23267327ca875",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-8bbb3c5ccfafa9414d6244b4c73d1ce067bce377b580f8cd367787acc4fcebd3",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-8bbb3c5ccfafa9414d6244b4c73d1ce067bce377b580f8cd367787acc4fcebd3",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-c7f43f352d404f900274084fd0c93b37bf9872e4c127d775743387941308174a",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-09d9138745c5b5eb22d016d37f5f2bb1bbbdba459a2f1a7998c0abd52f6725c4",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_OBSERVATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-observation-09d9138745c5b5eb22d016d37f5f2bb1bbbdba459a2f1a7998c0abd52f6725c4",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-af0c6ce9b05ea70472c649de01c9083793bfd4f8acd63685b25a0076df751b3b",
+      "type": "HAS_SOURCE",
+      "scope": "OBSERVATION_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-9fcacf436ab5669b7a31ec449acc5a806a340c627ff6b2098737bc1d8f903058",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-9fcacf436ab5669b7a31ec449acc5a806a340c627ff6b2098737bc1d8f903058",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-9fcacf436ab5669b7a31ec449acc5a806a340c627ff6b2098737bc1d8f903058",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-09d9138745c5b5eb22d016d37f5f2bb1bbbdba459a2f1a7998c0abd52f6725c4",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-0b88719b65369e831bb4e1e0794b1be3749216a4dccd8bfdf5886076fdbd18d9",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-0b88719b65369e831bb4e1e0794b1be3749216a4dccd8bfdf5886076fdbd18d9",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-0b88719b65369e831bb4e1e0794b1be3749216a4dccd8bfdf5886076fdbd18d9",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-09d9138745c5b5eb22d016d37f5f2bb1bbbdba459a2f1a7998c0abd52f6725c4",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-b4b9f0a83c1a1abc5061eb3a5bfc01cab3eaebc144e5cd2d8416392a668ebaa3",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-b4b9f0a83c1a1abc5061eb3a5bfc01cab3eaebc144e5cd2d8416392a668ebaa3",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-b4b9f0a83c1a1abc5061eb3a5bfc01cab3eaebc144e5cd2d8416392a668ebaa3",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-01526087e045b0d31e921ad05c1767ed1be52f0173fd716222bae17e7caaf048",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-d2e54de7aa9deb2f74dffc5d590c2c9c8022b40bd3048ca9ddf1059d85e7deff",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-d2e54de7aa9deb2f74dffc5d590c2c9c8022b40bd3048ca9ddf1059d85e7deff",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-d2e54de7aa9deb2f74dffc5d590c2c9c8022b40bd3048ca9ddf1059d85e7deff",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-87450574b5f9123a1d7f03b7d5c5cf6c3f0387cb8e7f7f084d31dc340c3ffac7",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-7df90b27209cbc2093cd688804414e5bca0272cb96175fe3932625710b44cea0",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-7758f4f94425f708232774490efb48f2aefe3ad0a192b52e6e7b9d16eb47416b",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-7758f4f94425f708232774490efb48f2aefe3ad0a192b52e6e7b9d16eb47416b",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-7758f4f94425f708232774490efb48f2aefe3ad0a192b52e6e7b9d16eb47416b",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-8bbb3c5ccfafa9414d6244b4c73d1ce067bce377b580f8cd367787acc4fcebd3",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-7758f4f94425f708232774490efb48f2aefe3ad0a192b52e6e7b9d16eb47416b",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-09d9138745c5b5eb22d016d37f5f2bb1bbbdba459a2f1a7998c0abd52f6725c4",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-73670b0daf0aa55a5b1f209df59fc5674e7960e742e643e6b50dd4aca29506bf",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-73670b0daf0aa55a5b1f209df59fc5674e7960e742e643e6b50dd4aca29506bf",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-73670b0daf0aa55a5b1f209df59fc5674e7960e742e643e6b50dd4aca29506bf",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-ff34f4c73d0142987843f64c059ddb1c9658955114f81b65f35b760836fd3326",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-ff34f4c73d0142987843f64c059ddb1c9658955114f81b65f35b760836fd3326",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-ff34f4c73d0142987843f64c059ddb1c9658955114f81b65f35b760836fd3326",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-8651608a6127efae4e8fa78b8441b09d8193ad8d23184dfb625e8f90d3015e44",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-8651608a6127efae4e8fa78b8441b09d8193ad8d23184dfb625e8f90d3015e44",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-8651608a6127efae4e8fa78b8441b09d8193ad8d23184dfb625e8f90d3015e44",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-f6922a0e330dce89014e0ee00e6ba25589d7607f1abcdd8b14a5196689fa11ac",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-f6922a0e330dce89014e0ee00e6ba25589d7607f1abcdd8b14a5196689fa11ac",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-f6922a0e330dce89014e0ee00e6ba25589d7607f1abcdd8b14a5196689fa11ac",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-candidate-c3a63a80e4fdfe1259acba18589756f8b1c84dc624f21d69e17d9107ae35cf8a",
+      "to_uid": "sym:Concept:hswm-routing-placement-requirement-938b80af5e602fa5ae91e695703cf22feeb5f94cfa705dc08aeb30377f02c293",
+      "type": "HAS_CONCEPT",
+      "scope": "CANDIDATE_REQUIREMENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-938b80af5e602fa5ae91e695703cf22feeb5f94cfa705dc08aeb30377f02c293",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-b80825b32c8facd877cc53f9f4dd2e5fe2495ff3dd0fc03adf86d1e2b243b864",
+      "type": "HAS_SOURCE",
+      "scope": "REQUIREMENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-938b80af5e602fa5ae91e695703cf22feeb5f94cfa705dc08aeb30377f02c293",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-d6db6fab6f9646c9c63e81335b36b1f44d34c04feb0676a0435f439eef3b53a1",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-requirement-938b80af5e602fa5ae91e695703cf22feeb5f94cfa705dc08aeb30377f02c293",
+      "to_uid": "sym:Concept:hswm-routing-placement-observation-43c0cfb0c0174a22b5e09e6a49a8b5094d2f9cf0bf0dc02cc7df6d6e10011016",
+      "type": "REFERENCES",
+      "scope": "REQUIREMENT_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-decision-76525de950b8be1beec1196f47c05bfb4f86d2c50defc3f69232343ecfe5dbeb",
+      "to_uid": "sym:Concept:hswm-routing-placement-run-intent-14d6bec473c2b63c4451d1cc08dbfe5b277863a8a0f2544eeec8cc11bb2d638d",
+      "type": "HAS_CONCEPT",
+      "scope": "PLACEMENT_RUN_INTENT",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-routing-placement-run-intent-14d6bec473c2b63c4451d1cc08dbfe5b277863a8a0f2544eeec8cc11bb2d638d",
+      "to_uid": "sym:Concept:hswm-routing-placement-source-12ca85afc74b42daee851ca1a9c96084c41ae64b150bd19fad15910e9b95e806",
+      "type": "HAS_SOURCE",
+      "scope": "RUN_INTENT_SOURCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    }
+  ]
+}

@@ -1787,6 +1787,73 @@
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_world_model_2026-10-26/shapes.ttl"
       ]
+    },
+    {
+      "id": "routing-cost-measurement",
+      "title": "HSWM 판단 경로의 비용·시간·에너지 측정 상태",
+      "lane": "RESEARCH",
+      "reading": "실측 수치와 NOT_MEASURED/BLOCKED 상태를 source digest와 함께 읽는다. 이전 raw-wire 재감사와 새 24+6 실행은 범위가 다르다.",
+      "bundle": "ontology/development/HSWM_ROUTING_COST_MEASUREMENT_2026-11-21.v1.json",
+      "document": "docs/research/HSWM_ROUTING_COST_MEASUREMENT_2026-11-21.md",
+      "queries": [
+        {
+          "id": "run",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/run.rq"
+        },
+        {
+          "id": "segments",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/segments.rq"
+        },
+        {
+          "id": "metrics",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/metrics.rq"
+        },
+        {
+          "id": "savings",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/savings.rq"
+        },
+        {
+          "id": "availability",
+          "path": "ontology/queries/hswm_routing_cost_measurement_2026-11-21/availability.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_routing_cost_measurement_2026-11-21/shapes.ttl"
+      ]
+    },
+    {
+      "id": "routing-cost-placement",
+      "title": "HSWM 비용 측정 OMC 배치의 현재 조건",
+      "lane": "ENGINEERING",
+      "reading": "후보 장비의 관측·프로그램 등록·현재 admission·scope를 구분한다. ELIGIBLE은 해당 후보의 CPU, RAM, storage, model, scope 조건이 모두 MET일 때만 쓴다.",
+      "bundle": "ontology/development/HSWM_ROUTING_COST_PLACEMENT_2026-11-22.v1.json",
+      "document": "docs/research/HSWM_ROUTING_COST_PLACEMENT_2026-11-22.md",
+      "anchor_routes": [
+        {
+          "uid": "sym:AbstractNode:hswm-routing-cost-measurement-20261121",
+          "entry": "routing-cost-measurement",
+          "sha256": "c7e33116ffb3a7cfa2c45826b4b3db833a5df6283bf26630ea58e4e88176b1b0"
+        }
+      ],
+      "queries": [
+        {
+          "id": "requirements",
+          "path": "ontology/queries/hswm_routing_cost_placement_2026-11-22/requirements.rq"
+        },
+        {
+          "id": "candidates",
+          "path": "ontology/queries/hswm_routing_cost_placement_2026-11-22/candidates.rq"
+        },
+        {
+          "id": "intents",
+          "path": "ontology/queries/hswm_routing_cost_placement_2026-11-22/intents.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_routing_cost_placement_2026-11-22/shapes.ttl"
+      ]
     }
   ],
   "workflows": [

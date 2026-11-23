@@ -1,0 +1,65 @@
+{
+  "contract": "hswm-routing-cost-omc-attempt/v1",
+  "observed_at": "2026-11-22T11:07:40.017779+00:00",
+  "program_id": "hswm-routing-cost-suffix",
+  "run_id": "hswm-resume-e4256",
+  "original_run_id": "e42566151d07451b908cc95dc60c6dce",
+  "omc_status": "WAITING",
+  "run_updated_at": "2026-11-22T11:07:29.291278+00:00",
+  "owner_plan_status": "WAITING",
+  "owner_observed_at": "2026-11-22T11:07:39.979104+00:00",
+  "owner_admission": {
+    "schema": "omc-scratch-admission-diagnostic/1",
+    "owner": "MANAGED_SCRATCH",
+    "observed_epoch": 1795345659.9791043,
+    "label": "omc-program-launch",
+    "requested_ram_bytes": 1073741824,
+    "storage_profile": "hswm-native",
+    "slots_available": 4,
+    "cpu_memory_headroom": {
+      "load1": 29.04931640625,
+      "max_load1": 12,
+      "available_memory_bytes": 13231087648,
+      "min_available_memory_bytes": 12884901888,
+      "blockers": [
+        "cpu-load"
+      ]
+    },
+    "ram_admission": {
+      "available_memory_bytes": 13231087648,
+      "reserve_bytes": 12884901888,
+      "committed_bytes": 0,
+      "maximum_request_bytes": 346185760,
+      "blockers": []
+    },
+    "submission": {
+      "can_attempt_admission": false,
+      "blockers": [
+        "cpu-load",
+        "ram-reserve"
+      ],
+      "queued_behind": false
+    },
+    "reservation_created": false
+  },
+  "leaf_start_marker_present": false,
+  "observed_new_calls": 0,
+  "new_calls_basis": "OMC_WAITING_AND_EXCLUSIVE_LEAF_START_MARKER_ABSENT",
+  "historical_calls": 78,
+  "historical_tokens": 232016,
+  "maximum_new_calls": 42,
+  "maximum_new_tokens": 247984,
+  "program_binding_sha256": "c4aaeede9b480f7c9a59555617a04bc1142ca2effde7556c461d1469c6e25d65",
+  "execution_binding_sha256": "8bc3f8775c4c043eb3bb7bb211bc76a26f08498a8a0338ac85186c503e86480a",
+  "leaf_sha256": "34ec10de49019775bbf2ae96da41fa2b250b74a6e8623880da76aad2e32e8424",
+  "omc_storage_profile_commit": "f5fa79f",
+  "omc_diagnostics_commit": "4136547",
+  "show_sha256": "f9d929ac245ad4e6a32c79c7c2987a6461805606ccd0ffcb79ec07fa28ae89f2",
+  "current_plan_sha256": "fca0642a5d5bbf4a88692789d4b4275b11bed525182f51f948fa980049c6a7b7",
+  "completed_wait": {
+    "configured_wait_seconds": 1200,
+    "returned_status": "WAITING",
+    "returned_update_at": "2026-11-22T11:07:29.291278+00:00",
+    "sha256": "66969e05a3646801c0d0da7810d62135adb807be34d7f3c0346a6b0b881976a4"
+  }
+}

@@ -1,7 +1,7 @@
 /** Effect shell for the bounded semantic-program data contract. */
 import { Data, Effect, Either } from "effect"
 
-import type { AdaptiveHttpClientShape } from "./adaptive-executor.js"
+import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "./adaptive-executor.js"
 import { contextHash } from "./semantic-context-domain.js"
 import { CanonicalAtomV2DurableRuntime, type CanonicalAtomV2DurableState } from "./canonical-atom-v2-durable-runtime.js"
 import {
@@ -151,7 +151,14 @@ export interface ComposedSemanticProgramAuthorization {
 
 export interface RunScopedComposedSemanticProgramInput extends RunComposedSemanticProgramInput {
   readonly authorization: ComposedSemanticProgramAuthorization
+  readonly revalidateLeaf?: ComposedLeafAuthorizationCheck
 }
+
+/** An optional host check for revocable permission at the transport boundary. */
+export type ComposedLeafAuthorizationCheck = (input: {
+  readonly scopeSha256: string
+  readonly leaf: ComposedSemanticLeafScope
+}) => Effect.Effect<boolean, unknown>
 
 export interface SemanticProgramAncestor {
   readonly key: CanonicalAtomV2Key
@@ -344,16 +351,18 @@ const checkComposedAuthorization = (prepared: PreparedComposedDispatch, authoriz
       }
     }
     if (grants.size > 0) return yield* deny("Host grants contain paths outside the composed scope")
+    return { scope, scopeSha256 }
   })
 
-const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean, authorization?: ComposedSemanticProgramAuthorization) => {
+const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: boolean, authorization?: ComposedSemanticProgramAuthorization,
+  revalidateLeaf?: ComposedLeafAuthorizationCheck) => {
   const captured = captureComposedScope(input)
   const { http } = input
   return Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const prepared = yield* prepareComposedDispatch(runtime, captured)
     const { root, stateRevision, bound } = prepared
-    if (authorization) yield* checkComposedAuthorization(prepared, authorization)
+    const approved = authorization ? yield* checkComposedAuthorization(prepared, authorization) : null
     const stableState = checkComposedSnapshot(runtime, stateRevision)
     const traces: Array<ComposedSemanticProgramTrace> = []
     const failExecution = (original: ComposedLeafFailure, failedLeaf: ComposedFailedLeaf | null) => Effect.gen(function* () {
@@ -372,11 +381,26 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
         original, record, receipt: Either.isRight(saved) ? Object.freeze({ ...saved.right }) : null
       }))
     })
-    for (const { path, ancestry, step, cell, event, frameSha256 } of bound) {
+    for (const [index, { path, ancestry, step, cell, event, frameSha256 }] of bound.entries()) {
       let transport: ComposedLeafTransportState = "NOT_HANDED_TO_TRANSPORT"
-      const leafHttp: AdaptiveHttpClientShape = retainFailure ? { postJson: request => Effect.suspend(() => {
+      let handoffFailure: ComposedLeafFailure | undefined
+      const stopAtHandoff = (original: ComposedLeafFailure) => {
+        handoffFailure = original
+        return Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Composed leaf stopped before transport" }))
+      }
+      const leafHttp: AdaptiveHttpClientShape = retainFailure ? { postJson: request => Effect.gen(function* () {
+        if (approved && revalidateLeaf) {
+          const active = yield* Effect.either(Effect.try(() => revalidateLeaf({
+            scopeSha256: approved.scopeSha256, leaf: approved.scope.leaves[index]!
+          })).pipe(Effect.flatten))
+          if (Either.isLeft(active) || active.right !== true) {
+            return yield* stopAtHandoff(failure("COMPOSITION_SCOPE_DENIED", "Host leaf permission is no longer confirmed at handoff"))
+          }
+          const current = yield* Effect.either(stableState)
+          if (Either.isLeft(current)) return yield* stopAtHandoff(current.left)
+        }
         transport = "HANDED_TO_TRANSPORT"
-        return http.postJson(request).pipe(Effect.tap(() => Effect.sync(() => { transport = "RESPONSE_RETURNED" })))
+        return yield* http.postJson(request).pipe(Effect.tap(() => Effect.sync(() => { transport = "RESPONSE_RETURNED" })))
       }) } : http
       const execution = executeLlmSemanticRelation(runtime, step.target.atomUid, event, cell, leafHttp, frame =>
         frame.frameSha256 === frameSha256 && sameKey(frame.relation.key, step.target) && frame.stateRevision === stateRevision
@@ -384,7 +408,7 @@ const runComposed = (input: RunComposedSemanticProgramInput, retainFailure: bool
           : Either.left(new LlmSemanticRuntimeError({ code: "FRAME_STALE", detail: "composed leaf changed before dispatch" })))
       const result = yield* Effect.either(stableState.pipe(Effect.zipRight(execution)))
       if (Either.isLeft(result)) {
-        return yield* failExecution(result.left, Object.freeze({ path, ancestry, target: step.target, transport }))
+        return yield* failExecution(handoffFailure ?? result.left, Object.freeze({ path, ancestry, target: step.target, transport }))
       }
       traces.push(Object.freeze({ path, ancestry, target: step.target, trace: result.right }))
     }
@@ -407,4 +431,4 @@ export const runScopedComposedSemanticProgram = (input: RunScopedComposedSemanti
   runComposed(input, true, {
     scopeSha256: input.authorization.scopeSha256,
     grants: input.authorization.grants.map(grant => ({ ...grant, path: [...grant.path] }))
-  })
+  }, input.revalidateLeaf)

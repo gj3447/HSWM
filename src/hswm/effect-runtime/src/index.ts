@@ -746,6 +746,7 @@ export {
   type ComposedSemanticLeafScope,
   type ComposedSemanticProgramScope,
   type ComposedSemanticProgramAuthorization,
+  type ComposedLeafAuthorizationCheck,
   type RunScopedComposedSemanticProgramInput,
   type SemanticProgramAncestor,
 } from "./canonical-atom-v2-semantic-program-runtime.js"

@@ -513,3 +513,92 @@ it.effect("requires each composed path's owner grants before an actual Node fixt
     expect(nodeExits).toEqual([0,1,0,1])
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))
+
+it.effect("stops at transport handoff when an intermediate owner revokes a running composed scope", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const before = (yield* runtime.snapshot).canonical
+    const file = join(root, "authorized-first-leaf.mjs")
+    writeFileSync(file, "export const checked = 7;\n", { flag: "wx", mode: 0o600 })
+    const checkedPaths: string[][] = []
+    const nodeExits: number[] = []
+    const revoked = new Set<string>()
+    const http: AdaptiveHttpClientShape = { postJson: () => Effect.sync(() => {
+      const result = spawnSync(process.execPath, ["--check", file], { env: {}, timeout: 3000, encoding: "utf8" })
+      expect(result.error).toBeUndefined()
+      expect(result.signal).toBeNull()
+      expect(result.status).toBe(0)
+      nodeExits.push(result.status!)
+      revoked.add(groupOwner)
+      return response()
+    }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4,
+      kernels: { "kernel:fixture": cell }, http }
+    const planned = yield* describeComposedSemanticProgramScope(input)
+    const authorization = { scopeSha256: planned.scopeSha256,
+      grants: planned.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
+        owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
+      }))) }
+    const stopped = yield* runScopedComposedSemanticProgram({
+      ...input, authorization,
+      revalidateLeaf: ({ scopeSha256, leaf }) => Effect.sync(() => {
+        expect(scopeSha256).toBe(planned.scopeSha256)
+        checkedPaths.push([...leaf.path])
+        return leaf.owners.every(owner => !revoked.has(owner))
+      })
+    }).pipe(Effect.either)
+    if (!Either.isLeft(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure) || !stopped.left.receipt) {
+      return yield* Effect.fail("Expected a persisted permission refusal")
+    }
+    expect(stopped.left.original).toMatchObject({ code: "COMPOSITION_SCOPE_DENIED" })
+    expect(stopped.left.record.failedLeaf).toMatchObject({ path: ["group","leaf","b"], transport: "NOT_HANDED_TO_TRANSPORT" })
+    expect(stopped.left.record.completed.map(item => item.path)).toEqual([["group","leaf","a"]])
+    expect(checkedPaths).toEqual([["group","leaf","a"],["group","leaf","b"]])
+    expect(nodeExits).toEqual([0])
+    const { receipt, record } = stopped.left
+    yield* Effect.gen(function* () {
+      const reopened = yield* CanonicalAtomV2DurableRuntime
+      expect(JSON.parse(new TextDecoder().decode(yield* reopened.readContent(receipt)))).toEqual(record)
+      const prefix = JSON.parse(new TextDecoder().decode(yield* reopened.readContent(record.completed[0]!.traceContent)))
+      expect(prefix).toMatchObject({ relationKey: key("relation:a"), prediction: "fixture" })
+      expect((yield* reopened.snapshot).canonical).toEqual(before)
+    }).pipe(Effect.provide(layer(root)))
+
+    const unavailable = yield* runScopedComposedSemanticProgram({
+      ...input, authorization, revalidateLeaf: () => Effect.fail("fixture host permission read unavailable")
+    }).pipe(Effect.either)
+    if (!Either.isLeft(unavailable) || !(unavailable.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Unknown permission must stop before handoff")
+    }
+    expect(unavailable.left.record).toMatchObject({ failureCode: "COMPOSITION_SCOPE_DENIED", completed: [],
+      failedLeaf: { path: ["group","leaf","a"], transport: "NOT_HANDED_TO_TRANSPORT" } })
+    expect(nodeExits).toEqual([0])
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))
+
+it.effect("rechecks the canonical snapshot after an asynchronous leaf approval", () => withRoot(root =>
+  seed.pipe(Effect.andThen(seedComposition), Effect.andThen(Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    let calls = 0
+    const http: AdaptiveHttpClientShape = { postJson: () => Effect.sync(() => { calls += 1; return response() }) }
+    const input = { programUid: "program:root", maximumDepth: 2, maximumSteps: 4,
+      kernels: { "kernel:fixture": cell }, http }
+    const planned = yield* describeComposedSemanticProgramScope(input)
+    const authorization = { scopeSha256: planned.scopeSha256,
+      grants: planned.scope.leaves.flatMap(leaf => leaf.owners.map(owner => ({
+        owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
+      }))) }
+    const stopped = yield* runScopedComposedSemanticProgram({
+      ...input, authorization, revalidateLeaf: () => Effect.gen(function* () {
+        yield* reviseLeaf(runtime)
+        return true
+      })
+    }).pipe(Effect.either)
+    if (!Either.isLeft(stopped) || !(stopped.left instanceof ComposedSemanticProgramFailure)) {
+      return yield* Effect.fail("Expected the state recheck to stop the first leaf")
+    }
+    expect(stopped.left.record).toMatchObject({ failureCode: "PROGRAM_NOT_CURRENT", completed: [],
+      failedLeaf: { path: ["group","leaf","a"], transport: "NOT_HANDED_TO_TRANSPORT" } })
+    expect(calls).toBe(0)
+  })), Effect.provide(layer(root)))
+).pipe(Effect.provide(noSubprocess)))

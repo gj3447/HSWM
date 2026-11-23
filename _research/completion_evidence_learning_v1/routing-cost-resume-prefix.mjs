@@ -14,10 +14,12 @@ const timingPart = 'provider-timing.json'
 export const providerTimingContract = 'hswm-direct-provider-wall/v1'
 const dispatchPart = 'dispatch-intent.json'
 export const dispatchIntentContract = 'hswm-provider-dispatch-intent/v1'
+export const providerUsageContract = 'hswm-provider-usage-reconciliation/v1'
 const need = (ok, detail) => { if (!ok) throw new Error(detail) }
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const same = (a, b) => canonical(a) === canonical(b)
 const count = value => Number.isSafeInteger(value) && value >= 0
+const positiveCount = value => count(value) && value > 0
 const files = async path => {
   const entries = await readdir(path, { withFileTypes: true })
   need(entries.every(entry => entry.isFile()), 'Suffix evidence directories require regular files')
@@ -51,27 +53,30 @@ const syncResponse = (directory, number, providerTiming) => Promise.all(
   syncFile(join(directory, `${number}-${part}`))))
 
 /** Keep the pinned transport and add durability only at the suffix dispatch boundary. */
-export function durableCompletionHttp(directory, firstNumber, delegate, confirmScope, dispatchIntent = false) {
+export function durableCompletionHttp(directory, firstNumber, delegate, confirmScope, dispatchIntent = false, reconcileUsage = false) {
   let number = firstNumber
   return { postJson: request => Effect.gen(function* () {
     const id = number++
-    yield* Effect.tryPromise({ try: async () => {
-      need(count(id) && id > 0, 'Invalid durable wire number')
+    const tokenizerSha256 = yield* Effect.tryPromise({ try: async () => {
+      need(positiveCount(id), 'Invalid durable wire number')
       if (id !== firstNumber) await syncResponse(directory, id - 1, true)
       const names = await files(directory)
       need(!names.includes(`${id}-response.body`) && !names.includes(`${id}-response.json`) && !names.includes(`${id}-${timingPart}`),
         'A response already exists at the pending wire position')
       const [tokenRecord, envelope, raw] = await Promise.all(requestParts.map(part =>
         syncFile(join(directory, `${id}-${part}`), true)))
-      const { count: inputTokens } = JSON.parse(tokenRecord)
-      need(raw.equals(Buffer.from(request.body)) && same(JSON.parse(raw), JSON.parse(envelope)) &&
-        count(inputTokens) && inputTokens > 0, 'Durable request bytes or token record differ at dispatch')
+      const tokenizer = JSON.parse(tokenRecord), persisted = JSON.parse(raw)
+      need(raw.equals(Buffer.from(request.body)) && same(persisted, JSON.parse(envelope)) &&
+        positiveCount(tokenizer.count), 'Durable request bytes or token record differ at dispatch')
+      if (reconcileUsage) providerReservation(tokenizer, persisted)
       await syncDirectory(directory)
+      return reconcileUsage ? sha256(tokenRecord) : undefined
     }, catch: error => error instanceof Error ? error : new Error(String(error)) })
     yield* confirmScope()
     if (dispatchIntent) {
       yield* Effect.tryPromise(() => publishResumeRecord(join(directory, `${id}-${dispatchPart}`), {
-        contract: dispatchIntentContract, number: id, requestSha256: sha256(request.body)
+        contract: dispatchIntentContract, number: id, requestSha256: sha256(request.body),
+        ...(reconcileUsage ? { tokenizerSha256 } : {})
       }))
       yield* confirmScope()
     }
@@ -129,12 +134,61 @@ export async function measuredProviderElapsed(directory, number) {
   return checkedTiming(timing, request, response)
 }
 
-function checkDispatchIntent(marker, number, bytes) {
+function checkDispatchIntent(marker, number, bytes, tokenizerBytes) {
   need(marker.contract === dispatchIntentContract && marker.number === number && marker.requestSha256 === sha256(bytes),
     'Dispatch intent does not bind the exact request')
+  need(tokenizerBytes === undefined || marker.tokenizerSha256 === sha256(tokenizerBytes),
+    'Dispatch intent does not bind the exact tokenizer receipt')
 }
 
-async function readWire(directory, number, label, arm, providerTiming, dispatchIntent) {
+function providerReservation(tokenizer, request) {
+  const expectedPromptTokens = tokenizer.count, contextLimit = tokenizer.max_model_len
+  const maximumOutputTokens = request.max_tokens
+  need([expectedPromptTokens, contextLimit, maximumOutputTokens].every(positiveCount) &&
+    expectedPromptTokens <= contextLimit - maximumOutputTokens, 'Invalid provider token reservation')
+  return { expectedPromptTokens, maximumOutputTokens, contextLimit }
+}
+
+export function observeProviderUsage(tokenizer, request, responseBytes) {
+  const { expectedPromptTokens, maximumOutputTokens, contextLimit } = providerReservation(tokenizer, request)
+  let usage
+  try { usage = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(responseBytes))?.usage }
+  catch { usage = undefined }
+  const reportedPromptTokens = count(usage?.prompt_tokens) ? usage.prompt_tokens : null
+  const reportedOutputTokens = count(usage?.completion_tokens) ? usage.completion_tokens : null
+  const reportedTotalTokens = positiveCount(usage?.total_tokens) ? usage.total_tokens : null
+  const observed = { expectedPromptTokens, maximumOutputTokens, contextLimit,
+    reportedPromptTokens, reportedOutputTokens, reportedTotalTokens }
+  if ([reportedPromptTokens, reportedOutputTokens, reportedTotalTokens].includes(null)) {
+    return { status: 'PROVIDER_USAGE_UNAVAILABLE', ...observed }
+  }
+  const mismatches = []
+  if (reportedTotalTokens - reportedPromptTokens !== reportedOutputTokens) mismatches.push('TOKEN_SUM')
+  if (reportedPromptTokens !== expectedPromptTokens) mismatches.push('PROMPT_COUNT')
+  if (reportedOutputTokens > maximumOutputTokens) mismatches.push('OUTPUT_LIMIT')
+  if (reportedTotalTokens > contextLimit) mismatches.push('CONTEXT_LIMIT')
+  return mismatches.length ? { status: 'PROVIDER_USAGE_MISMATCH', mismatches, ...observed } : { status: 'VERIFIED', ...observed }
+}
+
+const requireVerifiedUsage = usage => need(usage.status === 'VERIFIED',
+  [usage.status, ...(usage.mismatches ?? [])].join(' '))
+
+/** Sync the original response before accepting its metering or letting it reach the next stage. */
+export async function verifyDurableResponseUsage(directory, number, expectedRequest, expectedResponse) {
+  const base = join(directory, String(number))
+  const [raw, timing, request, tokenizerBytes, marker] = await Promise.all([
+    syncFile(`${base}-response.body`, true), syncFile(`${base}-${timingPart}`, true),
+    readFile(`${base}-request.body`), readFile(`${base}-tokens.json`), readJson(`${base}-${dispatchPart}`)
+  ])
+  await syncDirectory(directory)
+  need(raw.equals(Buffer.from(expectedResponse)) && request.equals(Buffer.from(expectedRequest)),
+    'Durable response or request bytes changed before usage verification')
+  checkDispatchIntent(marker, number, request, tokenizerBytes)
+  checkedTiming(JSON.parse(timing), request, raw)
+  requireVerifiedUsage(observeProviderUsage(JSON.parse(tokenizerBytes), JSON.parse(request), raw))
+}
+
+async function readWire(directory, number, label, arm, { providerTiming, dispatchIntent, reconcileUsage }) {
   const base = join(directory, String(number))
   const bodies = await Promise.all(parts.map(part => readFile(`${base}-${part}`)))
   const [tokenizer, request, rawRequest, response, rawResponse] = bodies.map(body => JSON.parse(body))
@@ -149,18 +203,19 @@ async function readWire(directory, number, label, arm, providerTiming, dispatchI
   }
   if (dispatchIntent) {
     const marker = await readFile(`${base}-${dispatchPart}`)
-    checkDispatchIntent(JSON.parse(marker), number, bodies[2])
+    checkDispatchIntent(JSON.parse(marker), number, bodies[2], reconcileUsage ? bodies[0] : undefined)
     bodies.push(marker)
   }
+  if (reconcileUsage) requireVerifiedUsage(observeProviderUsage(tokenizer, request, bodies[4]))
   return { number, request, requestBody: bodies[2], response, responseBody: bodies[4], elapsedMs,
     tokens: actualTokens(rawResponse), digests: bodies.map(sha256) }
 }
 
-async function readUnfinishedDispatch(directory, expected, observed, wireParts, next, arm, number, operator, providerTiming) {
+async function readUnfinishedDispatch(directory, expected, observed, wireParts, next, arm, number, operator, checks) {
   const label = `${next.c.id}-${operator}`
   const firstNames = wireParts.map(part => `${number}-${part}`)
   const firstComplete = firstNames.every(name => observed.includes(name))
-  const first = firstComplete ? await readWire(directory, number, label, arm, providerTiming, true) : null
+  const first = firstComplete ? await readWire(directory, number, label, arm, checks) : null
   const known = firstComplete ? [...expected, ...firstNames] : expected
   const pendingNumber = firstComplete ? number + 1 : number
   const pendingNames = requestParts.map(part => `${pendingNumber}-${part}`)
@@ -177,31 +232,37 @@ async function readUnfinishedDispatch(directory, expected, observed, wireParts, 
   const pendingSet = [...known, ...pendingNames, ...(markerPresent ? [markerName] : []),
     ...(timingPresent ? [timingName] : []), ...(rawResponsePresent ? [responseName] : [])].sort()
   if (!same(observed, pendingSet) || (timingPresent && !markerPresent) || (rawResponsePresent && !timingPresent)) return null
-  const [tokenizer, envelope, body] = await Promise.all(pendingNames.map(name => readFile(join(directory, name))))
-  const promptTokens = JSON.parse(tokenizer).count
-  need(same(JSON.parse(envelope), JSON.parse(body)) && count(promptTokens) && promptTokens > 0,
+  const [tokenizerBytes, envelope, body] = await Promise.all(pendingNames.map(name => readFile(join(directory, name))))
+  const tokenizer = JSON.parse(tokenizerBytes), request = JSON.parse(body)
+  need(same(JSON.parse(envelope), request) && positiveCount(tokenizer.count),
     'Pending request or tokenizer receipt differs')
-  let evidence = 'REQUEST_STORED_NO_DISPATCH_INTENT'
+  let evidence = 'REQUEST_STORED_NO_DISPATCH_INTENT', usage
   if (markerPresent) {
-    checkDispatchIntent(await readJson(join(directory, markerName)), pendingNumber, body)
+    checkDispatchIntent(await readJson(join(directory, markerName)), pendingNumber, body,
+      checks.reconcileUsage ? tokenizerBytes : undefined)
     evidence = 'DISPATCH_INTENT_WITHOUT_RESPONSE'
   }
   if (timingPresent) {
     const timing = await readJson(join(directory, timingName))
     checkTimingRequest(timing, body)
     evidence = 'PROVIDER_RETURN_TIMING_ONLY'
-    let tokens = 0
+    let tokens = checks.reconcileUsage ? null : 0
     if (rawResponsePresent) {
       const rawResponse = await readFile(join(directory, responseName))
       checkedTiming(timing, body, rawResponse)
-      tokens = actualTokens(JSON.parse(rawResponse))
       evidence = 'RESPONSE_BODY_AWAITS_ENVELOPE'
+      if (checks.reconcileUsage) {
+        usage = observeProviderUsage(tokenizer, request, rawResponse)
+        if (usage.status === 'VERIFIED') tokens = usage.reportedTotalTokens
+        else evidence = usage.status
+      } else tokens = actualTokens(JSON.parse(rawResponse))
     }
     wires.push({ number: pendingNumber, tokens })
   }
   return {
     evidence, wireNumber: pendingNumber, observedCalls: wires.length,
-    observedTokens: wires.reduce((sum, wire) => sum + wire.tokens, 0), requestSha256: sha256(body), wires
+    observedTokens: wires.every(wire => wire.tokens !== null) ? wires.reduce((sum, wire) => sum + wire.tokens, 0) : null,
+    requestSha256: sha256(body), ...(usage === undefined ? {} : { usage }), wires
   }
 }
 
@@ -230,8 +291,10 @@ async function addRecordedRow(workRoot, state, item, operator, expectedDigest) {
 
 /** All evidence here is from an already captured prefix, not a provider probe. */
 export async function verifyResumePrefix(root, queue, children, operatorFor, {
-  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, inspectDispatch = false
+  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, reconcileUsage = false, inspectDispatch = false
 } = {}) {
+  need(!reconcileUsage || providerTiming && dispatchIntent, 'Usage reconciliation requires durable provider timing and dispatch intent')
+  const checks = { providerTiming, dispatchIntent, reconcileUsage }
   const eventRoot = join(root, 'resume-events')
   const names = await files(eventRoot)
   need(names.length <= queue.length, 'Suffix has more events than locked treatments')
@@ -282,12 +345,12 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
     if (!same(observedWires, expectedWires)) {
       if (inspectDispatch && dispatchIntent && next?.arm === arm && candidate === null) {
         const decoded = await readUnfinishedDispatch(wireDir, expectedWires, observedWires,
-          wireParts, next, arm, state.wires.length + 1, operatorFor(next), providerTiming)
+          wireParts, next, arm, state.wires.length + 1, operatorFor(next), checks)
         if (decoded !== null) {
           const { wires, ...evidence } = decoded
           unfinishedDispatch = { ...evidence, arm, originalIndex: next.originalIndex }
           for (const wire of wires) {
-            state.tokens += wire.tokens
+            if (wire.tokens !== null) state.tokens += wire.tokens
             state.wires.push(wire.number)
           }
         }
@@ -304,7 +367,7 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
             : `Partial or uncommitted wire evidence for ${arm}. Request delivery remains unresolved`)
         }
         const operator = operatorFor(next), label = `${next.c.id}-${operator}`
-        const wires = await Promise.all(wireIds.map(id => readWire(wireDir, id, label, arm, providerTiming, dispatchIntent)))
+        const wires = await Promise.all(wireIds.map(id => readWire(wireDir, id, label, arm, checks)))
         need(wires.every(wire => Number.isFinite(wire.elapsedMs) && wire.elapsedMs >= 0),
           'Recorded pair has invalid provider timing')
         wireCandidate = { sequence: events.length, originalIndex: next.originalIndex, arm, caseId: next.c.id, operator, label,
@@ -315,7 +378,7 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
     for (const row of state.rows) {
       let tokens = 0, elapsedMs = 0
       for (const id of row.wireIds) {
-        const wire = await readWire(wireDir, id, row.label, arm, providerTiming, dispatchIntent)
+        const wire = await readWire(wireDir, id, row.label, arm, checks)
         tokens += wire.tokens
         elapsedMs += wire.elapsedMs
         state.wireDigests.push(...wire.digests)

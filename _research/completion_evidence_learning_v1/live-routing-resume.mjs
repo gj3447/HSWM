@@ -12,8 +12,8 @@ import { actualTokens } from "./guards.mts"
 import { sha256, canonical } from "./domain.mts"
 import { route, protocol as originalProtocol } from "./live-routing-cost.mjs"
 import {
-  dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
-  resumeEventName, syncCompletedRow, verifyResumePrefix
+  dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, providerUsageContract, publishResumeRecord,
+  resumeEventName, syncCompletedRow, verifyDurableResponseUsage, verifyResumePrefix
 } from "./routing-cost-resume-prefix.mjs"
 import { replayRecordedTreatment } from "./routing-cost-archive-replay.mjs"
 
@@ -29,6 +29,7 @@ export const protocol = {
   originalPlanSha256, prefix, caps, maximumNewCalls: 42, maximumNewTokens: 247984,
   providerTiming: providerTimingContract,
   dispatchIntent: dispatchIntentContract,
+  providerUsage: providerUsageContract,
   maximumWallMs: 7200000,
   inference: "FRESH_SCOPE_SUFFIX_ONLY; SOURCE_PREFIX_READ_ONLY; NOT_A_RETRY_OR_W_LEARNING",
 }
@@ -77,6 +78,7 @@ const boundScope = root => Effect.gen(function* () {
     access.expiresAt === plan.expiresAt && access.planSha256 === sha256(bytes) &&
     (plan.providerTiming === undefined || plan.providerTiming === providerTimingContract) &&
     (plan.dispatchIntent === undefined || plan.dispatchIntent === dispatchIntentContract && plan.providerTiming === providerTimingContract) &&
+    (plan.providerUsage === undefined || plan.providerUsage === providerUsageContract && plan.dispatchIntent === dispatchIntentContract) &&
     arms.every(arm => plan.children[arm]?.workRoot === join(root, "continuation", arm)),
   "NOT_READY: resume plan does not match its bound access")
   return { plan, access }
@@ -93,7 +95,7 @@ const childScope = workRoot => Effect.gen(function* () {
   const root = dirname(dirname(workRoot)), parent = yield* freshScope(root), plan = yield* readJson(join(workRoot, "plan.json"))
   const child = parent.children[plan.arm]
   yield* need(plan.workRoot === workRoot && plan.resumeRoot === root && child?.workRoot === workRoot && child.resumePlanSha256 === sha256(yield* read(join(workRoot, "plan.json"))) && canonical(parent.budgetByArm[plan.arm]) === canonical({ maximumCalls: plan.maximumCalls, maximumTokens: plan.maximumTokens }) && child.sourceChildPlanSha256 === sha256(yield* read(join(plan.storeRoot, "plan.json"))) && plan.providerTiming === parent.providerTiming &&
-    plan.dispatchIntent === parent.dispatchIntent, "NOT_READY: child scope differs")
+    plan.dispatchIntent === parent.dispatchIntent && plan.providerUsage === parent.providerUsage, "NOT_READY: child scope differs")
   return plan
 })
 
@@ -101,13 +103,16 @@ const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber) =>
   const model = (yield* readJson(join(workRoot, "model.json"))).id
   const frozen = yield* readJson(join(storeRoot, "frozen.json")), ids = []
   const providerTiming = child.providerTiming === providerTimingContract
+  const reconcileUsage = child.providerUsage === providerUsageContract
   const scope = () => childScope(workRoot)
   const wire = join(workRoot, "wire")
   const transport = providerTiming ? { ...r, NativeAdaptiveHttpClient:
-    durableCompletionHttp(wire, firstWireNumber, r.NativeAdaptiveHttpClient, scope, child.dispatchIntent === dispatchIntentContract) } : r
+    durableCompletionHttp(wire, firstWireNumber, r.NativeAdaptiveHttpClient, scope,
+      child.dispatchIntent === dispatchIntentContract, reconcileUsage) } : r
+  const verifyReceipt = reconcileUsage ? (number, request, response) => verifyDurableResponseUsage(wire, number, request, response) : undefined
   const session = yield* inStore(r, storeRoot, rt => Effect.gen(function* () {
     yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "cloned frozen state changed")
-    const result = yield* executeQuality(r, rt, c, op, child, model, client(workRoot, child, transport, model, label, ids, scope))
+    const result = yield* executeQuality(r, rt, c, op, child, model, client(workRoot, child, transport, model, label, ids, scope, verifyReceipt))
     yield* need(ids.length === result.stages.length && ids.length >= 1, "missing observed provider step")
     let tokens = 0, elapsedMs = 0
     for (const id of ids) {
@@ -158,7 +163,7 @@ const prepare = (root, sourceInput) => Effect.gen(function* () {
     for (const name of ["rows", "wire", "events"]) yield* io(() => mkdir(join(workRoot, name), { mode: 0o700 }))
     const frozen = yield* readJson(join(storeRoot, "frozen.json"))
     yield* need(sha256(canonical(sourcePlan.programs)) === originalPlan.programsSha256, `frozen program binding differs for ${arm}`)
-    const child = { contract: protocol.contract, arm, resumeRoot: root, workRoot, storeRoot, sourceOriginalRoot: recovery.original_root, originalPlanSha256, sourceFrozenStateSha256: recovery.children[arm].source_frozen_state_sha256, sourceCloneInventorySha256: recovery.children[arm].clone_inventory_sha256 ?? null, transport: originalPlan.transport, presentation: originalPlan.presentation, maxTokens: originalPlan.maxTokens, sampling: originalPlan.sampling, programs: sourcePlan.programs, evaluator: "SCIFACT_LABEL_AND_RATIONALE/v2", shortEvaluator: sourcePlan.shortEvaluator, cases: remaining[arm], maximumCalls: max.maximumCalls, maximumTokens: max.maximumTokens, providerTiming: protocol.providerTiming, dispatchIntent: protocol.dispatchIntent, pins, expiresAt }
+    const child = { contract: protocol.contract, arm, resumeRoot: root, workRoot, storeRoot, sourceOriginalRoot: recovery.original_root, originalPlanSha256, sourceFrozenStateSha256: recovery.children[arm].source_frozen_state_sha256, sourceCloneInventorySha256: recovery.children[arm].clone_inventory_sha256 ?? null, transport: originalPlan.transport, presentation: originalPlan.presentation, maxTokens: originalPlan.maxTokens, sampling: originalPlan.sampling, programs: sourcePlan.programs, evaluator: "SCIFACT_LABEL_AND_RATIONALE/v2", shortEvaluator: sourcePlan.shortEvaluator, cases: remaining[arm], maximumCalls: max.maximumCalls, maximumTokens: max.maximumTokens, providerTiming: protocol.providerTiming, dispatchIntent: protocol.dispatchIntent, providerUsage: protocol.providerUsage, pins, expiresAt }
     yield* save(join(workRoot, "plan.json"), child)
     yield* save(join(workRoot, "frozen.json"), frozen)
     children[arm] = { workRoot, storeRoot, remainingCaseIds: remaining[arm].map(item => item.id), sourceChildPlanSha256: sha256(yield* read(join(storeRoot, "plan.json"))), resumePlanSha256: sha256(yield* read(join(workRoot, "plan.json"))) }
@@ -210,7 +215,8 @@ const queueFor = plan => buildResumeQueue(plan.originalCases,
   Object.fromEntries(arms.map(arm => [arm, plan.children[arm].remainingCaseIds])))
 const readPrefix = (root, plan, queue, options) =>
   io(() => verifyResumePrefix(root, queue, plan.children, operatorFor, { ...options,
-    providerTiming: plan.providerTiming === providerTimingContract, dispatchIntent: plan.dispatchIntent === dispatchIntentContract }))
+    providerTiming: plan.providerTiming === providerTimingContract, dispatchIntent: plan.dispatchIntent === dispatchIntentContract,
+    reconcileUsage: plan.providerUsage === providerUsageContract }))
 
 const checkPrefixBudgets = (plan, prefix) => Effect.gen(function* () {
   const combined = { ...plan.originalPrefix }

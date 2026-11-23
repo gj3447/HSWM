@@ -67,7 +67,7 @@ const initialize = root => Effect.gen(function* () {
   yield* save(join(root, "initialization-read-audit.json"), initialization.reads)
   return { status: "INITIALIZED" }
 })
-export const client = (root, p, r, model, label, ids, verifyScope = scope) => ({ postJson: request => Effect.gen(function* () {
+export const client = (root, p, r, model, label, ids, verifyScope = scope, verifyResponseReceipt) => ({ postJson: request => Effect.gen(function* () {
   yield* verifyScope(root)
   const used = yield* ledger(root), number = used.calls + 1, body = JSON.parse(new TextDecoder().decode(request.body))
   yield* need(number <= p.maximumCalls && request.url === p.transport + "/chat/completions" && body.model === model && body.max_tokens === p.maxTokens &&
@@ -81,6 +81,7 @@ export const client = (root, p, r, model, label, ids, verifyScope = scope) => ({
   yield* io(() => writeFile(join(root, "wire", `${number}-request.body`), request.body, { flag: "wx", mode: 0o600 }))
   const start = performance.now(), raw = yield* r.NativeAdaptiveHttpClient.postJson({ ...request, timeoutMs: 60000 }), elapsedMs = performance.now() - start
   yield* io(() => writeFile(join(root, "wire", `${number}-response.body`), raw, { flag: "wx", mode: 0o600 }))
+  if (verifyResponseReceipt !== undefined) yield* io(() => verifyResponseReceipt(number, request.body, raw))
   const response = JSON.parse(new TextDecoder().decode(raw))
   yield* save(join(root, "wire", `${number}-response.json`), { label, elapsedMs, response })
   const tokens = actualTokens(response); yield* need(used.tokens + tokens <= p.maximumTokens, "Actual cost exceeded")

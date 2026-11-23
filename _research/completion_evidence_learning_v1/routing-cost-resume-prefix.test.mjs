@@ -9,9 +9,10 @@ import { promisify } from 'node:util'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { canonical, sha256 } from './domain.mts'
 import { buildResumeQueue, protocol } from './live-routing-resume.mjs'
+import { client } from './quality-run.mjs'
 import {
-  dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, publishResumeRecord,
-  resumeEventName, syncCompletedRow, verifyResumePrefix
+  dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, observeProviderUsage, providerTimingContract, providerUsageContract, publishResumeRecord,
+  resumeEventName, syncCompletedRow, verifyDurableResponseUsage, verifyResumePrefix
 } from './routing-cost-resume-prefix.mjs'
 
 const arms = ['always_reasoned', 'fixed_router']
@@ -24,7 +25,7 @@ const filename = fileURLToPath(new URL('./live-routing-resume.mjs', import.meta.
 const operatorFor = item => item.arm === 'always_reasoned' ? 'reasoned' : 'direct'
 const save = (path, value) => writeFile(path, JSON.stringify(value))
 
-async function fixture(t, newPlan = false) {
+async function fixture(t, newPlan = false, usageAccounting = false) {
   const root = await mkdtemp(join(tmpdir(), 'hswm-resume-boundary-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'resume-events'))
@@ -35,8 +36,9 @@ async function fixture(t, newPlan = false) {
     await mkdir(join(workRoot, 'wire'))
     children[arm] = { workRoot, remainingCaseIds: remaining[arm] }
   }
-  const { providerTiming: _newTiming, dispatchIntent: _newIntent, ...legacyProtocol } = protocol
-  const plan = { ...(newPlan ? protocol : legacyProtocol), root, originalCases: cases, children, originalPrefix: protocol.prefix, expiresAt: '2026-11-01T00:00:00.000Z',
+  const { providerTiming, dispatchIntent, providerUsage, ...legacyProtocol } = protocol
+  const plan = { ...legacyProtocol, ...(newPlan ? { providerTiming, dispatchIntent } : {}),
+    ...(usageAccounting ? { providerUsage } : {}), root, originalCases: cases, children, originalPrefix: protocol.prefix, expiresAt: '2026-11-01T00:00:00.000Z',
     budgetByArm: { always_reasoned: { maximumCalls: 22, maximumTokens: 125819 }, fixed_router: { maximumCalls: 20, maximumTokens: 122165 } } }
   await save(join(root, 'resume-plan.json'), plan)
   await save(join(root, 'resume-access.json'), { planSha256: sha256(await readFile(join(root, 'resume-plan.json'))),
@@ -310,4 +312,97 @@ test('a read-only inspection distinguishes unarmed, unresolved, and partially re
   assert.equal(complete.status, 'WIRE_PAIR_AWAITS_NATIVE_REPLAY')
   assert.equal(complete.newCalls, 0)
   assert.equal(complete.unfinished, null)
+})
+
+test('usage reconciliation checks each component and the context independently', () => {
+  const tokenizer = { count: 20, max_model_len: 25 }
+  const request = { max_tokens: 5 }
+  const assess = usage => observeProviderUsage(tokenizer, request, Buffer.from(JSON.stringify({ usage })))
+  assert.equal(assess({ prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 }).status, 'VERIFIED')
+  assert.equal(assess({ prompt_tokens: 20, completion_tokens: 0, total_tokens: 20 }).status, 'VERIFIED')
+  assert.deepEqual(assess({ prompt_tokens: 20, completion_tokens: 4, total_tokens: 25 }).mismatches, ['TOKEN_SUM'])
+  assert.deepEqual(assess({ prompt_tokens: 21, completion_tokens: 5, total_tokens: 26 }).mismatches, ['PROMPT_COUNT', 'CONTEXT_LIMIT'])
+  assert.deepEqual(assess({ prompt_tokens: 20, completion_tokens: 6, total_tokens: 26 }).mismatches, ['OUTPUT_LIMIT', 'CONTEXT_LIMIT'])
+  assert.equal(assess({ prompt_tokens: 20, total_tokens: 22 }).status, 'PROVIDER_USAGE_UNAVAILABLE')
+  assert.equal(observeProviderUsage(tokenizer, request, Buffer.from('invalid JSON')).status, 'PROVIDER_USAGE_UNAVAILABLE')
+})
+
+test('the strict suffix preserves paid wire bytes and blocks native recovery on usage mismatch', async t => {
+  const [next] = queue
+  const model = 'fixture'
+  const p = { transport: 'http://fixture.invalid/v1', maxTokens: 4, maximumCalls: 2, maximumTokens: 100, sampling: {} }
+  const tokenizer = { count: 5, max_model_len: 16 }
+  const request = { url: p.transport + '/chat/completions',
+    body: Buffer.from(JSON.stringify({ model, max_tokens: p.maxTokens, messages: [{ role: 'user', content: 'fixture prompt' }] })) }
+  const reply = usage => Buffer.from(JSON.stringify({ usage }))
+  const valid = reply({ prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 })
+  const inspect = async data => JSON.parse((await promisify(execFile)(process.execPath,
+    [filename, 'inspect-dispatch', data.root], { timeout: 15000 })).stdout)
+  const meter = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, 'http://fixture.invalid/tokenize')
+    return Response.json(tokenizer)
+  })
+
+  for (const example of [
+    { captured: [], rejected: reply({ prompt_tokens: 6, completion_tokens: 2, total_tokens: 8 }),
+      status: 'PROVIDER_USAGE_MISMATCH', details: ['PROMPT_COUNT'], reported: 8 },
+    { captured: [valid], rejected: reply({ prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 }),
+      status: 'PROVIDER_USAGE_MISMATCH', details: ['OUTPUT_LIMIT'], reported: 10 },
+    { captured: [], rejected: Buffer.from('unparseable response'),
+      status: 'PROVIDER_USAGE_UNAVAILABLE', details: undefined, reported: null }
+  ]) {
+    const data = await fixture(t, true, true)
+    const work = data.children[next.arm].workRoot, wire = join(work, 'wire')
+    let providerCalls = 0
+    const scripted = [...example.captured, example.rejected]
+    const scope = () => Effect.void
+    const delegate = { postJson: () => Effect.sync(() => {
+      const response = scripted[providerCalls++]
+      assert.ok(response)
+      return response
+    }) }
+    const runtime = {
+      NativeAdaptiveHttpClient: durableCompletionHttp(wire, 1, delegate, scope, true, true),
+      AdaptiveExecutorError: class extends Error {
+        constructor({ detail }) { super(detail) }
+      }
+    }
+    const ids = []
+    const http = client(work, p, runtime, model, next.c.id + '-reasoned', ids, scope,
+      (number, body, raw) => verifyDurableResponseUsage(wire, number, body, raw))
+    for (const observed of example.captured) {
+      assert.deepEqual(await Effect.runPromise(http.postJson(request)), observed)
+    }
+    await assert.rejects(Effect.runPromise(http.postJson(request)), new RegExp(example.status))
+    const badNumber = example.captured.length + 1
+    assert.equal(providerCalls, badNumber)
+    assert.deepEqual(ids, example.captured.map((_, index) => index + 1))
+    const responsePath = join(wire, badNumber + '-response.body')
+    assert.deepEqual(await readFile(responsePath), example.rejected)
+    await assert.rejects(readFile(join(wire, badNumber + '-response.json')), { code: 'ENOENT' })
+    const receiptPath = join(wire, badNumber + '-tokens.json')
+    const tokenizerBytes = await readFile(receiptPath)
+    const marker = JSON.parse(await readFile(join(wire, badNumber + '-dispatch-intent.json')))
+    assert.equal(marker.tokenizerSha256, sha256(tokenizerBytes))
+    const result = await inspect(data)
+    assert.equal(result.status, example.status)
+    assert.equal(result.completed, 0)
+    assert.equal(result.newCalls, 0)
+    assert.equal(result.unfinished.observedCalls, badNumber)
+    assert.equal(result.unfinished.observedTokens, null)
+    assert.equal(result.unfinished.usage.reportedTotalTokens, example.reported)
+    assert.deepEqual(result.unfinished.usage.mismatches, example.details)
+    const recovery = { allowWireNext: true, providerTiming: true, dispatchIntent: true, reconcileUsage: true }
+    await assert.rejects(data.verify(recovery), /Uncommitted response bodies/)
+    if (badNumber === 2) {
+      const envelope = join(wire, badNumber + '-response.json')
+      await save(envelope, { label: next.c.id + '-reasoned', response: JSON.parse(example.rejected), elapsedMs: 1 })
+      await assert.rejects(data.verify(recovery), /PROVIDER_USAGE_MISMATCH OUTPUT_LIMIT/)
+      await rm(envelope)
+    }
+    await save(receiptPath, { ...tokenizer, count: tokenizer.count + 1 })
+    await assert.rejects(inspect(data), error => /does not bind the exact tokenizer receipt/.test(JSON.parse(error.stdout).error))
+    assert.deepEqual(await readFile(responsePath), example.rejected)
+  }
+  assert.equal(meter.mock.callCount(), 4)
 })

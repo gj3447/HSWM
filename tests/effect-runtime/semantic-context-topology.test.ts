@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { execFile, execFileSync, spawnSync } from "node:child_process"
 import { createHash, randomInt } from "node:crypto"
 import { tmpdir } from "node:os"
@@ -12,9 +12,9 @@ import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, 
 import { HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
 import { readLlmSemanticFrame, type SemanticReadFrame } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
-import { prepareSemanticContext, executeSelectedSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
+import { prepareSemanticContext, executeSelectedSemanticContext, type ContextAssembly } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { contextHash, type ContextPlan, type ContextSpec } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
-import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, prepareActivationSourceRefresh, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
+import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, prepareActivationSourceRefresh, readActivationPolicy, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { coalitionAssessmentArms, coalitionAssessmentSpec, CoalitionActivationTrainingSchema, prepareCoalitionActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation, type ActivationFeatures } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
@@ -2153,4 +2153,238 @@ it("refreshes an admitted layout and its W atomically after owners adopt exact n
       }
     }).pipe(Effect.provide(open(root, [own])))
   }), { open: root => open(root, [bootstrap, own]), roleSources, bootstrapAuthorizationRef: bootstrap.authorizationRef }))
+}, 90000)
+
+it.skipIf(!process.env["HSWM_NODE_SWAP_LEGACY"])("scores native world and self forecasts after replacing the Node checker", () => {
+  const earlierExecutable = process.env["HSWM_NODE_SWAP_LEGACY"]
+  if (!earlierExecutable) throw new Error("Missing explicitly selected comparison executable")
+  const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex")
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value))
+  const identify = (executable: string) => {
+    const path = realpathSync(executable)
+    return { path, version: execFileSync(path, ["--version"], { env: {}, timeout: 3000, encoding: "utf8" }).trim(),
+      sha256: hash(readFileSync(path)) }
+  }
+  const beforeTool = identify(earlierExecutable), afterTool = identify(process.execPath)
+  expect(beforeTool.version).toMatch(/^v20\./u)
+  expect(afterTool.version).toMatch(/^v24\./u)
+  expect(beforeTool.sha256).not.toBe(afterTool.sha256)
+  const audit = [
+    "export const visible = [5, 7];", "export function ratio() { return 6 / 2; }", "export const dangling = ;",
+    "using first = null; export { first };", "export async function local() { await using second = null; }",
+    "export function invalid() { using unassigned; }",
+  ]
+  const cohorts = [
+    { tool: beforeTool, train: ["export const a = 1;", "export function b() {}", "using c = null;", "await using d = null;"] },
+    { tool: afterTool, train: ["export const q = 'empty';", "export class Window {}", "using r = null;", "await using s = null;"] },
+  ].map(({ tool, train }) => ({ tool, train, world: JSON.stringify({ train, audit }) }))
+  expect(new Set([...audit, ...cohorts.flatMap(item => item.train)].map(hash)).size).toBe(14)
+  const study = { contract: "hswm-native-world-self-node-swap/v1", cohorts, audit,
+    maximumSyntaxChecks: 20, score: "binary-brier/v1", features: ["ordinary", "explicit-disposal"] }
+  const cohortSha256 = hash(encode(study))
+  const forecastConfig = { encoderRevision: "workspace:source-kind/v1", featureNames: study.features, alpha: 1 }
+  const sourceKind = (source: string) => /\busing\s+\w+/u.test(source) ? 1 : 0
+  const runtimeSchema: HSWMCanonicalSchemaV2 = {
+    ...schema, kinds: schema.kinds.map(kind => kind.kind !== "semantic_participant" ? kind : {
+      ...kind, revisionPolicy: "LINEAR", referenceContracts: [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE,
+        roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: ["semantic_participant"], minimum: 0, maximum: 1 }] }]
+    })
+  }
+  const bytes = unwrap(canonicalAtomV2SchemaContentBytes(runtimeSchema))
+  const schemaPin = unwrap(decodeCanonicalAtomV2SchemaContent(bytes)).binding.content.sha256
+  const open = (root: string) => makeCanonicalAtomV2DurableRuntimeFileLayer(root, "loop-test", bytes,
+    [{ authorizationRef: "loop-test", schemaVersion: schema.schemaVersion, schemaContentSha256: schemaPin, scopes: ["loop-test"] }])
+  const policyUid = "policy:node-swap"
+  const actionSpec = (source: string): ContextSpec => ({ ...spec, event: JSON.stringify({ sourceSha256: hash(source), cohortSha256 }),
+    minimumConfidence: 0, minimumMargin: 0, mandatoryRelationUids: [], candidates: [
+      { id: "check", summary: "Predict the checker outcome from its current binding and source kind", relationUids: ["rule:a"] }
+    ] })
+  const useW = (plan: ContextPlan, source: string, revision: number) => ({
+    policyKey: key(policyUid, revision), mode: "EXPLORE",
+    features: { encoderRevision: forecastConfig.encoderRevision, eventSha256: contextHash(plan.spec.event),
+      values: sourceKind(source) === 0 ? [1, 0] : [0, 1] },
+  })
+  const priorReference = (atom: CanonicalAtomV2) => ({
+    referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: atom.key,
+  })
+  const roleSources = (cohort: typeof cohorts[number]) => ({ subject: cohort.world, context: JSON.stringify(cohort.tool) })
+  return run(fixture((runtime, root) => Effect.gen(function* () {
+    const seal = yield* runtime.stageContent("application/json", encode(study))
+    expect(seal.sha256).toBe(cohortSha256)
+    let checks = 0
+    const observe = (source: string, cohort: typeof cohorts[number], name: string) => {
+      checks++
+      expect(checks).toBeLessThanOrEqual(study.maximumSyntaxChecks)
+      const path = join(root, name + ".mjs")
+      writeFileSync(path, source, { mode: 0o600, flag: "wx" })
+      const started = process.hrtime.bigint()
+      const recorded = spawnSync(cohort.tool.path, ["--check", path], { env: {}, timeout: 3000, maxBuffer: 65536 })
+      const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6
+      expect(recorded.error).toBeUndefined()
+      expect(recorded.signal).toBeNull()
+      expect(recorded.stdout.byteLength).toBe(0)
+      if (recorded.status === 1) expect(recorded.stderr.toString("utf8")).toContain("SyntaxError:")
+      else expect(recorded.status).toBe(0)
+      expect(hash(readFileSync(path))).toBe(hash(source))
+      return { exit: recorded.status, pid: recorded.pid, elapsedMs, sourceSha256: hash(source), checkerSha256: cohort.tool.sha256,
+        stdoutSha256: hash(recorded.stdout), stderrSha256: hash(recorded.stderr) }
+    }
+    const checkBind = (frame: SemanticReadFrame | undefined, cohort: typeof cohorts[number], roleRevision: number) => {
+      const binding = roleSources(cohort)
+      expect(frame?.relation.key).toEqual(key("rule:a", roleRevision))
+      for (const role of ["subject", "context"] as const) {
+        expect(frame?.roles.find(member => member.role === role)).toMatchObject({
+          key: key("shared:" + role, roleRevision), owner: target(policyUid).owner,
+          contentUtf8: binding[role], contentSha256: hash(binding[role]),
+        })
+      }
+    }
+    const train = (rt: typeof runtime, cohort: typeof cohorts[number], start: number, roleRevision: number) =>
+      Effect.forEach(cohort.train, (source, index) => Effect.gen(function* () {
+        const revision = start + index
+        const plan = yield* prepareSemanticContext(rt, actionSpec(source))
+        let observation: ReturnType<typeof observe> | undefined
+        const result = yield* executeActivationLoop(rt, plan, {
+          mode: "TRAIN", decision: useW(plan, source, revision), target: target(policyUid, revision + 1),
+          cell: { base_url: "https://fixture.invalid/v1", model: "NODE_SWAP_LOCAL_RECEIPT", max_tokens: 32 },
+        }, {
+          http: { postJson: () => Effect.succeed(encode({ choices: [{ message: { content:
+            JSON.stringify({ prediction: "CHECK", uncertainty: "Observed by the bound executable." }) } }] })) },
+          evaluate: execution => Effect.sync(() => {
+            const frame = execution.assembly?.payload.frames[0]
+            checkBind(frame, cohort, roleRevision)
+            expect(frame?.event).toBe(plan.spec.event)
+            observation = observe(source, cohort, "train-" + revision)
+            return { reward: Number(observation.exit === 0), observed: JSON.stringify(observation),
+              source: "local:node-versioned-syntax-exit/v1", continue: true }
+          }),
+          admit: proposal => rt.submit(proposal.candidate),
+        })
+        if (!result.proposal || !result.execution.trace || !observation) return yield* Effect.fail("Missing actual observation or W update")
+        return { observation, trace: result.execution.trace.traceContent, feedback: result.proposal.outcomeContent, revision: revision + 1 }
+      }))
+    const read = (rt: typeof runtime, source: string, revision: number) => Effect.gen(function* () {
+      const plan = yield* prepareSemanticContext(rt, actionSpec(source))
+      const { atom, policy } = yield* readActivationPolicy(rt, plan, key(policyUid, revision))
+      const arm = policy.arms[0]
+      if (!arm || !arm.a[0]?.[0] || !arm.a[1]?.[1]) return yield* Effect.fail("Missing two scoped activation statistics")
+      expect(arm.a[0][1]).toBe(0)
+      expect(arm.a[1][0]).toBe(0)
+      const totals = [{ trials: arm.a[0][0] - 1, successes: arm.b[0] ?? 0 }, { trials: arm.a[1][1] - 1, successes: arm.b[1] ?? 0 }]
+      expect(totals.reduce((sum, row) => sum + row.trials, 0)).toBe(arm.observations)
+      return { content: atom.content, totals }
+    })
+    const first = cohorts[0], second = cohorts[1]
+    if (!first || !second || !audit[0]) return yield* Effect.fail("Missing study cases")
+    const initial = yield* prepareSemanticContext(runtime, actionSpec(audit[0]))
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, initial, forecastConfig, target(policyUid))).candidate)
+    const trainingBefore = yield* train(runtime, first, 0, 0)
+    const trainedBefore = yield* read(runtime, audit[0], 4)
+    const prior = (yield* runtime.snapshot).canonical
+    const nextRoles = roleSources(second)
+    const participants = yield* Effect.forEach(["subject", "context"] as const, role => Effect.gen(function* () {
+      const member = prior.atoms.find(atom => atom.key.atomUid === "shared:" + role)
+      if (!member) return yield* Effect.fail("Missing versioned study role")
+      const content = yield* runtime.stageContent("text/plain", Buffer.from(nextRoles[role]))
+      return { ...member, key: key(member.key.atomUid, 1), content, references: [priorReference(member)],
+        provenance: { mode: "DERIVATION" as const, sourceRef: member.key, evidenceSha256: seal.sha256 } }
+    }))
+    const relation = prior.atoms.find(atom => atom.key.atomUid === "rule:a")
+    if (!relation) return yield* Effect.fail("Missing current checker relation")
+    const successor = { ...relation, key: key(relation.key.atomUid, 1), references: [priorReference(relation), ...relation.references.map(ref => ({
+      ...ref, target: participants.find(member => member.key.atomUid === ref.target.atomUid)?.key ?? ref.target,
+    }))], provenance: { mode: "DERIVATION" as const, sourceRef: relation.key, evidenceSha256: seal.sha256 } }
+    const writes = [...participants, successor]
+    const bindingReceipt = yield* runtime.submit(makeCanonicalAtomV2ContentBoundInput(schemaPin, {
+      _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2", transitionId: "node-swap:adopt",
+      expectedStateRevision: prior.revision, schemaVersion: schema.schemaVersion, actorClaim: "local:node-swap",
+      authorizationRef: "loop-test", scope: "loop-test", decidedAt: target(policyUid).decidedAt, traceRef: null,
+      readSet: [...new Map(writes.flatMap(atom => atom.references.map(ref => ref.target)).filter(item => item.revisionId === 0)
+        .map(item => [contextHash(item), item])).values()], writes, provenanceSha256: seal.sha256,
+    }, writes.map(atom => ({ key: atom.key, payload: atom.content, envelope: unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
+    const current = yield* prepareSemanticContext(runtime, actionSpec(audit[0]))
+    const stale = yield* selectContextActivation(runtime, current, useW(current, audit[0], 4)).pipe(Effect.either)
+    expect(stale).toMatchObject({ _tag: "Left", left: { detail: "Rule/source revision, role or activation scope changed" } })
+    const refresh = yield* prepareActivationSourceRefresh(runtime, current, key(policyUid, 4), target(policyUid, 5))
+    expect(refresh.sourceRefresh.adopted.map(value => [value.role, value.previousSource.revisionId, value.source.revisionId]))
+      .toEqual([["subject", 0, 1], ["context", 0, 1]])
+    expect(refresh.sourceRefresh.statistics).toBe("RESET_NOT_TRANSFERRED")
+    expect(refresh.policy.arms[0]?.observations).toBe(0)
+    yield* runtime.submit(refresh.candidate)
+    const past = trainingBefore.at(-1)
+    if (!past) return yield* Effect.fail("Missing historical observation")
+    const replay = yield* prepareActivationLearning(runtime, current, { traceContent: past.trace,
+      reward: Number(past.observation.exit === 0), observed: JSON.stringify(past.observation), source: "local:node-versioned-syntax-exit/v1",
+    }, target(policyUid, 6)).pipe(Effect.either)
+    expect(Either.isLeft(replay)).toBe(true)
+    const trainingAfter = yield* train(runtime, second, 5, 1)
+    const trainedAfter = yield* read(runtime, audit[0], 9)
+    const trained = [trainedBefore, trainedAfter]
+    const postTrain = yield* runtime.snapshot
+    const cliCwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
+    const assemble = (source: string, plan: ContextPlan, revision: number) => {
+      const child = spawnSync(join(cliCwd, "bin/hswm-activation"), [], {
+        cwd: cliCwd, timeout: 12000, encoding: "utf8", input: JSON.stringify({
+          contract: "hswm-context-activation-cli/v1", action: "assemble", durableRoot: root, journalLineageId: "loop-test",
+          schema: runtimeSchema, spec: plan.spec, expectedPlanSha256: plan.planSha256,
+          decision: { ...useW(plan, source, revision), mode: "EXPLOIT" },
+        }),
+      })
+      expect(child.error).toBeUndefined()
+      expect(child.status, child.stderr).toBe(0)
+      const value: {
+        readonly selection: { readonly policyKey: CanonicalAtomV2Key; readonly policyContent: { readonly sha256: string } };
+        readonly assembly: ContextAssembly;
+      } = JSON.parse(child.stdout)
+      expect(child.pid).not.toBe(process.pid)
+      return { ...value, pid: child.pid }
+    }
+    const probability = (counts: readonly { trials: number; successes: number }[]) =>
+      (1 + counts.reduce((sum, row) => sum + row.successes, 0)) / (2 + counts.reduce((sum, row) => sum + row.trials, 0))
+    const forecasts = yield* Effect.forEach(audit, source => Effect.gen(function* () {
+      const plan = yield* prepareSemanticContext(runtime, actionSpec(source))
+      const assembled = assemble(source, plan, 9)
+      expect(assembled.selection.policyKey).toEqual(key(policyUid, 9))
+      expect(assembled.selection.policyContent).toEqual(trainedAfter.content)
+      checkBind(assembled.assembly.payload.frames[0], second, 1)
+      const index = sourceKind(source)
+      const groups = trained.flatMap(item => item.totals.slice(index, index + 1))
+      return { sourceSha256: hash(source), sourceKind: index, prediction: {
+        jointBefore: probability(groups.slice(0, 1)), jointAfter: probability(groups.slice(1)),
+        worldOnly: probability(groups), selfOnlyBefore: probability(trainedBefore.totals), selfOnlyAfter: probability(trainedAfter.totals),
+      }, policy: assembled.selection.policyContent.sha256, assemblySha256: assembled.assembly.assemblySha256, processId: assembled.pid }
+    }))
+    const forecastPin = yield* runtime.stageContent("application/json", encode(forecasts))
+    const outcomes = audit.map((source, index) => ({
+      before: observe(source, first, "audit-before-" + index), after: observe(source, second, "audit-after-" + index),
+    }))
+    type Prediction = typeof forecasts[number]["prediction"]
+    const brier = (model: (prediction: Prediction, current: boolean) => number) => forecasts.flatMap(({ prediction }, index) => {
+      const row = outcomes[index]
+      if (!row) throw new Error("Missing paired checker outcome")
+      return [false, true].map(current =>
+        (model(prediction, current) - Number((current ? row.after : row.before).exit === 0)) ** 2)
+    }).reduce((sum, score) => sum + score, 0) / (2 * audit.length)
+    const scores = {
+      joint: brier((prediction, current) => current ? prediction.jointAfter : prediction.jointBefore),
+      worldOnly: brier(prediction => prediction.worldOnly),
+      selfOnly: brier((prediction, current) => current ? prediction.selfOnlyAfter : prediction.selfOnlyBefore),
+      frozenBefore: brier(prediction => prediction.jointBefore),
+    }
+    const changed = outcomes.filter(row => row.before.exit !== row.after.exit).length
+    expect(changed).toBeGreaterThan(0)
+    expect(checks).toBe(study.maximumSyntaxChecks)
+    expect((yield* runtime.snapshot).journalHead).toEqual(postTrain.journalHead)
+    expect(hash(yield* runtime.readContent(trainedBefore.content))).toBe(trainedBefore.content.sha256)
+    expect(hash(yield* runtime.readContent(forecastPin))).toBe(forecastPin.sha256)
+    expect(identify(first.tool.path)).toEqual(first.tool)
+    expect(identify(second.tool.path)).toEqual(second.tool)
+    console.log(JSON.stringify({ evidence: "NATIVE_WORLD_SELF_NODE_SWAP", study, cohortSha256, forecasts, forecastPin,
+      scores, outcomes, changed, checks, trainingBefore, trainingAfter, trained, adopted: refresh.sourceRefresh,
+      stalePolicyRejected: true, oldFeedbackRejected: true, bindingReceiptSha256: bindingReceipt.receipt.record.sha256,
+      finalHead: postTrain.journalHead.sha256, modelCalls: 0 }))
+  }), { open, roleSources: {
+    subject: { owner: target(policyUid).owner, source: cohorts[0]?.world ?? "" },
+    context: { owner: target(policyUid).owner, source: JSON.stringify(beforeTool) },
+  } }))
 }, 90000)

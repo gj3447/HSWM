@@ -871,7 +871,7 @@ it.effect("matches a reopened nested role and exception witness to the actual po
   const cases = Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
     const participant = (uid: string) => Effect.gen(function* () {
-      const content = yield* runtime.stageContent("text/plain", encoder.encode(uid + " · 문맥"))
+      const content = yield* runtime.stageContent("text/plain", encoder.encode(uid + " · 문맥 · 🧪\n,\"frameSha256\":\"literal\""))
       return atom(uid, "semantic_participant", content)
     })
     const shared = yield* participant("participant:repeated")
@@ -974,17 +974,21 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         expect(JSON.parse(accepted.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
         const [primary, repeated] = raw.observed
         if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
-        const changeFrame = (observation: typeof primary, update: (frame: SemanticReadFrame) => SemanticReadFrame) => {
+        const bindRequest = (observation: typeof primary, storedRequest: string, frameSha256?: string) => {
           const posted = JSON.parse(observation.posted) as { messages: [{ role: string; content: string }] }
-          const request = JSON.parse(posted.messages[0].content) as { frame: SemanticReadFrame }
-          const trace = JSON.parse(observation.storedTrace) as { request: CanonicalAtomV2["content"] }
-          request.frame = update(request.frame)
-          const storedRequest = JSON.stringify(request)
+          const trace = JSON.parse(observation.storedTrace) as { request: CanonicalAtomV2["content"]; frameSha256: string }
           posted.messages[0].content = storedRequest
           const requestBytes = encoder.encode(storedRequest)
           return { ...observation, posted: JSON.stringify(posted), storedRequest,
-            storedTrace: JSON.stringify({ ...trace, request: { ...trace.request,
+            storedTrace: JSON.stringify({ ...trace, frameSha256: frameSha256 ?? trace.frameSha256, request: { ...trace.request,
               byteLength: requestBytes.byteLength, sha256: createHash("sha256").update(requestBytes).digest("hex") } }) }
+        }
+        const changeFrame = (observation: typeof primary, update: (frame: SemanticReadFrame) => SemanticReadFrame) => {
+          const request = JSON.parse(observation.storedRequest) as { frame: SemanticReadFrame }
+          const { frameSha256: _previous, ...bare } = update(request.frame)
+          const frameSha256 = createHash("sha256").update(JSON.stringify(bare)).digest("hex")
+          request.frame = { ...bare, frameSha256 }
+          return bindRequest(observation, JSON.stringify(request), frameSha256)
         }
         const wrongObjects = objects.map(object => object.descriptor.sha256 === top.content.sha256
           ? { ...object, body: object.body.replace('"copy"', '"leaf"') } : object)
@@ -1037,6 +1041,22 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         const requestVerdict = invokeRawComposed(wrongRequestDigest)
         expect(requestVerdict.status).toBe(2)
         expect(requestVerdict.stderr).toContain("stored request byte length or SHA-256 differs from trace descriptor")
+
+        const mirroredDigest = JSON.parse(primary.storedRequest) as { frame: SemanticReadFrame }
+        const inventedSha256 = "0".repeat(64)
+        expect(mirroredDigest.frame.frameSha256).not.toBe(inventedSha256)
+        mirroredDigest.frame = { ...mirroredDigest.frame, frameSha256: inventedSha256 }
+        const mirrored = bindRequest(primary, JSON.stringify(mirroredDigest), inventedSha256)
+
+        const reescaped = primary.storedRequest.replace("문", "\\ubb38")
+        expect(reescaped).not.toBe(primary.storedRequest)
+        expect(JSON.parse(reescaped)).toEqual(JSON.parse(primary.storedRequest))
+        const reencoded = bindRequest(primary, reescaped)
+        for (const modified of [mirrored, reencoded]) {
+          const verdict = invokeRawComposed({ ...raw, observed: [modified, repeated] })
+          expect(verdict.status).toBe(2)
+          expect(verdict.stderr).toContain("native frame SHA-256 differs from exact request frame bytes")
+        }
       }
     }).pipe(Effect.provide(layer(root)))))
 }).pipe(Effect.provide(noSubprocess)))

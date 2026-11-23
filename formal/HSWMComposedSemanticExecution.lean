@@ -210,10 +210,6 @@ private def checkRequest (descriptor : Content) (body : String) : Except String 
   else
     .error "stored request byte length or SHA-256 differs from trace descriptor"
 
-structure BoundDispatch where
-  dispatch : Dispatch
-  requestBody : BoundBody
-
 structure Graph where
   revision : Nat
   atoms : List Atom
@@ -336,6 +332,69 @@ private def projectEvent (inputEvent : Option String) (event : String) : Except 
     expect (decoded.compress == expected.compress) "posted episode event differs from its supplied input"
     return stepEvent
 
+structure NativeFrame where
+  executionId : String
+  event : String
+  revision : Json
+  relation : Json
+  roles : Json
+  priorEvidence : Json
+  sha256 : String
+  start : String.Pos.Raw
+  stop : String.Pos.Raw
+
+def NativeFrame.preimage (frame : NativeFrame) (request : String) : String :=
+  String.Pos.Raw.extract request frame.start frame.stop ++ "}"
+
+open Std.Internal.Parsec Std.Internal.Parsec.String in
+private def nativeFrameParser : Parser NativeFrame := do
+  let position : Parser String.Pos.Raw := fun input => .success input input.2.offset
+  let stringValue := skipChar '"' *> Json.Parser.str
+  skipString "{\"contract\":\"hswm-llm-semantic-predict/v1\",\"executionId\":"
+  let executionId ← stringValue
+  skipString ",\"frame\":"
+  let start ← position
+  -- The native writer appends frameSha256 as the final frame field. Use its
+  -- actual preimage span to preserve nested key order and UTF-8 escapes.
+  skipString "{\"event\":"
+  let event ← stringValue
+  skipString ",\"stateRevision\":"
+  let revision ← Json.Parser.anyCore
+  skipString ",\"relation\":"
+  let relation ← Json.Parser.anyCore
+  skipString ",\"roles\":"
+  let roles ← Json.Parser.anyCore
+  skipString ",\"priorEvidence\":"
+  let priorEvidence ← Json.Parser.anyCore
+  let stop ← position
+  skipString ",\"frameSha256\":"
+  let sha256 ← stringValue
+  skipString "},\"requiredOutput\":{\"prediction\":\"string\",\"uncertainty\":\"string\"}}"
+  eof
+  return ⟨executionId, event, revision, relation, roles, priorEvidence, sha256, start, stop⟩
+
+def readNativeFrame (request : String) : Except String NativeFrame :=
+  nativeFrameParser.run request
+
+structure BoundFrame (request : String) where
+  native : NativeFrame
+  parsed : readNativeFrame request = .ok native
+  digest : SHA256.digestUtf8 (native.preimage request) = native.sha256
+
+private def checkFrame (request : String) : Except String (BoundFrame request) :=
+  match parsed : readNativeFrame request with
+  | .error detail => .error ("invalid native prediction frame: " ++ detail)
+  | .ok native =>
+    if digest : SHA256.digestUtf8 (native.preimage request) = native.sha256 then
+      .ok ⟨native, parsed, digest⟩
+    else
+      .error "native frame SHA-256 differs from exact request frame bytes"
+
+structure BoundDispatch where
+  dispatch : Dispatch
+  requestBody : BoundBody
+  frame : BoundFrame requestBody.body
+
 private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) :
     Except String BoundDispatch := do
   let transport ← Json.parse (← stringField observation "posted")
@@ -345,29 +404,26 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   let body ← stringField message "content"
   expect (body == (← stringField observation "storedRequest")) "posted content differs from the stored native request bytes"
   let storedTrace ← Json.parse (← stringField observation "storedTrace")
-  let request ← Json.parse body
-  expect ((← stringField request "contract") == "hswm-llm-semantic-predict/v1" &&
-    (← stringField storedTrace "contract") == "hswm-llm-semantic-trace/v1") "wrong native prediction or trace contract"
+  expect ((← stringField storedTrace "contract") == "hswm-llm-semantic-trace/v1") "wrong native trace contract"
   let descriptor : Content ← fromJson? (← field storedTrace "request")
   expect (descriptor.mediaType ==
     "application/vnd.hswm.llm-semantic-request-v1+json") "trace does not name a prediction request"
   let requestBody ← checkRequest descriptor body
-  let frame ← field request "frame"
-  let event ← stringField frame "event"
-  let revision ← (← field frame "stateRevision").getNat?
-  let relation ← field frame "relation"
+  let frame ← checkFrame requestBody.body
+  let native := frame.native
+  let revision ← native.revision.getNat?
+  let relation := native.relation
   let key : Key ← fromJson? (← field relation "key")
   let traceKey : Key ← fromJson? (← field storedTrace "relationKey")
-  let execution ← stringField request "executionId"
-  expect (!execution.isEmpty && execution == (← stringField storedTrace "executionId") &&
-    event == (← stringField storedTrace "event") && decide (key = traceKey) &&
-    (← stringField frame "frameSha256") == (← stringField storedTrace "frameSha256")) "posted frame differs from its stored trace"
+  expect (!native.executionId.isEmpty && native.executionId == (← stringField storedTrace "executionId") &&
+    native.event == (← stringField storedTrace "event") && decide (key = traceKey) &&
+    native.sha256 == (← stringField storedTrace "frameSha256")) "posted frame differs from its stored trace"
   let relationAtom ← exactAtom graph key
   let semantic ← field relation "semantic"
   let expectedSemantic ← Json.parse (← bodyFor graph relationAtom.content)
   expect (semantic.compress == expectedSemantic.compress) "posted relation payload differs from its graph object"
   let references : List String ← fromJson? (← field semantic "exceptionRefs")
-  let roles ← (← field frame "roles").getArr?
+  let roles ← native.roles.getArr?
   let selected ← roles.toList.mapM fun wireRole => do
     let role : OrderedRole ← fromJson? wireRole
     let participant ← exactAtom graph role.key
@@ -376,9 +432,9 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
     return role
   let path : List String ← fromJson? (← field observation "path")
   let ancestry : List Binding ← fromJson? (← field observation "ancestry")
-  let stepEvent ← projectEvent inputEvent event
+  let stepEvent ← projectEvent inputEvent native.event
   let leaf : LeafFrame := ⟨key, ← stringField relation "owner", stepEvent, selected, references⟩
-  return ⟨⟨path, ancestry, revision, leaf⟩, requestBody⟩
+  return ⟨⟨path, ancestry, revision, leaf⟩, requestBody, frame⟩
 
 structure RawProjection where
   revision : Nat
@@ -438,6 +494,16 @@ theorem raw_accepted_binds_exact_content (input : Json) (ok : rawAccepted input 
   exact ⟨projection, projected,
     fun object member => (Content.binds_iff _ _).mp (projection.objects.bound object member),
     fun posted _ => (Content.binds_iff _ _).mp posted.requestBody.bound⟩
+
+/-- Each accepted dispatch carries the digest of the frame preimage parsed
+from its own exact request body. -/
+theorem raw_accepted_binds_native_frame (input : Json) (ok : rawAccepted input = .ok true) :
+    ∃ projection, projectRawWitness input = .ok projection ∧
+      ∀ posted ∈ projection.transports,
+        readNativeFrame posted.requestBody.body = .ok posted.frame.native ∧
+        SHA256.digestUtf8 (posted.frame.native.preimage posted.requestBody.body) = posted.frame.native.sha256 := by
+  obtain ⟨projection, projected, _⟩ := raw_accepted_refines_occurrences input ok
+  exact ⟨projection, projected, fun posted _ => ⟨posted.frame.parsed, posted.frame.digest⟩⟩
 
 def contract := "hswm-composed-semantic-execution-witness/v1"
 

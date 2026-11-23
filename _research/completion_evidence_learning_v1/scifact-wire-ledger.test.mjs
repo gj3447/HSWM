@@ -147,3 +147,23 @@ test('the registry follows the same rotating conditions as native study executio
   assert.equal(recorded.length, 11)
   assert.deepEqual(recorded.slice(6).map(value => value.arm), ['observations', 'learned', 'removed', 'restored', 'parent'])
 })
+
+test('preserves prompt-count and output-cap mismatches before refusing continuation', async t => {
+  for (const usage of [
+    { prompt_tokens: 11, completion_tokens: 5, total_tokens: 16 },
+    { prompt_tokens: 10, completion_tokens: 17, total_tokens: 27 }
+  ]) {
+    const path = await fixture(t)
+    const writer = await createDocumentWireLedger(path, registration)
+    const observed = Buffer.from(JSON.stringify({ usage }))
+    assert.deepEqual(await writer.capture(training, body, tokenized, allow, async () => observed), observed)
+    const snapshot = await inspectDocumentWire(path, registration)
+    assert.equal(snapshot.status, 'ACTUAL_USAGE_DIFFERS_FROM_RESERVATION')
+    assert.equal(snapshot.observedTokens, usage.total_tokens)
+    assert.equal(snapshot.attempts[0].promptTokens, 10)
+    assert.equal(snapshot.attempts[0].responseSha256, sha256(observed))
+    await assert.rejects(writer.capture(heldout, body, tokenized, allow, offline), /usage remains unresolved/)
+    await assert.rejects(openDocumentWireContinuation(path, registration, snapshot), /cannot support continuation/)
+    assert.deepEqual(await inspectDocumentWire(path, registration), snapshot)
+  }
+})

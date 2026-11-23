@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { renderContextPrompt } from '../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js'
 import { documentWireSchedule } from './scifact-document-controls.mjs'
-import { runDocumentFromWire } from './scifact-document-cli.mjs'
+import { auditPreflightDecision, runDocumentFromWire, verifyAuditPreflight } from './scifact-document-cli.mjs'
 import { previewDocumentAudit } from './scifact-audit-preview.mjs'
 import { loadRuntime } from './run.mjs'
 import { createDocumentWireLedger, openDocumentWireContinuation } from './scifact-wire-ledger.mjs'
@@ -23,6 +23,17 @@ const call = async (...args) => JSON.parse((await exec(process.execPath, [cli, .
 const jsonFile = async path => JSON.parse(await readFile(path, 'utf8'))
 const studySettings = { trainCount: 2, auditCount: 2, phase: 'DEVELOPMENT', familyAlpha: 0.05,
   noninferiorityMargin: 0.05, minimumTokenReduction: 0.05, maximumTotalTokens: 20000, maximumEvaluationTokensPerGroup: 6000 }
+
+test('audit preflight keeps unaccounted costs distinct from a confirmed futility stop', () => {
+  const fit = { status: 'AUDIT_RESERVATIONS_FIT_HISTORICAL_TOKENIZER' }
+  const omitted = { baseline: 'parent', omittedStageBasis: 'EXCLUDES_OMITTED_STAGE_COSTS', declaredCostBoundRuledOut: true }
+  assert.deepEqual(auditPreflightDecision(fit, { comparisons: [omitted] }), { status: 'NO_PREFLIGHT_BLOCKER' })
+  const complete = { ...omitted, omittedStageBasis: 'ALL_STAGES_ACCOUNTED' }
+  assert.deepEqual(auditPreflightDecision(fit, { comparisons: [complete] }),
+    { status: 'AUDIT_PREFLIGHT_COST_RULED_OUT', baselines: ['parent'] })
+  assert.deepEqual(auditPreflightDecision({ status: 'AUDIT_REQUEST_LIMIT_EXCEEDED' }, { comparisons: [] }),
+    { status: 'AUDIT_PREFLIGHT_BUDGET_BLOCKED', reason: 'AUDIT_REQUEST_LIMIT_EXCEEDED' })
+})
 
 test('the compact profile binds W selection to the literal document and exact role occurrences', {
   skip: !archiveRoot && 'Set HSWM_SCIFACT_ARCHIVE_ROOT to the existing hydrated archive', timeout: 105000
@@ -242,8 +253,24 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
   await assert.rejects(call('preview-audit', root, 'unused-tokenizer', 'unused-calibration'),
     error => /requires every recorded TRAIN response and no AUDIT intent/.test(error.stderr))
 
-  await add(1)
   const runtime = await Effect.runPromise(loadRuntime())
+  const trainingBoundary = await call('inspect-live', root)
+  let remainingTraining = 0
+  const trainingResume = await runDocumentFromWire(runtime, { root, plan, planSha256: prepared.planSha256 },
+    join(directory, 'train-only-continuation'), trainingBoundary, async () => ({ mode }) => ({ postJson: request => Effect.tryPromise(async () => {
+      assert.equal(mode, 'TRAIN')
+      assert.equal(++remainingTraining, 1)
+      const expected = await fixtureWire(1)
+      assert.ok(expected.request.equals(request.body))
+      return expected.fixtureReply
+    }) }), { limit: plan.study.plan.schedule.filter(episode => episode.mode === 'TRAIN').length })
+  assert.equal(trainingResume.replayed, 1)
+  assert.equal(remainingTraining, 1)
+  assert.equal(trainingResume.result.trainingReceipts.length, 2)
+  assert.equal(trainingResume.result.audit.length, 0)
+  assert.deepEqual(await call('inspect-live', root), trainingBoundary)
+
+  await add(1)
   const trainWire = await call('inspect-live', root)
   const trainSnapshot = join(directory, 'completed-training')
   const restoredTrain = await runDocumentFromWire(runtime, { root, plan, planSha256: prepared.planSha256 }, trainSnapshot, trainWire)
@@ -277,6 +304,17 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
   assert.equal(partlyAudited.audit[0].arm, 'parent')
 
   const checkpoint = await call('inspect-live', root)
+  const preflightInputs = { root, plan, planSha256: prepared.planSha256 }
+  const preflightTokenizer = { historicalModelLimit: 8192, tokenize: () => Array(17).fill(7) }
+  await assert.rejects(verifyAuditPreflight(runtime, preflightInputs, checkpoint, { ...preflightTokenizer, historicalModelLimit: 400 }),
+    /Audit preflight refused continuation: AUDIT_REQUEST_LIMIT_EXCEEDED/)
+  const preflight = await verifyAuditPreflight(runtime, preflightInputs, checkpoint, preflightTokenizer)
+  assert.equal(preflight.size, 10)
+  const altered = new Map([...preflight].map(([key, value]) => [key, { ...value, promptSha256: 'f'.repeat(64) }]))
+  const rejectedPath = join(directory, 'altered-preflight')
+  await assert.rejects(runDocumentFromWire(runtime, preflightInputs, rejectedPath, checkpoint,
+    async () => assert.fail('altered recorded prompt opened the suffix'), { auditRequests: altered }), /Audit request differs from the preflight prompt/)
+  assert.deepEqual(await call('inspect-live', root), checkpoint)
   const attempt = `resume-${randomUUID()}`
   await mkdir(join(root, attempt))
   const resumedPath = join(root, attempt, 'live')
@@ -295,7 +333,7 @@ test('CLI rebuilds only the verified native prefix and reconciles a complete off
         return recorded.fixtureReply
       })
     }) })
-  })
+  }, { auditRequests: preflight })
   assert.equal(opened, 1)
   assert.equal(resumed.replayed, 3)
   assert.deepEqual(dispatched, schedule.slice(3))

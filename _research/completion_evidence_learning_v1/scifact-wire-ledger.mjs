@@ -61,14 +61,19 @@ function reserve(limits, used, promptTokens, modelLimit) {
   return reserved
 }
 
-function measure(limits, used, body) {
-  let usage
-  try { usage = reportedTokens(decode(body)) } catch { usage = { status: 'INVALID', tokens: null } }
+function measure(limits, used, body, promptTokens) {
+  let response, usage
+  try {
+    response = decode(body)
+    usage = reportedTokens(response)
+  } catch { usage = { status: 'INVALID', tokens: null } }
   const cost = usage.tokens
   const next = used + (cost ?? 0)
   const exact = Number.isSafeInteger(next)
   const problem = cost === null ? 'ACTUAL_USAGE_UNAVAILABLE'
-    : !exact || cost > limits.maximumTokensPerGroup || next > limits.maximumTotalTokens ? 'ACTUAL_TOKEN_LIMIT_EXCEEDED' : null
+    : !exact || cost > limits.maximumTokensPerGroup || next > limits.maximumTotalTokens ? 'ACTUAL_TOKEN_LIMIT_EXCEEDED'
+      : response.usage.prompt_tokens !== promptTokens || response.usage.completion_tokens > limits.maxOutputTokens
+        ? 'ACTUAL_USAGE_DIFFERS_FROM_RESERVATION' : null
   return { usage, next: exact ? next : null, problem }
 }
 
@@ -118,7 +123,7 @@ function documentWireWriter(directory, registration, completed, used) {
       const raw = Buffer.from(await send(body))
       require(raw.byteLength <= maximumBodyBytes, 'Completion response exceeds the wire byte limit')
       await publish(directory, nameFor(number, 'response'), { ...bound, requestSha256: sha256(body), ...bodyFor(raw) })
-      const measured = measure(registration, used, raw)
+      const measured = measure(registration, used, raw, promptTokens)
       used = measured.next
       completed++
       blocked = measured.problem !== null
@@ -154,10 +159,10 @@ export async function inspectDocumentWire(directory, registration) {
     const response = await readRecord(join(directory, responseName))
     const { body: _responseBytes, bodySha256: responseSha256, requestSha256, ...linked } = response
     require(same(linked, expected) && requestSha256 === bodySha256, 'Completion response differs from its exact request')
-    const measured = measure(registration, used, recordedBody(response, true))
+    const measured = measure(registration, used, recordedBody(response, true), promptTokens)
     used = measured.next
     budgetProblem = measured.problem
-    attempts.push({ ...episode, number, requestSha256, responseSha256, usage: measured.usage })
+    attempts.push({ ...episode, number, requestSha256, responseSha256, promptTokens, usage: measured.usage })
   }
   require(names.size === 0, 'Completion records are out of order or unbound')
   const complete = attempts.length === registration.schedule.length && unresolved === null

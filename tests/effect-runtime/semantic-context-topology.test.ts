@@ -17,7 +17,7 @@ import { contextHash, type ContextPlan, type ContextSpec } from "../../src/hswm/
 import { prepareActivationInitialization, executeContextActivation, prepareActivationLearning, prepareActivationSourceRefresh, selectContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { pairedAssessmentSpec, PairedActivationTrainingSchema, preparePairedActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { coalitionAssessmentArms, coalitionAssessmentSpec, CoalitionActivationTrainingSchema, prepareCoalitionActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
-import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
+import { allocatePairedContrast, chooseActivation, encodePairedActivationFeatures, initializeActivation, updateActivation, type ActivationFeatures } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import type { rollupCredit } from "../../src/hswm/effect-runtime/src/semantic-context-coalition-credit-domain.js"
 import { prepareContextGuardSynthesis, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "../../src/hswm/effect-runtime/src/semantic-context-topology-runtime.js"
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
@@ -847,9 +847,12 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     }
     expect((yield* runtime.snapshot).canonical).toEqual(frozen)
     const control = join(root, "coalition-control")
+    const rewardControls = join(root, "coalition-reward-controls")
     const children = readdirSync(root).filter(name => name !== "coalition-files")
-    mkdirSync(control, { mode: 0o700 })
-    execFileSync("cp", ["-a", "--", ...children.map(name => join(root, name)), control], { timeout: 5000, maxBuffer: 65536 })
+    for (const directory of [control, rewardControls]) {
+      mkdirSync(directory, { mode: 0o700 })
+      execFileSync("cp", ["-a", "--", ...children.map(name => join(root, name)), directory], { timeout: 5000, maxBuffer: 65536 })
+    }
     const training = { contract: "hswm-coalition-activation-training/v1", policyKey: base.key, partition: "TRAIN", cases: caseRecords }
     const successor = target("policy:coalition-outcomes", 1)
     const wrong = { ...caseRecords[0]!, traces: { ...caseRecords[0]!.traces, ac: caseRecords[0]!.traces.ab } }
@@ -882,7 +885,7 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     expect(receipt.creditBasis).toEqual({ trainingSha256: contextHash(receipt.training), factorKeys })
     const observedRows = receipt.measured as Array<{ values: Record<typeof coalitionAssessmentArms[number], number>;
       interactions: Record<"ab" | "ac" | "bc" | "abc", number>;
-      credit: Either.Either.Right<ReturnType<typeof rollupCredit>> }>
+      credit: Either.Either.Right<ReturnType<typeof rollupCredit>>; features: ActivationFeatures }>
     for (const row of observedRows) {
       const { base, a, b, c, abc } = row.values
       const { ab, ac, bc, abc: thirdOrder } = row.interactions
@@ -915,6 +918,59 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     expect(Either.isLeft(yield* Effect.either(runtime.submit(denied)))).toBe(true)
     yield* runtime.submit(learned.candidate)
     expect(Either.isLeft(yield* Effect.either(runtime.submit(learned.candidate)))).toBe(true)
+
+    const orderedPairs = ["ab", "ac", "bc"] as const
+    const rewardBindings = [
+      { id: "swap-ac-bc", rewardsFrom: ["ab", "bc", "ac"] },
+      { id: "swap-ab-ac", rewardsFrom: ["ac", "ab", "bc"] },
+      { id: "rotate-left", rewardsFrom: ["ac", "bc", "ab"] },
+      { id: "rotate-right", rewardsFrom: ["bc", "ab", "ac"] },
+      { id: "swap-ab-bc", rewardsFrom: ["bc", "ac", "ab"] },
+      { id: "common", rewardsFrom: ["abc", "abc", "abc"] },
+    ] as const
+    const creditReceipt = yield* runtime.readContent(learned.coalitionOutcomeEvidence)
+    const preparedControls = yield* Effect.gen(function* () {
+      const journal = yield* CanonicalAtomV2DurableRuntime
+      const before = yield* journal.snapshot
+      expect(before.canonical).toEqual(frozen)
+      const startsFrom = before.canonical.atoms.find(atom => contextHash(atom.key) === contextHash(base.key))
+      if (!startsFrom) return yield* Effect.fail("Missing control baseline policy")
+      const measured = yield* journal.stageContent(learned.coalitionOutcomeEvidence.mediaType, creditReceipt)
+      expect(measured).toEqual(learned.coalitionOutcomeEvidence)
+      // Freeze all reward bindings and assessment identities before dispatching any held-out forecast.
+      const preflight = yield* journal.stageContent("application/json", Buffer.from(JSON.stringify({
+        contract: "hswm-test-coalition-reward-control-plan/v1", measured, orderedPairs, rewardBindings,
+        holdout: auditFiles.map(file => ({ id: file.id, sourceSha256: file.sha256, eventSha256: contextHash(file.event) })),
+        maximumRules: 2, outputLimit: cell.max_tokens
+      })))
+      const policies = yield* Effect.forEach(rewardBindings, condition => Effect.gen(function* () {
+        const binding = yield* journal.stageContent("application/json", Buffer.from(JSON.stringify({
+          contract: "hswm-test-coalition-reward-control/v1", preflight, condition
+        })))
+        let policy = yield* initializeActivation(current, config)
+        for (const row of observedRows) for (const [index, candidate] of orderedPairs.entries()) {
+          const origin = condition.rewardsFrom[index]!
+          const reward = origin === "abc" ? row.values.abc : row.credit.pairScores[origin]
+          policy = yield* updateActivation(policy, candidate, row.features, reward, binding.sha256)
+        }
+        expect(policy.arms.every(arm => arm.observations === observedRows.length)).toBe(true)
+        const atom: CanonicalAtomV2 = { ...startsFrom, key: key("policy:credit-control:" + condition.id),
+          content: yield* journal.stageContent(startsFrom.content.mediaType, Buffer.from(JSON.stringify(policy))),
+          provenance: { mode: "DERIVATION", sourceRef: startsFrom.key, evidenceSha256: binding.sha256 } }
+        return { condition, atom, feedbackSha256: binding.sha256,
+          scores: policy.arms.map(arm => ({ candidate: arm.candidateId, score: arm.b[0]! })) }
+      }))
+      const atoms = policies.map(item => item.atom)
+      const committed = yield* journal.submit(makeCanonicalAtomV2ContentBoundInput(schemaHash, {
+        _tag: "CommitCanonicalAtomsV2", contractVersion: "hswm-canonical-transition/v2",
+        transitionId: "node-coalition-reward-controls", expectedStateRevision: before.canonical.revision,
+        schemaVersion: schema.schemaVersion, actorClaim: base.owner, authorizationRef: base.authorizationRef,
+        scope: base.scope, decidedAt: base.decidedAt, traceRef: null,
+        readSet: [startsFrom.key, ...startsFrom.references.map(ref => ref.target)],
+        writes: atoms, provenanceSha256: preflight.sha256
+      }, atoms.map(atom => ({ key: atom.key, payload: atom.content, envelope: unwrap(describeCanonicalAtomV2Envelope(atom)) }))))
+      return { policies, preflight, head: committed.state.journalHead }
+    }).pipe(Effect.provide(layer(rewardControls)))
 
     const script = `
 import assert from 'node:assert/strict';
@@ -972,12 +1028,13 @@ const result = await Effect.runPromise(Effect.gen(function* () {
       chosen:selected.candidateId,exit:check.status,prediction:run.trace.prediction,
       revision:selected.policyKey.revisionId,evidenceSha256:policy.coalitionOutcomeEvidence?.sha256 ?? null,
       creditTrainingSha256:creditBasis?.trainingSha256 ?? null,
+      feedbackSha256:policy.feedbackSha256,
       traceSha256:run.trace.traceContent.sha256,bodyBytes};
   }));
 }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(input.root,'loop-test',Buffer.from(JSON.stringify(input.schema)))),
   Effect.provide(NodePosixServicesLive)));
 console.log(JSON.stringify(result));`
-    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number; creditTrainingSha256: string | null }
+    type Readback = AssignmentOutcome & { revision: number; bodyBytes: number; creditTrainingSha256: string | null; feedbackSha256: string | null }
     const probe = (journal: string, policyKey: typeof base.key, files: readonly typeof auditFiles[number][]) => Effect.try(() =>
       JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify({
         root: journal, schema, deploy, policyKey, common: common.key, factorKeys, gates, cell,
@@ -1031,6 +1088,30 @@ console.log(JSON.stringify(result));`
     expect(activated.map(row => [row.id,row.sourceSha256,row.exit])).toEqual(additive.map(row => [row.id,row.sourceSha256,row.exit]))
     const count = (rows: Readback[]) => rows.filter(row => (row.prediction === "1") === (row.exit === 0)).length
     expect([count(activated), count(additive)]).toEqual([6,5])
+    const externalOutcome = (rows: Readback[]) => rows.map(row => [row.id,row.sourceSha256,row.exit])
+    const creditComparisons = yield* Effect.forEach(preparedControls.policies, experiment => Effect.gen(function* () {
+      const outcomes = yield* probe(rewardControls, experiment.atom.key, auditFiles)
+      expect(externalOutcome(outcomes)).toEqual(externalOutcome(activated))
+      expect(outcomes.every(row => row.feedbackSha256 === experiment.feedbackSha256 && row.evidenceSha256 === null)).toBe(true)
+      expect(outcomes.every(row => row.bodyBytes > 0 && Number.isSafeInteger(row.bodyBytes))).toBe(true)
+      const chosen = [...new Set(outcomes.map(row => row.chosen))]
+      const maximum = Math.max(...experiment.scores.map(row => row.score))
+      expect(chosen).toHaveLength(1)
+      expect(experiment.scores.find(row => row.candidate === chosen[0])?.score).toBe(maximum)
+      return { ...experiment.condition, chosen: chosen[0], score: count(outcomes),
+        packetBytes: outcomes.reduce((total, row) => total + row.bodyBytes, 0),
+        disagreesWithTreatment: outcomes.filter((row, index) => row.prediction !== activated[index]!.prediction).length }
+    }), { concurrency: 2 })
+    yield* Effect.gen(function* () {
+      const journal = yield* CanonicalAtomV2DurableRuntime
+      expect((yield* journal.snapshot).journalHead).toEqual(preparedControls.head)
+    }).pipe(Effect.provide(layer(rewardControls)))
+    if (process.env["HSWM_COALITION_REWARD_CONTROL_EVIDENCE"] === "1") {
+      console.log(JSON.stringify({ evidence: "COALITION_REWARD_CONTROLS", preflightSha256: preparedControls.preflight.sha256,
+        heldOutCases: activated.length, observationsPerCandidate: observedRows.length,
+        treatment: { chosen: activated[0]?.chosen, score: count(activated), packetBytes: activated.reduce((sum, row) => sum + row.bodyBytes, 0) },
+        controls: creditComparisons, ruleBudget: 2, modelCalls: 0 }))
+    }
     if (process.env["HSWM_NATIVE_COALITION_ROLLUP_EVIDENCE"] === "1") {
       console.log(JSON.stringify({ evidence: "COALITION_ROLLUP_NATIVE_W_READBACK", beforeMerge, directTotal,
         trainingEvents: caseRecords.length, trainingExecutions: caseRecords.length * coalitionAssessmentArms.length,

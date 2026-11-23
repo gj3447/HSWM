@@ -383,6 +383,19 @@ const writeReplayProof = (root, entry, planSha256, prepared, name) => io(async (
   await publishCompletionRecord(directory, name ?? replayProofName(entry.ordinal, prepared.proposal.outcomeContent.sha256), proof)
 })
 
+// Preserve the original activation, evaluator result and proposal before the
+// owner commit so a stopped worker's already-admitted successor can close.
+const preserveWorkerTrainingProof = (root, p, episode, ordinal, prepared) => Effect.gen(function* () {
+  const { planSha256 } = yield* dispatchRegistration(root, p)
+  const { entry } = yield* io(() => readEvidenceHopForReplay(root, p, planSha256, ordinal))
+  const observed = prepared.execution.trace?.transport
+  yield* need(entry.worker.host === hostname() && entry.worker.pid === process.pid &&
+    canonical(entry.episode) === canonical(episode) &&
+    observed?.request?.sha256 === entry.requestSha256 && observed?.response?.sha256 === entry.responseSha256,
+  "Pending TRAIN proof differs from the worker's settled dispatch")
+  yield* writeReplayProof(root, entry, planSha256, { ...prepared, origin: "WORKER" })
+})
+
 const replayArchivedHop = (root, ordinal) => Effect.gen(function* () {
   const p = yield* scope(root)
   const { entry, response, planSha256 } = yield* stoppedArchive(root, p, ordinal)
@@ -704,7 +717,10 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
     const question = yield* registeredEpisodeQuestion(runtime, root, p, c, arm)
     const input = traversalInput(p, c, question, mode, { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens })
     const result = yield* r.executeEvidenceTraversal(runtime, input, {
-      http, ...(p.dispatchJournal === evidenceDispatchContract ? { checkpointedHttp: http.postJson } : {}),
+      http, ...(p.dispatchJournal === evidenceDispatchContract ? {
+        checkpointedHttp: http.postJson,
+        ...(mode === "TRAIN" ? { beforeAdmit: prepared => preserveWorkerTrainingProof(root, p, episode, wireIds.at(-1), prepared) } : {}),
+      } : {}),
       admit: proposal => runtime.submit(proposal.candidate), target: k => target(k.atomUid, k.revisionId + 1),
       predictionOptions: (_plan, step) => io(async () => evidenceChoices(step, sources, allowedResources(c))),
       features: traversalFeatures(r, c),

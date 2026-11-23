@@ -115,6 +115,7 @@ test("the resume-audit CLI checks disclosure and an outstanding worker before an
 })
 
 const crashCases = [
+  { archived: true, normalHandoff: "before-row", name: "finalizes a committed normal TRAIN when killed before staging its row" },
   { archived: false, name: "inspects the durable TRAIN prefix after the worker is killed with a second request in flight" },
   { archived: true, name: "rebuilds exact response files after the worker is killed following response publication" },
   { archived: true, audit: true, name: "finalizes a killed AUDIT from its stored response without writing W" },
@@ -230,7 +231,8 @@ for (const { archived, audit = false, matched = false, normalHandoff, name } of 
     syncBuiltinESMExports();
   `
   const crashPoint = normalHandoff === "unlock" ? workerCrash("unlink", 0, workerLock) :
-    normalHandoff === "descriptor" ? workerCrash("link", 1, descriptorPath) : archived ? `
+    normalHandoff === "descriptor" ? workerCrash("link", 1, descriptorPath) :
+      normalHandoff === "before-row" ? workerCrash("link", 1, join(root, "episode-handoffs", "2-worker-row.json")) : archived ? `
     import fs from "node:fs/promises";
     import {syncBuiltinESMExports} from "node:module";
     const lstat=fs.lstat;
@@ -275,6 +277,87 @@ for (const { archived, audit = false, matched = false, normalHandoff, name } of 
   assert.equal(after.find(atom => atom.key.atomUid === "policy:root").key.revisionId, audit ? 0 : 1)
   assert.equal(after.find(atom => atom.key.atomUid === `policy:${firstCase.sourceId}`).key.revisionId, normalHandoff && !audit ? 1 : 0)
   assert.deepEqual(await inventory(root), snapshot)
+  if (normalHandoff === "before-row") {
+    assert.equal(checked.status, "RESPONSE_PREFIX_RECORDED")
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
+    for (const path of [descriptorPath, rowPathForWorker, join(root, "episode-handoffs", "2-worker-row.json")]) {
+      await assert.rejects(readFile(path), { code: "ENOENT" })
+    }
+    const readNative = () => run(withStore(r, root, episode.arm, Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      return { snapshot: yield* runtime.snapshot, history: yield* runtime.history, policies: yield* policies(runtime) }
+    }), true))
+    const before = await readNative()
+    const policy = before.policies.find(row => row.key.atomUid === `policy:${firstCase.sourceId}`)
+    assert.equal(policy.key.revisionId, 1)
+    const proofPath = join(root, "replay-proofs", `2-${policy.policy.feedbackSha256}.json`)
+    const proofBytes = await readFile(proofPath), proof = JSON.parse(proofBytes)
+    assert.equal(proof.origin, "WORKER")
+    assert.deepEqual(proof.checkpoint, checked.completed[1].checkpoint)
+    assert.deepEqual(proof.proposal.policyKey, policy.key)
+    assert.equal(proof.execution.trace.transport.response.sha256, checked.completed[1].responseSha256)
+    assert.equal(proof.execution.trace.transport.request.sha256, checked.completed[1].requestSha256)
+    assert.equal(proof.responseSha256, sha256(secondResponse))
+    const command = name => promisify(execFile)(process.execPath,
+      ["--import", storageOnly, cli, name, root, "2"], { timeout: 20000 })
+    const finalize = () => command("finalize-archived-episode")
+    const lock = await readFile(workerLock)
+    const previousFailures = new Set(await readdir(root))
+    await assert.rejects(command("replay-archived-hop"), error => error.code === 1)
+    const failureFiles = (await readdir(root)).filter(name => /^failure-[0-9]+\.json$/.test(name) && !previousFailures.has(name))
+    assert.equal(failureFiles.length, 1)
+    const denied = JSON.parse(await readFile(join(root, failureFiles[0])))
+    assert.equal(denied.command, "replay-archived-hop")
+    assert.equal(denied.failure.code, "EVIDENCE_TRAVERSAL_INVALID")
+    assert.equal(denied.failure.detail, "Archived hop's native head moved; refusing replay")
+    assert.deepEqual(await readNative(), before)
+    await chmod(proofPath, 0o600)
+    await writeFile(proofPath, JSON.stringify({ ...proof, assessment: { ...proof.assessment, reward: 1 - proof.assessment.reward } }))
+    await chmod(proofPath, 0o400)
+    await assert.rejects(finalize(), error => error.code === 1 && /differs from committed feedback/.test(error.stderr))
+    assert.deepEqual(await readFile(workerLock), lock)
+    await assert.rejects(readFile(rowPathForWorker), { code: "ENOENT" })
+    await chmod(proofPath, 0o600)
+    await writeFile(proofPath, proofBytes)
+    await chmod(proofPath, 0o400)
+    const hashes = await inventory(join(root, "replay-proofs"))
+    const summaries = (await Promise.all([finalize(), finalize()])).map(out => JSON.parse(out.stdout))
+    assert.equal(summaries.filter(row => row.workerClaimReleased).length, 1)
+    assert.equal(summaries.filter(row => row.alreadyFinalized).length, 1)
+    assert.ok(summaries.every(row => row.providerCalls === 0 && row.calls === 2 && row.tokens === 51))
+    assert.deepEqual(await readNative(), before)
+    assert.deepEqual(await inventory(join(root, "replay-proofs")), hashes)
+    const row = JSON.parse(await readFile(rowPathForWorker))
+    assert.equal(row.beforeRevision + 2, row.afterRevision)
+    assert.equal(row.afterRevision, before.snapshot.canonical.revision)
+    assert.deepEqual(row.result.hops.at(-1).result.execution.trace.traceContent, proof.execution.trace.traceContent)
+    assert.deepEqual(row.wireIds, [1, 2])
+    assert.equal(row.status, "ANSWERED")
+    assert.equal(received.length, 2)
+    await assert.rejects(readFile(workerLock), { code: "ENOENT" })
+    const next = order[index + 1]
+    allowFollowup = true
+    const followup = promisify(execFile)(process.execPath,
+      ["--import", loopbackImport(""), cli, "worker", root, next.arm, next.caseId, next.label, next.mode], { timeout: 25000 })
+    const send = await Promise.race([nextRequest, followup.then(() => { throw new Error("Worker completed before reaching transport") })])
+    send()
+    const nextSummary = JSON.parse((await followup).stdout)
+    assert.equal(nextSummary.status, "ANSWERED")
+    const nextRow = JSON.parse(await readFile(join(root, "rows", next.label + ".json")))
+    assert.equal(nextRow.policyBefore, row.policyAfter)
+    assert.deepEqual(nextRow.wireIds, [3, 4])
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 4, tokens: 102 })
+    if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") console.log(JSON.stringify({
+      evidence: "EVIDENCE_NORMAL_TRAIN_BEFORE_ROW", providerCallsDuringFinalization: 0,
+      beforeRevision: row.beforeRevision, afterRevision: row.afterRevision, checkedTokens: row.tokens,
+      wireIds: row.wireIds, nextWireIds: nextRow.wireIds, finalPolicy: policy.key,
+      originalTraceSha256: proof.execution.trace.traceContent.sha256, originalProofSha256: sha256(proofBytes),
+      admittedHeadSha256: before.snapshot.journalHead.sha256,
+      beforeRowCrash: true, changedFeedbackRejected: true, duplicateAdmissionRejected: true,
+      nativeHistoryPreserved: true, successfulReleases: 1, nextPolicyChainMatched: true, modelCalls: 0,
+    }))
+    return
+  }
   if (normalHandoff) {
     assert.equal(checked.status, "RESPONSE_PREFIX_RECORDED")
     assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
@@ -288,6 +371,7 @@ for (const { archived, audit = false, matched = false, normalHandoff, name } of 
       return { snapshot: yield* runtime.snapshot, policies: yield* policies(runtime), trace }
     }), true))
     const before = await readNative()
+    const proofs = audit ? null : await inventory(join(root, "replay-proofs"))
     assert.equal(before.trace.transport.request.sha256, checked.completed[1].requestSha256)
     assert.equal(before.trace.transport.response.sha256, checked.completed[1].responseSha256)
     assert.equal(row.beforeRevision + (audit ? 0 : 2), row.afterRevision)
@@ -324,7 +408,8 @@ for (const { archived, audit = false, matched = false, normalHandoff, name } of 
     assert.equal(handoff.rowSha256, sha256(staged))
     assert.deepEqual(await readNative(), before)
     assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
-    await assert.rejects(readdir(join(root, "replay-proofs")), { code: "ENOENT" })
+    if (proofs === null) await assert.rejects(readdir(join(root, "replay-proofs")), { code: "ENOENT" })
+    else assert.deepEqual(await inventory(join(root, "replay-proofs")), proofs)
     assert.equal(received.length, 2)
     const next = order[index + 1]
     allowFollowup = true

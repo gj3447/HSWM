@@ -777,14 +777,19 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     expect(Boolean(manifestPath)).toBe(Boolean(manifestPin))
     if (compareContext) expect(Boolean(manifestPin)).toBe(true)
     type FrozenCase = { path: string; sourceSha256: string; gitBlobSha1: string; bytes: number;
-      group: "cjs-import" | "cjs-export" | "esm-return" | "esm-no-return"; goal: "CJS" | "ESM" }
+      group: "cjs-import" | "cjs-export" | "esm-return" | "esm-no-return"; goal: "CJS" | "ESM";
+      variant?: "active" | "template"; partition?: "TRAIN" | "AUDIT"; origin?: { sourceSha256: string } }
     let freshCases: readonly FrozenCase[] = []
+    let exportTemplate = false
     const freshSources: Array<readonly [string, string]> = []
     if (manifestPath && manifestPin) {
       const raw = readFileSync(manifestPath)
       expect(digest(raw)).toBe(manifestPin)
-      const manifest = JSON.parse(raw.toString("utf8")) as { contract: string; cases: FrozenCase[] }
+      const manifest = JSON.parse(raw.toString("utf8")) as { contract: string; cases: FrozenCase[]; intervention?: string }
       expect(manifest.contract).toBe("hswm-coalition-test262-holdout/v1")
+      expect([undefined, "export-template"]).toContain(manifest.intervention)
+      exportTemplate = manifest.intervention === "export-template"
+      if (exportTemplate) expect(scaledUpper).toBe(true)
       freshCases = manifest.cases
       expect(freshCases.length).toBeGreaterThanOrEqual(8)
       expect(freshCases.length).toBeLessThanOrEqual(24)
@@ -800,7 +805,14 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
         freshSources.push(["sealed-" + index + (source.goal === "CJS" ? ".cjs" : ".mjs"), text])
       }
     }
-    const freshFiles = inputs(freshSources)
+    const freshFiles = inputs(freshSources).map((file, index) => {
+      if (!exportTemplate) return file
+      const source = freshCases[index]!
+      const fence = String.fromCharCode(96)
+      const withinTemplate = file.source.startsWith(fence + "\n") && file.source.endsWith("\n" + fence + ";\n")
+      expect(withinTemplate).toBe(source.variant === "template")
+      return { ...file, event: JSON.stringify({ ...JSON.parse(file.event), exportInsideTemplate: Number(withinTemplate) }) }
+    })
     const allSources = [...trainingFiles, ...auditFiles, ...freshFiles]
     expect(new Set(allSources.map(file => file.sha256)).size).toBe(allSources.length)
     for (const [index, file] of freshFiles.entries()) {
@@ -1156,17 +1168,33 @@ console.log(JSON.stringify(result));`
       })], { cwd, encoding: "utf8", timeout: independentRules ? 90000 : 35000, maxBuffer: 65536 })) as Readback[])
     if (contextual) {
       if (scaledUpper) {
-        const trainFiles = freshFiles.filter((_, index) => index % 6 < 2)
-        const unseenFiles = freshFiles.filter((_, index) => index % 6 >= 2)
+        const trainingIndex = (index: number) => exportTemplate ? freshCases[index]?.partition === "TRAIN" : index % 6 < 2
+        const trainFiles = freshFiles.filter((_, index) => trainingIndex(index))
+        const unseenFiles = freshFiles.filter((_, index) => !trainingIndex(index))
         expect([trainFiles.length, unseenFiles.length]).toEqual([8,16])
-        for (const group of ["cjs-import","cjs-export","esm-return","esm-no-return"]) {
-          const indexes = freshCases.flatMap((item,index) => item.group === group ? [index] : [])
-          expect(indexes.filter(index => index % 6 < 2)).toHaveLength(2)
-          expect(indexes.filter(index => index % 6 >= 2)).toHaveLength(4)
+        if (exportTemplate) {
+          const origins = new Map<string, FrozenCase[]>()
+          for (const source of freshCases) {
+            if (!source.origin) return yield* Effect.fail("Missing original public source")
+            const related = origins.get(source.origin.sourceSha256) ?? []
+            origins.set(source.origin.sourceSha256, [...related, source])
+          }
+          expect(origins.size).toBe(12)
+          for (const [digest, related] of origins) {
+            expect(related.map(source => source.variant)).toEqual(["active", "template"])
+            expect(related[0]?.sourceSha256).toBe(digest)
+            expect(related[0]?.partition).toBe(related[1]?.partition)
+          }
+        } else {
+          for (const group of ["cjs-import","cjs-export","esm-return","esm-no-return"]) {
+            const indexes = freshCases.flatMap((item,index) => item.group === group ? [index] : [])
+            expect(indexes.filter(index => index % 6 < 2)).toHaveLength(2)
+            expect(indexes.filter(index => index % 6 >= 2)).toHaveLength(4)
+          }
         }
         const biasHead = (yield* runtime.snapshot).journalHead
         const upperInput = {
-          upperRoot: join(root, "upper-actor"), manifestSha256: manifestPin,
+          upperRoot: join(root, "upper-actor"), manifestSha256: manifestPin, exportTemplate,
           train: trainFiles.map(({ source: _source, ...file }) => file), audit: unseenFiles.map(({ source: _source, ...file }) => file),
           lowerScript: script, lowerCwd: cwd, lowerCommon: { schema, deploy, common: common.key, factorKeys, gates, cell },
           lower: {
@@ -1192,6 +1220,7 @@ console.log(JSON.stringify(result));`
         expect(checked.learned).toHaveLength(16)
         expect(checked.fixed).toHaveLength(16)
         expect(checked.fixedContextual).toHaveLength(16)
+        if (exportTemplate) expect(checked.featureNames).toEqual(["bias", "exportInCjs", "exportInsideTemplate"])
         expect((yield* runtime.snapshot).journalHead).toEqual(biasHead)
         yield* Effect.gen(function* () {
           const journal = yield* CanonicalAtomV2DurableRuntime

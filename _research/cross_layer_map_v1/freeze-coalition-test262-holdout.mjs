@@ -19,6 +19,7 @@ const digest = raw => createHash('sha256').update(raw).digest('hex')
 const need = (condition, detail) => { if (!condition) throw new Error(detail) }
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 const urlPath = path => path.split('/').map(encodeURIComponent).join('/')
+const gitBlob = body => createHash('sha1').update('blob ' + body.length + '\x00').update(body).digest('hex')
 
 async function get(url, maximumBytes) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000),
@@ -41,7 +42,7 @@ async function get(url, maximumBytes) {
 }
 
 function rawIdentity(row, body) {
-  const blob = createHash('sha1').update('blob ' + body.length + '\x00').update(body).digest('hex')
+  const blob = gitBlob(body)
   need(blob === row.sha && body.length === row.size, 'Public bytes differ from their exact Git blob')
   const sourceSha256 = digest(body)
   const text = decoder.decode(body)
@@ -88,9 +89,27 @@ async function excludedSources(evidenceDirectory) {
   return { hashes: new Set(known), sources: sources.map(({ path, sha256 }) => ({ path, sha256 })) }
 }
 
-async function freeze(evidenceDirectory, target, priorReports) {
+function crossedExportInputs(selected) {
+  const fence = String.fromCharCode(96)
+  const substitution = '$' + '{'
+  return selected.flatMap(({ source, body, group, goal }, index) => {
+    const partition = index < 4 ? 'TRAIN' : 'AUDIT'
+    const original = decoder.decode(body)
+    const literal = original.replaceAll('\\', '\\\\').replaceAll(fence, '\\' + fence).replaceAll(substitution, '\\' + substitution)
+    const shielded = Buffer.from(fence + '\n' + literal + '\n' + fence + ';\n')
+    need(/^\s*export\s/mu.test(decoder.decode(shielded)) && !/^\s*import\s/mu.test(decoder.decode(shielded)),
+      'Wrapping changed the original lexical rule inputs')
+    return [
+      { source, body, group, goal, variant: 'active', partition, origin: source },
+      { source: { path: source.path, sourceSha256: digest(shielded), gitBlobSha1: gitBlob(shielded), bytes: shielded.length },
+        body: shielded, group, goal, variant: 'template', partition, origin: source },
+    ]
+  })
+}
+
+async function freeze(evidenceDirectory, target, priorReports, exportTemplate) {
   const excluded = await excludedSources(evidenceDirectory)
-  const directories = [moduleDirectory, returnDirectory]
+  const directories = exportTemplate ? [moduleDirectory] : [moduleDirectory, returnDirectory]
   for (const [previousName, previousPin] of priorReports) {
     need(basename(previousName) === previousName && /^[a-f0-9]{64}$/u.test(previousPin), 'Expected a local previous report and its exact SHA-256')
     const raw = await readFile(join(evidenceDirectory, previousName))
@@ -105,37 +124,47 @@ async function freeze(evidenceDirectory, target, priorReports) {
     }
     excluded.sources.push({ path: previousName, sha256: previousPin })
   }
-  if (priorReports.length > 0) directories.push(functionDirectory)
+  if (priorReports.length > 0 && !exportTemplate) directories.push(functionDirectory)
   const excludedCount = excluded.hashes.size
   const indexes = await Promise.all(directories.map(index))
   const ranked = indexes.flatMap(source => source.paths)
     .map(row => ({ ...row, rank: digest(contract + '\x00' + revision + '\x00' + row.path) }))
     .sort((left, right) => left.rank.localeCompare(right.rank))
-  const selected = new Map(groups.map(group => [group, []]))
+  const requestedGroups = exportTemplate ? ['cjs-export'] : groups
+  const limit = exportTemplate ? 12 : perGroup
+  const selected = new Map(requestedGroups.map(group => [group, []]))
   for (let offset = 0; offset < ranked.length; offset += 6) {
     const batch = ranked.slice(offset, offset + 6)
     const measured = await Promise.all(batch.map(async row => rawIdentity(row,
       await get('https://raw.githubusercontent.com/' + repository + '/' + revision + '/' + urlPath(row.path), row.size))))
     for (const datum of measured) {
       const choices = selected.get(datum.group)
-      if (!choices || choices.length === perGroup || excluded.hashes.has(datum.source.sourceSha256)) continue
+      if (!choices || choices.length === limit || excluded.hashes.has(datum.source.sourceSha256)) continue
       excluded.hashes.add(datum.source.sourceSha256)
       choices.push(datum)
     }
-    if ([...selected.values()].every(rows => rows.length === perGroup)) break
+    if ([...selected.values()].every(rows => rows.length === limit)) break
   }
-  const all = [...selected.values()].flat()
+  const bases = [...selected.values()].flat()
   need([...selected.values()].every(rows => rows.length >= 2), 'The predeclared observable input groups have insufficient fixtures')
+  if (exportTemplate) need(bases.length === limit, 'Expected twelve unexposed export sources before any syntax outcome')
+  const all = exportTemplate ? crossedExportInputs(bases) : bases
+  need(new Set(all.map(row => row.source.sourceSha256)).size === all.length, 'Paired sources are not distinct')
   await mkdir(target, { mode: 0o700 })
   for (const { source, body } of all) await writeFile(join(target, source.sourceSha256 + '.js'), body, { mode: 0o600, flag: 'wx' })
   const manifest = {
     contract, repository, revision,
-    selection: 'hash-ranked direct .js files, no _FIXTURE, at most 8192 bytes, first six distinct eligible source digests per lexical input group before evaluation',
-    groups: Object.fromEntries([...selected].map(([group, rows]) => [group, rows.length])),
+    selection: exportTemplate
+      ? 'first twelve hash-ranked distinct CJS export-only inputs, each in its original bytes and a template literal; first four origins train, remaining eight evaluate'
+      : 'hash-ranked direct .js files, no _FIXTURE, at most 8192 bytes, first six distinct eligible source digests per lexical input group before evaluation',
+    ...(exportTemplate ? { intervention: 'export-template', origins: bases.length } : {}),
+    groups: Object.fromEntries(requestedGroups.map(group => [group, all.filter(row => row.group === group).length])),
     previousSourceDigestsExcluded: excludedCount,
     exclusions: excluded.sources,
     indexes: indexes.map(({ directory, url, sha256, paths }) => ({ directory, url, sha256, eligiblePaths: paths.length })),
-    cases: all.map(({ source, group, goal }) => ({ ...source, group, goal })),
+    cases: all.map(({ source, group, goal, variant, partition, origin }) => ({
+      ...source, group, goal, ...(exportTemplate ? { variant, partition, origin } : {}),
+    })),
   }
   const raw = Buffer.from(JSON.stringify(manifest) + '\n')
   await writeFile(join(target, 'manifest.json'), raw, { mode: 0o600, flag: 'wx' })
@@ -144,9 +173,11 @@ async function freeze(evidenceDirectory, target, priorReports) {
 
 if (import.meta.main) {
   const [evidenceDirectory, target, ...references] = process.argv.slice(2)
+  const exportTemplate = references[0] === '--export-template'
+  if (exportTemplate) references.shift()
   need(evidenceDirectory && target && references.length % 2 === 0,
-    'Usage: freeze-coalition-test262-holdout.mjs EVIDENCE_DIRECTORY NEW_DIRECTORY [PREVIOUS_REPORT SHA256 ...]')
+    'Usage: freeze-coalition-test262-holdout.mjs EVIDENCE_DIRECTORY NEW_DIRECTORY [--export-template] [PREVIOUS_REPORT SHA256 ...]')
   const priorReports = []
   for (let i = 0; i < references.length; i += 2) priorReports.push(references.slice(i, i + 2))
-  await freeze(evidenceDirectory, target, priorReports)
+  await freeze(evidenceDirectory, target, priorReports, exportTemplate)
 }

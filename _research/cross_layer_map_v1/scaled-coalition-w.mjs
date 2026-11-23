@@ -30,6 +30,10 @@ const policyScope = 'hswm:context-policy:scope'
 const supersedes = 'hswm:reference:supersedes'
 const priorRole = 'hswm:role:predecessor'
 const config = { encoderRevision: 'scaled/node-delegation/v1', featureNames: ['bias', 'exportInCjs'], alpha: 1 }
+const configFor = input => input.exportTemplate ? {
+  ...config, encoderRevision: 'scaled/node-export-template-delegation/v1',
+  featureNames: [...config.featureNames, 'exportInsideTemplate'],
+} : config
 const cell = { base_url: 'https://fixture.invalid/v1', model: 'local-upper-delegation', max_tokens: 32 }
 const schema = {
   _tag: 'HSWMCanonicalSchemaV2', contractVersion: 'hswm-canonical-schema-contract/v2',
@@ -165,7 +169,7 @@ const forecast = (runtime, input, policyKey, file, mode, fixedBranch) => Effect.
     ? yield* executeSelectedSemanticContext(runtime, plan, { planSha256: plan.planSha256, status: 'SELECTED',
       candidateId: fixedBranch }, cell, http)
     : yield* executeContextActivation(runtime, plan, {
-      policyKey, mode, features: yield* encodePairedActivationFeatures(config, file.event),
+      policyKey, mode, features: yield* encodePairedActivationFeatures(configFor(input), file.event),
     }, cell, http)
   need(calls.length === 1 && execution.trace && execution.selection.candidateId === calls[0].branch,
     'Upper forecast has no exact lower trace')
@@ -184,6 +188,7 @@ const partition = input => ({
   train: input.train.map(({ id, sha256, event }) => ({ id, sha256, event })),
   audit: input.audit.map(({ id, sha256, event }) => ({ id, sha256, event })),
   lower: Object.fromEntries(branches.map(branch => [branch, binds(input.lower[branch])])),
+  encoder: configFor(input),
   auditPolicies: ['learned', 'fixed-bias', 'fixed-contextual'],
   maximumDelegations: 1, lowerMaximumRules: 2,
 })
@@ -192,7 +197,7 @@ const trainUpper = input => Effect.gen(function* () {
   const lock = yield* runtime.stageContent('application/json', bytes(partition(input)))
   yield* seedUpper(runtime, input, lock)
   const current = yield* prepareSemanticContext(runtime, spec(input.train[0].event))
-  const initial = yield* prepareActivationInitialization(runtime, current, config, target(learnedKey(0)))
+  const initial = yield* prepareActivationInitialization(runtime, current, configFor(input), target(learnedKey(0)))
   yield* runtime.submit(initial.candidate)
   const observed = yield* Effect.forEach(input.train, (file, index) => Effect.gen(function* () {
     const { plan, trace, expected, result } = yield* forecast(runtime, input, learnedKey(index), file, 'EXPLORE')
@@ -233,6 +238,7 @@ const auditUpper = input => Effect.gen(function* () {
   need(Buffer.from(raw).equals(bytes(partition(input))), 'Upper assessment partition differs from its lock')
   const plan = yield* prepareSemanticContext(runtime, spec(input.audit[0].event))
   const { policy } = yield* readActivationPolicy(runtime, plan, saved.trained)
+  need(same(policy.config, configFor(input)), 'Upper input representation changed at reopening')
   need(policy.arms.reduce((total, arm) => total + arm.observations, 0) === input.train.length &&
     policy.feedbackSha256 === saved.observed.at(-1)?.feedbackSha256, 'Reopened upper W did not consume its own observations')
   const evaluate = (policyKey, fixedBranch) => Effect.forEach(input.audit, file =>
@@ -249,7 +255,7 @@ const auditUpper = input => Effect.gen(function* () {
   need((yield* runtime.snapshot).journalHead.sha256 === opening.journalHead.sha256, 'Audit wrote to the upper journal')
   return { pid: process.pid, key: saved.trained, journalHeadSha256: opening.journalHead.sha256,
     armObservations: policy.arms.map(({ candidateId, observations }) => ({ candidateId, observations })),
-    learned, fixed, fixedContextual, modelCalls: 0 }
+    learned, fixed, fixedContextual, featureNames: policy.config.featureNames, modelCalls: 0 }
 })
 
 if (import.meta.main) {

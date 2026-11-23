@@ -4,7 +4,7 @@ import { createHash, randomInt } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { promisify } from "node:util"
-import { Effect, Either } from "effect"
+import { Deferred, Effect, Either } from "effect"
 import { expect, it } from "vitest"
 import { predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
@@ -1621,10 +1621,28 @@ it("refreshes an admitted layout and its W atomically after owners adopt exact n
       const oldLayout = yield* readContextTopology(reopened, retired.topologyKey, spec.event)
       expect(oldLayout.policyKey).toEqual(key("policy:w", 5))
       const beforePublishing = (yield* reopened.snapshot).canonical
-      const published = yield* Effect.gen(function* () {
+      const topologyAtom = beforePublishing.atoms.find(atom => contextHash(atom.key) === contextHash(oldLayout.topologyKey))
+      const activationAtom = beforePublishing.atoms.find(atom => contextHash(atom.key) === contextHash(oldLayout.policyKey))
+      if (!topologyAtom || !activationAtom) return yield* Effect.fail("Missing the topology and activation read barriers")
+      const readDuringCommit = <A, E, R>(contentSha256: string, commit: Effect.Effect<A, E, R>) => Effect.gen(function* () {
+        const reached = yield* Deferred.make<void>()
+        const committed = yield* Deferred.make<void>()
+        const reader = { ...reopened, readContent: (content: CanonicalAtomV2["content"]) =>
+          reopened.readContent(content).pipe(Effect.tap(() => content.sha256 === contentSha256
+            ? Deferred.succeed(reached, undefined).pipe(Effect.zipRight(Deferred.await(committed)))
+            : Effect.void)) }
+        return yield* Effect.all([
+          readContextTopology(reader, oldLayout.topologyKey, spec.event).pipe(Effect.either),
+          Deferred.await(reached).pipe(Effect.zipRight(commit), Effect.tap(() => Deferred.succeed(committed, undefined)))
+        ], { concurrency: 2 }).pipe(Effect.timeout("5 seconds"))
+      })
+      const publish = Effect.gen(function* () {
         const sourceRuntime = yield* CanonicalAtomV2DurableRuntime
         return yield* publishSources(sourceRuntime, beforePublishing, 2, correctedSource)
       }).pipe(Effect.provide(open(root, [foreign])))
+      const [interruptedTopologyRead, published] = yield* readDuringCommit(topologyAtom.content.sha256, publish)
+      const stillPinned = yield* readContextTopology(reopened, oldLayout.topologyKey, spec.event)
+      expect(stillPinned.policyKey).toEqual(oldLayout.policyKey)
       const allBindings = (yield* prepareSemanticContext(reopened, spec)).bindings
       const successors = yield* Effect.forEach(allBindings, binding => Effect.gen(function* () {
         const atom = published.state.canonical.atoms.find(candidate => contextHash(candidate.key) === contextHash(binding.key))
@@ -1635,7 +1653,10 @@ it("refreshes an admitted layout and its W atomically after owners adopt exact n
             ? { ...ref, target: key(ref.target.atomUid, 2) } : ref)],
           provenance: { mode: "DERIVATION" as const, sourceRef: atom.key, evidenceSha256: published.receipt.record.sha256 } }
       }))
-      const adoption = yield* reopened.submit(candidateFor(successors, published.state.canonical.revision, own.authorizationRef))
+      const [interruptedPolicyRead, adoption] = yield* readDuringCommit(activationAtom.content.sha256,
+        reopened.submit(candidateFor(successors, published.state.canonical.revision, own.authorizationRef)))
+      expect([interruptedTopologyRead, interruptedPolicyRead].map(result => Either.isLeft(result) && "code" in result.left
+        ? result.left.code : result._tag)).toEqual(["PLAN_STALE", "PLAN_STALE"])
       expect(yield* readContextTopology(reopened, oldLayout.topologyKey, spec.event).pipe(Effect.either))
         .toMatchObject({ _tag: "Left", left: { detail: "Topology source bindings drifted" } })
       const fresh = yield* prepareSemanticContext(reopened, afterSpec)
@@ -1706,6 +1727,7 @@ it("refreshes an admitted layout and its W atomically after owners adopt exact n
         console.log(JSON.stringify({ evidence: "ATOMIC_TOPOLOGY_SOURCE_REFRESH", changedAt: adoption.state.canonical.revision,
           atomicRevision: accepted.receipt.commit.stateRevision, canonicalWrites: writes, competingCommitted: winners.length,
           otherOwnerRefused: true, layoutChangeRefused: true, restoredRevision: restored.state.canonical.revision,
+          topologyReadInterrupted: "PLAN_STALE", activationReadInterrupted: "PLAN_STALE",
           restoredPolicy: restoredLayout.policyKey, sourceRevisions, learnedAfterRefresh: JSON.parse(freshTraining.assessment.observed),
           providerCalls: 0, scriptedCalls: requests }))
       }

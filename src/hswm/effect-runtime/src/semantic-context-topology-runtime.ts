@@ -19,12 +19,6 @@ const decode = <A, I>(s: Schema.Schema<A, I>, raw: unknown) => Schema.decodeUnkn
 const same = (a: unknown, b: unknown) => contextHash(a) === contextHash(b)
 const sameLineage = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => a.atomUid === b.atomUid && a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId
 const scopeReferences = (atom: CanonicalAtomV2) => atom.references.filter(ref => ref.referenceType !== "hswm:reference:supersedes")
-const currentAtom = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
-  const versions = (yield* runtime.snapshot).canonical.atoms.filter(a => sameLineage(a.key, key))
-  const atom = versions.find(a => same(a.key, key))
-  if (!atom || versions.some(a => a.key.revisionId > key.revisionId) || atom.kind !== "semantic_context_policy") return yield* Effect.fail(invalid("Expected exact current policy revision"))
-  return atom
-})
 const framesFor = (runtime: Runtime, plan: ContextPlan) => Effect.gen(function* () {
   yield* checkSemanticContextPlan(runtime, plan)
   const frames = yield* Effect.forEach(plan.bindings, b => readLlmSemanticFrame(runtime, b.key.atomUid, plan.spec.event), { concurrency: 1 })
@@ -133,23 +127,28 @@ const RecordSchema = Schema.Struct({ contract: Schema.Literal("hswm-context-topo
   activationKey: CanonicalAtomV2KeySchema, reviewContent: CanonicalAtomV2ContentSchema, sourceFramesSha256: Schema.String,
   operation: Schema.Literal("RETIRE", "REFINE", "RESTORE", "RECOVER"), basis: Schema.NullOr(BasisSchema) })
 const readTopologyRecord = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
-  const atom = yield* currentAtom(runtime, key)
+  const { canonical } = yield* runtime.snapshot
+  const versions = canonical.atoms.filter(a => sameLineage(a.key, key))
+  const atom = versions.find(a => same(a.key, key))
+  if (!atom || versions.some(a => a.key.revisionId > key.revisionId) || atom.kind !== "semantic_context_policy") return yield* Effect.fail(invalid("Expected exact current policy revision"))
   if (atom.content.mediaType !== TOPOLOGY_MEDIA || atom.content.byteLength > 262144) return yield* Effect.fail(invalid("Expected bounded topology content"))
   const record = yield* decode(RecordSchema, yield* parseJson(new TextDecoder().decode(yield* runtime.readContent(atom.content))))
   yield* runtime.readContent(record.reviewContent)
-  return { atom, record }
+  return { atom, record, stateRevision: canonical.revision }
 })
 
-/** Reopening reads the stored scope and the latest learned policy, never an in-memory candidate. */
+/** Reopen the stored scope and latest learned policy at one graph revision. */
 export const readContextTopology = (runtime: Runtime, key: CanonicalAtomV2Key, event: string) => Effect.gen(function* () {
-  const { atom, record } = yield* readTopologyRecord(runtime, key)
+  const { atom, record, stateRevision } = yield* readTopologyRecord(runtime, key)
   const plan = yield* prepareSemanticContext(runtime, { ...record.spec, event })
+  if (plan.stateRevision !== stateRevision) return yield* Effect.fail(contextError("PLAN_STALE", "Graph changed while reopening topology"))
   const refs = plan.bindings.map(b => ({ referenceType: "hswm:context-policy:scope", role: "candidate-root", target: b.key }))
   if (!same(refs, scopeReferences(atom))) return yield* Effect.fail(invalid("Topology source bindings drifted"))
   const versions = (yield* runtime.snapshot).canonical.atoms.filter(a => sameLineage(a.key, record.activationKey))
   const latest = versions.reduce<CanonicalAtomV2 | undefined>((best, a) => !best || a.key.revisionId > best.key.revisionId ? a : best, undefined)
   if (!latest || latest.key.revisionId < record.activationKey.revisionId) return yield* Effect.fail(invalid("Reset policy missing"))
   yield* readActivationPolicy(runtime, plan, latest.key)
+  yield* checkSemanticContextPlan(runtime, plan)
   return { plan, policyKey: latest.key, topologyKey: atom.key }
 })
 

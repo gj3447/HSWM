@@ -1,9 +1,9 @@
 /** Bound exact request and response bytes without relying on the worker's error handler. */
-import { lstat, readdir } from "node:fs/promises"
+import { lstat, readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { canonical, sha256 } from "./domain.mts"
 import { validateEpisode, validateTokenBudget, actualTokens } from "./guards.mts"
-import { publishCompletionRecord, readCompletionRecord } from "./completion-immutable-record.mjs"
+import { publishCompletionBytes, publishCompletionRecord, readCompletionRecord } from "./completion-immutable-record.mjs"
 
 export const evidenceDispatchContract = "hswm-evidence-dispatch/v1"
 export const evidenceDispatchDirectory = "wire-dispatch"
@@ -40,9 +40,15 @@ export async function publishEvidenceIntent(root, next, raw, tokenized, observed
   return record.bodySha256
 }
 
-export async function publishEvidenceResponse(root, next, requestSha256, raw) {
+const responseElapsed = elapsedMs => {
+  if (elapsedMs === undefined) return null
+  require(elapsedMs === null || Number.isFinite(elapsedMs) && elapsedMs >= 0, "Invalid recorded response time")
+  return elapsedMs
+}
+
+export async function publishEvidenceResponse(root, next, requestSha256, raw, elapsedMs) {
   await publishCompletionRecord(journal(root), nameFor(next.ordinal, "response"), {
-    ...identity(next), requestSha256, ...encoded(raw, true)
+    ...identity(next), requestSha256, ...encoded(raw, true), elapsedMs: responseElapsed(elapsedMs)
   })
 }
 
@@ -90,10 +96,68 @@ export async function inspectEvidenceDispatch(root, plan, planSha256) {
       observedTokens += tokens
       if (!Number.isSafeInteger(observedTokens) || observedTokens > plan.maximumTotalTokens) budgetProblem = "RESPONSE_TOKEN_BUDGET_EXCEEDED"
     }
-    completed.push({ ...row, responseSha256: response.bodySha256, responseBytes: response.byteLength, tokens })
+    completed.push({ ...row, responseSha256: response.bodySha256, responseBytes: response.byteLength, tokens,
+      elapsedMs: responseElapsed(response.elapsedMs) })
   }
   return {
     status: unresolved ? "DISPATCH_OUTCOME_UNKNOWN" : budgetProblem ?? (completed.length ? "RESPONSE_PREFIX_RECORDED" : "NO_DISPATCH_INTENT"),
     planSha256, observedTokens, completed, unresolved, budgetProblem, pending
   }
+}
+
+/** Publish only material derived from the recorded response. Both the live worker and
+ * offline recovery use the same projection, so a matching concurrent publication is safe. */
+export async function projectEvidenceResponse(root, { ordinal, episode, elapsedMs }, raw) {
+  const directory = join(root, "wire")
+  const info = await lstat(directory)
+  require(info.isDirectory() && (info.mode & 0o077) === 0, "Wire projection must use the private study directory")
+  const body = Buffer.from(raw)
+  const { arm, caseId, label } = episode
+  const summary = { arm, caseId, label, elapsedMs, response: decode(body) }
+  const outputs = [
+    { name: `${ordinal}-response.body`, bytes: body, matches: value => body.equals(value) },
+    { name: nameFor(ordinal, "response"), bytes: Buffer.from(JSON.stringify(summary, null, 2) + "\n"),
+      matches: value => {
+        const previous = decode(value)
+        if (elapsedMs === null) {
+          responseElapsed(previous.elapsedMs)
+          return canonical({ ...previous, elapsedMs: null }) === canonical(summary)
+        }
+        return canonical(previous) === canonical(summary)
+      } }
+  ]
+  const check = async output => {
+    const path = join(directory, output.name)
+    const info = await lstat(path).catch(error => { if (error.code === "ENOENT") return null; throw error })
+    if (info === null) return false
+    require(info.isFile() && (info.mode & 0o077) === 0 && info.size <= 2 * maximumBodyBytes &&
+      output.matches(await readFile(path)), `Existing response projection differs: ${output.name}`)
+    return true
+  }
+  const present = await Promise.all(outputs.map(check))
+  const restored = []
+  for (const [index, output] of outputs.entries()) {
+    if (present[index]) continue
+    try {
+      await publishCompletionBytes(directory, output.name, output.bytes, 0o600)
+      restored.push(output.name)
+    } catch (error) {
+      if (error.code !== "EEXIST" || !await check(output)) throw error
+    }
+  }
+  return restored
+}
+
+export async function recoverEvidenceResponseProjection(root, plan, planSha256, ordinal) {
+  const snapshot = await inspectEvidenceDispatch(root, plan, planSha256)
+  const entry = snapshot.completed.find(row => row.ordinal === ordinal)
+  require(entry && entry.tokens !== null, "No exact archived response with known usage for this dispatch")
+  const archived = await readCompletionRecord(join(journal(root), nameFor(ordinal, "response")))
+  const expected = identity({ planSha256, ordinal, episode: entry.episode })
+  require(archived.contract === expected.contract && canonical(identity(archived)) === canonical(expected) &&
+    archived.requestSha256 === entry.requestSha256 && archived.bodySha256 === entry.responseSha256 &&
+    responseElapsed(archived.elapsedMs) === entry.elapsedMs, "Archived response changed during reconstruction")
+  const restored = await projectEvidenceResponse(root, entry, recordedBytes(archived))
+  return { status: "RESPONSE_PROJECTION_VERIFIED", ordinal, responseSha256: entry.responseSha256,
+    elapsedMs: entry.elapsedMs, tokens: entry.tokens, restored, workerState: "UNMODIFIED" }
 }

@@ -10,19 +10,22 @@ export async function syncDirectory(directory) {
   try { await handle.sync() } finally { await handle.close() }
 }
 
-export async function publishCompletionRecord(directory, name, record) {
+export async function publishCompletionBytes(directory, name, bytes, finalMode = 0o400) {
   const staged = join(directory, `.pending-${randomUUID()}`)
   const handle = await open(staged, "wx", 0o600)
   try {
     try {
-      await handle.writeFile(JSON.stringify(record))
-      await handle.chmod(0o400)
+      await handle.writeFile(bytes)
+      await handle.chmod(finalMode)
       await handle.sync()
     } finally { await handle.close() }
     await link(staged, join(directory, name))
     await syncDirectory(directory)
   } finally { await unlink(staged) }
 }
+
+export const publishCompletionRecord = (directory, name, record) =>
+  publishCompletionBytes(directory, name, JSON.stringify(record))
 
 export async function readCompletionRecord(path) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)

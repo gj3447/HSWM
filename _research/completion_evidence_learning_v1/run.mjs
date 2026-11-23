@@ -13,7 +13,7 @@ import { schema, grant, config, key, target, stepFor, seed } from "./bootstrap.m
 import { schedule, validateEpisode, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
 import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, sharedObservationArms, usesMatchedObservations } from "./matched-observations.mts"
 import { evidenceDispatchContract, evidenceDispatchDirectory, inspectEvidenceDispatch, publishEvidenceIntent,
-  publishEvidenceResponse } from "./evidence-dispatch-journal.mjs"
+  publishEvidenceResponse, projectEvidenceResponse, recoverEvidenceResponseProjection } from "./evidence-dispatch-journal.mjs"
 import { syncDirectory } from "./completion-immutable-record.mjs"
 
 export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(e)) })
@@ -154,7 +154,7 @@ export const scope = root => Effect.gen(function* () {
   for (const pin of p.pins) yield* need(sha256(yield* io(() => readFile(pin.path))) === pin.sha256, `NOT_READY: pinned bytes changed: ${pin.path}`)
   return p
 })
-const dispatchSnapshot = (root, registered) => io(async () => {
+const dispatchRegistration = (root, registered) => io(async () => {
   const raw = await readFile(join(root, "plan.json"))
   const plan = JSON.parse(raw)
   validateProtocol(plan)
@@ -162,8 +162,10 @@ const dispatchSnapshot = (root, registered) => io(async () => {
   const planSha256 = sha256(raw)
   const access = JSON.parse(await readFile(join(root, "access.json")))
   if (access.planSha256 !== planSha256) throw new Error("Dispatch plan digest differs from its registered access record")
-  return inspectEvidenceDispatch(root, plan, planSha256)
+  return { plan, planSha256 }
 })
+const dispatchSnapshot = (root, registered) => dispatchRegistration(root, registered).pipe(
+  Effect.flatMap(({ plan, planSha256 }) => io(() => inspectEvidenceDispatch(root, plan, planSha256))))
 
 export const ledger = (root, registered) => Effect.gen(function* () {
   const names = yield* io(() => readdir(join(root, "wire"))), requests = names.filter(n => /^\d+-request.json$/.test(n)), responses = names.filter(n => /^\d+-response.json$/.test(n))
@@ -183,6 +185,7 @@ export const ledger = (root, registered) => Effect.gen(function* () {
       const response = yield* json(join(root, "wire", `${ordinal}-response.json`))
       yield* need(sha256(requestBody) === row.requestSha256 && sha256(responseBody) === row.responseSha256 &&
         response.label === row.episode.label && response.arm === row.episode.arm && response.caseId === row.episode.caseId &&
+        (row.elapsedMs === null || response.elapsedMs === row.elapsedMs) &&
         canonical(response.response) === canonical(JSON.parse(responseBody)), "Completed wire bytes differ from the durable dispatch evidence")
     }), { discard: true })
   }
@@ -236,10 +239,15 @@ export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
         yield* need(canonical(yield* scope(root)) === canonical(p), "Dispatch plan changed after intent")
       }
       const start = performance.now(), response = yield* r.NativeAdaptiveHttpClient.postJson({ ...request, timeoutMs: 60000 })
-      if (dispatch !== null) yield* io(() => publishEvidenceResponse(root, dispatch, requestSha256, response))
-      yield* io(() => writeFile(join(root, "wire", `${number}-response.body`), response, { flag: "wx", mode: 0o600 }))
+      const elapsedMs = performance.now() - start
+      if (dispatch !== null) {
+        yield* io(() => publishEvidenceResponse(root, dispatch, requestSha256, response, elapsedMs))
+        yield* io(() => projectEvidenceResponse(root, { ordinal: number, episode, elapsedMs }, response))
+      } else {
+        yield* io(() => writeFile(join(root, "wire", `${number}-response.body`), response, { flag: "wx", mode: 0o600 }))
+      }
       const reply = JSON.parse(new TextDecoder().decode(response))
-      yield* save(join(root, "wire", `${number}-response.json`), { arm, caseId, label, elapsedMs: performance.now() - start, response: reply })
+      if (dispatch === null) yield* save(join(root, "wire", `${number}-response.json`), { arm, caseId, label, elapsedMs: performance.now() - start, response: reply })
       wireIds.push(number)
       const cost = yield* io(async () => actualTokens(reply))
       yield* need(used.tokens + cost <= p.maximumTotalTokens, "Exceeded actual provider cost; stop")
@@ -474,8 +482,8 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch"].includes(command))
-    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch"].includes(command))
+    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
   if (command === "prepare-controlled") {
@@ -484,6 +492,11 @@ const main = () => Effect.gen(function* () {
   }
   yield* need(!(yield* io(() => lstat(root))).isSymbolicLink(), "Use the physical study directory for the native store")
   if (command === "inspect-dispatch") return yield* dispatchSnapshot(root)
+  if (command === "recover-dispatch") {
+    yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Recovery requires one exact dispatch ordinal")
+    const { plan, planSha256 } = yield* dispatchRegistration(root)
+    return yield* io(() => recoverEvidenceResponseProjection(root, plan, planSha256, Number(args[0])))
+  }
   if (command === "run") return yield* run(root)
   if (command === "develop") return yield* run(root, "DEVELOPMENT_ONLY")
   if (command === "train") return yield* run(root, "TRAIN_ONLY")
@@ -511,7 +524,7 @@ if (process.argv[1] && resolve(process.argv[1]) === self) {
   }).catch(async error => {
     const message = String(error)
     const root = process.argv[3] ? resolve(process.argv[3]) : null
-    if (root && process.argv[2] !== "inspect-dispatch") { try { await recordWorkerFailure(root, process.argv[2], error) } catch {} }
+    if (root && !["inspect-dispatch", "recover-dispatch"].includes(process.argv[2])) { try { await recordWorkerFailure(root, process.argv[2], error) } catch {} }
     process.stderr.write(message + "\n"); process.exitCode = 1
   })
 }

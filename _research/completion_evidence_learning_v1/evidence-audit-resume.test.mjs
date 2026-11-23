@@ -114,7 +114,11 @@ test("the resume-audit CLI checks disclosure and an outstanding worker before an
   await assert.rejects(command(), error => error.code === 1 && /unlocked, unfinished/.test(error.stderr))
 })
 
-test("inspects the durable TRAIN prefix after the worker is killed with a second request in flight", { timeout: 60000 }, async t => {
+const crashCases = [
+  { archived: false, name: "inspects the durable TRAIN prefix after the worker is killed with a second request in flight" },
+  { archived: true, name: "rebuilds exact response files after the worker is killed following response publication" }
+]
+for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, async t => {
   const { root, write } = await fixture(t, 0)
   const index = order.findIndex(episode => episode.mode === "TRAIN"), episode = order[index]
   const firstCase = cases.find(candidate => candidate.id === episode.caseId)
@@ -149,6 +153,13 @@ test("inspects the durable TRAIN prefix after the worker is killed with a second
   })))
 
   const received = []
+  const secondResponse = Buffer.from(JSON.stringify({
+    usage: { prompt_tokens: 20, completion_tokens: 6, total_tokens: 26 }, choices: [{
+      message: { content: JSON.stringify({ prediction: JSON.stringify({ action: "ANSWER", answer: "SUPPORTED",
+        citations: [{ sourceId: firstCase.sourceId, quote: nodes.find(node => node.id === firstCase.sourceId).source }] }),
+        uncertainty: "local HTTP fixture" }) }
+    }]
+  }))
   let worker, killed = false
   const server = createServer((req, res) => {
     const chunks = []
@@ -162,15 +173,31 @@ test("inspects the durable TRAIN prefix after the worker is killed with a second
             uncertainty: "local HTTP fixture" }) }
         }] }))
       } else if (received.length === 2) {
-        killed = worker.kill("SIGKILL")
-        req.socket.destroy()
+        if (archived) res.end(secondResponse)
+        else {
+          killed = worker.kill("SIGKILL")
+          req.socket.destroy()
+        }
       } else req.socket.destroy()
     })
   })
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
   await once(server.listen(0, "127.0.0.1"), "listening")
   const storageOnly = "data:text/javascript," + encodeURIComponent("globalThis.fetch=()=>{throw new Error('unexpected network')}")
+  // The live worker has already published and synced the response when it first
+  // probes this projection path. The shim kills only the test subprocess.
+  const crashPoint = archived ? `
+    import fs from "node:fs/promises";
+    import {syncBuiltinESMExports} from "node:module";
+    const lstat=fs.lstat;
+    fs.lstat=(path,...args)=>{
+      if(path===${JSON.stringify(join(root, "wire", "2-response.body"))}) process.kill(process.pid,"SIGKILL");
+      return lstat(path,...args);
+    };
+    syncBuiltinESMExports();
+  ` : ""
   const local = "data:text/javascript," + encodeURIComponent(`
+    ${crashPoint}
     const fetchLocal=globalThis.fetch;
     globalThis.fetch=(url,options)=>{
       if(url==="http://127.0.0.1:18801/tokenize") return Promise.resolve(Response.json({count:20,max_model_len:8192}));
@@ -186,26 +213,86 @@ test("inspects the durable TRAIN prefix after the worker is killed with a second
   worker.stdout.resume()
   t.after(() => { if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL") })
   assert.deepEqual(await once(worker, "close"), [null, "SIGKILL"], stderr)
-  assert.equal(killed, true, stderr)
+  if (!archived) assert.equal(killed, true, stderr)
   assert.equal(received.length, 2)
   const workerClaim = JSON.parse(await readFile(join(root, "worker.lock"), "utf8"))
   assert.equal(workerClaim.pid, worker.pid)
   const snapshot = await inventory(root)
   const inspect = () => promisify(execFile)(process.execPath, ["--import", storageOnly, cli, "inspect-dispatch", root], { timeout: 10000 })
+  const recover = () => promisify(execFile)(process.execPath, ["--import", storageOnly, cli, "recover-dispatch", root, "2"], { timeout: 10000 })
   const checked = JSON.parse((await inspect()).stdout)
-  assert.equal(checked.status, "DISPATCH_OUTCOME_UNKNOWN")
-  assert.equal(checked.observedTokens, 25)
-  assert.equal(checked.completed.length, 1)
   assert.equal(checked.completed[0].requestSha256, sha256(received[0]))
-  assert.equal(checked.unresolved.ordinal, 2)
-  assert.equal(checked.unresolved.requestSha256, sha256(received[1]))
-  assert.deepEqual(checked.unresolved.episode, episode)
-  assert.equal(checked.unresolved.reservedTokens, 20 + protocol.maxTokens)
   const after = await run(withStore(r, root, "learned", Effect.gen(function* () {
     return yield* policies(yield* r.CanonicalAtomV2DurableRuntime)
   }), true))
   assert.equal(after.find(atom => atom.key.atomUid === "policy:root").key.revisionId, 1)
   assert.equal(after.find(atom => atom.key.atomUid === `policy:${firstCase.sourceId}`).key.revisionId, 0)
+  assert.deepEqual(await inventory(root), snapshot)
+  if (archived) {
+    assert.equal(checked.status, "RESPONSE_PREFIX_RECORDED")
+    assert.equal(checked.observedTokens, 51)
+    assert.equal(checked.completed.length, 2)
+    assert.equal(checked.unresolved, null)
+    const response = checked.completed[1]
+    assert.equal(response.requestSha256, sha256(received[1]))
+    assert.equal(response.responseSha256, sha256(secondResponse))
+    assert.equal(Number.isFinite(response.elapsedMs), true)
+    const bodyPath = join(root, "wire", "2-response.body"), summaryPath = join(root, "wire", "2-response.json")
+    for (const path of [bodyPath, summaryPath]) await assert.rejects(readFile(path), { code: "ENOENT" })
+    const originalClaim = await readFile(join(root, "worker.lock"))
+    const originalStore = await inventory(join(root, "stores"))
+    const originalRows = await inventory(join(root, "rows"))
+    await writeFile(summaryPath, "{}", { flag: "wx", mode: 0o600 })
+    const conflictInventory = await inventory(root)
+    await assert.rejects(recover(), error => error.code === 1 && /Existing response projection differs/.test(error.stderr))
+    assert.deepEqual(await inventory(root), conflictInventory)
+    await unlink(summaryPath)
+    const concurrent = await Promise.all([recover(), recover()])
+    const outcomes = concurrent.map(result => JSON.parse(result.stdout))
+    assert.deepEqual(outcomes.flatMap(result => result.restored).sort(), ["2-response.body", "2-response.json"])
+    assert.ok(outcomes.every(result => result.responseSha256 === sha256(secondResponse) && result.elapsedMs === response.elapsedMs))
+    assert.deepEqual(await readFile(bodyPath), secondResponse)
+    const repaired = JSON.parse(await readFile(summaryPath))
+    assert.deepEqual(repaired, { arm: episode.arm, caseId: episode.caseId, label: episode.label,
+      elapsedMs: response.elapsedMs, response: JSON.parse(secondResponse) })
+    const repairedInventory = await inventory(root)
+    assert.deepEqual(JSON.parse((await recover()).stdout).restored, [])
+    assert.deepEqual(await inventory(root), repairedInventory)
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
+    const legacy = join(root, evidenceDispatchDirectory, "2-response.json")
+    const { elapsedMs: _elapsed, ...legacyResponse } = JSON.parse(await readFile(legacy))
+    await chmod(legacy, 0o600)
+    await writeFile(legacy, JSON.stringify(legacyResponse))
+    await chmod(legacy, 0o400)
+    await unlink(summaryPath)
+    const rebuiltLegacy = JSON.parse((await recover()).stdout)
+    assert.deepEqual(rebuiltLegacy.restored, ["2-response.json"])
+    assert.equal(rebuiltLegacy.elapsedMs, null)
+    assert.equal(JSON.parse(await readFile(summaryPath)).elapsedMs, null)
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
+    assert.deepEqual(await inventory(join(root, "stores")), originalStore)
+    assert.deepEqual(await inventory(join(root, "rows")), originalRows)
+    assert.deepEqual(await readFile(join(root, "worker.lock")), originalClaim)
+    await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, ...args], { timeout: 10000 }),
+      error => error.code === 1 && /EEXIST/.test(error.stderr))
+    assert.equal(received.length, 2)
+    if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") {
+      console.log(JSON.stringify({ evidence: "EVIDENCE_RESPONSE_PROJECTION_SIGKILL", signal: worker.signalCode,
+        localHttpRequests: received.length, archivedResponses: checked.completed.length, observedTokens: checked.observedTokens,
+        responseSha256: response.responseSha256, restoredProjectionFiles: outcomes.flatMap(result => result.restored).length,
+        elapsedFromArchive: true, legacyElapsedUnknown: true, conflictRejectedWithoutWrites: true,
+        idempotent: true, nativeStoreUnchanged: true, workerClaimRetained: true, modelCalls: 0 }))
+    }
+    return
+  }
+  assert.equal(checked.status, "DISPATCH_OUTCOME_UNKNOWN")
+  assert.equal(checked.observedTokens, 25)
+  assert.equal(checked.completed.length, 1)
+  assert.equal(checked.unresolved.ordinal, 2)
+  assert.equal(checked.unresolved.requestSha256, sha256(received[1]))
+  assert.deepEqual(checked.unresolved.episode, episode)
+  assert.equal(checked.unresolved.reservedTokens, 20 + protocol.maxTokens)
+  await assert.rejects(recover(), error => error.code === 1 && /No exact archived response/.test(error.stderr))
   assert.deepEqual(await inventory(root), snapshot)
   await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, ...args], { timeout: 10000 }),
     error => error.code === 1 && /EEXIST/.test(error.stderr))

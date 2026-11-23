@@ -9,14 +9,14 @@ import { expect, it } from "@effect/vitest"
 import { Effect, Either, Layer } from "effect"
 
 import { parseJson } from "../../src/hswm/effect-runtime/src/adaptive-domain.js"
-import { validateCanonicalAtomV2State, validateHSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-domain.js"
+import { compareCanonicalAtomV2Keys, initialCanonicalAtomV2State, validateCanonicalAtomV2State, validateHSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-domain.js"
 import { AdaptiveExecutorError, type AdaptiveHttpClientShape } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { NodePosixFileSystemLive } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
 import { makeFileComposedContinuationClaim } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-composed-continuation-claim.js"
-import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
+import { canonicalAtomV2EnvelopeBytes, canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, type CanonicalAtomV2DurableReceipt } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
-import { canonicalAtomV2StateCommitmentBytes, canonicalAtomV2StateJournalRecordBytes,
+import { applyCanonicalAtomV2StateJournalCommit, canonicalAtomV2StateCommitmentBytes, canonicalAtomV2StateJournalRecordBytes,
   decodeCanonicalAtomV2StateJournalRecordBytes, type CanonicalAtomV2StateJournalCommit,
   type CanonicalAtomV2StateJournalRecordDescriptor } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-state-journal.js"
 import { makeCanonicalAtomV2StateJournalReadOnlyFileStoreLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-state-journal-file.js"
@@ -933,6 +933,64 @@ const replayComposedWitness = (root: string, runtime: CanonicalAtomV2DurableRunt
   return { ...journal, contract: "hswm-composed-semantic-raw-witness/v4", journalReplay: { records, envelopes } }
 })
 
+type ReplayComposedWitness = Effect.Effect.Success<ReturnType<typeof replayComposedWitness>>
+
+type TransitionCounterexample = {
+  readonly name: string
+  readonly atom?: CanonicalAtomV2
+  readonly receipt?: (value: CanonicalAtomV2StateJournalCommit["receipt"], revision: number) =>
+    CanonicalAtomV2StateJournalCommit["receipt"]
+  readonly nativeCode: string
+  readonly leanDetail: string
+}
+
+// Rebuild the commitments around an invalid transition without writing to the store.
+const rewriteReplay = (replay: ReplayComposedWitness, counterexample: TransitionCounterexample) => Effect.gen(function* () {
+  const records = [replay.journalReplay.records[0]!]
+  const envelopes = new Map(replay.journalReplay.envelopes.map(item => [item.descriptor.sha256, item]))
+  const genesis = yield* decodeCanonicalAtomV2StateJournalRecordBytes(encoder.encode(records[0]!.body))
+  let state = initialCanonicalAtomV2State(schemaVersion)
+  let nativeFailure: string | undefined
+  const alternate = counterexample.atom
+  const alternateKey = alternate && canonicalAtomV2KeyId(alternate.key)
+  const alternateEnvelope = alternate
+    ? { descriptor: yield* describeCanonicalAtomV2Envelope(alternate), body: utf8Text(yield* canonicalAtomV2EnvelopeBytes(alternate)) }
+    : undefined
+  if (alternateEnvelope) envelopes.set(alternateEnvelope.descriptor.sha256, alternateEnvelope)
+
+  for (const record of replay.journalReplay.records.slice(1)) {
+    const commit = JSON.parse(record.body) as CanonicalAtomV2StateJournalCommit
+    const writeBindings = commit.writeBindings.map(binding => alternateEnvelope && canonicalAtomV2KeyId(binding.key) === alternateKey
+      ? { ...binding, envelope: alternateEnvelope.descriptor } : binding)
+    const originalEnvelopes = writeBindings.map(binding => encoder.encode(envelopes.get(binding.envelope.sha256)!.body))
+    const writes = originalEnvelopes.map(bytes => JSON.parse(utf8Text(bytes)) as CanonicalAtomV2)
+    const receipt = counterexample.receipt?.(commit.receipt, commit.stateRevision) ?? commit.receipt
+    const predecessor = records.at(-1)!.descriptor
+    const next = { ...state, revision: state.revision + 1, bootstrapClosed: true,
+      atoms: [...state.atoms, ...writes].sort((left, right) => compareCanonicalAtomV2Keys(left.key, right.key)),
+      acceptedTransitionIds: [...state.acceptedTransitionIds, receipt.transitionId] }
+    const previousBytes = yield* canonicalAtomV2StateCommitmentBytes(state)
+    const resultingBytes = yield* canonicalAtomV2StateCommitmentBytes(next)
+    const rewritten: CanonicalAtomV2StateJournalCommit = { ...commit, predecessor, receipt, writeBindings,
+      previousStateSha256: createHash("sha256").update(previousBytes).digest("hex"),
+      resultingStateSha256: createHash("sha256").update(resultingBytes).digest("hex") }
+    if (nativeFailure === undefined) {
+      const native = applyCanonicalAtomV2StateJournalCommit(schema, {
+        state, descriptor: predecessor, journalLineageId: genesis.journalLineageId, schema: genesis.schema
+      }, rewritten, originalEnvelopes)
+      if (Either.isLeft(native)) nativeFailure = native.left.code
+      else expect(native.right.state).toEqual(next)
+    }
+    const bytes = yield* canonicalAtomV2StateJournalRecordBytes(rewritten)
+    records.push({ descriptor: { ...record.descriptor, byteLength: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex") }, body: utf8Text(bytes) })
+    state = next
+  }
+  expect(Either.isRight(validateCanonicalAtomV2State(schema, state))).toBe(true)
+  return { witness: { ...replay, graph: utf8Text(yield* canonicalAtomV2StateCommitmentBytes(state)), journalHead: records.at(-1)!,
+    journalReplay: { records, envelopes: [...envelopes.values()] } }, nativeFailure }
+})
+
 const bindRequest = (observation: RawComposedObservation, storedRequest: string, frameSha256?: string) => {
   const posted = JSON.parse(observation.posted) as { messages: [{ role: string; content: string }] }
   const trace = JSON.parse(observation.storedTrace) as { request: CanonicalAtomV2["content"]; frameSha256: string }
@@ -1177,6 +1235,32 @@ it.effect("matches a reopened nested role and exception witness to the actual po
           journalReplay: { records: forgedRecords, envelopes } }, forgedHead.descriptor.sha256)
         expect(forged.status).toBe(2)
         expect(forged.stderr).toContain("replay commit does not extend its predecessor")
+
+        const earlierEvidence = canonical.atoms.find(atom => atom.key.atomUid === "participant:evidence")!
+        const counterexamples: readonly TransitionCounterexample[] = [
+          { name: "missing-read-set", receipt: (receipt, revision) => revision === 2 ? { ...receipt, readSet: [] } : receipt,
+            nativeCode: "READ_SET_INVALID", leanDetail: "replay reference or source is absent from the read set" },
+          { name: "future-provenance", atom: { ...earlierEvidence,
+              provenance: { ...earlierEvidence.provenance, mode: "OBSERVATION", sourceRef: replacement.key } },
+            nativeCode: "REFERENCE_INVALID", leanDetail: "canonical provenance source is absent" },
+          { name: "late-bootstrap", atom: { ...replacement,
+              provenance: { ...replacement.provenance, mode: "BOOTSTRAP", sourceRef: null } },
+            nativeCode: "PROVENANCE_INVALID", leanDetail: "replay uses bootstrap provenance after bootstrap closed" },
+          { name: "invalid-instant", receipt: (receipt, revision) => revision === 2
+              ? { ...receipt, decidedAt: "2026-02-30T00:00:00.000Z" } : receipt,
+            nativeCode: "PROVENANCE_INVALID", leanDetail: "replay receipt does not name a real UTC millisecond instant" }
+        ]
+        for (const counterexample of counterexamples) {
+          const { witness, nativeFailure } = yield* rewriteReplay(replay, counterexample)
+          expect(nativeFailure, counterexample.name).toBe(counterexample.nativeCode)
+          const head = witness.journalHead.descriptor.sha256
+          const validHead = verifyJournal({ ...witness, contract: journal.contract }, head)
+          expect(validHead.status, validHead.stderr).toBe(0)
+          expect(JSON.parse(validHead.stdout).accepted).toBe(true)
+          const refused = verifyReplay(witness, head)
+          expect(refused.status, refused.stderr).toBe(2)
+          expect(refused.stderr).toContain(counterexample.leanDetail)
+        }
 
         const { schema: _schema, ...legacyFields } = raw
         const legacy = { ...legacyFields, contract: "hswm-composed-semantic-raw-witness/v1" }

@@ -115,7 +115,7 @@ private def validateRevision (index : AtomIndex) (kind : KindContract) (atom : A
       expect (edge.target == priorKey) "canonical revision must supersede its exact predecessor"
     | _ => throw "canonical revision must supersede its exact predecessor"
 
-private def validateAtom (schema : Schema) (index : AtomIndex) (atom : AtomView) :
+private def validateAtom (schema : Schema) (index predecessors : AtomIndex) (atom : AtomView) :
     Except String Unit := do
   expect (atom.key.schemaVersion == schema.schemaVersion) "canonical atom belongs to a different schema"
   let kind ← lookup (schema.kinds.find? (·.kind == atom.kind)) "canonical atom kind is undeclared"
@@ -141,7 +141,7 @@ private def validateAtom (schema : Schema) (index : AtomIndex) (atom : AtomView)
       expect (role.minimum <= count && count <= role.maximum) "canonical role cardinality is outside schema bounds"
   let arity := (atom.references.filter (·.referenceType != supersedesType)).length
   expect (kind.form != "RELATION" || kind.minimumArity <= arity) "canonical relation is below its schema arity"
-  validateRevision index kind atom
+  validateRevision predecessors kind atom
 
 private def checkProvenancePath (index : AtomIndex) (done : Std.HashSet Key) :
     Nat → Key → Std.HashSet Key → Except String (Std.HashSet Key)
@@ -155,17 +155,42 @@ private def checkProvenancePath (index : AtomIndex) (done : Std.HashSet Key) :
     | none => return path.fold (fun visited item => visited.insert item) done
     | some source => checkProvenancePath index done steps source path
 
-def validateState (schema : Schema) (schemaVersion : String) (atoms : List AtomView) :
-    Except String Unit := do
-  expect (schemaVersion == schema.schemaVersion) "canonical state and pinned schema versions differ"
-  validateSchema schema
-  let index : AtomIndex := atoms.foldl (fun seen atom => seen.insert atom.key atom) ∅
-  expect (index.size == atoms.length) "duplicate canonical graph key"
-  atoms.forM (validateAtom schema index)
+private def validateAcyclicProvenance (index : AtomIndex) (atoms : List AtomView) : Except String Unit := do
   let mut done : Std.HashSet Key := ∅
   let steps := atoms.length + 1
   for atom in atoms do
     unless done.contains atom.key do
       done ← checkProvenancePath index done steps atom.key ∅
+
+private def indexAtoms (atoms : List AtomView) : AtomIndex :=
+  atoms.foldl (fun seen atom => seen.insert atom.key atom) ∅
+
+def validateState (schema : Schema) (schemaVersion : String) (atoms : List AtomView) :
+    Except String Unit := do
+  expect (schemaVersion == schema.schemaVersion) "canonical state and pinned schema versions differ"
+  validateSchema schema
+  let index := indexAtoms atoms
+  expect (index.size == atoms.length) "duplicate canonical graph key"
+  atoms.forM (validateAtom schema index index)
+  validateAcyclicProvenance index atoms
+
+/-- Validate the write guards against one ordered transition. References to
+existing atoms must have been read. Targets supplied by the same write batch
+are checked against the batch index. Later commits cannot supply either. -/
+def validateTransitionWrites (schema : Schema) (bootstrapClosed : Bool) (before : List AtomView)
+    (readSet : List Key) (writes : List AtomView) : Except String Unit := do
+  let previous := indexAtoms before
+  let reads : Std.HashSet Key := readSet.foldl (fun seen key => seen.insert key) ∅
+  let written := writes.map (fun atom => (atom.key.schemaVersion, atom.key.lineageId, atom.key.atomUid))
+  expect (!writes.isEmpty && distinct written) "replay writes more than one revision of a logical atom"
+  expect (writes.all (fun atom => !previous.contains atom.key)) "replay overwrites a canonical key"
+  if bootstrapClosed then
+    expect (writes.all (·.provenance.mode != "BOOTSTRAP")) "replay uses bootstrap provenance after bootstrap closed"
+  let index := writes.foldl (fun seen atom => seen.insert atom.key atom) previous
+  for atom in writes do
+    validateAtom schema index previous atom
+    for target in (atom.references.map (·.target)) ++ atom.provenance.sourceRef.toList do
+      expect (!previous.contains target || reads.contains target) "replay reference or source is absent from the read set"
+  validateAcyclicProvenance index (before ++ writes)
 
 end HSWM.CanonicalStateStructural

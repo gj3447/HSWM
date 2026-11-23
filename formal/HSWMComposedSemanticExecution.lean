@@ -1109,7 +1109,8 @@ private def replayGenesis (active : JournalReplay.SchemaBinding) (schemaBody : S
     "replay genesis does not commit the empty state"
   return ⟨state, ⟨JournalAdapter.native state, journalDescriptor source.descriptor, lineage, schema⟩⟩
 
-private def replayWrite (envelopes : BoundObjects) (value : Json) : Except String JournalDecode.DecodedWrite := do
+private def replayWrite (envelopes : BoundObjects) (value : Json) :
+    Except String (JournalDecode.DecodedWrite × CanonicalStateStructural.AtomView) := do
   exactFields value ["key", "payload", "envelope"]
   let key ← decodeCanonicalKey (← field value "key")
   let payload ← decodeCanonicalContent (← field value "payload")
@@ -1119,8 +1120,34 @@ private def replayWrite (envelopes : BoundObjects) (value : Json) : Except Strin
   let parsed ← StrictJson.parse object.body
   let atom ← decodeCanonicalAtom parsed
   let image : JournalAdapter.Atom := ⟨journalKey atom.key, object.body, journalDescriptor atom.content⟩
-  return ⟨image, journalDescriptor object.descriptor, journalDescriptor expected, journalKey key,
-    journalDescriptor payload, utf8Bytes object.body, utf8Bytes parsed.compress⟩
+  return (⟨image, journalDescriptor object.descriptor, journalDescriptor expected, journalKey key,
+    journalDescriptor payload, utf8Bytes object.body, utf8Bytes parsed.compress⟩, atom.schemaView)
+
+private def digits (text : String) (width : Nat) : Option Nat :=
+  if text.utf8ByteSize == width && text.toList.all (fun char => '0' ≤ char && char ≤ '9') then
+    text.toNat?
+  else none
+
+private def validUtcMillis (text : String) : Bool :=
+  let parsed : Option Bool := do
+    let [date, time] := text.splitOn "T" | none
+    let [year, month, day] := date.splitOn "-" | none
+    let [hour, minute, rest] := time.splitOn ":" | none
+    let [second, milliUtc] := rest.splitOn "." | none
+    if milliUtc.utf8ByteSize != 4 || !milliUtc.endsWith "Z" then none else
+      let year ← digits year 4
+      let month ← digits month 2
+      let day ← digits day 2
+      let hour ← digits hour 2
+      let minute ← digits minute 2
+      let second ← digits second 2
+      let _ ← digits (milliUtc.take 3).toString 3
+      let leap := year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+      let maximum : Nat := if month == 2 then (if leap then 29 else 28)
+        else if ([4, 6, 9, 11] : List Nat).contains month then 30 else 31
+      return month >= 1 && month <= 12 && day >= 1 && day <= maximum &&
+        hour < 24 && minute < 60 && second < 60
+  parsed.getD false
 
 private def replayReceipt (value : Json) : Except String JournalAdapter.Receipt := do
   exactFields value ["_tag", "contractVersion", "transitionId", "schemaVersion", "previousStateRevision",
@@ -1135,6 +1162,7 @@ private def replayReceipt (value : Json) : Except String JournalAdapter.Receipt 
   let _ ← schemaList value "readSet" 0 512 decodeCanonicalKey
   let _ ← schemaList value "writeSet" 1 64 decodeCanonicalKey
   exactFields (← field value "guard") ["schema", "ownerTotality", "references", "revision", "permission"]
+  expect (validUtcMillis (← stringField value "decidedAt")) "replay receipt does not name a real UTC millisecond instant"
   fromJson? value
 
 private def receiptEncoding (receipt : JournalAdapter.Receipt) : Except String DurablePreservation.Bytes := do
@@ -1142,9 +1170,18 @@ private def receiptEncoding (receipt : JournalAdapter.Receipt) : Except String D
   return utf8Bytes (Json.mkObj ([("_tag", toJson "CanonicalAtomV2EffectReceipt"),
     ("contractVersion", toJson "hswm-canonical-effect-receipt/v2")] ++ fields.toList)).compress
 
-private def replayCommit (active : JournalReplay.SchemaBinding) (before : JournalReplay.Head)
-    (state : JournalAdapter.State) (envelopes : BoundObjects) (source : BoundBody) :
-    Except String (JournalAdapter.State × JournalReplay.Head × (JournalReplay.Record × JournalReplay.Witness)) := do
+structure CheckedReplayStep (schema : CanonicalStateStructural.Schema) where
+  transition : JournalReplay.Record × JournalReplay.Witness
+  bootstrapClosed : Bool
+  before : List CanonicalStateStructural.AtomView
+  readSet : List Key
+  writes : List CanonicalStateStructural.AtomView
+  checked : CanonicalStateStructural.validateTransitionWrites schema bootstrapClosed before readSet writes = .ok ()
+
+private def replayCommit (schema : CanonicalStateStructural.Schema) (active : JournalReplay.SchemaBinding)
+    (before : JournalReplay.Head) (state : JournalAdapter.State) (beforeViews : List CanonicalStateStructural.AtomView)
+    (envelopes : BoundObjects) (source : BoundBody) :
+    Except String (JournalAdapter.State × JournalReplay.Head × CheckedReplayStep schema) := do
   let value ← StrictJson.parse source.body
   expect (value.compress == source.body) "replay record is not canonical JSON"
   let header ← decodeJournalHead value
@@ -1157,7 +1194,9 @@ private def replayCommit (active : JournalReplay.SchemaBinding) (before : Journa
       receipt.decision, receipt.guard.permission⟩,
     ← stringField value "previousStateSha256", header.resultingStateSha256⟩
   expect (JournalReplay.linkMatches before record) "replay commit does not extend its predecessor"
-  let decoded ← schemaList value "writeBindings" 1 64 (replayWrite envelopes)
+  let pairs ← schemaList value "writeBindings" 1 64 (replayWrite envelopes)
+  let decoded := pairs.map Prod.fst
+  let writeViews := pairs.map Prod.snd
   let writes := decoded.map (·.atom)
   let keys := writes.map (·.key)
   expect (decide (JournalAdapter.sortKeys keys = keys)) "replay write bindings are out of order"
@@ -1173,16 +1212,19 @@ private def replayCommit (active : JournalReplay.SchemaBinding) (before : Journa
   expect (JournalDecode.writesMatch decoded) "replay write envelope does not match its binding"
   let some next := JournalReplay.step active before record observed
     | throw "replay commit does not extend its predecessor, receipt, or state commitment"
-  return ⟨after, next, record, observed⟩
+  let reads ← schemaList receiptValue "readSet" 0 512 decodeCanonicalKey
+  match checked : CanonicalStateStructural.validateTransitionWrites schema state.bootstrapClosed beforeViews reads writeViews with
+  | .error detail => throw detail
+  | .ok () => return ⟨after, next, ⟨(record, observed), state.bootstrapClosed, beforeViews, reads, writeViews, checked⟩⟩
 
 structure ReplayBoundProjection (expectedSchema expectedHead : String) where
   journalBound : JournalBoundProjection expectedSchema expectedHead
   active : JournalReplay.SchemaBinding
   genesis : JournalReplay.Head
-  steps : List (JournalReplay.Record × JournalReplay.Witness)
+  steps : List (CheckedReplayStep journalBound.schemaBound.schema)
   finalHead : JournalReplay.Head
   finalState : JournalAdapter.State
-  replayed : JournalReplay.replay active genesis steps = some finalHead
+  replayed : JournalReplay.replay active genesis (steps.map (·.transition)) = some finalHead
   nativeMatches : finalHead.native = JournalAdapter.native finalState
   headMatches : finalHead.descriptor = journalDescriptor journalBound.source.descriptor
   bytesMatch : replayGraphBody finalState = .ok journalBound.schemaBound.raw.graphBody
@@ -1202,14 +1244,16 @@ def projectReplayBoundWitness (expectedSchema expectedHead : String) (input : Js
   let (initial, firstHead) ← replayGenesis active source.body genesis
   let mut state := initial
   let mut head := firstHead
+  let mut views := []
   let mut steps := []
   for commit in commits do
-    let (after, next, step) ← replayCommit active head state envelopes commit
+    let (after, next, step) ← replayCommit journalBound.schemaBound.schema active head state views envelopes commit
     state := after
     head := next
+    views := views ++ step.writes
     steps := step :: steps
   let orderedSteps := steps.reverse
-  match replayed : JournalReplay.replay active firstHead orderedSteps with
+  match replayed : JournalReplay.replay active firstHead (orderedSteps.map (·.transition)) with
   | none => throw "completed journal did not replay"
   | some finalHead =>
     if native : finalHead.native = JournalAdapter.native state then
@@ -1243,6 +1287,16 @@ theorem replay_accepted_reconstructs_execution_graph (expectedSchema expectedHea
   | ok projection =>
     exact ⟨projection, rfl, JournalReplay.finite_replay_extends projection.replayed,
       projection.headMatches, projection.bytesMatch⟩
+
+/-- A raw replay acceptance includes the write guards from the actual
+prefix, read set, and writes decoded at each step. -/
+theorem replay_accepted_checks_each_transition (expectedSchema expectedHead : String) (input : Json)
+    (ok : replayRawAccepted expectedSchema expectedHead input = .ok true) :
+    ∃ projection, projectReplayBoundWitness expectedSchema expectedHead input = .ok projection ∧
+      ∀ step ∈ projection.steps, CanonicalStateStructural.validateTransitionWrites
+        projection.journalBound.schemaBound.schema step.bootstrapClosed step.before step.readSet step.writes = .ok () := by
+  obtain ⟨projection, projected, _, _, _⟩ := replay_accepted_reconstructs_execution_graph expectedSchema expectedHead input ok
+  exact ⟨projection, projected, fun step _ => step.checked⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed

@@ -171,6 +171,8 @@ async function freeze(evidenceDirectory, target, priorReports, exportTemplate) {
   console.log(JSON.stringify({ manifestSha256: digest(raw), groups: manifest.groups, cases: all.length, modelCalls: 0 }))
 }
 
+export { crossedExportInputs, excludedSources, get, gitBlob }
+
 if (import.meta.main) {
   const [evidenceDirectory, target, ...references] = process.argv.slice(2)
   const exportTemplate = references[0] === '--export-template'

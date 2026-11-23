@@ -270,7 +270,10 @@ if (import.meta.main) {
   need(['train','audit'].includes(phase) && extra.length === 0, 'Usage: scaled-coalition-w.mjs train|audit < INPUT.json')
   const input = parse(readFileSync(0))
   const sourceHashes = [...input.train, ...input.audit].map(file => file.sha256)
-  need(input.train.length === 8 && input.audit.length === 16 && new Set(sourceHashes).size === sourceHashes.length,
+  const expectedAuditSize = input.naturalTemplate === true
+    ? input.exportTemplate === true && input.audit.length >= 12 && input.audit.length <= 16
+    : input.audit.length === 16
+  need(input.train.length === 8 && expectedAuditSize && new Set(sourceHashes).size === sourceHashes.length,
     'Expected disjoint sealed upper TRAIN and AUDIT')
   if (phase === 'train') mkdirSync(input.upperRoot, { mode: 0o700 })
   const result = await Effect.runPromise((phase === 'train' ? trainUpper(input) : auditUpper(input)).pipe(

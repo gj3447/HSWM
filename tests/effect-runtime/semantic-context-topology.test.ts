@@ -782,14 +782,16 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
       variant?: "active" | "template"; partition?: "TRAIN" | "AUDIT"; origin?: { sourceSha256: string } }
     let freshCases: readonly FrozenCase[] = []
     let exportTemplate = false
+    let naturalTemplate = false
     const freshSources: Array<readonly [string, string]> = []
     if (manifestPath && manifestPin) {
       const raw = readFileSync(manifestPath)
       expect(digest(raw)).toBe(manifestPin)
       const manifest = JSON.parse(raw.toString("utf8")) as { contract: string; cases: FrozenCase[]; intervention?: string }
       expect(manifest.contract).toBe("hswm-coalition-test262-holdout/v1")
-      expect([undefined, "export-template"]).toContain(manifest.intervention)
-      exportTemplate = manifest.intervention === "export-template"
+      expect([undefined, "export-template", "natural-export-template"]).toContain(manifest.intervention)
+      naturalTemplate = manifest.intervention === "natural-export-template"
+      exportTemplate = manifest.intervention === "export-template" || naturalTemplate
       if (exportTemplate) expect(scaledUpper).toBe(true)
       freshCases = manifest.cases
       expect(freshCases.length).toBeGreaterThanOrEqual(8)
@@ -810,7 +812,7 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
       if (!exportTemplate) return file
       const source = freshCases[index]!
       const withinTemplate = exportCueInsideTemplate(file.source)
-      expect(withinTemplate).toBe(source.variant === "template")
+      if (!naturalTemplate || source.partition === "TRAIN") expect(withinTemplate).toBe(source.variant === "template")
       return { ...file, event: JSON.stringify({ ...JSON.parse(file.event), exportInsideTemplate: Number(withinTemplate) }) }
     })
     const allSources = [...trainingFiles, ...auditFiles, ...freshFiles]
@@ -1171,8 +1173,17 @@ console.log(JSON.stringify(result));`
         const trainingIndex = (index: number) => exportTemplate ? freshCases[index]?.partition === "TRAIN" : index % 6 < 2
         const trainFiles = freshFiles.filter((_, index) => trainingIndex(index))
         const unseenFiles = freshFiles.filter((_, index) => !trainingIndex(index))
-        expect([trainFiles.length, unseenFiles.length]).toEqual([8,16])
-        if (exportTemplate) {
+        expect(trainFiles).toHaveLength(8)
+        if (naturalTemplate) {
+          for (const variant of ["active", "template"]) {
+            const cases = freshCases.filter(row => row.variant === variant)
+            expect(cases.filter(row => row.partition === "TRAIN")).toHaveLength(4)
+            const auditCount = cases.filter(row => row.partition === "AUDIT").length
+            expect(auditCount).toBeGreaterThanOrEqual(6)
+            expect(auditCount).toBeLessThanOrEqual(8)
+          }
+        } else if (exportTemplate) {
+          expect(unseenFiles).toHaveLength(16)
           const origins = new Map<string, FrozenCase[]>()
           for (const source of freshCases) {
             if (!source.origin) return yield* Effect.fail("Missing original public source")
@@ -1186,6 +1197,7 @@ console.log(JSON.stringify(result));`
             expect(related[0]?.partition).toBe(related[1]?.partition)
           }
         } else {
+          expect(unseenFiles).toHaveLength(16)
           for (const group of ["cjs-import","cjs-export","esm-return","esm-no-return"]) {
             const indexes = freshCases.flatMap((item,index) => item.group === group ? [index] : [])
             expect(indexes.filter(index => index % 6 < 2)).toHaveLength(2)
@@ -1194,7 +1206,7 @@ console.log(JSON.stringify(result));`
         }
         const biasHead = (yield* runtime.snapshot).journalHead
         const upperInput = {
-          upperRoot: join(root, "upper-actor"), manifestSha256: manifestPin, exportTemplate,
+          upperRoot: join(root, "upper-actor"), manifestSha256: manifestPin, exportTemplate, naturalTemplate,
           train: trainFiles.map(({ source: _source, ...file }) => file), audit: unseenFiles.map(({ source: _source, ...file }) => file),
           lowerScript: script, lowerCwd: cwd, lowerCommon: { schema, deploy, common: common.key, factorKeys, gates, cell },
           lower: {
@@ -1217,12 +1229,12 @@ console.log(JSON.stringify(result));`
         expect(checked.pid).not.toBe(trained.pid)
         expect(checked.pid).not.toBe(process.pid)
         expect(checked.key).toEqual(trained.trained)
-        expect(checked.learned).toHaveLength(16)
-        expect(checked.fixed).toHaveLength(16)
-        expect(checked.fixedContextual).toHaveLength(16)
+        expect(checked.learned).toHaveLength(unseenFiles.length)
+        expect(checked.fixed).toHaveLength(unseenFiles.length)
+        expect(checked.fixedContextual).toHaveLength(unseenFiles.length)
         if (exportTemplate) {
           expect(checked.featureNames).toEqual(["bias", "exportInCjs", "exportInsideTemplate"])
-          expect(checked.rule).toHaveLength(16)
+          expect(checked.rule).toHaveLength(unseenFiles.length)
         }
         expect((yield* runtime.snapshot).journalHead).toEqual(biasHead)
         yield* Effect.gen(function* () {
@@ -1232,6 +1244,7 @@ console.log(JSON.stringify(result));`
         console.log(JSON.stringify({ evidence: "SCALED_COALITION_W", manifestSha256: manifestPin,
           lowerTrainingCases: trainingFiles.length, lowerTrainingArms: trainingFiles.length * coalitionAssessmentArms.length,
           lower: Object.fromEntries(Object.entries(upperInput.lower).map(([branch,{ root: _root, ...identity }]) => [branch,identity])),
+          ...(naturalTemplate ? { parsedScopes: freshFiles.map(file => JSON.parse(file.event).exportInsideTemplate) } : {}),
           trained, checked, modelCalls: 0 }))
         return
       }

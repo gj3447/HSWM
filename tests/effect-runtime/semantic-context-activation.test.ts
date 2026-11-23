@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { Effect, Either } from "effect"
 import { expect, it } from "vitest"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
@@ -13,9 +14,11 @@ import { contextHash, type ContextPlan } from "../../src/hswm/effect-runtime/src
 import { prepareSemanticContext, semanticContextRequestMedia } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
-import { prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
+import { prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation, readActivationPolicy } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/semantic-context-activation-process.js"
 import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixture.js"
+import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
+import { projectDormantActivationFeatures, projectDormantActivationPolicy } from "../../_research/cross_layer_map_v1/dormant-activation-map.mjs"
 
 const policySchema: HSWMCanonicalSchemaV2 = { ...schema, kinds: [...schema.kinds, {
   kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
@@ -178,3 +181,155 @@ it("binds finite output choices and sentence indices through execution and feedb
   }
   expect((yield* selectContextActivation(runtime, plan, selected)).policyKey.revisionId).toBe(0)
 })), 30000)
+
+it("preserves observed Step and owner-admitted Learn across a zero-feature policy projection", () => fixture((runtime, root) => Effect.gen(function* () {
+  const fullConfig = { encoderRevision: "syntax-full/v1", featureNames: ["signal", "dormant"], alpha: 1 }
+  const compactConfig = { ...fullConfig, encoderRevision: "syntax-compact/v1", featureNames: ["signal"] }
+  const policyTarget = (width: "full" | "compact", revision: number) => ({ ...target(revision),
+    key: { ...key("policy:syntax:" + width), revisionId: revision } })
+  const revisions = ["full", "compact"] as const
+  const planFor = (rt: Runtime, source: string, id: string) => prepareSemanticContext(rt, {
+    ...spec, event: JSON.stringify({ id, sourceSha256: contextHash(source) })
+  })
+  const fullFeatures = (plan: ContextPlan, signal: number) => ({ encoderRevision: fullConfig.encoderRevision,
+    eventSha256: contextHash(plan.spec.event), values: [signal, 0] })
+  const decisionFor = (plan: ContextPlan, width: typeof revisions[number], revision: number, signal: number, mode: string) => {
+    const values = fullFeatures(plan, signal)
+    return { policyKey: policyTarget(width, revision).key, mode, features: width === "full" ? values :
+      unwrap(projectDormantActivationFeatures(values, fullConfig.encoderRevision, compactConfig.encoderRevision)) }
+  }
+  const observations = join(root, "node-observations")
+  mkdirSync(observations, { mode: 0o700 })
+  const prepareObservation = (id: string, source: string) => {
+    const path = join(observations, id + ".mjs")
+    writeFileSync(path, source, { flag: "wx", mode: 0o600 })
+    return path
+  }
+  const measure = (path: string, source: string) => Effect.sync(() => {
+    expect(readFileSync(path, "utf8")).toBe(source)
+    const result = spawnSync(process.execPath, ["--check", path], { encoding: "utf8", timeout: 3000, env: {} })
+    expect(result.error).toBeUndefined()
+    expect(result.signal).toBeNull()
+    expect([0, 1]).toContain(result.status)
+    return { output: result.status === 0 ? "PASSED" : "FAILED", exit: result.status, sourceSha256: contextHash(source) }
+  })
+  const scriptedHttp = { postJson: () => Effect.succeed(new TextEncoder().encode(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify({ prediction: "PASSED", uncertainty: "test prediction" }) } }]
+  }))) }
+
+  for (const width of revisions) {
+    const plan = yield* prepareSemanticContext(runtime, spec)
+    const initialized = yield* prepareActivationInitialization(runtime, plan, width === "full" ? fullConfig : compactConfig,
+      policyTarget(width, 0))
+    yield* runtime.submit(initialized.candidate)
+  }
+  const pairChoices: Array<readonly [string, number]> = []
+  const sources = ["export const first = 1;\n", "export const second = ;\n",
+    "export const third = 3;\n", "export const fourth = ;\n"]
+  const signals = [1, -1, 1, -1]
+  for (const [revision, source] of sources.entries()) {
+    const id = "learn-" + revision
+    const path = prepareObservation(id, source)
+    const paired = yield* Effect.forEach(revisions, width => Effect.gen(function* () {
+      const plan = yield* planFor(runtime, source, id)
+      const learned = yield* executeActivationLoop(runtime, plan, {
+        decision: decisionFor(plan, width, revision, signals[revision]!, "EXPLORE"), cell,
+        mode: "TRAIN", target: policyTarget(width, revision + 1)
+      }, {
+        http: scriptedHttp, admit: proposal => runtime.submit(proposal.candidate),
+        evaluate: execution => measure(path, source).pipe(Effect.map(outcome => ({
+          reward: Number(execution.trace?.prediction === outcome.output), observed: JSON.stringify(outcome),
+          source: "local:node-syntax-exit/v1", continue: true
+        })))
+      })
+      expect(learned.status).toBe("UPDATED")
+      expect(learned.readback?.atom.key).toEqual(policyTarget(width, revision + 1).key)
+      if (!learned.readback || !learned.proposal) return yield* Effect.fail("Expected a durable W successor")
+      const policy = learned.readback.policy
+      expect(policy.feedbackSha256).toBe(learned.proposal.outcomeContent.sha256)
+      return { choice: learned.execution.selection.candidateId, scores: learned.execution.selection.scores,
+        reward: learned.assessment.reward, observed: learned.assessment.observed, policy }
+    }))
+    const [full, compact] = paired
+    expect(full && compact).toBeTruthy()
+    const { policy: fullPolicy, ...fullObservation } = full!
+    const { policy: compactPolicy, ...compactObservation } = compact!
+    expect(fullObservation).toEqual(compactObservation)
+    const projected = unwrap(projectDormantActivationPolicy(fullPolicy, compactConfig.encoderRevision))
+    expect(projected.arms).toEqual(compactPolicy.arms)
+    expect(projected.scopeSha256).toBe(compactPolicy.scopeSha256)
+    expect(projected.feedbackSha256).toBe(fullPolicy.feedbackSha256)
+    pairChoices.push([full!.choice, full!.reward!])
+  }
+  expect(new Set(pairChoices.map(([choice]) => choice)).size).toBe(2)
+  expect(pairChoices.map(([, reward]) => reward)).toEqual([1, 0, 1, 0])
+
+  yield* Effect.gen(function* () {
+    const reopened = yield* CanonicalAtomV2DurableRuntime
+    const probes = ["export function valid() { return 7; }\n", "export function bad() { return +; }\n"]
+    for (const [index, source] of probes.entries()) {
+      const id = "probe-" + index
+      const plan = yield* planFor(reopened, source, id)
+      const path = prepareObservation(id, source)
+      const paired = yield* Effect.forEach(revisions, width => Effect.gen(function* () {
+        const decision = decisionFor(plan, width, sources.length, index ? -0.5 : 0.5, "EXPLOIT")
+        if (process.env["HSWM_RUN_LAYER_MAP_PROCESS"] === "1") {
+          const script = resolve(import.meta.dirname, "../../src/hswm/effect-runtime/dist/semantic-context-activation-process.js")
+          const child = spawnSync(process.execPath, [script], { input: JSON.stringify({
+            contract: "hswm-context-activation-cli/v1", action: "assemble", durableRoot: root,
+            journalLineageId: "activation-test-journal", schema: policySchema, spec: plan.spec,
+            expectedPlanSha256: plan.planSha256, decision
+          }), encoding: "utf8", timeout: 5000 })
+          expect(child.status, child.stderr).toBe(0)
+          expect(JSON.parse(child.stdout)).toEqual(yield* assembleContextActivation(reopened, plan, decision))
+        }
+        const policy = yield* readActivationPolicy(reopened, plan, decision.policyKey)
+        const audited = yield* executeActivationLoop(reopened, plan, { decision, cell, mode: "AUDIT", target: policyTarget(width, 5) }, {
+          http: scriptedHttp, admit: () => Effect.die("AUDIT cannot write a policy"),
+          evaluate: () => measure(path, source).pipe(Effect.map(outcome => ({
+            reward: null, observed: JSON.stringify(outcome), source: "local:node-syntax-exit/v1", continue: true
+          })))
+        })
+        expect(audited.status).toBe("AUDITED")
+        return { bytes: policy.atom.content.byteLength, choice: audited.execution.selection.candidateId,
+          scores: audited.execution.selection.scores, prediction: audited.execution.trace?.prediction,
+          observed: audited.assessment.observed }
+      }))
+      const [full, compact] = paired
+      const { bytes: fullBytes, ...fullOutcome } = full!
+      const { bytes: compactBytes, ...compactOutcome } = compact!
+      expect(compactOutcome).toEqual(fullOutcome)
+      expect(compactBytes).toBeLessThan(fullBytes)
+      if (process.env["HSWM_RUN_LAYER_MAP_PROCESS"] === "1") {
+        console.log(JSON.stringify({ evidence: "NATIVE_LAYER_MAP_AUDIT", id, fullBytes, compactBytes,
+          choice: compactOutcome.choice, observed: JSON.parse(compactOutcome.observed) }))
+      }
+    }
+  }).pipe(Effect.provide(layer(root)))
+})), 60000)
+
+it("refuses a projected event or policy when the omitted coordinate changes native choice", () => fixture(runtime => Effect.gen(function* () {
+  const plan = yield* prepareSemanticContext(runtime, spec)
+  const initial = yield* initializeActivation(plan, config)
+  const dormant = { ...features(plan, 0), values: [0, 1] }
+  const history = (doorReward: number, calendarReward: number) => Effect.gen(function* () {
+    const first = yield* updateActivation(initial, "door", dormant, doorReward, "a".repeat(64))
+    return yield* updateActivation(first, "calendar", dormant, calendarReward, "b".repeat(64))
+  })
+  const left = yield* history(1, 0)
+  const right = yield* history(0, 1)
+  expect(yield* projectDormantActivationPolicy(left, "compact/v1")).toEqual(
+    yield* projectDormantActivationPolicy(right, "compact/v1"))
+  expect((yield* chooseActivation(plan, left, dormant, "EXPLOIT")).candidateId).toBe("door")
+  expect((yield* chooseActivation(plan, right, dormant, "EXPLOIT")).candidateId).toBe("calendar")
+  expect(projectDormantActivationFeatures(dormant, config.encoderRevision, "compact/v1")).toMatchObject({ _tag: "Left" })
+  const coupled = yield* updateActivation(initial, "door", features(plan, 1), 1, "a".repeat(64))
+  const active = features(plan, 0)
+  const withAlternative = yield* updateActivation(coupled, "calendar", active, 0.5, "c".repeat(64))
+  const high = yield* updateActivation(withAlternative, "door", dormant, 0, "d".repeat(64))
+  const low = yield* updateActivation(withAlternative, "door", dormant, 1, "d".repeat(64))
+  expect((yield* chooseActivation(plan, high, active, "EXPLOIT")).candidateId).toBe("door")
+  expect((yield* chooseActivation(plan, low, active, "EXPLOIT")).candidateId).toBe("calendar")
+  for (const policy of [high, low]) expect(projectDormantActivationPolicy(policy, "compact/v1")).toMatchObject({ _tag: "Left" })
+  expect(projectDormantActivationPolicy(initial, config.encoderRevision)).toMatchObject({ _tag: "Left" })
+})))

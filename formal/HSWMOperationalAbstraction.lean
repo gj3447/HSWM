@@ -1,4 +1,5 @@
 import HSWMSemanticQuotient
+import Init.Data.Rat.Lemmas
 
 /-!
 # Operational abstraction from local fibre laws
@@ -174,3 +175,127 @@ theorem step_only_agreement_does_not_refine_learning :
   simp [stepOnlySource, stepOnlyTarget] at h
 
 end HSWM.OperationalAbstraction
+
+/-!
+## A block-diagonal policy under a zero dormant feature
+
+The active block is one-dimensional and both arms retain their observation
+counts and order. Scores here are exact rational exploit means. The unchanged
+dormant block may contain history from another scope. The comparison admits only
+events that stay in the active block, so the update does not add a cross term.
+-/
+namespace HSWM.DormantActivationMap
+
+open HSWM.SemanticQuotient
+
+inductive Choice where
+  | first | second
+deriving DecidableEq, Repr
+
+structure Block where
+  precision : Rat
+  payoff : Rat
+deriving DecidableEq, Repr
+
+structure Arm where
+  active : Block
+  count : Nat
+deriving DecidableEq, Repr
+
+abbrev Compact := Arm × Arm
+
+structure Full where
+  retained : Compact
+  dormant : Block × Block
+deriving DecidableEq, Repr
+
+structure Signal where
+  active : Rat
+  dormant : Rat
+
+structure Outcome where
+  signal : Signal
+  chosen : Choice
+  reward : Rat
+
+def allowed (signal : Signal) : Bool :=
+  decide (signal.dormant = 0) && decide (signal.active ≠ 0) &&
+    decide (-1 ≤ signal.active ∧ signal.active ≤ 1)
+
+def allowedOutcome (policy : Compact) (outcome : Outcome) : Bool :=
+  let arm := match outcome.chosen with
+    | .first => policy.1
+    | .second => policy.2
+  allowed outcome.signal && decide (arm.count < 1000000) &&
+    decide (0 ≤ outcome.reward ∧ outcome.reward ≤ 1)
+
+def score (block : Block) (signal : Rat) : Rat :=
+  block.payoff / block.precision * signal
+
+def choose (first second : Rat) : Choice :=
+  if first < second then .second else .first
+
+def stepCompact (policy : Compact) (signal : Signal) : Choice × Compact :=
+  (choose (score policy.1.active signal.active) (score policy.2.active signal.active), policy)
+
+def stepFull (policy : Full) (signal : Signal) : Choice × Full :=
+  (choose (score policy.retained.1.active signal.active + score policy.dormant.1 signal.dormant)
+    (score policy.retained.2.active signal.active + score policy.dormant.2 signal.dormant), policy)
+
+def update (block : Block) (value reward : Rat) : Block :=
+  ⟨block.precision + value * value, block.payoff + reward * value⟩
+
+def updateArm (arm : Arm) (outcome : Outcome) : Arm :=
+  ⟨update arm.active outcome.signal.active outcome.reward, arm.count + 1⟩
+
+def learnCompact (policy : Compact) (outcome : Outcome) : Compact :=
+  match outcome.chosen with
+  | .first => (updateArm policy.1 outcome, policy.2)
+  | .second => (policy.1, updateArm policy.2 outcome)
+
+def learnFull (policy : Full) (outcome : Outcome) : Full :=
+  let step := fun block => update block outcome.signal.dormant outcome.reward
+  { retained := learnCompact policy.retained outcome
+    dormant := match outcome.chosen with
+      | .first => (step policy.dormant.1, policy.dormant.2)
+      | .second => (policy.dormant.1, step policy.dormant.2) }
+
+def full : Dynamics Full Signal Choice Outcome where
+  stepAllowed := fun _ => allowed
+  learnAllowed := fun policy => allowedOutcome policy.retained
+  step := stepFull
+  learn := learnFull
+
+def compact : Dynamics Compact Signal Choice Outcome where
+  stepAllowed := fun _ => allowed
+  learnAllowed := allowedOutcome
+  step := stepCompact
+  learn := learnCompact
+
+theorem zero_feature_exact_refinement : ExactRefinement full compact Full.retained id where
+  stepAllowed_iff := by intro policy signal; rfl
+  learnAllowed_iff := by intro policy outcome; rfl
+  step_commutes := by
+    intro policy signal permitted
+    have zero : signal.dormant = 0 := by
+      have checks : (signal.dormant = 0 ∧ signal.active ≠ 0) ∧
+          (-1 ≤ signal.active ∧ signal.active ≤ 1) := by simpa [full, allowed] using permitted
+      exact checks.1.1
+    simp [full, compact, mapStep, stepFull, stepCompact, score, zero, Rat.add_zero]
+  learn_commutes := by intro policy outcome permitted; rfl
+
+theorem zero_feature_preserves_step_learn (policy : Full) (events : List (Event Signal Outcome)) :
+    mapRun Full.retained id (run full policy events) = run compact policy.retained events :=
+  run_refines zero_feature_exact_refinement policy events
+
+def retainedExample : Compact := (⟨⟨1, 0⟩, 1⟩, ⟨⟨1, 0⟩, 1⟩)
+
+def hiddenFirst : Full := ⟨retainedExample, (⟨2, 1⟩, ⟨2, 0⟩)⟩
+def hiddenSecond : Full := ⟨retainedExample, (⟨2, 0⟩, ⟨2, 1⟩)⟩
+
+theorem nonzero_dormant_feature_changes_choice :
+    hiddenFirst.retained = hiddenSecond.retained ∧
+      (stepFull hiddenFirst ⟨0, 1⟩).1 = .first ∧
+      (stepFull hiddenSecond ⟨0, 1⟩).1 = .second ∧ allowed ⟨0, 1⟩ = false := by decide +kernel
+
+end HSWM.DormantActivationMap

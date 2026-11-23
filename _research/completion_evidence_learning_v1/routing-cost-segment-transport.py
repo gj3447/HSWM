@@ -12,7 +12,7 @@ and its fresh ``CONTINUATION/continuation`` child directory through
 ``--children-root``.  Pass the prior output's ``next_operation_start`` through
 ``--operation-start``.  The new run starts child wire numbering at one while
 its passive transport records are mapped to the selected schedule suffix.
-``--prior`` rejects overlap so an already generated orphan is never resent.
+``--prior`` checks plan identity and adjacency to the prior verified schedule interval.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -54,7 +55,12 @@ def route(question: str) -> str:
 def frozen_schedule(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
     positions: dict[str, int] = defaultdict(int)
     output = []
+    seen = set()
     for case in cases:
+        case_id = case.get("id")
+        if not isinstance(case_id, str) or not case_id or case_id in seen:
+            die("frozen schedule has a missing or duplicate case ID")
+        seen.add(case_id)
         panel = case.get("panel")
         if panel not in {"primary", "trigger"}:
             die(f"case {case.get('id')} has invalid panel")
@@ -73,12 +79,21 @@ def transport_requests(records: list[dict[str, Any]]) -> list[tuple[dict[str, An
     if len(records) % 2:
         die("transport record count is not a whole tokenize/completion request pair count")
     output = []
+    previous_end = -1.0
     for index in range(0, len(records), 2):
         token, completion = records[index:index + 2]
         if token.get("method") != "POST" or token.get("path") != TOKENIZE or completion.get("method") != "POST" or completion.get("path") != COMPLETION:
             die(f"transport request {index // 2} has unexpected request order")
         if token.get("statusCode") != 200 or completion.get("statusCode") != 200 or token.get("error") is not None or completion.get("error") is not None:
             die(f"transport request {index // 2} is not a complete successful HTTP pair")
+        ordered = [token.get("created"), token.get("complete"), completion.get("created"), completion.get("complete")]
+        times = [value.get("monotonicMs") if isinstance(value, dict) else None for value in ordered]
+        if any(type(value) not in (int, float) or not math.isfinite(value) for value in times):
+            die(f"transport request {index // 2} has missing or invalid monotonic timing")
+        first, token_end, completion_start, last = times
+        if not (previous_end <= first <= token_end <= completion_start <= last and first < last):
+            die(f"transport request {index // 2} has overlapping or unordered request timing")
+        previous_end = last
         output.append((token, completion))
     return output
 
@@ -139,13 +154,25 @@ def observed_operations(schedule: list[dict[str, Any]], start: int, wire_by_labe
     return selected
 
 
-def load_prior(path: Path) -> set[tuple[str, str]]:
-    if not path:
-        return set()
-    previous = read(path)
+def load_prior(path: Path, start: int, plan_sha256: str, schedule: list[dict[str, Any]]) -> str:
+    data = path.read_bytes()
+    previous = json.loads(data)
     if previous.get("schema") != "hswm-routing-cost-segment-transport/v1":
         die("prior segment has unsupported schema")
-    return {(item["arm"], item["case_id"]) for item in previous.get("operations", [])}
+    if previous.get("root_plan_sha256") != plan_sha256:
+        die("prior segment belongs to a different frozen plan")
+    first = previous.get("operation_start")
+    if type(first) is not int or not 0 <= first < start or previous.get("next_operation_start") != start:
+        die("prior segment is not adjacent to the requested operation start")
+    operations = previous.get("operations")
+    if not isinstance(operations, list) or len(operations) != start - first or previous.get("operation_count") != len(operations):
+        die("prior segment does not cover its declared schedule interval")
+    for index, operation in enumerate(operations, first):
+        planned = schedule[index]
+        keys = ("arm", "case_id", "panel", "operator", "label")
+        if not isinstance(operation, dict) or operation.get("schedule_index") != index or any(operation.get(key) != planned[key] for key in keys):
+            die("prior segment differs from the frozen operation sequence")
+    return sha256(data).hexdigest()
 
 
 def plan_file(value: Path) -> Path:
@@ -165,7 +192,9 @@ def segment(root: Path, start: int, output: Path, prior: Path | None, original_p
     plan_path = plan_file(original_plan) if original_plan else root / "live-cost" / "plan.json"
     clock_file = clock_path if clock_path else root / "run-transport-clock.json"
     child_root = children_root if children_root else root / "live-cost"
-    plan, clock = read(plan_path), read(clock_file)
+    plan_bytes = plan_path.read_bytes()
+    plan, clock = json.loads(plan_bytes), read(clock_file)
+    plan_sha256 = sha256(plan_bytes).hexdigest()
     if plan.get("contract") != "hswm-live-routing-cost/v1" or clock.get("contract") != "hswm-routing-cost-transport-clock/v1":
         die("unsupported routing plan or transport clock")
     schedule = frozen_schedule(plan.get("cases", []))
@@ -176,15 +205,12 @@ def segment(root: Path, start: int, output: Path, prior: Path | None, original_p
     if len(wires_by_number) != len(requests):
         die("passive transport request count differs from saved child wire count")
     selected = observed_operations(schedule, start, wire_by_label, len(requests))
-    prior_operations = load_prior(prior) if prior else set()
+    prior_sha256 = load_prior(prior, start, plan_sha256, schedule) if prior else None
     operations = []
     request_offset = 0
     for relative, planned in enumerate(selected):
         wires = sorted(wire_by_label[(planned["arm"], planned["label"])], key=lambda item: item["id"])
         item = {**planned, "wire_ids": [wire["id"] for wire in wires], "wires": wires}
-        key = (item["arm"], item["case_id"])
-        if key in prior_operations:
-            die(f"continuation would resend already generated operation {key}")
         row_path = child_root / item["arm"] / "rows" / f"{item['label']}.json"
         row = read(row_path) if row_path.is_file() else None
         item["row_status"] = "ROW_SAVED" if row is not None else "ORPHAN_GENERATED"
@@ -214,7 +240,8 @@ def segment(root: Path, start: int, output: Path, prior: Path | None, original_p
         "schema": "hswm-routing-cost-segment-transport/v1",
         "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "artifact_root": str(root), "children_root": str(child_root), "original_plan": str(plan_path),
-        "root_plan_sha256": digest(plan_path), "transport_clock": str(clock_file), "transport_clock_sha256": digest(clock_file),
+        "root_plan_sha256": plan_sha256, "transport_clock": str(clock_file), "transport_clock_sha256": digest(clock_file),
+        **({"prior_segment_sha256": prior_sha256} if prior_sha256 is not None else {}),
         "operation_start": start, "operation_count": len(operations), "next_operation_start": start + len(operations),
         "scheduled_operation_count": len(schedule), "operations": operations, "groups": groups,
         "mapping_basis": "passive clock order, frozen schedule, and per-child sequential wire IDs; the passive clock has no request-body digest",

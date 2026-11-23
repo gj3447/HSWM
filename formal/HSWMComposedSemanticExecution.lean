@@ -807,19 +807,23 @@ private def checkRelationEvidence (graph : Graph) (key : Key) (semantic posted :
 
 structure BoundDispatch (graph : Graph) where
   dispatch : Dispatch
+  postedBody : String
+  storedTraceBody : String
   requestBody : BoundBody
   frame : BoundFrame requestBody.body
   priorEvidence : BoundRelationEvidence graph dispatch.frame.relationKey frame.native.priorEvidence
 
 private def decodePosted (graph : Graph) (inputEvent : Option String) (observation : Json) :
     Except String (BoundDispatch graph) := do
-  let transport ← StrictJson.parse (← stringField observation "posted")
+  let postedBody ← stringField observation "posted"
+  let transport ← StrictJson.parse postedBody
   let messages := (← (← field transport "messages").getArr?).toList
   let message ← exactlyOne messages "expected a single posted message"
   expect ((← stringField message "role") == "user") "posted message role differs"
   let body ← stringField message "content"
   expect (body == (← stringField observation "storedRequest")) "posted content differs from the stored native request bytes"
-  let storedTrace ← StrictJson.parse (← stringField observation "storedTrace")
+  let traceBody ← stringField observation "storedTrace"
+  let storedTrace ← StrictJson.parse traceBody
   expect ((← stringField storedTrace "contract") == "hswm-llm-semantic-trace/v1") "wrong native trace contract"
   let descriptor : Content ← fromJson? (← field storedTrace "request")
   expect (descriptor.mediaType ==
@@ -848,7 +852,7 @@ private def decodePosted (graph : Graph) (inputEvent : Option String) (observati
   let ancestry : List Binding ← fromJson? (← field observation "ancestry")
   let stepEvent ← projectEvent inputEvent native.event
   let leaf : LeafFrame := ⟨key, ← stringField relation "owner", stepEvent, selected, references⟩
-  return ⟨⟨path, ancestry, revision, leaf⟩, requestBody, frame, evidence⟩
+  return ⟨⟨path, ancestry, revision, leaf⟩, postedBody, traceBody, requestBody, frame, evidence⟩
 
 structure RawProjection where
   graph : Graph
@@ -875,6 +879,8 @@ def journalRawContract := "hswm-composed-semantic-raw-witness/v3"
 def replayRawContract := "hswm-composed-semantic-raw-witness/v4"
 
 def grantRawContract := "hswm-composed-semantic-raw-witness/v5"
+
+def transportRawContract := "hswm-composed-semantic-raw-witness/v6"
 
 private def projectRawWitnessCore (input : Json) : Except String RawProjection := do
   let inputEvent ← match field input "inputEvent" with
@@ -1373,9 +1379,8 @@ structure GrantBoundProjection (expectedSchema expectedHead expectedEvidence : S
   parsed : readReplayGrantEvidence replay.active body = .ok evidence
   allowed : replayGrantsAllow replay evidence = true
 
-def projectGrantBoundWitness (expectedSchema expectedHead expectedEvidence : String) (input : Json) :
+private def projectWithPinnedGrants (expectedSchema expectedHead expectedEvidence : String) (input : Json) :
     Except String (GrantBoundProjection expectedSchema expectedHead expectedEvidence) := do
-  expect ((← stringField input "contract") == grantRawContract) "expected grant-bound raw witness"
   expect (canonicalSha expectedEvidence) "invalid trusted grant evidence SHA-256"
   let body ← stringField input "grantEvidence"
   if pinned : SHA256.digestUtf8 body = expectedEvidence then
@@ -1390,6 +1395,11 @@ def projectGrantBoundWitness (expectedSchema expectedHead expectedEvidence : Str
         return ⟨replay, body, evidence, pinned, parsed, allowed⟩
       else throw "grant evidence does not authorize each exact replay commit"
   else throw "grant evidence differs from the trusted SHA-256"
+
+def projectGrantBoundWitness (expectedSchema expectedHead expectedEvidence : String) (input : Json) :
+    Except String (GrantBoundProjection expectedSchema expectedHead expectedEvidence) := do
+  expect ((← stringField input "contract") == grantRawContract) "expected grant-bound raw witness"
+  projectWithPinnedGrants expectedSchema expectedHead expectedEvidence input
 
 def grantRawAccepted (expectedSchema expectedHead expectedEvidence : String) (input : Json) : Except String Bool :=
   (projectGrantBoundWitness expectedSchema expectedHead expectedEvidence input).map fun projection =>
@@ -1422,6 +1432,238 @@ theorem grant_accepted_binds_each_commit (expectedSchema expectedHead expectedEv
     have row := List.all_eq_true.mp checked.2 pair member
     simp only [Bool.and_eq_true] at row
     exact ⟨beq_iff_eq.mp row.1, DurablePreservation.allowed_has_matching_grant (of_decide_eq_true row.2)⟩
+
+private def scopeAncestor (graph : Graph) (value : Json) : Except String Binding := do
+  exactFields value ["key", "owner", "content"]
+  let key ← decodeCanonicalKey (← field value "key")
+  let owner ← identifierField value "owner"
+  let content ← decodeCanonicalContent (← field value "content")
+  let original ← exactAtom graph key
+  expect (original.responsibilityOwner == owner && decide (original.content = content))
+    "transport scope ancestor differs from the pinned graph"
+  return ⟨key, owner, content.sha256⟩
+
+private def leafKernelId (graph : Graph) (dispatch : Dispatch) : Except String String := do
+  let some program := dispatch.ancestry.getLast? | throw "missing leaf program in dispatch ancestry"
+  let some role := dispatch.path.getLast? | throw "missing final step role in dispatch path"
+  let source ← exactAtom graph program.key
+  let payload ← StrictJson.parse (← bodyFor graph source.content)
+  let steps ← (← field payload "steps").getArr?
+  let step ← exactlyOne (steps.toList.filter fun item => (stringField item "role").toOption == some role)
+    "missing or duplicate leaf step for transport"
+  identifierField step "kernelId"
+
+private def checkDispatchScope (graph : Graph) (kernels : Json) (value : Json) (posted : BoundDispatch graph) :
+    Except String (List (String × List String × Nat)) := do
+  exactFields value ["path", "ancestry", "owners", "target", "frameSha256", "kernelId", "kernelSha256",
+    "requestedOutputTokens"]
+  let path : List String ← fromJson? (← field value "path")
+  let ancestry ← schemaList value "ancestry" 1 5 (scopeAncestor graph)
+  let owners : List String ← fromJson? (← field value "owners")
+  let target ← decodeCanonicalKey (← field value "target")
+  let frameSha ← checkedDigestField value "frameSha256"
+  let dispatch := posted.dispatch
+  let expectedOwners := ((dispatch.ancestry.map (·.owner)) ++
+    [dispatch.frame.relationOwner] ++ dispatch.frame.roles.map (·.owner)).eraseDups
+  expect (decide (path = dispatch.path ∧ ancestry = dispatch.ancestry ∧ owners = expectedOwners ∧
+    target = dispatch.frame.relationKey ∧ frameSha = posted.frame.native.sha256))
+    "transport scope differs from the exact dispatched leaf"
+  let kernelId ← identifierField value "kernelId"
+  expect (kernelId == (← leafKernelId graph dispatch)) "transport kernel differs from the pinned leaf program"
+  let kernelBody ← stringField kernels kernelId
+  expect (SHA256.digestUtf8 kernelBody == (← checkedDigestField value "kernelSha256"))
+    "transport kernel differs from the approved scope"
+  let kernel ← StrictJson.parse kernelBody
+  let baseUrl ← boundedTextField kernel "base_url"
+  let model ← boundedTextField kernel "model"
+  let requested ← safeNatural (← field value "requestedOutputTokens")
+  let maximum ← safeNatural (← field kernel "max_tokens")
+  let apiKeyEnvironment ← match field kernel "api_key_env" with
+    | .ok fieldValue => Json.str <$> fieldValue.getStr?
+    | .error _ => pure Json.null
+  let fingerprint := "{\"baseUrl\":" ++ (toJson baseUrl).compress ++ ",\"model\":" ++ (toJson model).compress ++
+    ",\"apiKeyEnvironment\":" ++ apiKeyEnvironment.compress ++ ",\"maxTokens\":" ++ toString maximum ++ "}"
+  let trace ← StrictJson.parse posted.storedTraceBody
+  let wire ← StrictJson.parse posted.postedBody
+  expect (requested > 0 && requested == maximum &&
+    requested == (← safeNatural (← field wire "max_tokens")) && model == (← stringField wire "model") &&
+    SHA256.digestUtf8 fingerprint == (← checkedDigestField trace "backendConfigurationSha256"))
+    "transport model, output budget, or backend differs from the approved kernel"
+  return owners.map fun owner => (owner, path, requested)
+
+private def decodeTransportGrant (value : Json) : Except String (String × List String × Nat) := do
+  exactFields value ["owner", "path", "maximumOutputTokens"]
+  return (← identifierField value "owner", ← fromJson? (← field value "path"),
+    ← safeNatural (← field value "maximumOutputTokens"))
+
+private def checkTransportScope (raw : RawProjection) (evidence : Json) : Except String Unit := do
+  let scopeBody ← stringField evidence "scopeBody"
+  let scope ← StrictJson.parse scopeBody
+  exactFields scope ["contract", "root", "stateRevision", "leaves"]
+  expect ((← stringField scope "contract") == "hswm-composed-program-scope/v1" &&
+    (← safeNatural (← field scope "stateRevision")) == raw.revision) "transport scope has a different graph revision"
+  let approval ← field evidence "authorization"
+  exactFields approval ["scopeSha256", "grants"]
+  expect (SHA256.digestUtf8 scopeBody == (← checkedDigestField approval "scopeSha256"))
+    "transport scope differs from the host authorization"
+  let root ← scopeAncestor raw.graph (← field scope "root")
+  expect (raw.transports.all (fun item => item.dispatch.ancestry.head? == some root))
+    "transport scope root differs from executed root"
+  let leaves := (← (← field scope "leaves").getArr?).toList
+  expect (leaves.length == raw.transports.length) "transport scope does not cover every dispatched leaf"
+  let kernels ← field evidence "kernels"
+  let required ← (leaves.zip raw.transports).mapM (fun (leaf, transport) => checkDispatchScope raw.graph kernels leaf transport)
+  let grants ← (← (← field approval "grants").getArr?).toList.mapM decodeTransportGrant
+  let needed := required.flatten
+  let _ ← checkUnique (grants.map (fun (owner, path, _) => (owner, path))) "duplicate transport owner and path grant"
+  expect (grants.length == needed.length && needed.all (fun (owner, path, tokens) =>
+    grants.any (fun (allowed, approvedPath, maximum) => allowed == owner &&
+      decide (approvedPath = path) && maximum >= tokens))) "transport scope lacks an owner, path, or output grant"
+
+def capturedResponseContent (wire : String) : Except String String := do
+  let payload ← StrictJson.parse wire
+  let choices ← (← field payload "choices").getArr?
+  let some choice := choices[0]? | throw "captured response has no first choice"
+  stringField (← field choice "message") "content"
+
+structure CheckedTransportResult where
+  path : List String
+  traceSha256 : String
+  predictionSha256 : String
+  captured : String
+  responseWireSha256 : String
+  response : BoundBody
+  wireDigest : SHA256.digestUtf8 captured = responseWireSha256
+  extracted : capturedResponseContent captured = .ok response.body
+
+private def checkTransportResult (posted : BoundDispatch graph) (evidence body : Json) :
+    Except String CheckedTransportResult := do
+  exactFields evidence ["path", "executionId", "wireRequestSha256", "wireResponseSha256", "traceSha256"]
+  exactFields body ["received", "storedResponse"]
+  let path : List String ← fromJson? (← field evidence "path")
+  let traceSha256 ← checkedDigestField evidence "traceSha256"
+  expect (decide (path = posted.dispatch.path) &&
+    (← stringField evidence "executionId") == posted.frame.native.executionId &&
+    SHA256.digestUtf8 posted.postedBody == (← checkedDigestField evidence "wireRequestSha256") &&
+    SHA256.digestUtf8 posted.storedTraceBody == traceSha256) "transport evidence names a different exact execution or trace"
+  let captured ← stringField body "received"
+  let wireSha ← checkedDigestField evidence "wireResponseSha256"
+  if wireDigest : SHA256.digestUtf8 captured = wireSha then
+    match extracted : capturedResponseContent captured with
+    | .error detail => throw detail
+    | .ok content =>
+      expect (content == (← stringField body "storedResponse")) "captured response differs from stored response bytes"
+      let trace ← StrictJson.parse posted.storedTraceBody
+      let descriptor ← decodeCanonicalContent (← field trace "response")
+      expect (descriptor.mediaType == "application/vnd.hswm.llm-semantic-response-v1+json")
+        "trace response descriptor has the wrong media type"
+      if bodyBound : descriptor.binds content = true then
+        let bound : BoundBody := ⟨descriptor, content, bodyBound⟩
+        let response ← StrictJson.parse bound.body
+        exactFields response ["prediction", "uncertainty"]
+        let prediction ← boundedTextField response "prediction"
+        let uncertainty ← boundedTextField response "uncertainty"
+        let predictionSha256 := SHA256.digestUtf8 prediction
+        expect (prediction == (← stringField trace "prediction") &&
+          uncertainty == (← stringField trace "uncertainty") &&
+          predictionSha256 == (← checkedDigestField trace "predictionSha256"))
+          "captured prediction differs from the exact trace"
+        return ⟨path, traceSha256, predictionSha256, captured, wireSha, bound, wireDigest, extracted⟩
+      else throw "response bytes differ from the trace response descriptor"
+  else throw "captured response differs from the independently pinned wire digest"
+
+private def verifyNodeOutcome (raw : RawProjection) (results : List CheckedTransportResult) (claim source : Json) :
+    Except String Unit := do
+  exactFields claim ["path", "sourceSha256", "exitCode", "outcomeSha256"]
+  exactFields source ["descriptor", "body"]
+  let path : List String ← fromJson? (← field claim "path")
+  let target ← exactlyOne ((raw.transports.zip results).filter fun pair => decide (pair.2.path = path))
+    "independent outcome names an absent or ambiguous dispatch"
+  let sourceSha ← checkedDigestField claim "sourceSha256"
+  expect (target.1.dispatch.frame.roles.any fun role => role.role == "evidence" && role.contentSha256 == sourceSha)
+    "independent outcome source is outside the executed evidence role"
+  let code ← safeNatural (← field claim "exitCode")
+  expect (code == 0 || code == 1) "independent Node check did not return a syntax verdict"
+  let expected := if code == 0 then "valid" else "invalid"
+  let descriptor ← decodeCanonicalContent (← field source "descriptor")
+  expect (descriptor.mediaType == "application/vnd.hswm.llm-semantic-outcome-v1+json" &&
+    descriptor.sha256 == (← checkedDigestField claim "outcomeSha256")) "outcome differs from the pinned observation descriptor"
+  let body ← checkBoundBody descriptor (← stringField source "body") "outcome bytes differ from their descriptor"
+  let outcome ← StrictJson.parse body.body
+  exactFields outcome ["contract", "traceSha256", "predictionSha256", "observed", "source", "status"]
+  expect ((← stringField outcome "contract") == "hswm-llm-semantic-outcome/v1" &&
+    (← checkedDigestField outcome "traceSha256") == target.2.traceSha256 &&
+    (← checkedDigestField outcome "predictionSha256") == target.2.predictionSha256 &&
+    (← stringField outcome "source") == "node:--check:sha256:" ++ sourceSha &&
+    (← stringField outcome "status") == priorStatus && (← stringField outcome "observed") == expected)
+    "stored outcome differs from the independent Node result or exact trace"
+
+structure TransportBoundProjection (schema head grants evidence : String) where
+  granted : GrantBoundProjection schema head grants
+  body : String
+  pinned : SHA256.digestUtf8 body = evidence
+  responses : List CheckedTransportResult
+  evidenceValue : Json
+  observation : Json
+  outcomeSource : Json
+  scopeChecked : checkTransportScope granted.replay.journalBound.schemaBound.raw evidenceValue = .ok ()
+  outcomeChecked : verifyNodeOutcome granted.replay.journalBound.schemaBound.raw responses observation outcomeSource = .ok ()
+
+def projectTransportBoundWitness (schema head grants digest : String) (input : Json) :
+    Except String (TransportBoundProjection schema head grants digest) := do
+  expect ((← stringField input "contract") == transportRawContract) "expected transport-bound raw witness"
+  expect (canonicalSha digest) "invalid trusted transport evidence SHA-256"
+  let body ← stringField input "transportEvidence"
+  if pinned : SHA256.digestUtf8 body = digest then
+    let evidence ← StrictJson.parse body
+    exactFields evidence ["contract", "headSha256", "grantEvidenceSha256", "scopeBody",
+      "authorization", "kernels", "leaves", "nodeObservation"]
+    expect ((← stringField evidence "contract") == "hswm-composed-transport-evidence/v1" &&
+      (← checkedDigestField evidence "headSha256") == head &&
+      (← checkedDigestField evidence "grantEvidenceSha256") == grants) "transport evidence is from a different pinned execution"
+    let result ← projectWithPinnedGrants schema head grants input
+    let raw := result.replay.journalBound.schemaBound.raw
+    match scopeChecked : checkTransportScope raw evidence with
+    | .error detail => throw detail
+    | .ok () =>
+      let leaves := (← (← field evidence "leaves").getArr?).toList
+      let bodies := (← (← field input "transportResponses").getArr?).toList
+      expect (leaves.length == raw.transports.length && bodies.length == raw.transports.length)
+        "transport evidence does not cover every response"
+      let responses ← ((raw.transports.zip leaves).zip bodies).mapM (fun ((posted, leaf), captured) =>
+        checkTransportResult posted leaf captured)
+      let _ ← checkUnique (responses.map (·.traceSha256)) "transport evidence repeats a trace digest"
+      let observation ← field evidence "nodeObservation"
+      let outcomeSource ← field input "observedOutcome"
+      match outcomeChecked : verifyNodeOutcome raw responses observation outcomeSource with
+      | .error detail => throw detail
+      | .ok () => return ⟨result, body, pinned, responses, evidence, observation, outcomeSource, scopeChecked, outcomeChecked⟩
+  else throw "transport evidence differs from the trusted SHA-256"
+
+def transportRawAccepted (schema head grants evidence : String) (input : Json) : Except String Bool :=
+  (projectTransportBoundWitness schema head grants evidence input).map fun projection =>
+    let raw := projection.granted.replay.journalBound.schemaBound.raw
+    accepted raw.revision raw.program raw.observed
+
+/-- Accepted captures bind the host scope, the extracted response payloads,
+and the independent observation checked against the same execution. -/
+theorem transport_accepted_binds_captured_responses (schema head grants evidence : String) (input : Json)
+    (ok : transportRawAccepted schema head grants evidence input = .ok true) :
+    ∃ projection, projectTransportBoundWitness schema head grants evidence input = .ok projection ∧
+      SHA256.digestUtf8 projection.body = evidence ∧
+      checkTransportScope projection.granted.replay.journalBound.schemaBound.raw projection.evidenceValue = .ok () ∧
+      verifyNodeOutcome projection.granted.replay.journalBound.schemaBound.raw
+        projection.responses projection.observation projection.outcomeSource = .ok () ∧
+      (∀ response ∈ projection.responses,
+        SHA256.digestUtf8 response.captured = response.responseWireSha256 ∧
+        capturedResponseContent response.captured = .ok response.response.body ∧
+        response.response.descriptor.binds response.response.body = true) := by
+  unfold transportRawAccepted at ok
+  cases projected : projectTransportBoundWitness schema head grants evidence input with
+  | error detail => simp [projected, Except.map] at ok
+  | ok projection =>
+    exact ⟨projection, rfl, projection.pinned, projection.scopeChecked, projection.outcomeChecked,
+      fun response _ => ⟨response.wireDigest, response.extracted, response.response.bound⟩⟩
 
 def rawAccepted (input : Json) : Except String Bool :=
   (projectRawWitness input).map fun projection => accepted projection.revision projection.program projection.observed
@@ -1495,20 +1737,25 @@ private def renderRawVerdict (version : String) (projection : RawProjection) : J
     ("observed", toJson projection.observed.length)]
 
 private def inspect (text : String) (expectedSchema expectedHead : Option String) (requireReplay : Bool)
-    (grantEvidenceSha256 : Option String) :
+    (grantEvidenceSha256 transportEvidenceSha256 : Option String) :
     Except String Json := do
   let input ← StrictJson.parse text
   let version ← stringField input "contract"
   if let some head := expectedHead then
     let some schema := expectedSchema | throw "journal-bound raw witness requires --schema-sha256"
     if let some evidence := grantEvidenceSha256 then
+      if let some transport := transportEvidenceSha256 then
+        return renderRawVerdict version
+          (← projectTransportBoundWitness schema head evidence transport input).granted.replay.journalBound.schemaBound.raw
+      if version == transportRawContract then throw "transport-bound raw witness requires --transport-evidence-sha256"
       return renderRawVerdict version (← projectGrantBoundWitness schema head evidence input).replay.journalBound.schemaBound.raw
+    if version == transportRawContract then throw "transport-bound raw witness requires --grant-evidence-sha256"
     if version == grantRawContract then throw "grant-bound raw witness requires --grant-evidence-sha256"
     if requireReplay then
       return renderRawVerdict version (← projectReplayBoundWitness schema head input).journalBound.schemaBound.raw
     if version == replayRawContract then throw "replay-bound raw witness requires --require-replay"
     return renderRawVerdict version (← projectJournalBoundWitness schema head input).schemaBound.raw
-  if version == journalRawContract || version == replayRawContract || version == grantRawContract then
+  if version == journalRawContract || version == replayRawContract || version == grantRawContract || version == transportRawContract then
     throw "journal-bound raw witness requires --schema-sha256 and --journal-head-sha256"
   if let some digest := expectedSchema then
     let projection ← projectSchemaBoundWitness digest input
@@ -1528,19 +1775,22 @@ private def inspect (text : String) (expectedSchema expectedHead : Option String
 end HSWM.ComposedSemanticExecution
 
 def main (args : List String) : IO UInt32 := do
-  let (expectedSchema, expectedHead, requireReplay, grantEvidence) ← match args with
-    | [] => pure (none, none, false, none)
-    | ["--schema-sha256", schema] => pure (some schema, none, false, none)
-    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head, false, none)
+  let (expectedSchema, expectedHead, requireReplay, grantEvidence, transportEvidence) ← match args with
+    | [] => pure (none, none, false, none, none)
+    | ["--schema-sha256", schema] => pure (some schema, none, false, none, none)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head] => pure (some schema, some head, false, none, none)
     | ["--schema-sha256", schema, "--journal-head-sha256", head, "--require-replay"] =>
-      pure (some schema, some head, true, none)
+      pure (some schema, some head, true, none, none)
     | ["--schema-sha256", schema, "--journal-head-sha256", head, "--require-replay", "--grant-evidence-sha256", evidence] =>
-      pure (some schema, some head, true, some evidence)
+      pure (some schema, some head, true, some evidence, none)
+    | ["--schema-sha256", schema, "--journal-head-sha256", head, "--require-replay", "--grant-evidence-sha256", evidence,
+        "--transport-evidence-sha256", transport] =>
+      pure (some schema, some head, true, some evidence, some transport)
     | _ =>
-      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256 [--require-replay [--grant-evidence-sha256 SHA256]]]]"
+      IO.eprintln "usage: HSWMComposedSemanticExecution [--schema-sha256 SHA256 [--journal-head-sha256 SHA256 [--require-replay [--grant-evidence-sha256 SHA256 [--transport-evidence-sha256 SHA256]]]]]"
       return 2
   let input ← IO.getStdin >>= (·.readToEnd)
-  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead requireReplay grantEvidence with
+  match HSWM.ComposedSemanticExecution.inspect input expectedSchema expectedHead requireReplay grantEvidence transportEvidence with
   | .ok result =>
     (← IO.getStdout).putStrLn result.compress
     return 0

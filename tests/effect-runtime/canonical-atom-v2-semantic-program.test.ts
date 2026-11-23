@@ -881,10 +881,11 @@ const rawComposedWitness = (runtime: CanonicalAtomV2DurableRuntime["Type"],
   expect(postedBodies).toHaveLength(result.traces.length)
   const observed = yield* Effect.forEach(result.traces, (leaf, index) => Effect.gen(function* () {
     const storedTrace = decoder.decode(yield* runtime.readContent(leaf.trace.traceContent))
-    const trace = JSON.parse(storedTrace) as { request: CanonicalAtomV2["content"] }
+    const trace = JSON.parse(storedTrace) as { request: CanonicalAtomV2["content"]; response: CanonicalAtomV2["content"] }
     return {
       path: leaf.path, ancestry: leaf.ancestry.map(({ key, owner, content }) => ({ key, owner, contentSha256: content.sha256 })),
-      posted: decoder.decode(postedBodies[index]!), storedRequest: decoder.decode(yield* runtime.readContent(trace.request)), storedTrace
+      posted: decoder.decode(postedBodies[index]!), storedRequest: decoder.decode(yield* runtime.readContent(trace.request)), storedTrace,
+      storedResponse: decoder.decode(yield* runtime.readContent(trace.response))
     }
   }))
   const schemaSource = yield* read(runtime.schemaContent.content)
@@ -1038,11 +1039,12 @@ const changeFrame = (observation: RawComposedObservation, update: (frame: Semant
   return bindRequest(observation, JSON.stringify(request), frameSha256)
 }
 const invokeRawComposedText = (input: string, schemaSha256: string | null = schemaContent.right.binding.content.sha256,
-  journalHeadSha256?: string, requireReplay = false, grantEvidenceSha256?: string) => {
+  journalHeadSha256?: string, requireReplay = false, grantEvidenceSha256?: string, transportEvidenceSha256?: string) => {
   const args = schemaSha256 === null ? [] : ["--schema-sha256", schemaSha256]
   if (journalHeadSha256 !== undefined) args.push("--journal-head-sha256", journalHeadSha256)
   if (requireReplay) args.push("--require-replay")
   if (grantEvidenceSha256 !== undefined) args.push("--grant-evidence-sha256", grantEvidenceSha256)
+  if (transportEvidenceSha256 !== undefined) args.push("--transport-evidence-sha256", transportEvidenceSha256)
   return spawnSync(composedLeanBinary, args, { input, encoding: "utf8", timeout: 5_000 })
 }
 const invokeRawComposed = (witness: unknown) => invokeRawComposedText(JSON.stringify(witness))
@@ -1605,10 +1607,10 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     leafAlt: join(root, "leaf-alt.mjs"), checker: join(root, "checker.mjs")
   }
   for (const [id, path] of Object.entries(files)) {
-    writeFileSync(path, id === "leafAlt" ? "export const invalid = ;\n" : "export const valid = 1;\n", { flag: "wx", mode: 0o600 })
+    writeFileSync(path, id === "leafAlt" ? "\uFEFFexport const invalid = ;\n" : "export const valid = 1;\n", { flag: "wx", mode: 0o600 })
   }
-  const sourceText = readFileSync(files.leafAlt, "utf8")
-  const sourceBytes = encoder.encode("\uFEFF" + sourceText)
+  const sourceBytes = readFileSync(files.leafAlt)
+  const sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes)
   const sourceSha256 = createHash("sha256").update(sourceBytes).digest("hex")
   const learnedRule = " Treat the bound failed Node syntax check as an invalid verdict."
   const nodeChecks: Array<[string, number]> = []
@@ -1782,7 +1784,7 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     expect(before.traces.map(item => item.trace.prediction)).toEqual(["valid", "valid", "valid"])
     const leaf = before.traces.find(item => item.path[0] === "leaf")!
     expect(leaf.trace.relationKey).toEqual(key("relation:leafAlt"))
-    expect(readFileSync(files.leafAlt, "utf8")).toBe(sourceText)
+    expect(readFileSync(files.leafAlt)).toEqual(sourceBytes)
     const observed = syntaxCheck("leafAlt")
     expect(observed).toBe("invalid")
     const outcome = yield* stageLlmSemanticOutcome(runtime, leaf.trace, observed, `node:--check:sha256:${sourceSha256}`)
@@ -1863,6 +1865,7 @@ const work = Effect.gen(function* () {
   let reads;
   const calls = [];
   const posted = [];
+  const received = [];
   const meter = body => Math.ceil(body.byteLength / 64);
   const tokenBudget = { meterId: "fixture-byte-block-v1", maximumTokens: 20000, countInputTokens: body => Effect.succeed(meter(body)) };
   const http = { postJson: request => Effect.sync(() => {
@@ -1878,7 +1881,9 @@ const work = Effect.gen(function* () {
     }
     const prediction = event.stepEvent === "leafAlt" && reads?.observed === "invalid" &&
       frame.relation.semantic.semanticText.endsWith(config.learnedRule) ? "invalid" : "valid";
-    return Buffer.from(JSON.stringify({choices:[{message:{content:JSON.stringify({prediction, uncertainty:"scripted replay"})}}]}));
+    const response = JSON.stringify({choices:[{message:{content:JSON.stringify({prediction, uncertainty:"scripted replay"})}}]});
+    if (config.captureWitness) received.push(response);
+    return Buffer.from(response);
   })};
   const input = { ...config.input, http };
   const planned = yield* describeComposedSemanticProgramScope(input);
@@ -1886,6 +1891,9 @@ const work = Effect.gen(function* () {
     owner, path: leaf.path, maximumOutputTokens: leaf.requestedOutputTokens
   })));
   const scoped = { ...input, authorization: { scopeSha256: planned.scopeSha256, grants }, tokenBudget };
+  const capture = () => config.captureWitness
+    ? { posted, received, journalHead: opening.journalHead, scopeBody: JSON.stringify(planned.scope), authorization: scoped.authorization }
+    : {};
   if (!config.receipt) {
     const stopped = yield* Effect.either(runScopedComposedSemanticProgram({ ...scoped,
       revalidateLeaf: ({leaf}) => Effect.succeed(leaf.path[0] !== "copy") }));
@@ -1894,7 +1902,7 @@ const work = Effect.gen(function* () {
     }
     return { status: "INTERRUPTED", pid: process.pid, root: stopped.left.record.root.key, reads, calls,
       receipt: stopped.left.receipt, record: stopped.left.record, scopeSha256: planned.scopeSha256,
-      ...(config.captureWitness ? { posted, journalHead: opening.journalHead } : {}), canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision };
+      ...capture(), canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision };
   }
   const claimContinuation = yield* makeFileComposedContinuationClaim(config.claimDirectory);
   const continued = yield* Effect.either(continueScopedComposedSemanticProgram({ ...scoped,
@@ -1904,8 +1912,7 @@ const work = Effect.gen(function* () {
   return { status: "COMPLETED", pid: process.pid, root: result.root.key, reads, calls, continuedFrom: result.continuedFrom,
     canonicalUnchanged: revision === (yield* runtime.snapshot).canonical.revision, tokenBudget: result.tokenBudget,
     traces: result.traces.map(row => row.trace.traceContent), predictions: result.traces.map(row => row.trace.prediction),
-    ...(config.captureWitness ? { posted, journalHead: opening.journalHead,
-      witness: { root: result.root, traces: result.traces } } : {}) };
+    ...capture(), ...(config.captureWitness ? { witness: { root: result.root, traces: result.traces } } : {}) };
 });
 const layer = makeCanonicalAtomV2DurableRuntimeFileLayer(config.root, "journal:semantic-program:test", Uint8Array.from(config.schema), config.grants);
 console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(layer), Effect.provide(NodePosixServicesLive)))));
@@ -1941,8 +1948,10 @@ console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(laye
     })
     const duplicate = yield* Effect.promise(() => runChild(stopped.receipt))
     expect(duplicate).toMatchObject({ status: "REFUSED", error: "COMPOSITION_CONTINUATION_REFUSED", calls: [] })
-    expect(readFileSync(files.leafAlt, "utf8")).toBe(sourceText)
-    expect(syntaxCheck("leafAlt")).toBe(resumed.predictions[1])
+    expect(readFileSync(files.leafAlt)).toEqual(sourceBytes)
+    const independentVerdict = syntaxCheck("leafAlt")
+    const independentExitCode = nodeChecks.at(-1)![1]
+    expect(independentVerdict).toBe(resumed.predictions[1])
     const runtime = yield* CanonicalAtomV2DurableRuntime
     if (captureWitness) {
       const raw = yield* rawComposedWitness(runtime, resumed.witness,
@@ -1989,6 +1998,74 @@ console.log(JSON.stringify(await Effect.runPromise(work.pipe(Effect.provide(laye
       expect(frame.priorEvidence).toMatchObject({ prediction: "valid", observed: "invalid" })
       const semantic = frame.relation.semantic
       expect(semantic.outcome?.sha256).toBe(outcomeSha256)
+      expect(resumed.scopeBody).toBe(stopped.scopeBody)
+      expect(resumed.authorization).toEqual(stopped.authorization)
+      const allReceived: readonly string[] = [...stopped.received, ...resumed.received]
+      expect(allReceived).toHaveLength(raw.observed.length)
+      const executed = resumed.witness as Pick<ComposedSemanticProgramExecution, "root" | "traces">
+      const compared = yield* stageLlmSemanticOutcome(runtime, executed.traces[learnedIndex]!.trace, independentVerdict,
+        "node:--check:sha256:" + sourceSha256)
+      const observedOutcome = { descriptor: compared.outcomeContent,
+        body: utf8Text(yield* runtime.readContent(compared.outcomeContent)) }
+      const hash = (body: string) => createHash("sha256").update(body).digest("hex")
+      const source = {
+        contract: "hswm-composed-transport-evidence/v1",
+        headSha256: stopped.journalHead.sha256, grantEvidenceSha256: authorized.digest,
+        scopeBody: stopped.scopeBody, authorization: stopped.authorization as { scopeSha256: string;
+          grants: Array<{ owner: string; path: string[]; maximumOutputTokens: number }> },
+        kernels: { "kernel:fixture": JSON.stringify(cell) },
+        leaves: raw.observed.map((item, index) => ({
+          path: item.path, executionId: executed.traces[index]!.trace.executionId,
+          wireRequestSha256: hash(item.posted), wireResponseSha256: hash(allReceived[index]!),
+          traceSha256: executed.traces[index]!.trace.traceSha256
+        })),
+        nodeObservation: { path: learnedObservation.path, sourceSha256,
+          exitCode: independentExitCode, outcomeSha256: compared.outcomeContent.sha256 }
+      }
+      const transportResponses = raw.observed.map((observation, index) => ({
+        received: allReceived[index]!, storedResponse: observation.storedResponse
+      }))
+      const witnessed = { ...authorized.witness, contract: "hswm-composed-semantic-raw-witness/v6",
+        transportEvidence: JSON.stringify(source), transportResponses, observedOutcome }
+      const runTransport = (wire: typeof witnessed, pin = hash(witnessed.transportEvidence)) =>
+        invokeRawComposedText(JSON.stringify(wire), schemaContent.right.binding.content.sha256,
+          stopped.journalHead.sha256, true, authorized.digest, pin)
+      const transport = runTransport(witnessed)
+      expect(transport.status, transport.stderr).toBe(0)
+      expect(JSON.parse(transport.stdout)).toEqual({ contract: witnessed.contract, accepted: true, planned: 3, observed: 3 })
+      const downgrade = invokeRawComposedText(JSON.stringify(authorized.witness), schemaContent.right.binding.content.sha256,
+        stopped.journalHead.sha256, true, authorized.digest, hash(witnessed.transportEvidence))
+      expect(downgrade.status).toBe(2)
+      expect(downgrade.stderr).toContain("expected transport-bound raw witness")
+
+      const reject = (wire: typeof witnessed, detail: string, pin?: string) => {
+        const result = runTransport(wire, pin)
+        expect(result.status, result.stderr).toBe(2)
+        expect(result.stderr).toContain(detail)
+      }
+      const repin = (changed: typeof source, detail: string, additions: Partial<typeof witnessed> = {}) => {
+        const body = JSON.stringify(changed)
+        reject({ ...witnessed, ...additions, transportEvidence: body }, detail, hash(body))
+      }
+      const switched = transportResponses.map((item, index) => index === learnedIndex
+        ? { ...item, received: transportResponses[0]!.received } : item)
+      reject({ ...witnessed, transportResponses: switched }, "captured response differs from the independently pinned wire digest")
+      const switchedEvidence = { ...source, leaves: source.leaves.map((row, index) => index === learnedIndex
+        ? { ...row, wireResponseSha256: hash(switched[index]!.received) } : row) }
+      repin(switchedEvidence, "captured response differs from stored response bytes", { transportResponses: switched })
+      repin(switchedEvidence, "response bytes differ from the trace response descriptor", {
+        transportResponses: transportResponses.map((item, index) => index === learnedIndex ? transportResponses[0]! : item)
+      })
+      repin({ ...source, authorization: { ...source.authorization, grants: source.authorization.grants.slice(1) } },
+        "transport scope lacks an owner, path, or output grant")
+      repin({ ...source, authorization: { ...source.authorization, grants: source.authorization.grants.map((grant, index) =>
+        index === 0 ? { ...grant, maximumOutputTokens: 1 } : grant) } }, "transport scope lacks an owner, path, or output grant")
+      repin({ ...source, nodeObservation: { ...source.nodeObservation, exitCode: 0 } },
+        "stored outcome differs from the independent Node result or exact trace")
+      const historicalOutcome = raw.objects.find(item => item.descriptor.sha256 === outcomeSha256)!
+      repin({ ...source, nodeObservation: { ...source.nodeObservation, outcomeSha256 } },
+        "stored outcome differs from the independent Node result or exact trace", { observedOutcome: historicalOutcome })
+
       const traceSha256 = semantic.trace!.sha256
       const prior = frame.priorEvidence!
       const changeLearned = (update: (frame: SemanticReadFrame) => SemanticReadFrame) =>

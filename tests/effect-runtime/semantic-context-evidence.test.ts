@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { evidenceActionUncertaintyFormat, predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
-import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { CanonicalAtomV2DurableRuntime, CanonicalAtomV2DurableRuntimeError, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeMemoryLayerForTest } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { AdaptiveExecutorError, NativeAdaptiveHttpClient } from "../../src/hswm/effect-runtime/src/adaptive-executor.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
@@ -17,7 +17,10 @@ import { evidenceExampleSchema, evidenceExampleKey, evidenceExampleStep, evidenc
 import { prepareActivationLearning } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import type { EvidenceAction } from "../../src/hswm/effect-runtime/src/semantic-context-evidence-domain.js"
-import type { ActivationLoopPorts } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
+import { executeActivationLoop, type ActivationLoopPorts, type ActivationProposal } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
+import { makeLocalActivationPermitAdmission } from "../../src/hswm/effect-runtime/src/semantic-context-permit-admission.js"
+import { makeEphemeralLocalPermitIssuer, makeLocalPermitVerifierContext } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-local-permit-commit.js"
+import { verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-permit-envelope.js"
 import { unwrap } from "./semantic-context-fixture.js"
 import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
@@ -522,3 +525,189 @@ it.each([["TRAIN", 1], ["TRAIN", 2], ["AUDIT", 1]] as const)(
       }
     }).pipe(Effect.provide(open()))
   })).pipe(Effect.provide(NodePosixServicesLive))), 45000)
+
+it("binds signed local Permit consumption to an exact native Learn and resumes its unpublished W", () => Effect.runPromise(
+  Effect.scoped(Effect.gen(function* () {
+    const root = yield* Effect.acquireRelease(Effect.sync(() => mkdtempSync(join(tmpdir(), "hswm-learning-permit-"))),
+      directory => Effect.sync(() => rmSync(directory, { recursive: true, force: true })))
+    const received: Buffer[] = []
+    const server = yield* Effect.acquireRelease(Effect.sync(() => createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on("data", (chunk: Buffer) => chunks.push(chunk))
+      req.on("end", () => {
+        received.push(Buffer.concat(chunks))
+        res.setHeader("content-type", "application/json")
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+          prediction: "cyan", uncertainty: "local signed permit fixture"
+        }) } }] }))
+      })
+    })), service => Effect.promise(() => new Promise<void>(resolve => {
+      service.close(() => resolve())
+      service.closeAllConnections()
+    })))
+    yield* Effect.tryPromise(() => once(server.listen(0, "127.0.0.1"), "listening"))
+    const address = server.address()
+    if (!address || typeof address === "string") return yield* Effect.fail("Expected a loopback port")
+    const open = () => makeCanonicalAtomV2DurableRuntimeFileLayer(root, "evidence-permit-learning", schemaBytes, grants)
+    const clock = () => new Date("2026-11-22T00:00:00.000Z")
+    const target = (revision: number) => evidenceExampleTarget("policy:root", revision)
+    const { owner, authorizationRef, scope } = target(1)
+    const issuer = yield* makeEphemeralLocalPermitIssuer({
+      keyId: "key:local-native-learn", authorizer: "principal:local-native-learn", policyVersion: "policy:local-native-learn",
+      revocationEpoch: 0, clock
+    })
+    const verifier = yield* makeLocalPermitVerifierContext(issuer.trustSnapshotBytes)
+    let signatures = 0
+    const signer = {
+      mintNonce: issuer.mintNonce,
+      issue: (...args: Parameters<typeof issuer.issue>) => { signatures++; return issuer.issue(...args) }
+    }
+    const authority = { owner, authorizationRef, scope, authorizer: issuer.trustSnapshot.keys[0]!.authorizedAuthorizer,
+      keyPolicyVersion: issuer.trustSnapshot.policyVersion, revocationEpoch: issuer.trustSnapshot.revocationEpoch, lifetimeMilliseconds: 60_000 }
+    const admission = () => makeLocalActivationPermitAdmission(root, verifier, signer, authority, clock)
+    const spec = { ...step.spec, event: "Scoped evidence question for local Permit authorization.", minimumConfidence: 0, minimumMargin: 0 }
+    const cell = { base_url: `http://127.0.0.1:${address.port}/v1`, model: "LOCAL_PERMIT_LEARNING_FIXTURE", max_tokens: 32 }
+    const decision = (revision: number) => ({ policyKey: target(revision).key, mode: "EXPLORE", features: {
+      encoderRevision: evidenceExampleConfig.encoderRevision, eventSha256: contextHash(spec.event), values: [1, 0.25, 0, 0.5]
+    } })
+    const evaluate: ActivationLoopPorts<unknown, never>["evaluate"] = execution => Effect.sync(() => {
+      expect(execution.trace?.prediction).toBe("cyan")
+      return { reward: 1, observed: "fixture compared the observed marker", source: "independent-local-test", continue: true }
+    })
+    const saved = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedEvidenceExample(runtime, nodes)
+      const before = yield* runtime.snapshot
+      const plan = yield* prepareSemanticContext(runtime, spec)
+      const port = admission()
+      const stopped = new CanonicalAtomV2DurableRuntimeError({ reason: "JOURNAL_HEAD_MISMATCH", detail: "fixture stopped native publication" })
+      const interrupted: Runtime = { ...runtime, submit: () => Effect.fail(stopped) }
+      let proposal: ActivationProposal | undefined
+      const result = yield* executeActivationLoop(runtime, plan, { decision: decision(0), cell, mode: "TRAIN", target: target(1) }, {
+        http: NativeAdaptiveHttpClient, evaluate,
+        beforeAdmit: prepared => Effect.sync(() => { proposal = prepared.proposal }),
+        admit: candidate => port.admit(interrupted, plan, candidate),
+      }).pipe(Effect.either)
+      if (Either.isRight(result) || result.left !== stopped || !proposal)
+        return yield* Effect.fail("Expected the fixture to stop after durable Permit consumption")
+      const consumed = yield* port.recoverPermits()
+      expect(consumed.commits).toHaveLength(1)
+      expect(consumed.commits[0]?.priorHead.recordDigest).toBe(before.journalHead.sha256)
+      expect(yield* runtime.snapshot).toEqual(before)
+      expect(received).toHaveLength(1)
+      expect(signatures).toBe(1)
+      return { before, proposal, consumed }
+    }).pipe(Effect.provide(open()))
+
+    yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const before = yield* runtime.snapshot
+      expect(before).toEqual(saved.before)
+      const port = admission()
+      const plan = yield* prepareSemanticContext(runtime, spec)
+      const resumed = yield* port.admit(runtime, plan, saved.proposal)
+      expect(resumed.consumption).toBe("RECOVERED_CONSUMPTION")
+      expect(resumed.permit.recordSha256).toBe(saved.consumed.commits[0]?.recordSha256)
+      expect(resumed.committed.state.journalHead.sha256).toBe(resumed.permit.expectedNextHead.recordDigest)
+      expect(resumed.committed.state.canonical.revision).toBe(before.canonical.revision + 1)
+      expect(signatures).toBe(1)
+      expect(received).toHaveLength(1)
+      const active = yield* prepareSemanticContext(runtime, spec)
+      const duplicate = yield* port.admit(runtime, active, saved.proposal).pipe(Effect.either)
+      expect(Either.isLeft(duplicate)).toBe(true)
+      expect(yield* runtime.snapshot).toEqual(resumed.committed.state)
+
+      const audit = yield* executeActivationLoop(runtime, active, { decision: decision(1), cell, mode: "AUDIT", target: target(2) }, {
+        http: NativeAdaptiveHttpClient, evaluate, admit: () => Effect.die("AUDIT cannot call the local Permit writer"),
+      })
+      expect(audit.execution.selection.policyKey).toEqual(target(1).key)
+      expect(audit.status).toBe("AUDITED")
+      const forgedBindings = makeLocalActivationPermitAdmission(root, verifier, {
+        ...signer,
+        issue: (claims, ttl) => issuer.issue({ ...claims, proposalDigest: "0".repeat(64) }, ttl)
+      }, authority, clock)
+      const refused = yield* executeActivationLoop(runtime, active, { decision: decision(1), cell, mode: "TRAIN", target: target(2) }, {
+        http: NativeAdaptiveHttpClient, evaluate, admit: candidate => forgedBindings.admit(runtime, active, candidate),
+      }).pipe(Effect.either)
+      expect(refused).toMatchObject({ _tag: "Left", left: { code: "PERMIT_VERIFICATION_FAILED" } })
+      expect(yield* runtime.snapshot).toEqual(resumed.committed.state)
+      expect((yield* port.recoverPermits()).commits).toHaveLength(1)
+      const published = yield* executeActivationLoop(runtime, active, { decision: decision(1), cell, mode: "TRAIN", target: target(2) }, {
+        http: NativeAdaptiveHttpClient, evaluate, admit: candidate => port.admit(runtime, active, candidate),
+      })
+      expect(published.readback?.atom.key).toEqual(target(2).key)
+      const native = yield* runtime.snapshot
+      const permits = yield* port.recoverPermits()
+      const nativeHistory = yield* runtime.history
+      expect(permits.commits).toHaveLength(2)
+      expect(permits.commits[1]?.priorHead.recordDigest).toBe(resumed.committed.state.journalHead.sha256)
+      expect(permits.head?.recordDigest).toBe(native.journalHead.sha256)
+      expect(permits.commits.map(commit => commit.expectedNextHead.recordDigest)).toEqual(nativeHistory.slice(-2).map(item => item.record.sha256))
+      expect(native.canonical.revision).toBe(saved.before.canonical.revision + 2)
+      expect(signatures).toBe(2)
+      expect(received).toHaveLength(4)
+      if (process.env["HSWM_NATIVE_ACTIVATION_PERMIT"] === "1") {
+        console.log(JSON.stringify({ evidence: "NATIVE_LEARN_LOCAL_PERMIT_CONSUMED", beforeRevision: saved.before.canonical.revision,
+          afterRevision: native.canonical.revision, permitConsumptions: permits.commits.length, validSignaturesIssued: signatures,
+          firstPermitSha256: resumed.permit.recordSha256, firstStepTraceSha256: resumed.stepTraceSha256,
+          firstFeedbackSha256: resumed.feedbackSha256, finalNativeHeadSha256: native.journalHead.sha256,
+          archiveRecoveryReusedPermit: true, wrongSignedProposalRejected: true, duplicateRejected: true,
+          auditPolicyRevision: audit.execution.selection.policyKey.revisionId, localHttpRequests: received.length, modelCalls: 0 }))
+      }
+    }).pipe(Effect.provide(open()))
+  })).pipe(Effect.provide(NodePosixServicesLive))), 80000)
+
+it("signs the exact native Learn transition with its configured Permit scope in memory", () => fixture(runtime => Effect.gen(function* () {
+  const target = evidenceExampleTarget("policy:root", 1)
+  const spec = { ...step.spec, event: "Fixture for signing the exact native Learn", minimumConfidence: 0, minimumMargin: 0 }
+  const plan = yield* prepareSemanticContext(runtime, spec)
+  const initial = yield* runtime.snapshot
+  const response = new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+    prediction: "cyan", uncertainty: "memory-only fixture"
+  }) } }] }))
+  const pause = new Error("Captured native proposal before any publication")
+  let captured: ActivationProposal | undefined
+  const reached = yield* executeActivationLoop(runtime, plan, {
+    decision: { policyKey: evidenceExampleKey("policy:root"), mode: "EXPLORE", features: {
+      encoderRevision: evidenceExampleConfig.encoderRevision, eventSha256: contextHash(spec.event), values: [1, 0.25, 0, 0.5]
+    } }, cell: { base_url: "https://fixture.invalid/v1", model: "MEMORY_ONLY", max_tokens: 32 }, mode: "TRAIN", target
+  }, { http: { postJson: () => Effect.succeed(response) },
+    evaluate: () => Effect.succeed({ reward: 1, observed: "fixture observation", source: "independent-local-test", continue: true }),
+    admit: proposal => Effect.sync(() => { captured = proposal }).pipe(Effect.zipRight(Effect.fail(pause))),
+  }).pipe(Effect.either)
+  if (Either.isRight(reached) || reached.left !== pause || !captured)
+    return yield* Effect.fail("Expected a native outcome and unpublished proposal")
+  const proposal = captured
+  const clock = () => new Date("2026-11-22T00:00:00.000Z")
+  const owner = { authorizer: "principal:permit-memory", keyPolicyVersion: "policy:permit-memory", revocationEpoch: 0 }
+  const issuer = yield* makeEphemeralLocalPermitIssuer({
+    keyId: "key:permit-memory", authorizer: owner.authorizer, policyVersion: owner.keyPolicyVersion,
+    revocationEpoch: owner.revocationEpoch, clock
+  })
+  const trust = yield* makeLocalPermitVerifierContext(issuer.trustSnapshotBytes)
+  const port = makeLocalActivationPermitAdmission("/never-opened-permit-memory-fixture", trust, issuer, {
+    owner: target.owner, authorizationRef: target.authorizationRef, scope: target.scope, ...owner, lifetimeMilliseconds: 60_000
+  }, clock)
+  const wrongProposal = { ...proposal, candidate: { ...proposal.candidate,
+    command: { ...proposal.candidate.command, readSet: [] } } }
+  const rejected = yield* port.prepareSignedRequest(runtime, plan, wrongProposal, 0).pipe(Effect.either)
+  expect(rejected).toMatchObject({ _tag: "Left", left: { detail: "Learning candidate differs from the exact native feedback replay" } })
+  const signed = yield* port.prepareSignedRequest(runtime, plan, proposal, 0)
+  const recorded = yield* verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext(
+    signed.envelopeBytes, signed.expectedBindings, issuer.trustSnapshotBytes, clock().toISOString())
+  expect(recorded.envelope.claims.priorHead.recordDigest).toBe(initial.journalHead.sha256)
+  const wrongScope = verifyCanonicalPermitEnvelopeAgainstCallerSuppliedContext(signed.envelopeBytes,
+    { ...signed.expectedBindings, scope: "isolated-example:other" }, issuer.trustSnapshotBytes, clock().toISOString())
+  expect(Either.isLeft(wrongScope)).toBe(true)
+  expect(yield* runtime.snapshot).toEqual(initial)
+  // Memory only: reproduce the predicted successor to check its exact head.
+  const replay = yield* runtime.submit(proposal.candidate)
+  expect(replay.receipt.record.sha256).toBe(signed.expectedBindings.expectedNextHead.recordDigest)
+  expect(replay.state.canonical.revision).toBe(initial.canonical.revision + 1)
+  if (process.env["HSWM_NATIVE_ACTIVATION_PERMIT"] === "1") {
+    console.log(JSON.stringify({ evidence: "NATIVE_LEARN_PERMIT_PREPARED_IN_MEMORY", priorRevision: initial.canonical.revision,
+      nextRevision: replay.state.canonical.revision, predictedHeadSha256: signed.expectedBindings.expectedNextHead.recordDigest,
+      actualMemoryHeadSha256: replay.receipt.record.sha256, signedExecutionIntentSha256: signed.expectedBindings.executionIntentDigest,
+      signatureVerified: true, modifiedReadSetRejected: true, wrongScopeRejected: true, diskPermitConsumptions: 0, modelCalls: 0 }))
+  }
+})), 25000)

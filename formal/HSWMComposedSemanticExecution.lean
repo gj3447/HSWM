@@ -229,12 +229,152 @@ private def exactlyOne (values : List α) (detail : String) : Except String α :
 private def exactAtom (graph : Graph) (key : Key) : Except String Atom :=
   exactlyOne (graph.atoms.filter fun atom => decide (atom.key = key)) "missing or duplicate exact graph key"
 
+private def chooseNewer (prior next : Atom) : Atom :=
+  if next.key.revisionId > prior.key.revisionId then next else prior
+
+/-- Model of the TypeScript UID filter, lineage check and maximum-revision
+scan used for semantic programs and relation heads. -/
+def nativeCurrentAtom (atoms : List Atom) (uid : String) : Option Atom :=
+  match atoms.filter (fun atom => atom.key.atomUid == uid) with
+  | [] => none
+  | first :: rest =>
+    if rest.all (fun atom => atom.key.schemaVersion == first.key.schemaVersion &&
+        atom.key.lineageId == first.key.lineageId) then
+      some (rest.foldl chooseNewer first)
+    else none
+
+private theorem foldNewer_mem (atoms : List Atom) (first : Atom) :
+    atoms.foldl chooseNewer first ∈ first :: atoms := by
+  induction atoms generalizing first with
+  | nil => simp
+  | cons next tail ih =>
+    rw [List.foldl_cons]
+    by_cases newer : first.key.revisionId < next.key.revisionId
+    · rw [show chooseNewer first next = next by simp [chooseNewer, newer]]
+      exact List.mem_cons_of_mem first (ih next)
+    · rw [show chooseNewer first next = first by simp [chooseNewer, newer]]
+      rcases List.mem_cons.mp (ih first) with same | inTail
+      · exact List.mem_cons.mpr (Or.inl same)
+      · exact List.mem_cons_of_mem first (List.mem_cons_of_mem next inTail)
+
+private theorem foldNewer_max (rest : List Atom) (first atom : Atom)
+    (member : atom ∈ first :: rest) :
+    atom.key.revisionId ≤ (rest.foldl chooseNewer first).key.revisionId := by
+  induction rest generalizing first atom with
+  | nil =>
+    have same := List.mem_singleton.mp member
+    simp [same]
+  | cons next tail ih =>
+    rw [List.foldl_cons]
+    by_cases newer : first.key.revisionId < next.key.revisionId
+    · rw [show chooseNewer first next = next by simp [chooseNewer, newer]]
+      rcases List.mem_cons.mp member with same | rest
+      · rw [same]
+        exact Nat.le_trans (Nat.le_of_lt newer) (ih next next (by simp))
+      · exact ih next atom rest
+    · rw [show chooseNewer first next = first by simp [chooseNewer, newer]]
+      rcases List.mem_cons.mp member with same | rest
+      · exact ih first atom (List.mem_cons.mpr (Or.inl same))
+      · rcases List.mem_cons.mp rest with same | inTail
+        · rw [same]
+          exact Nat.le_trans (Nat.le_of_not_gt newer) (ih first first (by simp))
+        · exact ih first atom (List.mem_cons_of_mem first inTail)
+
+theorem native_current_has_maximal_revision (atoms : List Atom) (uid : String)
+    (selected candidate : Atom) (found : nativeCurrentAtom atoms uid = some selected)
+    (member : candidate ∈ atoms) (uidMatches : candidate.key.atomUid = uid) :
+    candidate.key.revisionId ≤ selected.key.revisionId := by
+  have candidateMatch : candidate ∈ atoms.filter (fun item => item.key.atomUid == uid) :=
+    List.mem_filter.mpr ⟨member, by simp [uidMatches]⟩
+  unfold nativeCurrentAtom at found
+  cases scanned : atoms.filter (fun atom => atom.key.atomUid == uid) with
+  | nil => simp [scanned] at found
+  | cons first tail =>
+    rw [scanned] at candidateMatch
+    simp only [scanned] at found
+    split at found
+    · rw [← Option.some.inj found]
+      exact foldNewer_max tail first candidate candidateMatch
+    · contradiction
+
+private theorem nativeCurrentAtom_mem (atoms : List Atom) (uid : String) (atom : Atom)
+    (selected : nativeCurrentAtom atoms uid = some atom) : atom ∈ atoms := by
+  unfold nativeCurrentAtom at selected
+  cases scanned : atoms.filter (fun atom => atom.key.atomUid == uid) with
+  | nil => simp [scanned] at selected
+  | cons first tail =>
+    simp only [scanned] at selected
+    split at selected
+    · have member := foldNewer_mem tail first
+      rw [Option.some.inj selected, ← scanned] at member
+      exact (List.mem_filter.mp member).1
+    · contradiction
+
+private theorem filterExact_unique {atoms : List Atom} (unique : (atoms.map (·.key)).Nodup)
+    {atom : Atom} (member : atom ∈ atoms) :
+    atoms.filter (fun other => decide (other.key = atom.key)) = [atom] := by
+  induction atoms with
+  | nil => simp at member
+  | cons head tail ih =>
+    rw [List.map_cons, List.nodup_cons] at unique
+    rcases List.mem_cons.mp member with same | member
+    · subst head
+      have empty : tail.filter (fun other => decide (other.key = atom.key)) = [] := by
+        apply List.filter_eq_nil_iff.mpr
+        intro other inTail
+        intro same
+        exact unique.1 (List.mem_map.mpr ⟨other, inTail, of_decide_eq_true same⟩)
+      simp [empty]
+    · have different : head.key ≠ atom.key := by
+        intro same
+        exact unique.1 (List.mem_map.mpr ⟨atom, member, same.symm⟩)
+      simp [different, ih unique.2 member]
+
+/-- A checked current reference must name the native selection and an
+unambiguous exact key. -/
 private def currentAtom (graph : Graph) (key : Key) : Except String Atom := do
-  let atom ← exactAtom graph key
-  expect (graph.atoms.all fun other => other.key.atomUid != key.atomUid ||
-    (other.key.schemaVersion == key.schemaVersion && other.key.lineageId == key.lineageId &&
-      other.key.revisionId <= key.revisionId)) "stale or ambiguous current graph key"
-  return atom
+  let some head := nativeCurrentAtom graph.atoms key.atomUid
+    | throw "missing or ambiguous current graph UID"
+  expect (decide (head.key = key)) "stale current graph key"
+  let _ ← exactAtom graph key
+  return head
+
+theorem current_atom_agrees_with_native (graph : Graph) (key : Key) (atom : Atom)
+    (unique : (graph.atoms.map (·.key)).Nodup) :
+    currentAtom graph key = .ok atom ↔
+      nativeCurrentAtom graph.atoms key.atomUid = some atom ∧ atom.key = key := by
+  unfold currentAtom
+  cases scanned : nativeCurrentAtom graph.atoms key.atomUid with
+  | none => simp
+  | some head =>
+    by_cases same : head.key = key
+    · have singleton := filterExact_unique unique (nativeCurrentAtom_mem _ _ _ scanned)
+      rw [same] at singleton
+      simp [same, expect, exactAtom, singleton, exactlyOne, bind, pure, Except.bind, Except.pure]
+      rintro rfl
+      exact same
+    · simp [same, expect, bind, Except.bind]
+      rintro rfl
+      exact same
+
+/-- Map construction in the native frame reader returns the last insertion
+under a key. Valid snapshots have unique exact keys. -/
+def nativeExactAtom (atoms : List Atom) (key : Key) : Option Atom :=
+  (atoms.filter (fun atom => decide (atom.key = key))).getLast?
+
+theorem exact_atom_agrees_with_native (graph : Graph) (key : Key)
+    (unique : (graph.atoms.map (·.key)).Nodup) :
+    (exactAtom graph key).toOption = nativeExactAtom graph.atoms key := by
+  unfold exactAtom nativeExactAtom
+  cases kept : graph.atoms.filter (fun atom => decide (atom.key = key)) with
+  | nil => rfl
+  | cons head tail =>
+    have matched : head ∈ graph.atoms.filter (fun atom => decide (atom.key = key)) := by rw [kept]; simp
+    obtain ⟨inGraph, isKey⟩ := List.mem_filter.mp matched
+    have singleton := filterExact_unique unique inGraph
+    rw [of_decide_eq_true isKey, kept] at singleton
+    simp at singleton
+    simp [singleton, exactlyOne, Except.toOption]
 
 private def bodyFor (graph : Graph) (content : Content) : Except String String := do
   let object ← exactlyOne (graph.objects.values.filter fun object => decide (object.descriptor = content))
@@ -247,10 +387,29 @@ private def bodyFor (graph : Graph) (content : Content) : Except String String :
 private def ordinaryReferences (atom : Atom) : List Reference :=
   atom.references.filter fun reference => reference.referenceType != "hswm:reference:supersedes"
 
+private def orderedRole (reference : Reference) (target : Atom) : OrderedRole :=
+  ⟨reference.referenceType, reference.role, target.key, target.responsibilityOwner, target.content.sha256⟩
+
 private def expectedRoles (graph : Graph) (atom : Atom) : Except String (List OrderedRole) :=
-  (ordinaryReferences atom).mapM fun ref => do
-    let target ← exactAtom graph ref.target
-    return ⟨ref.referenceType, ref.role, target.key, target.responsibilityOwner, target.content.sha256⟩
+  (ordinaryReferences atom).mapM fun ref =>
+    (exactAtom graph ref.target).map (orderedRole ref)
+
+def nativeOrderedRoles (graph : Graph) (atom : Atom) : Option (List OrderedRole) :=
+  (ordinaryReferences atom).mapM fun ref =>
+    (nativeExactAtom graph.atoms ref.target).map (orderedRole ref)
+
+theorem ordered_roles_agree_with_native (graph : Graph) (atom : Atom)
+    (unique : (graph.atoms.map (·.key)).Nodup) :
+    (expectedRoles graph atom).toOption = nativeOrderedRoles graph atom := by
+  unfold expectedRoles nativeOrderedRoles
+  generalize ordinaryReferences atom = refs
+  induction refs with
+  | nil => rfl
+  | cons reference rest ih =>
+    have agrees := (exact_atom_agrees_with_native graph reference.target unique).symm
+    cases found : exactAtom graph reference.target <;>
+      cases tail : rest.mapM (fun ref => (exactAtom graph ref.target).map (orderedRole ref)) <;>
+        simp_all [List.mapM_cons, Except.toOption, Except.map, bind, pure, Except.bind, Except.pure] <;> rw [← ih] <;> rfl
 
 private def expectedFrame (graph : Graph) (key : Key) (event : String) : Except String LeafFrame := do
   let atom ← currentAtom graph key

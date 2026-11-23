@@ -13,6 +13,7 @@ import { canonicalJson, parseJson } from "./adaptive-domain.js"
 import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2WriteContentBinding, type CommitCanonicalAtomsV2ContentBound } from "./canonical-atom-v2-content-bound.js"
 import { type CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2KeyId, HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, HSWM_SUPERSEDES_REFERENCE_ROLE, HSWM_SUPERSEDES_REFERENCE_TYPE, type CanonicalAtomV2, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import { resolveCurrentSemanticAtom } from "./canonical-atom-v2-semantic-program.js"
 import { buildSemanticRevisionObjective } from "./semantic-revision-objective.js"
 
 export const HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE = "application/vnd.hswm.llm-semantic-relation-v1+json" as const
@@ -143,11 +144,14 @@ const parseSemantic = (raw: Uint8Array): Either.Either<SemanticRelationContent, 
 export const readLlmSemanticFrame = (runtime: CanonicalAtomV2DurableRuntime["Type"], relationUid: string, event = "unspecified") => Effect.gen(function* () {
   if (!text(event)) return yield* Effect.fail(fail("CONTENT_INVALID", "an execution event is required"))
   const state = yield* runtime.snapshot
-  const matching = state.canonical.atoms.filter((atom) => atom.key.atomUid === relationUid)
-  if (new Set(matching.map((atom) => JSON.stringify([atom.key.schemaVersion, atom.key.lineageId]))).size > 1) return yield* Effect.fail(fail("RELATION_MISSING", "relation UID is ambiguous across schema/lineage; use a scoped runtime"))
-  const current = matching.reduce<CanonicalAtomV2 | undefined>((prior, atom) =>
-    prior === undefined || atom.key.revisionId > prior.key.revisionId ? atom : prior, undefined)
-  if (current === undefined) return yield* Effect.fail(fail("RELATION_MISSING", `no current relation ${relationUid}`))
+  const selected = resolveCurrentSemanticAtom(state.canonical.atoms, relationUid)
+  if (Either.isLeft(selected)) {
+    const detail = selected.left.code === "AMBIGUOUS_PROGRAM"
+      ? "relation UID is ambiguous across schema/lineage; use a scoped runtime"
+      : `no current relation ${relationUid}`
+    return yield* Effect.fail(fail("RELATION_MISSING", detail))
+  }
+  const current = selected.right
   if (current.kind !== "semantic_relation") return yield* Effect.fail(fail("RELATION_MISSING", "target is not a semantic_relation"))
   const semanticBytes = yield* runtime.readContent(current.content)
   if (semanticBytes.byteLength > 65_536 || semanticBytes.byteLength !== current.content.byteLength || sha(semanticBytes) !== current.content.sha256 || current.content.mediaType !== HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE) return yield* Effect.fail(fail("CONTENT_INVALID", "semantic relation bytes exceed bound or mismatch descriptor"))

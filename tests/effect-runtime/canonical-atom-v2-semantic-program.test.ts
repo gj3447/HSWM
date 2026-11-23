@@ -15,8 +15,8 @@ import { makeFileComposedContinuationClaim } from "../../src/hswm/effect-runtime
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
-import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, readLlmSemanticTraceForFrame, stageLlmSemanticOutcome, type LlmSemanticCell, type SemanticReadFrame, type SemanticRelationContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
-import { HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
+import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, learnLlmSemanticRelation, readLlmSemanticFrame, readLlmSemanticTraceForFrame, stageLlmSemanticOutcome, type LlmSemanticCell, type SemanticReadFrame, type SemanticRelationContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
+import { HSWM_COMPOSED_PROGRAM_FORMATION_REFERENCE, HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, resolveCurrentSemanticAtom } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
 import { prepareSemanticCoalition, SEMANTIC_COALITION_BINDING, SEMANTIC_COALITION_OFFER_KIND, SEMANTIC_COALITION_OFFER_MEDIA } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-coalition.js"
 import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
   continueScopedComposedSemanticProgram, describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
@@ -41,7 +41,10 @@ const schema: HSWMCanonicalSchemaV2 = {
     { address: groupOwner, obligation: "Owns the independently scoped fixture group." }
   ],
   kinds: [
-    { kind: "semantic_participant", form: "ENTITY", revisionPolicy: "SINGLETON", allowedOwners: [owner], minimumArity: 0, referenceContracts: [] },
+    { kind: "semantic_participant", form: "ENTITY", revisionPolicy: "LINEAR", allowedOwners: [owner], minimumArity: 0,
+      referenceContracts: [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [
+        { role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: ["semantic_participant"], minimum: 0, maximum: 1 }
+      ] }] },
     { kind: "semantic_relation", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner], minimumArity: 3, referenceContracts: [
       { referenceType: semanticRole, roles: [
         ...["subject", "context", "evidence"].map(role => ({ role, targetKinds: ["semantic_participant"], minimum: 1, maximum: 1 })),
@@ -940,13 +943,22 @@ it.effect("matches a reopened nested role and exception witness to the actual po
       { role: "copy", child: leafProgram })
     const writes = [...participants, relation, leaf, inner, middle, outer, top]
     yield* submit(runtime, writes, "seed:exact-role-witness")
-    return { writes, program, frame, top, shared }
+    const replacementText = "new participant revision"
+    const replacement = atom(shared.key.atomUid, shared.kind,
+      yield* runtime.stageContent("text/plain", encoder.encode(replacementText)),
+      [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: shared.key }], 1)
+    yield* submit(runtime, [replacement], "advance:pinned-participant", [shared.key])
+    return { writes, program, frame, top, shared, relation, replacement, replacementText }
   })
-  return cases.pipe(Effect.provide(layer(root)), Effect.flatMap(({ writes, program, frame: expectedFrame, top, shared }) =>
+  return cases.pipe(Effect.provide(layer(root)), Effect.flatMap(({
+    writes, program, frame: expectedFrame, top, shared, relation, replacement, replacementText
+  }) =>
     Effect.gen(function* () {
       const runtime = yield* CanonicalAtomV2DurableRuntime
-      const { canonical } = yield* runtime.snapshot
-      expect(canonical.atoms).toEqual(expect.arrayContaining(writes))
+      const snapshot = yield* runtime.snapshot
+      const { canonical } = snapshot
+      expect(canonical.atoms).toEqual(expect.arrayContaining([...writes, replacement]))
+      expect(resolveCurrentSemanticAtom(canonical.atoms, shared.key.atomUid)).toEqual(Either.right(replacement))
       const sent: Array<{ frame: SemanticReadFrame; wireBody: Uint8Array }> = []
       const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
         const body = JSON.parse(new TextDecoder().decode(request.body)) as { messages: [{ content: string }] }
@@ -1008,6 +1020,42 @@ it.effect("matches a reopened nested role and exception witness to the actual po
         expect(JSON.parse(accepted.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
         const [primary, repeated] = raw.observed
         if (!primary || !repeated) return yield* Effect.fail("Both raw transport bodies are required")
+
+        const relationEvent = expectedFrame.event
+        const readFrom = (atoms: ReadonlyArray<CanonicalAtomV2>) =>
+          readLlmSemanticFrame({ ...runtime, snapshot: Effect.succeed({ ...snapshot, canonical: { ...canonical, atoms } }) },
+            relation.key.atomUid, relationEvent)
+        const graphWith = (atoms: ReadonlyArray<CanonicalAtomV2>) => ({ ...raw, graph: JSON.stringify({ ...canonical, atoms }) })
+        const reversed = [...canonical.atoms].reverse()
+        expect(yield* readFrom(reversed)).toEqual(sent[0]?.frame)
+        const reordered = invokeRawComposed(graphWith(reversed))
+        expect(reordered.status, reordered.stderr).toBe(0)
+        expect(JSON.parse(reordered.stdout)).toEqual({ contract: raw.contract, accepted: true, planned: 2, observed: 2 })
+
+        const alternateScope = { ...relation, key: { ...relation.key, lineageId: "lineage:alternate" } }
+        const ambiguous = [...canonical.atoms, alternateScope]
+        expect(Either.isLeft(resolveCurrentSemanticAtom(ambiguous, relation.key.atomUid))).toBe(true)
+        expect(yield* Effect.either(readFrom(ambiguous))).toMatchObject({ _tag: "Left", left: { code: "RELATION_MISSING",
+          detail: "relation UID is ambiguous across schema/lineage; use a scoped runtime" } })
+        expectRawComposedRejection(graphWith(ambiguous))
+
+        const successor = { ...relation, key: { ...relation.key, revisionId: relation.key.revisionId + 1 },
+          references: [{ referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, role: HSWM_SUPERSEDES_REFERENCE_ROLE, target: relation.key },
+            ...relation.references] }
+        const staleTarget = [...canonical.atoms, successor]
+        const updated = yield* readFrom(staleTarget)
+        expect(updated.relation.key).toEqual(successor.key)
+        expect(updated.roles).toEqual(sent[0]?.frame.roles)
+        expectRawComposedRejection(graphWith(staleTarget))
+
+        const withoutPinned = canonical.atoms.filter(atom => canonicalAtomV2KeyId(atom.key) !== canonicalAtomV2KeyId(shared.key))
+        expect(yield* Effect.either(readFrom(withoutPinned))).toMatchObject({ _tag: "Left", left: { code: "ROLE_INVALID" } })
+        expectRawComposedRejection(graphWith(withoutPinned))
+        expectRawComposedRejection({ ...raw, observed: raw.observed.map(observation => changeFrame(observation, frame => ({
+          ...frame, roles: frame.roles.map(role => role.key.atomUid === shared.key.atomUid
+            ? { ...role, key: replacement.key, contentSha256: replacement.content.sha256, contentUtf8: replacementText }
+            : role)
+        }))) })
         const wrongObjects = objects.map(object => object.descriptor.sha256 === top.content.sha256
           ? { ...object, body: object.body.replace('"copy"', '"leaf"') } : object)
         const rawRejected = [

@@ -82,7 +82,7 @@ def mirror_pins(study, workspace, mirror, pins):
     return mapping, restored
 
 
-def recheck(study, workspace, npm_cache):
+def recheck(study, workspace, npm_cache, activation_effects=False):
     study, workspace = study.resolve(strict=True), workspace.resolve(strict=True)
     metadata = {name: (study / name).read_bytes() for name in SNAPSHOT_METADATA}
     plan = json.loads(metadata["plan.json"])
@@ -110,9 +110,15 @@ def recheck(study, workspace, npm_cache):
         for path in (hswm, mirror / "USL"):
             if path.is_dir() and not (path / "package.json").exists():
                 (path / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
+        audit_config = {"mirror": str(mirror), "study": str(study), "nodeVersion": plan["nodeVersion"],
+                        "check": str(hswm / STUDY / "check.mjs"), "pins": mapping}
+        if activation_effects:
+            supplemental = hswm / STUDY / "activation-effect-audit.mjs"
+            need(not supplemental.exists(), "The supplemental analysis would overwrite an archived module")
+            shutil.copyfile(Path(__file__).with_name(supplemental.name), supplemental)
+            audit_config.update(activationEffects=str(supplemental), expectedAudit=expected)
         config = temporary / "audit.json"
-        config.write_text(json.dumps({"mirror": str(mirror), "study": str(study), "nodeVersion": plan["nodeVersion"],
-                                      "check": str(hswm / STUDY / "check.mjs"), "pins": mapping}), encoding="utf-8")
+        config.write_text(json.dumps(audit_config), encoding="utf-8")
         runner = Path(__file__).with_name("archived-study-recheck-runner.mjs").resolve()
         env = {key: value for key, value in os.environ.items() if key not in {"NODE_OPTIONS", "NODE_PATH"}}
         result = subprocess.run(["node", str(runner), str(config)], cwd=hswm, env=env, timeout=120,
@@ -127,7 +133,7 @@ def recheck(study, workspace, npm_cache):
              "nodeVersion": plan["nodeVersion"], "pins": len(pins), "restoredBlobs": restored,
              "verifiedDirectSources": len(pins) - restored, "packages": versions, "audit": replay["audit"],
              "identicalToArchivedCheck": True, "loadedFilesInsideMirror": replay["loadedFilesInsideMirror"],
-             "providerCalls": 0 }
+             "providerCalls": 0, **({"activationEffects": replay["activationEffects"]} if activation_effects else {}) }
 
 
 if __name__ == "__main__":
@@ -136,5 +142,7 @@ if __name__ == "__main__":
     parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="original source workspace")
     parser.add_argument("--npm-cache", type=Path, default=Path.home() / ".npm/_cacache",
                         help="original lock's local npm cache, with no downloads")
+    parser.add_argument("--activation-effects", action="store_true",
+                        help="compare the first differing observable step after rechecking the archive")
     options = parser.parse_args()
-    print(json.dumps(recheck(options.study, options.workspace, options.npm_cache), indent=2))
+    print(json.dumps(recheck(options.study, options.workspace, options.npm_cache, options.activation_effects), indent=2))

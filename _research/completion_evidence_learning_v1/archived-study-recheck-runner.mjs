@@ -43,4 +43,10 @@ syncBuiltinESMExports()
 const { Effect } = await import(pathToFileURL(resolve("src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js")))
 const { check } = await import(pathToFileURL(config.check))
 const audit = await Effect.runPromise(check(config.study))
-console.log(JSON.stringify({ audit, verifiedReadPins: usedPins.size, loadedFilesInsideMirror: moduleReads.size }))
+const result = { audit, verifiedReadPins: usedPins.size }
+if (config.activationEffects !== undefined) {
+  assert.deepEqual(audit, config.expectedAudit, "Replayed native result differs from archived check")
+  const { auditActivationEffects } = await import(pathToFileURL(config.activationEffects))
+  result.activationEffects = await Effect.runPromise(auditActivationEffects(config.study))
+}
+console.log(JSON.stringify({ ...result, loadedFilesInsideMirror: moduleReads.size }))

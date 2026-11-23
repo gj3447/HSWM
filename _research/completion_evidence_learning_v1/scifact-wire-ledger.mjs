@@ -22,7 +22,7 @@ async function syncDirectory(directory) {
   try { await handle.sync() } finally { await handle.close() }
 }
 
-async function publish(directory, name, record) {
+export async function publishCompletionRecord(directory, name, record) {
   const staged = join(directory, `.pending-${randomUUID()}`)
   const handle = await open(staged, 'wx', 0o600)
   try {
@@ -36,7 +36,7 @@ async function publish(directory, name, record) {
   } finally { await unlink(staged) }
 }
 
-async function readRecord(path) {
+export async function readCompletionRecord(path) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {
     const { size, mode } = await handle.stat()
@@ -77,11 +77,18 @@ function measure(limits, used, body, promptTokens) {
   return { usage, next: exact ? next : null, problem }
 }
 
+const requireSkip = (registration, number, trigger, observed) => {
+  const source = registration.skipDependencies?.[number - 1]
+  require(safeInteger(source) && source < number && observed.has(source) && observed.get(source) === trigger,
+    'Completion skip requires its registered earlier response')
+  return source
+}
+
 /** A newly created ledger has one writer. A recorded intent is never resent. */
 export async function createDocumentWireLedger(directory, registration) {
   await mkdir(directory, { mode: 0o700 })
   await syncDirectory(dirname(directory))
-  return documentWireWriter(directory, registration, 0, 0)
+  return documentWireWriter(directory, registration, 0, 0, [])
 }
 
 export function requireContinuationBoundary(snapshot) {
@@ -96,17 +103,33 @@ export async function openDocumentWireContinuation(directory, registration, expe
   requireContinuationBoundary(expected)
   const observed = await inspectDocumentWire(directory, registration)
   require(same(observed, expected), 'Recorded completion boundary changed before continuation')
-  return documentWireWriter(directory, registration, observed.observedResponses, observed.observedTokens)
+  return documentWireWriter(directory, registration, observed.observedResponses + (observed.skipped?.length ?? 0),
+    observed.observedTokens, observed.attempts)
 }
 
-function documentWireWriter(directory, registration, completed, used) {
+function documentWireWriter(directory, registration, completed, used, attempts) {
+  const observed = new Map(attempts.map(row => [row.number, row.responseSha256]))
   let busy = false, blocked = false
   const checkEpisode = episode => {
     require(!busy && !blocked, 'Provider completion delivery or usage remains unresolved')
     require(completed < registration.schedule.length && same(episode, registration.schedule[completed]),
       'Completion differs from the registered episode order')
   }
-  return { checkEpisode, capture: async (episode, request, tokenized, confirmScope, send) => {
+  return { checkEpisode, skip: async (episode, trigger) => {
+    checkEpisode(episode)
+    const number = completed + 1
+    const skippedAfter = requireSkip(registration, number, trigger, observed)
+    busy = true
+    blocked = true
+    try {
+      // A skip and dispatch must compete for the same next ordinal.
+      await publishCompletionRecord(directory, nameFor(number, 'intent'), {
+        ...identity(registration.planSha256, number, episode), skippedAfter, trigger
+      })
+      completed++
+      blocked = false
+    } finally { busy = false }
+  }, capture: async (episode, request, tokenized, confirmScope, send) => {
     checkEpisode(episode)
     const body = Buffer.from(request)
     require(body.byteLength > 0 && body.byteLength <= maximumBodyBytes, 'Completion request exceeds the wire byte limit')
@@ -118,12 +141,13 @@ function documentWireWriter(directory, registration, completed, used) {
     blocked = true
     try {
       // Exactly one writer can publish the next intent, including on resumed ledgers.
-      await publish(directory, nameFor(number, 'intent'), { ...bound, promptTokens, modelLimit, reservation, ...bodyFor(body) })
+      await publishCompletionRecord(directory, nameFor(number, 'intent'), { ...bound, promptTokens, modelLimit, reservation, ...bodyFor(body) })
       await confirmScope()
       const raw = Buffer.from(await send(body))
       require(raw.byteLength <= maximumBodyBytes, 'Completion response exceeds the wire byte limit')
-      await publish(directory, nameFor(number, 'response'), { ...bound, requestSha256: sha256(body), ...bodyFor(raw) })
+      await publishCompletionRecord(directory, nameFor(number, 'response'), { ...bound, requestSha256: sha256(body), ...bodyFor(raw) })
       const measured = measure(registration, used, raw, promptTokens)
+      observed.set(number, sha256(raw))
       used = measured.next
       completed++
       blocked = measured.problem !== null
@@ -139,7 +163,7 @@ export async function inspectDocumentWire(directory, registration) {
   require(files.every(entry => entry.isFile()), 'Completion ledger may only contain regular files')
   const pendingFiles = files.filter(entry => /^\.pending-[a-f0-9-]{36}$/.test(entry.name))
   const names = new Set(files.map(entry => entry.name).filter(name => !/^\.pending-[a-f0-9-]{36}$/.test(name)))
-  const attempts = []
+  const attempts = [], skipped = [], observed = new Map()
   let used = 0, budgetProblem = null, unresolved = null
   for (const [index, episode] of registration.schedule.entries()) {
     const number = index + 1
@@ -147,7 +171,14 @@ export async function inspectDocumentWire(directory, registration) {
     if (!names.delete(intentName)) break
     require(budgetProblem === null, 'Completion recorded after the last observed usage became invalid')
     const expected = identity(registration.planSha256, number, episode)
-    const intent = await readRecord(join(directory, intentName))
+    const intent = await readCompletionRecord(join(directory, intentName))
+    if (Object.hasOwn(intent, 'skippedAfter')) {
+      const { skippedAfter, trigger, ...bound } = intent
+      require(same(bound, expected) && !names.has(responseName) &&
+        skippedAfter === requireSkip(registration, number, trigger, observed), 'Completion skip differs from the registered dependency')
+      skipped.push({ ...episode, number, skippedAfter, trigger })
+      continue
+    }
     const { body: _intentBytes, bodySha256, promptTokens, modelLimit, reservation, ...bound } = intent
     require(same(bound, expected) && reservation === reserve(registration, used, promptTokens, modelLimit),
       'Completion intent differs from the registered episode or reservation')
@@ -156,20 +187,22 @@ export async function inspectDocumentWire(directory, registration) {
       unresolved = { ...episode, number, requestSha256: bodySha256 }
       break
     }
-    const response = await readRecord(join(directory, responseName))
+    const response = await readCompletionRecord(join(directory, responseName))
     const { body: _responseBytes, bodySha256: responseSha256, requestSha256, ...linked } = response
     require(same(linked, expected) && requestSha256 === bodySha256, 'Completion response differs from its exact request')
     const measured = measure(registration, used, recordedBody(response, true), promptTokens)
     used = measured.next
     budgetProblem = measured.problem
     attempts.push({ ...episode, number, requestSha256, responseSha256, promptTokens, usage: measured.usage })
+    observed.set(number, responseSha256)
   }
   require(names.size === 0, 'Completion records are out of order or unbound')
-  const complete = attempts.length === registration.schedule.length && unresolved === null
+  const complete = attempts.length + skipped.length === registration.schedule.length && unresolved === null
   const status = root === null ? 'NO_COMPLETION_LEDGER' : unresolved ? 'COMPLETION_DELIVERY_UNRESOLVED' :
     budgetProblem ?? (complete ? 'ALL_COMPLETION_RESPONSES_RECORDED' : 'COMPLETION_PREFIX_RECORDED')
   return { status, complete, dispatchIntents: attempts.length + Number(unresolved !== null), observedResponses: attempts.length,
-    observedTokens: used, budgetProblem, unresolved, stagedArtifacts: pendingFiles.length, attempts, newCalls: 0 }
+    observedTokens: used, budgetProblem, unresolved, stagedArtifacts: pendingFiles.length, attempts,
+    ...(registration.skipDependencies === undefined ? {} : { skipped }), newCalls: 0 }
 }
 
 export async function readRecordedDocumentResponse(directory, registration, attempt, rebuiltRequest) {
@@ -177,11 +210,11 @@ export async function readRecordedDocumentResponse(directory, registration, atte
   const episode = { arm, mode, caseId }
   require(safeInteger(number) && same(episode, registration.schedule[number - 1]), 'Replay episode differs from the registered sequence')
   const expected = identity(registration.planSha256, number, episode)
-  const intent = await readRecord(join(directory, nameFor(number, 'intent')))
+  const intent = await readCompletionRecord(join(directory, nameFor(number, 'intent')))
   const { body: _body, bodySha256, promptTokens: _prompt, modelLimit: _limit, reservation: _reservation, ...bound } = intent
   require(same(bound, expected) && bodySha256 === attempt.requestSha256 && recordedBody(intent).equals(Buffer.from(rebuiltRequest)),
     'Rebuilt request differs from the exact recorded completion request')
-  const response = await readRecord(join(directory, nameFor(number, 'response')))
+  const response = await readCompletionRecord(join(directory, nameFor(number, 'response')))
   const { body: _reply, bodySha256: responseSha256, requestSha256, ...linked } = response
   require(same(linked, expected) && requestSha256 === attempt.requestSha256 && responseSha256 === attempt.responseSha256,
     'Recorded completion response changed during replay')

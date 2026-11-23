@@ -10,13 +10,15 @@ import { Effect, Either } from '../../src/hswm/effect-runtime/node_modules/effec
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-durable-runtime.js'
 import { canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content-bound.js'
 import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js'
-import { prepareSemanticContext } from '../../src/hswm/effect-runtime/dist/semantic-context-runtime.js'
+import { executeSelectedSemanticContext, prepareSemanticContext } from '../../src/hswm/effect-runtime/dist/semantic-context-runtime.js'
 import { prepareActivationInitialization, readActivationPolicy } from '../../src/hswm/effect-runtime/dist/semantic-context-activation-runtime.js'
 import { executeActivationLoop } from '../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js'
 import { NodePosixServicesLive } from '../../src/hswm/effect-runtime/dist/effect-posix-services.js'
 import { selectedGoal } from './test262-role-ablation.mjs'
 
-const contract = 'hswm-test262-native-role-learning/v1'
+const costStudy = ['run-cost', 'audit-cost'].includes(process.argv[2])
+const contract = costStudy ? 'hswm-test262-native-role-cost-learning/v1' : 'hswm-test262-native-role-learning/v1'
+const contextScaleBytes = 1024
 const json = JSON.stringify
 const encode = value => Buffer.from(json(value))
 const decode = data => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
@@ -36,12 +38,14 @@ const right = value => {
   return value.right
 }
 
-const schemaVersion = 'hswm:test262:activation:v1'
+const schemaVersion = costStudy ? 'hswm:test262:cost-activation:v1' : 'hswm:test262:activation:v1'
 const journalLineageId = 'journal:test262-activation'
 const owner = 'owner:test262-activation'
 const authorizationRef = 'authorization:test262-activation'
 const scope = 'scope:test262-activation'
-const config = { encoderRevision: 'test262/parse-goal-fields/v1', featureNames: ['bias', 'moduleOverride'], alpha: 1 }
+const config = costStudy
+  ? { encoderRevision: 'test262/parse-context-one-hot/v1', featureNames: ['script', 'module'], alpha: 1 }
+  : { encoderRevision: 'test262/parse-goal-fields/v1', featureNames: ['bias', 'moduleOverride'], alpha: 1 }
 const cell = { base_url: 'https://fixture.invalid/v1', model: 'local-node-activation-probe', max_tokens: 64 }
 const key = (atomUid, revisionId = 0) => ({ schemaVersion, lineageId: 'lineage:test262-activation', atomUid, revisionId })
 const policyKey = revision => key('policy:role-preservation', revision)
@@ -62,7 +66,8 @@ const schema = {
     { kind: 'semantic_relation', form: 'RELATION', revisionPolicy: 'SINGLETON',
       allowedOwners: [owner], minimumArity: 3, referenceContracts: [{
         referenceType: 'hswm:semantic:role',
-        roles: ['subject', 'context', 'evidence'].map(role => ({ role, minimum: 1, maximum: 1, targetKinds: ['semantic_participant'] })),
+        roles: (costStudy ? ['subject', 'context', 'evidence', 'exception'] : ['subject', 'context', 'evidence'])
+          .map(role => ({ role, minimum: role === 'exception' ? 0 : 1, maximum: 1, targetKinds: ['semantic_participant'] })),
       }] },
     { kind: 'semantic_context_policy', form: 'RELATION', revisionPolicy: 'LINEAR',
       allowedOwners: [owner], minimumArity: 1, referenceContracts: [
@@ -104,14 +109,29 @@ function study(prepared, source, sourcePin, previousPin) {
       group: ref.path.slice(0, ref.path.lastIndexOf('/')), expected }
   })
   const trainingDir = 'test/language/module-code'
-  const train = rows.filter(row => row.group === trainingDir).sort((a, b) => a.id < b.id ? -1 : 1).slice(0, 8)
-  const audit = rows.filter(row => row.group !== trainingDir)
+  let train, audit, splitBasis
+  if (costStudy) {
+    const selected = module => rows.filter(row => hasOverride(row.event) === module)
+      .sort((a, b) => sha(contract + ':' + a.id).localeCompare(sha(contract + ':' + b.id))).slice(0, 8)
+    const script = selected(false), module = selected(true)
+    need(script.length === 8 && module.length === 8, 'Need eight candidates per observed role context')
+    train = script.flatMap((row, i) => [row, module[i]])
+    const ids = new Set(train.map(row => row.id))
+    audit = rows.filter(row => !ids.has(row.id))
+    splitBasis = { rankedBy: 'SHA256(protocol + colon + case ID), taken within each role context', trainingPerContext: 8 }
+  } else {
+    train = rows.filter(row => row.group === trainingDir).sort((a, b) => a.id < b.id ? -1 : 1).slice(0, 8)
+    audit = rows.filter(row => row.group !== trainingDir)
+    splitBasis = { trainingDirectory: trainingDir }
+  }
   const hashes = new Set(train.flatMap(row => [row.sourceSha256, row.originalSha256]))
-  need(train.length === 8 && audit.length === 27 &&
+  need(audit.length === (costStudy ? 35 : 27) &&
     audit.every(row => !hashes.has(row.sourceSha256) && !hashes.has(row.originalSha256)), 'Holdout overlaps training')
+  const reward = costStudy ? 'ZERO_IF_WRONG_ELSE_ONE_DIVIDED_BY_ONE_PLUS_ACTUAL_BOUND_FRAME_BYTES_OVER_1024'
+    : 'EXACT_GOAL_AND_OUTCOME_AGAINST_OFFICIAL_PARSE'
   const planLock = { contract, sourcePin, previousPin, planSha256,
-    split: { trainingDirectory: trainingDir, training: train.map(row => row.id), audit: audit.map(row => row.id) },
-    config, candidateIds: candidates.map(item => item.id), reward: 'EXACT_GOAL_AND_OUTCOME_AGAINST_OFFICIAL_PARSE', nativeModelCalls: 0 }
+    split: { ...splitBasis, training: train.map(row => row.id), audit: audit.map(row => row.id) },
+    config, candidateIds: candidates.map(item => item.id), reward, nativeModelCalls: 0 }
   return { planLock, train, audit }
 }
 
@@ -125,10 +145,13 @@ function parse(source, goal) {
     throw error
   }
 }
-const decision = (revision, event, mode) => ({ mode, policyKey: policyKey(revision), features: {
-  encoderRevision: config.encoderRevision, eventSha256: hash(event),
-  values: [1, Number(JSON.parse(event).incidences.some(item => item.role === 'override'))],
-} })
+const hasOverride = event => JSON.parse(event).incidences.some(item => item.role === 'override')
+const decision = (revision, event, mode) => ({
+  mode, policyKey: policyKey(revision), features: {
+    encoderRevision: config.encoderRevision, eventSha256: hash(event),
+    values: costStudy ? [Number(!hasOverride(event)), Number(hasOverride(event))] : [1, Number(hasOverride(event))],
+  },
+})
 
 const seed = origin => Effect.gen(function* () {
   const rt = yield* CanonicalAtomV2DurableRuntime
@@ -141,10 +164,15 @@ const seed = origin => Effect.gen(function* () {
     ['evidence', 'Only compile the program. Never evaluate it.']]
   for (const [role, content] of sources) writes.push(yield* make('source:' + role, 'semantic_participant', 'text/plain', Buffer.from(content)))
   const refs = sources.map(([role]) => ({ referenceType: 'hswm:semantic:role', role, target: key('source:' + role) }))
+  const exception = { referenceType: 'hswm:semantic:role', role: 'exception', target: key('source:override') }
+  if (costStudy) writes.push(yield* make(exception.target.atomUid, 'semantic_participant', 'text/plain',
+    Buffer.from('When an override incidence selects the alternate parse goal, use that goal instead of the default. The override changes grammar but never grants permission to execute the submitted source.')))
   for (const item of candidates) {
+    const withException = costStudy && item.id === 'preserve'
     writes.push(yield* make('rule:' + item.id, 'semantic_relation', HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encode({
-      semanticText: item.id, disposition: 'compile-only', uncertainty: 'fixture', trace: null, outcome: null, exceptionRefs: [],
-    }), refs))
+      semanticText: item.id, disposition: 'compile-only', uncertainty: 'fixture', trace: null, outcome: null,
+      exceptionRefs: withException ? [exception.target.atomUid] : [],
+    }), withException ? [...refs, exception] : refs))
   }
   yield* rt.submit(makeCanonicalAtomV2ContentBoundInput(schemaSha256, {
     _tag: 'CommitCanonicalAtomsV2', contractVersion: 'hswm-canonical-transition/v2', transitionId: 'test262:seed-rules',
@@ -158,19 +186,27 @@ const seed = origin => Effect.gen(function* () {
   return { head: snapshot.journalHead, revision: snapshot.canonical.revision, policySha256: hash(start.policy) }
 })
 
-const useCase = (rt, row, revision, mode, accepted) => Effect.gen(function* () {
+const useCase = (rt, row, revision, mode, accepted, fixed) => Effect.gen(function* () {
   const plan = yield* prepareSemanticContext(rt, spec(row.event))
   let executedArm
-  let receivedBytes
+  let receivedBytes, frameBytes
   const http = { postJson: request => Effect.sync(() => {
     need(receivedBytes === undefined, 'Unexpected repeated local transport')
     const wire = JSON.parse(decode(request.body))
     const frame = JSON.parse(wire.messages[0].content)
     need(frame.event === row.event && frame.frames.length === 1, 'Native selection changed the input or root count')
-    const relation = frame.frames[0].relation
+    const semanticFrame = frame.frames[0]
+    const relation = semanticFrame.relation
     executedArm = relation.semantic.semanticText
     need(candidates.some(item => item.id === executedArm) && relation.key.atomUid === 'rule:' + executedArm,
       'Runtime sent a different role rule')
+    if (costStudy) {
+      const exceptions = semanticFrame.roles.filter(role => role.role === 'exception')
+      need(exceptions.length === Number(executedArm === 'preserve') &&
+        equal(exceptions.map(item => item.key.atomUid), relation.semantic.exceptionRefs),
+        'Executed role scope differs from the selected rule')
+    }
+    frameBytes = Buffer.byteLength(json(frame.frames))
     const packet = JSON.parse(frame.event)
     const source = packet.source
     need(sha(source) === row.sourceSha256, 'Bound code source drift')
@@ -181,30 +217,42 @@ const useCase = (rt, row, revision, mode, accepted) => Effect.gen(function* () {
       uncertainty: 'compiled-by-node-vm' }) } }] })
   }) }
   let acceptedRecord
-  const result = yield* executeActivationLoop(rt, plan, {
-    mode, decision: decision(revision, row.event, mode === 'TRAIN' ? 'EXPLORE' : 'EXPLOIT'),
-    cell, target: target(revision + 1), presentation: 'semantic_fields_v1',
-  }, {
-    http,
-    evaluate: execution => Effect.sync(() => {
-      need(sha(row.original) === row.originalSha256, 'Independent Test262 source drift')
-      const observed = parse(row.original, row.expected.goal)
-      need(observed === row.expected.outcome && execution.trace !== null, 'Independent parse outcome drift')
-      return { reward: Number(execution.trace.prediction === row.expected.goal + ':' + observed),
-        observed: row.expected.goal + ':' + observed, source: 'test262:published-parse:' + row.originalSha256, continue: true }
-    }),
-    admit: proposal => Effect.gen(function* () {
-      need(accepted && mode === 'TRAIN', 'Audit attempted an owner write')
-      acceptedRecord = (yield* rt.submit(proposal.candidate)).receipt.record
-    }),
+  const evaluate = execution => Effect.sync(() => {
+    need(sha(row.original) === row.originalSha256, 'Independent Test262 source drift')
+    const observed = parse(row.original, row.expected.goal)
+    need(observed === row.expected.outcome && execution.trace !== null && Number.isSafeInteger(frameBytes),
+      'Independent parse outcome or measured input missing')
+    const correct = execution.trace.prediction === row.expected.goal + ':' + observed
+    const reward = !correct ? 0 : costStudy ? 1 / (1 + frameBytes / contextScaleBytes) : 1
+    return { reward, observed: row.expected.goal + ':' + observed,
+      source: 'test262:published-parse:' + row.originalSha256, continue: true }
   })
+  let result
+  if (fixed) {
+    const candidateId = fixed === 'contextual' ? hasOverride(row.event) ? 'preserve' : 'omit' : fixed
+    const execution = yield* executeSelectedSemanticContext(rt, plan,
+      { planSha256: plan.planSha256, status: 'SELECTED', candidateId }, cell, http, 'semantic_fields_v1')
+    result = { execution, assessment: yield* evaluate(execution), status: 'AUDITED' }
+  } else {
+    result = yield* executeActivationLoop(rt, plan, {
+      mode, decision: decision(revision, row.event, mode === 'TRAIN' ? 'EXPLORE' : 'EXPLOIT'),
+      cell, target: target(revision + 1), presentation: 'semantic_fields_v1',
+    }, {
+      http, evaluate,
+      admit: proposal => Effect.gen(function* () {
+        need(accepted && mode === 'TRAIN', 'Audit attempted an owner write')
+        acceptedRecord = (yield* rt.submit(proposal.candidate)).receipt.record
+      }),
+    })
+  }
   const trace = result.execution.trace
   need(trace && trace.transport && result.execution.selection.candidateId === executedArm && receivedBytes !== undefined,
     'Selected rule differs from actual local execution')
   const parsed = trace.prediction.split(':')
-  return { id: row.id, group: row.group, sourceSha256: row.sourceSha256, policyRead: policyKey(revision),
+  return { id: row.id, group: row.group, sourceSha256: row.sourceSha256, policyRead: fixed ? null : policyKey(revision),
     policySha256: result.execution.selection.policySha256, candidate: executedArm,
     prediction: trace.prediction, observed: result.assessment.observed,
+    roleContext: hasOverride(row.event) ? 'module' : 'script', frameBytes,
     reward: result.assessment.reward, parseOutcomeCorrect: parsed[1] === row.expected.outcome,
     trace: trace.traceContent, request: trace.requestContent, response: trace.responseContent, transport: trace.transport, wireBytes: receivedBytes,
     update: result.status === 'UPDATED' ? {
@@ -256,23 +304,26 @@ const audit = config => Effect.gen(function* () {
     const data = yield* rt.readContent(descriptor)
     need(sha(data) === descriptor.sha256, 'Observation-only readback drifted')
   }
-  const rows = yield* Effect.forEach(config.rows, row => useCase(rt, row, config.revision, 'AUDIT', false))
+  const rows = yield* Effect.forEach(config.rows, row => useCase(rt, row, config.revision, 'AUDIT', false, config.fixed))
   const ending = yield* rt.snapshot
   need(equal(ending.journalHead, starting.journalHead) && rows.every(row => row.update === null &&
-    row.policySha256 === config.policySha256), 'Held-out audit changed or ignored a policy')
+    (config.fixed ? row.policyRead === null : row.policySha256 === config.policySha256)), 'Held-out audit changed or ignored a policy')
   return { pid: process.pid, journalHead: starting.journalHead, policyKey: policyKey(config.revision),
     policySha256: config.policySha256, observationObjects: config.observations.length, rows,
-    exactTask: rows.filter(row => row.reward === 1).length, exactParseOutcome: rows.filter(row => row.parseOutcomeCorrect).length }
+    exactTask: rows.filter(row => row.prediction === row.observed).length,
+    exactParseOutcome: rows.filter(row => row.parseOutcomeCorrect).length,
+    totalWireBytes: rows.reduce((sum, row) => sum + row.wireBytes, 0),
+    totalFrameBytes: rows.reduce((sum, row) => sum + row.frameBytes, 0) }
 })
 
 async function main([command, first, second, third, fourth, fifth]) {
   need(typeof vm.SourceTextModule === 'function', 'Run Node with --experimental-vm-modules')
-  if (command === 'audit' && first && second && third === undefined) {
+  if ((command === 'audit' || command === 'audit-cost') && first && second && third === undefined) {
     process.stdout.write(json(await runEffect(audit(read(second)), first)) + '\n')
     return
   }
-  need(command === 'run' && first && second && third && fourth && fifth,
-    'Usage: test262-native-role-learning.mjs run PREPARATION PREPARATION_SHA SOURCE_EVIDENCE SOURCE_SHA NEW_DIRECTORY')
+  need((command === 'run' || command === 'run-cost') && first && second && third && fourth && fifth,
+    'Usage: test262-native-role-learning.mjs run|run-cost PREPARATION PREPARATION_SHA SOURCE_EVIDENCE SOURCE_SHA NEW_DIRECTORY')
   const { planLock, train, audit: held } = study(checkedRead(first, second), checkedRead(third, fourth), fourth, second)
   const output = resolve(fifth)
   mkdirSync(output, { mode: 0o700 })
@@ -282,7 +333,9 @@ async function main([command, first, second, third, fourth, fifth]) {
   mkdirSync(trainedDir, { mode: 0o700 })
   const parent = await runEffect(seed(planSha256), trainedDir)
   // Journal slots and their objects must stay hard-linked within each private fork.
-  for (const destination of [parentDir, obsDir]) {
+  const fixedBranches = costStudy ? [{ branch: 'fixed-preserve', fixed: 'preserve' },
+    { branch: 'contextual-rule', fixed: 'contextual' }] : []
+  for (const destination of [parentDir, obsDir, ...fixedBranches.map(({ branch }) => join(output, branch))]) {
     execFileSync('cp', ['-a', '--', trainedDir, destination], { timeout: 10_000 })
   }
   const trained = await runEffect(trainStore(train, planSha256), trainedDir)
@@ -292,13 +345,15 @@ async function main([command, first, second, third, fourth, fifth]) {
     { branch: 'parent', directory: parentDir, revision: 0, policySha256: parent.policySha256, head: parent.head, observations: [] },
     { branch: 'observation-only', directory: obsDir, revision: 0, policySha256: parent.policySha256, head: parent.head, observations: observed },
     { branch: 'learned', directory: trainedDir, revision: train.length, policySha256: finalPolicy, head: trained.head, observations: observed },
+    ...fixedBranches.map(item => ({ ...item, directory: join(output, item.branch), revision: 0,
+      policySha256: parent.policySha256, head: parent.head, observations: [] })),
   ]
   const outcomes = []
   for (const config of branches) {
     const path = join(output, config.branch + '-audit.json')
     write(path, { ...config, rows: held })
     const result = JSON.parse(execFileSync(process.execPath, ['--no-warnings', '--experimental-vm-modules',
-      fileURLToPath(import.meta.url), 'audit', config.directory, path], { encoding: 'utf8', timeout: 120_000 }))
+      fileURLToPath(import.meta.url), costStudy ? 'audit-cost' : 'audit', config.directory, path], { encoding: 'utf8', timeout: 120_000 }))
     need(result.pid !== process.pid && result.rows.length === held.length, 'Audit did not execute separately')
     outcomes.push({ branch: config.branch, ...result })
     process.stderr.write('Verified ' + config.branch + ' on ' + result.rows.length + ' held-out files\n')
@@ -310,8 +365,8 @@ async function main([command, first, second, third, fourth, fifth]) {
     observationOnly: { copied: observed, head: parent.head }, outcomes }
   write(join(output, 'report.json'), report)
   process.stdout.write(json({ status: report.status, updates: trained.results.length, heldOut: held.length,
-    outcomes: outcomes.map(({ branch, exactTask, exactParseOutcome, observationObjects }) =>
-      ({ branch, exactTask, exactParseOutcome, observationObjects })) }) + '\n')
+    outcomes: outcomes.map(({ branch, exactTask, exactParseOutcome, observationObjects, totalWireBytes, totalFrameBytes }) =>
+      ({ branch, exactTask, exactParseOutcome, observationObjects, totalWireBytes, totalFrameBytes })) }) + '\n')
 }
 
 main(process.argv.slice(2)).catch(error => {

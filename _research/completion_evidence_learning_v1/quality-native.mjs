@@ -3,9 +3,9 @@ import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effec
 import { loadRuntime, need, withStore } from "./run.mjs"
 import { key, owner, grant, target } from "./bootstrap.mjs"
 import { canonical } from "./domain.mts"
-import { inputFor, eventFor, judge, requiredInstruction, verdictInstruction, operatorInstruction, sourceFor } from "./judgment-domain.mts"
+import { inputFor, eventFor, judge, judgmentProtocol, requiredInstruction, verdictInstruction, operatorInstruction, sourceFor } from "./judgment-domain.mts"
 import { shortOptions, shortProgram, reasoningRule, assessShort } from "./short-judgment.mts"
-import { executeJudgmentPair } from "./judgment-run.mjs"
+import { executeJudgmentPair, executeJudgmentStage, outputProblem } from "./judgment-run.mjs"
 import * as loop from "../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js"
 import * as presentation from "../../src/hswm/effect-runtime/dist/semantic-context-presentation-domain.js"
 import { withLocalActivationSession } from "../../src/hswm/effect-runtime/dist/semantic-context-read-session.js"
@@ -120,4 +120,40 @@ export const executeQualityClassification = (r, rt, c, op, p, model, http, analy
   return { status: assessed.admissible ? "COMPLETE" : "WITHHELD", prediction: assessed.decoded ? JSON.stringify(assessed.decoded) : null,
     certificate: result.execution.trace?.uncertainty ?? null, assessment: assessed,
     stage: { phase: "CLASSIFY", event, planSha256: plan.planSha256, result, error: null } }
+})
+
+/** One observed analysis, two ordered judgments, and a single unchanged native snapshot. */
+export const executeSharedJudgments = (r, rt, c, p, model, http, order, analysisPresentation) => Effect.gen(function* () {
+  const ordered = Array.isArray(order) ? [...order] : []
+  yield* need(ordered.length === 2 && ordered.includes("reasoned") && ordered.includes("direct"),
+    "Shared analysis requires one direct and one reasoned judgment")
+  yield* need(analysisPresentation === p.presentation || analysisPresentation === "source_judgment_tail",
+    "Shared analysis requires one of the registered presentations")
+  yield* need(p.evaluator === judgmentProtocol.evaluator, "Shared judgments require the canonical direct evaluator")
+  const revision = (yield* rt.snapshot).canonical.revision
+  const unchanged = () => rt.snapshot.pipe(Effect.flatMap(state =>
+    need(state.canonical.revision === revision, "Native state changed during shared analysis or judgment")))
+  const guardedHttp = { postJson: request => unchanged().pipe(Effect.flatMap(() => http.postJson(request))) }
+  const first = yield* executeJudgmentStage(r, rt, c, "direct", { ...p, presentation: analysisPresentation }, model, guardedHttp, "ANALYZE")
+  yield* unchanged()
+  const trace = first.result?.execution.trace
+  if (!trace) return { status: "INVALID_ANALYSIS", first, analysis: null, judgments: [] }
+  const problem = outputProblem(c, "ANALYZE", JSON.stringify({ prediction: trace.prediction, uncertainty: trace.uncertainty }))
+  if (problem) return { status: "INVALID_ANALYSIS", first: { ...first, error: { code: problem, detail: "Unusable shared analysis" } },
+    analysis: null, judgments: [] }
+  const analysis = Object.freeze({ text: trace.uncertainty, traceSha256: trace.traceContent.sha256 })
+  const judgments = []
+  for (const operator of ordered) {
+    if (operator === "direct") {
+      const stage = yield* executeJudgmentStage(r, rt, c, operator, p, model, guardedHttp, "JUDGE", analysis)
+      const answer = stage.result?.execution.trace
+      judgments.push({ operator, status: answer ? "COMPLETE" : "INVALID_OUTPUT", stage,
+        assessment: judge(c, answer?.prediction ?? null, answer?.uncertainty ?? null) })
+    } else {
+      const { status, stage, assessment } = yield* executeQualityClassification(r, rt, c, operator, p, model, guardedHttp, analysis)
+      judgments.push({ operator, status, stage, assessment })
+    }
+    yield* unchanged()
+  }
+  return { status: "JUDGMENTS_RECORDED", first, analysis, judgments }
 })

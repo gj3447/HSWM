@@ -52,15 +52,19 @@ export function checkJudgmentRequest(captured, caseInfo, operator, plan, model, 
 
 export const rehearsalAnalysis = 'Compare the claim with the supplied source before judging. This is scripted rehearsal text.'
 
-export function rehearsalResponses(caseInfo, operator, model) {
-  const evidence = 'EVIDENCE: none'
+export const rehearsalResponse = (model, prediction, uncertainty) => new TextEncoder().encode(JSON.stringify({
+  model, choices: [{ message: { content: JSON.stringify({ prediction, uncertainty }) } }]
+}))
+
+export function rehearsalJudgmentResponse(caseInfo, operator, model) {
   const verdict = operator === 'reasoned' ? 'U' : JSON.stringify({
     relation: 'INSUFFICIENT', decision: caseInfo.task === 'EXTERNAL_MEASUREMENT' ? 'ABSTAIN' : 'ANSWER'
   })
-  const encode = (prediction, uncertainty) => new TextEncoder().encode(JSON.stringify({
-    model, choices: [{ message: { content: JSON.stringify({ prediction, uncertainty }) } }]
-  }))
-  const replies = [encode('ANALYSIS_COMPLETE', rehearsalAnalysis), encode(verdict, evidence)]
+  return rehearsalResponse(model, verdict, 'EVIDENCE: none')
+}
+
+export function rehearsalResponses(caseInfo, operator, model) {
+  const replies = [rehearsalResponse(model, 'ANALYSIS_COMPLETE', rehearsalAnalysis), rehearsalJudgmentResponse(caseInfo, operator, model)]
   const wires = []
   let calls = 0
   return {

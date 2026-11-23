@@ -6,9 +6,9 @@ import {
   CanonicalAtomV2ContentStore, makeCanonicalAtomV2ContentStoreMemoryLayer
 } from '../../src/hswm/effect-runtime/dist/canonical-atom-v2-content.js'
 import { canonical, sha256 } from './domain.mts'
-import { executeQuality, executeQualityClassification } from './quality-native.mjs'
+import { executeQuality, executeQualityClassification, executeSharedJudgments } from './quality-native.mjs'
 import { executeJudgmentStage } from './judgment-run.mjs'
-import { interceptFirstRequest } from './routing-cost-remaining-preview.mjs'
+import { interceptFirstRequest, rehearsalJudgmentResponse } from './routing-cost-remaining-preview.mjs'
 
 const traceMediaType = 'application/vnd.hswm.semantic-context-trace-v1+json'
 const decode = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
@@ -62,15 +62,16 @@ export const bindReplayedAnalysis = (runtime, rebuilt, original) => Effect.gen(f
   return original
 })
 
-export const withAnalysisReplay = (r, rt, original) => {
+export const withAnalysisReplay = (r, rt, original, judgmentCount = 1) => {
+  need([1, 2].includes(judgmentCount), 'Replay requires one or two judgments')
   let calls = 0
   return {
     ...r,
     executeActivationLoop: (...args) => Effect.gen(function* () {
       const step = ++calls
-      need(step <= 2, 'Unexpected third replay stage')
+      need(step <= judgmentCount + 1, 'Unexpected extra replay stage')
       const answer = yield* r.executeActivationLoop(...args)
-      if (step === 2) return answer
+      if (step > 1) return answer
       const trace = yield* bindReplayedAnalysis(rt, answer.execution.trace, original)
       return { ...answer, execution: { ...answer.execution, trace } }
     })
@@ -170,6 +171,43 @@ export const captureJudgmentWithHeldAnalysis = (r, frozen, c, operator, plan, mo
       : executeQualityClassification(r, temporary, c, operator, plan, model, probe.http, analysis)
     const outcome = yield* Effect.either(judgment)
     return yield* Effect.try({ try: () => probe.finish(outcome), catch: error => error })
+  }))
+
+/** Run the whole native sequence using a recorded analysis and two scoped fixture replies. */
+export const rehearseSharedJudgmentFlow = (r, frozen, c, plan, model, spec) =>
+  withMemoryEvidence(frozen, temporary => Effect.gen(function* () {
+    const { recorded, order, analysisPresentation, judgmentBodies, tokenize, contextLimit, reservationLimit, overrides = [] } = spec
+    need(judgmentBodies.length === 2 && Number.isSafeInteger(contextLimit) && contextLimit > 0 &&
+      Number.isSafeInteger(reservationLimit) && reservationLimit > 0, 'Rehearsal requires two prepared judgments and explicit token limits')
+    yield* restoreAnalysisObjects(temporary, recorded)
+    const expected = [recorded.firstWire.requestBody, ...judgmentBodies]
+    const replies = [recorded.firstWire.responseBody, ...order.map(op => rehearsalJudgmentResponse(c, op, model))]
+    for (const [index, reply] of overrides) replies[index] = reply
+    let reservedTokens = 0, attempts = 0, responses = 0, stopped = null
+    const http = { postJson: request => Effect.suspend(() => {
+      const index = attempts++
+      if (!expected[index] || request.url !== `${plan.transport}/chat/completions` || !Buffer.from(request.body).equals(expected[index])) {
+        stopped = 'REQUEST_MISMATCH'
+        return Effect.fail(new Error('Rehearsed request differs from its exact prepared wire'))
+      }
+      const body = decode(request.body)
+      const reservation = tokenize(body).length + body.max_tokens
+      if (reservation > contextLimit || reservedTokens + reservation > reservationLimit) {
+        stopped = 'BUDGET_REFUSED'
+        return Effect.fail(new Error('Shared analysis or judgment would exceed its reserved budget'))
+      }
+      reservedTokens += reservation
+      const reply = replies[index]
+      if (reply instanceof Error) {
+        stopped = 'FIXTURE_TRANSPORT_UNKNOWN'
+        return Effect.fail(reply)
+      }
+      responses++
+      return Effect.succeed(reply)
+    }) }
+    const result = yield* Effect.either(executeSharedJudgments(withAnalysisReplay(r, temporary, recorded.trace, 2),
+      temporary, c, plan, model, http, order, analysisPresentation))
+    return { result, attempts, responses, reservedTokens, stopped }
   }))
 
 export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {

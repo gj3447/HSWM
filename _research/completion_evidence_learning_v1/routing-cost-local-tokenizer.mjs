@@ -60,3 +60,22 @@ export function remainingTokenThreshold(pastBaseline, pastRouter, firstBaseline,
   need([pastBaseline, pastRouter, firstBaseline, firstRouter].every(integer), 'Invalid token counts for the suffix threshold')
   return pastRouter - pastBaseline + firstRouter - firstBaseline + 1
 }
+
+/** Reserve exactly one common analysis and both judgments using the measured encoder. */
+export function sharedAnalysisTokenBudget(analysis, reasoned, direct, historicalContextLimit) {
+  const parts = [analysis, reasoned, direct]
+  need(integer(historicalContextLimit) && historicalContextLimit > 0 &&
+    parts.every(part => integer(part.inputTokens) && part.inputTokens > 0 && integer(part.outputCap) && part.outputCap > 0),
+  'Invalid shared-analysis budget inputs')
+  const inputTokens = parts.reduce((sum, part) => sum + part.inputTokens, 0)
+  const outputReservation = parts.reduce((sum, part) => sum + part.outputCap, 0)
+  const reservedTokens = inputTokens + outputReservation
+  need(Number.isSafeInteger(reservedTokens), 'Shared-analysis reservation exceeds exact integer counts')
+  const judgmentInputSavings = reasoned.inputTokens - direct.inputTokens
+  return {
+    analysis, reasoned, direct, calls: parts.length, inputTokens, outputReservation, reservedTokens,
+    withinHistoricalContextLimit: parts.every(part => part.inputTokens + part.outputCap <= historicalContextLimit),
+    judgmentInputSavings,
+    directJudgmentSavingsUnderOutputCaps: { lower: judgmentInputSavings - direct.outputCap, upper: judgmentInputSavings + reasoned.outputCap }
+  }
+}

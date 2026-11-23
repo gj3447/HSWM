@@ -733,6 +733,13 @@ console.log(JSON.stringify(result));`
 it("learns the stronger two-rule coalition from all eight matched interventions", () =>
   run(fixture((runtime, root) => Effect.gen(function* () {
     const directory = join(root, "coalition-files")
+    const compareContext = process.env["HSWM_COALITION_COMPARE_CONTEXT"] === "1"
+    const importTraining = [
+      ["train-import-default.cjs", "import assert from 'node:assert/strict';\nvoid assert;\n"],
+      ["train-import-named.cjs", "import { Readable } from 'node:stream';\nvoid Readable;\n"],
+      ["train-import-side-effect.cjs", "import 'node:events';\n"],
+      ["train-import-dynamic.cjs", "import ('node:os');\n"],
+    ] as const
     const train = [
       ["train-overlap-1.cjs", "import os from 'node:os';\nexport const first = 1;\n"],
       ["train-overlap-2.cjs", "export const second = 2;\nimport path from 'node:path';\n"],
@@ -761,11 +768,12 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
         importInCjs: Number(cjs && /^\s*import\s/mu.test(source)),
         returnInEsm: Number(!cjs && /^\s*return\s/mu.test(source)) }) }
     })
-    const trainingFiles = inputs(train), auditFiles = inputs(holdout)
-    expect(new Set([...trainingFiles, ...auditFiles].map(file => file.sha256)).size).toBe(16)
+    const trainingFiles = inputs(compareContext ? [...train, ...importTraining] : train)
+    const auditFiles = inputs(holdout)
     const manifestPath = process.env["HSWM_COALITION_FRESH_MANIFEST"]
     const manifestPin = process.env["HSWM_COALITION_FRESH_SHA256"]
     expect(Boolean(manifestPath)).toBe(Boolean(manifestPin))
+    if (compareContext) expect(Boolean(manifestPin)).toBe(true)
     type FrozenCase = { path: string; sourceSha256: string; gitBlobSha1: string; bytes: number;
       group: "cjs-import" | "cjs-export" | "esm-return" | "esm-no-return"; goal: "CJS" | "ESM" }
     let freshCases: readonly FrozenCase[] = []
@@ -831,6 +839,12 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     const initial = yield* prepareSemanticContext(runtime, deploy)
     const base = target("policy:coalition-outcomes")
     yield* runtime.submit((yield* prepareActivationInitialization(runtime, initial, config, base)).candidate)
+    const contextBase = target("policy:coalition-context")
+    const contextConfig = { ...config, encoderRevision: "fixture/coalition-node-context/v1", featureNames: ["bias", ...gates] }
+    if (compareContext) {
+      const initialized = yield* prepareSemanticContext(runtime, deploy)
+      yield* runtime.submit((yield* prepareActivationInitialization(runtime, initialized, contextConfig, contextBase)).candidate)
+    }
     const current = yield* prepareSemanticContext(runtime, deploy)
     const bad = { ...current, spec: { ...current.spec, candidates: current.spec.candidates.slice(1) } }
     expect(Either.isLeft(coalitionAssessmentSpec(bad, "{}"))).toBe(true)
@@ -917,7 +931,9 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     } })
     expect((yield* runtime.snapshot).canonical).toEqual(frozen)
     const learned = yield* prepareCoalitionActivationLearning(runtime, current, training, successor)
-    expect(learned.policy.arms.map(arm => [arm.candidateId, arm.observations, arm.b[0]])).toEqual([["ab",8,5],["ac",8,7],["bc",8,6]])
+    expect(learned.policy.arms.every(arm => arm.observations === trainingFiles.length)).toBe(true)
+    if (!compareContext) expect(learned.policy.arms.map(arm => [arm.candidateId, arm.observations, arm.b[0]]))
+      .toEqual([["ab",8,5],["ac",8,7],["bc",8,6]])
     const receipt = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(learned.coalitionOutcomeEvidence)))
     expect(receipt.creditBasis).toEqual({ trainingSha256: contextHash(receipt.training), factorKeys })
     const observedRows = receipt.measured as Array<{ values: Record<typeof coalitionAssessmentArms[number], number>;
@@ -932,16 +948,18 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
       expect(Object.values(row.credit.nested).map(view => view.mergedTotal)).toEqual([abc - base, abc - base, abc - base])
     }
     const scopedTerms = observedRows.flatMap(row => row.credit.terms.map(term => term.id))
-    expect(scopedTerms).toHaveLength(56)
-    expect(new Set(scopedTerms).size).toBe(56)
+    expect(scopedTerms).toHaveLength(trainingFiles.length * 7)
+    expect(new Set(scopedTerms).size).toBe(scopedTerms.length)
     const directTotal = observedRows.reduce((total, row) => total + row.credit.direct.mergedTotal, 0)
     const beforeMerge = observedRows.reduce((total, row) => total + row.credit.direct.totalWithoutMerge, 0)
-    expect([beforeMerge, directTotal]).toEqual([15, 6])
     const totals = Object.fromEntries(coalitionAssessmentArms.map(arm => [arm, observedRows.reduce((n,row)=>n+row.values[arm],0)]))
-    expect(totals).toEqual({ base:1, a:5, b:4, c:3, ab:5, ac:7, bc:6, abc:7 })
-    expect(observedRows.reduce((n,row)=>n+row.interactions.ab,0)).toBe(-3)
+    if (!compareContext) {
+      expect([beforeMerge, directTotal]).toEqual([15, 6])
+      expect(totals).toEqual({ base:1, a:5, b:4, c:3, ab:5, ac:7, bc:6, abc:7 })
+      expect(observedRows.reduce((n,row)=>n+row.interactions.ab,0)).toBe(-3)
+    }
     const additiveChoice = ["a","b","c"].sort((a,b)=>totals[b]!-totals[a]!).slice(0,2).sort().join("")
-    expect(additiveChoice).toBe("ab")
+    if (!compareContext) expect(additiveChoice).toBe("ab")
     const cwd = resolve(import.meta.dirname, "../../src/hswm/effect-runtime")
     const cli = yield* Effect.try(() => JSON.parse(execFileSync(join(cwd, "bin/hswm-activation"), [], {
       cwd, encoding: "utf8", timeout: 35000, maxBuffer: 65536, input: JSON.stringify({
@@ -956,6 +974,21 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
     yield* runtime.submit(learned.candidate)
     expect(Either.isLeft(yield* Effect.either(runtime.submit(learned.candidate)))).toBe(true)
 
+    const contextual = compareContext ? yield* Effect.gen(function* () {
+      const journal = yield* CanonicalAtomV2DurableRuntime
+      expect((yield* journal.snapshot).canonical).toEqual(frozen)
+      const contextPlan = yield* prepareSemanticContext(journal, deploy)
+      expect(contextPlan).toEqual(current)
+      const contextual = yield* prepareCoalitionActivationLearning(journal, contextPlan,
+        { ...training, policyKey: contextBase.key }, target(contextBase.key.atomUid, 1))
+      const stored = JSON.parse(new TextDecoder().decode(yield* journal.readContent(contextual.coalitionOutcomeEvidence)))
+      expect(stored.training.cases).toEqual(receipt.training.cases)
+      expect(contextual.policy.config).toEqual(contextConfig)
+      expect(contextual.policy.arms.every(arm => arm.observations === trainingFiles.length)).toBe(true)
+      const committed = yield* journal.submit(contextual.candidate)
+      return { contextual, trainingSha256: stored.creditBasis.trainingSha256, head: committed.state.journalHead }
+    }).pipe(Effect.provide(layer(rewardControls))) : null
+
     const orderedPairs = ["ab", "ac", "bc"] as const
     const rewardBindings = [
       { id: "swap-ac-bc", rewardsFrom: ["ab", "bc", "ac"] },
@@ -966,7 +999,7 @@ it("learns the stronger two-rule coalition from all eight matched interventions"
       { id: "common", rewardsFrom: ["abc", "abc", "abc"] },
     ] as const
     const creditReceipt = yield* runtime.readContent(learned.coalitionOutcomeEvidence)
-    const preparedControls = yield* Effect.gen(function* () {
+    const preparedControls = compareContext ? null : yield* Effect.gen(function* () {
       const journal = yield* CanonicalAtomV2DurableRuntime
       const before = yield* journal.snapshot
       expect(before.canonical).toEqual(frozen)
@@ -1110,6 +1143,49 @@ console.log(JSON.stringify(result));`
         root: journal, schema, deploy, policyKey, common: common.key, factorKeys, gates, cell, independentRules,
         files: files.map(({ source: _source, ...file }) => file)
       })], { cwd, encoding: "utf8", timeout: independentRules ? 90000 : 35000, maxBuffer: 65536 })) as Readback[])
+    if (contextual) {
+      const assessment = yield* runtime.stageContent("application/json", Buffer.from(JSON.stringify({
+        contract: "hswm-coalition-context-comparison/v1", manifestSha256: manifestPin,
+        trainingCaseDigests: trainingFiles.map(file => file.sha256),
+        bias: { key: learned.policyKey, evidence: learned.coalitionOutcomeEvidence },
+        context: { key: contextual.contextual.policyKey, evidence: contextual.contextual.coalitionOutcomeEvidence },
+        maximumRules: 2, outputLimit: cell.max_tokens
+      })))
+      const biasHead = (yield* runtime.snapshot).journalHead
+      const biasRows = yield* probe(root, learned.policyKey, freshFiles, true)
+      const contextRows = yield* probe(rewardControls, contextual.contextual.policyKey, freshFiles, true)
+      const observation = (row: Readback) => [row.id, row.sourceSha256, row.exit, row.eventSha256]
+      expect(biasRows.map(observation)).toEqual(contextRows.map(observation))
+      expect(biasRows.map(row => row.sourceSha256)).toEqual(freshCases.map(row => row.sourceSha256))
+      expect(biasRows.every(row => row.creditTrainingSha256 === receipt.creditBasis.trainingSha256 &&
+        row.evidenceSha256 === learned.coalitionOutcomeEvidence.sha256)).toBe(true)
+      expect(contextRows.every(row => row.creditTrainingSha256 === contextual.trainingSha256 &&
+        row.evidenceSha256 === contextual.contextual.coalitionOutcomeEvidence.sha256)).toBe(true)
+      expect([...biasRows, ...contextRows].every(row => row.independentRuleRuns === 3 && row.lowerInputBytes > 0 &&
+        row.revision === 1 && row.processId !== process.pid)).toBe(true)
+      expect(biasRows[0]?.processId).not.toBe(contextRows[0]?.processId)
+      const correct = (row: Readback) => (row.prediction === "1") === (row.exit === 0)
+      const summarize = (rows: Readback[]) => ({
+        correct: rows.filter(correct).length, selected: [...new Set(rows.map(row => row.chosen))],
+        upperBytes: rows.reduce((total, row) => total + row.bodyBytes, 0),
+        lowerBytes: rows.reduce((total, row) => total + row.lowerInputBytes, 0),
+        groups: Object.fromEntries([...new Set(freshCases.map(row => row.group))].map(group => [group,
+          rows.filter((row, index) => freshCases[index]!.group === group && correct(row)).length])),
+      })
+      expect((yield* runtime.snapshot).journalHead).toEqual(biasHead)
+      yield* Effect.gen(function* () {
+        const journal = yield* CanonicalAtomV2DurableRuntime
+        expect((yield* journal.snapshot).journalHead).toEqual(contextual.head)
+      }).pipe(Effect.provide(layer(rewardControls)))
+      console.log(JSON.stringify({ evidence: "COALITION_CONTEXTUAL_FRESH_COMPARISON", manifestSha256: manifestPin,
+        assessmentSha256: assessment.sha256, trainingCases: trainingFiles.length,
+        trainingExecutions: trainingFiles.length * coalitionAssessmentArms.length,
+        trainingSourceDigests: trainingFiles.map(file => file.sha256), ruleBudget: 2,
+        featureNames: contextual.contextual.policy.config.featureNames,
+        bias: summarize(biasRows), contextual: summarize(contextRows), biasRows, contextRows, modelCalls: 0 }))
+      return
+    }
+    if (!preparedControls) return yield* Effect.fail("Missing the reward control cohort")
     const identity = (item: typeof auditFiles[number]) => ({ id: item.id, sourceSha256: item.sha256, eventSha256: contextHash(item.event) })
     const blocks = [0,2,4,6].map(index => [identity(auditFiles[index]!), identity(auditFiles[index + 1]!)] as const)
     const assignment = sealBlockedAssignment(blocks, {

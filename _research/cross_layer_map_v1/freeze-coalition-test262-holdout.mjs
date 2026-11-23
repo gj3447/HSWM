@@ -8,6 +8,7 @@ const revision = 'ebf6ae620a0f292b4845cd4099cb9096735e64ae'
 const repository = 'tc39/test262'
 const moduleDirectory = 'test/language/module-code'
 const returnDirectory = 'test/language/statements/return'
+const functionDirectory = 'test/language/statements/function'
 const groups = ['cjs-import', 'cjs-export', 'esm-return', 'esm-no-return']
 const perGroup = 6
 const sourceNames = [
@@ -47,7 +48,7 @@ function rawIdentity(row, body) {
   need(Buffer.from(text).equals(body), 'Public source does not round-trip as UTF-8')
   const source = { path: row.path, sourceSha256, gitBlobSha1: blob, bytes: body.length }
   const hasReturn = /^\s*return\s/mu.test(text)
-  if (posix.dirname(row.path) === returnDirectory) {
+  if (posix.dirname(row.path) !== moduleDirectory) {
     return { source, body, group: hasReturn ? 'esm-return' : null, goal: 'ESM' }
   }
   const hasImport = /^\s*import\s/mu.test(text)
@@ -87,10 +88,26 @@ async function excludedSources(evidenceDirectory) {
   return { hashes: new Set(known), sources: sources.map(({ path, sha256 }) => ({ path, sha256 })) }
 }
 
-async function freeze(evidenceDirectory, target) {
+async function freeze(evidenceDirectory, target, previousName, previousPin) {
   const excluded = await excludedSources(evidenceDirectory)
+  const directories = [moduleDirectory, returnDirectory]
+  if (previousName !== undefined) {
+    need(basename(previousName) === previousName && /^[a-f0-9]{64}$/u.test(previousPin), 'Expected a local previous report and its exact SHA-256')
+    const raw = await readFile(join(evidenceDirectory, previousName))
+    need(digest(raw) === previousPin, 'Previous evaluation differs from its pin')
+    const report = JSON.parse(raw)
+    const prior = report.manifest
+    need(prior.contract === contract && prior.repository === repository && prior.revision === revision &&
+      digest(JSON.stringify(prior) + '\n') === report.manifestSha256, 'Previous holdout manifest is unbound')
+    for (const row of prior.cases) {
+      need(/^[a-f0-9]{64}$/u.test(row.sourceSha256), 'Previous holdout contains an invalid digest')
+      excluded.hashes.add(row.sourceSha256)
+    }
+    excluded.sources.push({ path: previousName, sha256: previousPin })
+    directories.push(functionDirectory)
+  }
   const excludedCount = excluded.hashes.size
-  const indexes = await Promise.all([moduleDirectory, returnDirectory].map(index))
+  const indexes = await Promise.all(directories.map(index))
   const ranked = indexes.flatMap(source => source.paths)
     .map(row => ({ ...row, rank: digest(contract + '\x00' + revision + '\x00' + row.path) }))
     .sort((left, right) => left.rank.localeCompare(right.rank))
@@ -126,7 +143,8 @@ async function freeze(evidenceDirectory, target) {
 }
 
 if (import.meta.main) {
-  const [evidenceDirectory, target, ...extra] = process.argv.slice(2)
-  need(evidenceDirectory && target && extra.length === 0, 'Usage: freeze-coalition-test262-holdout.mjs EVIDENCE_DIRECTORY NEW_DIRECTORY')
-  await freeze(evidenceDirectory, target)
+  const [evidenceDirectory, target, previousName, previousPin, ...extra] = process.argv.slice(2)
+  need(evidenceDirectory && target && Boolean(previousName) === Boolean(previousPin) && extra.length === 0,
+    'Usage: freeze-coalition-test262-holdout.mjs EVIDENCE_DIRECTORY NEW_DIRECTORY [PREVIOUS_REPORT SHA256]')
+  await freeze(evidenceDirectory, target, previousName, previousPin)
 }

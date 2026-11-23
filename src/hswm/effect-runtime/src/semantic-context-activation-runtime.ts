@@ -5,9 +5,9 @@ import { type AdaptiveHttpClientShape } from "./adaptive-executor.js"
 import { type CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
 import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "./canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Content } from "./canonical-atom-v2-schema.js"
-import { contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
+import { contextError, contextHash, contextJson, type ContextPlan, type SemanticContextError } from "./semantic-context-domain.js"
 import { assembleSelectedSemanticContext, checkSemanticContextPlan, executeSelectedSemanticContext, prepareSemanticContext } from "./semantic-context-runtime.js"
-import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, PAIRED_ACTIVATION_CREDIT_MEDIA, ActivationFeaturesSchema, ActivationModeSchema,
+import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, PAIRED_ACTIVATION_CREDIT_MEDIA, COALITION_ACTIVATION_OUTCOME_MEDIA, ActivationFeaturesSchema, ActivationModeSchema,
   activationScopeHash, allocatePairedContrast, chooseActivation, decodeActivationPolicy, encodePairedActivationFeatures, initializeActivation,
   updateActivation, type ActivationPolicy } from "./semantic-context-activation-domain.js"
 import { renderVerifiedContextPrompt, ContextPresentationSchema, type ContextPresentation } from "./semantic-context-presentation-domain.js"
@@ -40,11 +40,12 @@ const readStoredActivationPolicy = (runtime: Runtime, policyKey: CanonicalAtomV2
   const policy = yield* decodeActivationPolicy(yield* readJson(runtime, atom.content, atom.content.mediaType, 262144))
   if (atom.content.mediaType !== (policy.contract === "hswm-context-activation-policy/v2" ? NEURAL_ACTIVATION_MEDIA : ACTIVATION_MEDIA))
     return yield* Effect.fail(invalid("Activation contract and media version differ"))
-  if (policy.pairedCreditEvidence) {
-    if (atom.provenance.evidenceSha256 !== policy.pairedCreditEvidence.sha256 || policy.pairedCreditEvidence.byteLength > 262144) {
-      return yield* Effect.fail(invalid("Paired credit policy must retain its bound evidence"))
+  const evidence = policy.pairedCreditEvidence ?? policy.coalitionOutcomeEvidence
+  if (evidence) {
+    if (atom.provenance.evidenceSha256 !== evidence.sha256 || evidence.byteLength > 262144) {
+      return yield* Effect.fail(invalid("Matched policy must retain its bound evidence"))
     }
-    yield* runtime.readContent(policy.pairedCreditEvidence)
+    yield* runtime.readContent(evidence)
   }
   return { atom, policy }
 })
@@ -61,7 +62,8 @@ export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policy
 export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
   const decision = yield* decode(ActivationDecisionSchema, raw)
   const { atom, policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
-  if (policy.pairedCreditEvidence && contextHash(decision.features) !== contextHash(yield* encodePairedActivationFeatures(policy.config, plan.spec.event))) {
+  if ((policy.pairedCreditEvidence || policy.coalitionOutcomeEvidence) &&
+      contextHash(decision.features) !== contextHash(yield* encodePairedActivationFeatures(policy.config, plan.spec.event))) {
     return yield* Effect.fail(invalid("Paired activation features differ from the recorded event encoder"))
   }
   const selection = yield* chooseActivation(plan, policy, decision.features, decision.mode)
@@ -142,17 +144,27 @@ export const ActivationFeedbackSchema = Schema.Struct({ traceContent: CanonicalA
   source: Schema.NonEmptyString.pipe(Schema.maxLength(2048)) })
 
 const pairArms = ["base", "a", "b", "both"] as const
+export const coalitionAssessmentArms = ["base", "a", "b", "c", "ab", "ac", "bc", "abc"] as const
+const deployableCoalitions = ["ab", "ac", "bc"] as const
 const pairedCandidates = (plan: ContextPlan) => [...plan.spec.candidates].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 const sha = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))
 const binary = Schema.Literal("0", "1")
 const Measurement = Schema.Struct({ contract: Schema.Literal("hswm-finite-output-observation/v1"), eventSha256: sha,
   output: binary, receipt: CanonicalAtomV2ContentSchema })
 const OutcomeReceipt = Schema.Struct({ contract: Schema.Literal("hswm-finite-output-measurement/v1"), eventSha256: sha, output: binary })
+const matchedCaseFields = { event: Schema.NonEmptyString.pipe(Schema.maxLength(8192)), observation: Measurement }
 export const PairedActivationTrainingSchema = Schema.Struct({
   contract: Schema.Literal("hswm-paired-activation-training/v1"), policyKey: CanonicalAtomV2KeySchema, partition: Schema.Literal("TRAIN"),
-  cases: Schema.Array(Schema.Struct({ event: Schema.NonEmptyString.pipe(Schema.maxLength(8192)), observation: Measurement,
+  cases: Schema.Array(Schema.Struct({ ...matchedCaseFields,
     traces: Schema.Struct({ base: CanonicalAtomV2ContentSchema, a: CanonicalAtomV2ContentSchema,
       b: CanonicalAtomV2ContentSchema, both: CanonicalAtomV2ContentSchema }) })).pipe(Schema.minItems(1), Schema.maxItems(16))
+})
+export const CoalitionActivationTrainingSchema = Schema.Struct({
+  contract: Schema.Literal("hswm-coalition-activation-training/v1"), policyKey: CanonicalAtomV2KeySchema, partition: Schema.Literal("TRAIN"),
+  cases: Schema.Array(Schema.Struct({ ...matchedCaseFields, traces: Schema.Struct({
+    base: CanonicalAtomV2ContentSchema, a: CanonicalAtomV2ContentSchema, b: CanonicalAtomV2ContentSchema, c: CanonicalAtomV2ContentSchema,
+    ab: CanonicalAtomV2ContentSchema, ac: CanonicalAtomV2ContentSchema, bc: CanonicalAtomV2ContentSchema, abc: CanonicalAtomV2ContentSchema
+  }) })).pipe(Schema.minItems(1), Schema.maxItems(16))
 })
 
 /** Build the exact four interventions over two deployable one-rule candidates. */
@@ -167,6 +179,26 @@ export const pairedAssessmentSpec = (plan: ContextPlan, event: string) => Either
   return { ...plan.spec, event, candidates: pairArms.map(id => ({ id, summary: "Paired intervention " + id, relationUids: roots[id] })) }
 })
 
+const coalitionLayout = (plan: ContextPlan) => Either.gen(function* () {
+  const mandatory = plan.spec.mandatoryRelationUids
+  const pairs = plan.spec.candidates.map(candidate => ({ id: candidate.id, extras: candidate.relationUids.filter(uid => !mandatory.includes(uid)) }))
+  const [a, b, c, ...overflow] = [...new Set(pairs.flatMap(pair => pair.extras))].sort()
+  if (!mandatory.length || pairs.length !== 3 || !a || !b || !c || overflow.length || pairs.some(pair => pair.extras.length !== 2)) {
+    return yield* Either.left(invalid("Coalition outcomes require three exact two-rule candidates over shared mandatory roots"))
+  }
+  const extras = { base: [], a: [a], b: [b], c: [c], ab: [a,b], ac: [a,c], bc: [b,c], abc: [a,b,c] }
+  const choices = deployableCoalitions.map(arm => ({ arm, candidate: pairs.find(pair => contextHash(pair.extras) === contextHash(extras[arm]))?.id }))
+  if (choices.some(choice => !choice.candidate)) return yield* Either.left(invalid("All three ordered two-rule pairs must be deployable"))
+  return { choices, extras }
+})
+
+/** The complete three-rule cube uses the same order and mandatory roots as deployment. */
+export const coalitionAssessmentSpec = (plan: ContextPlan, event: string) => Either.gen(function* () {
+  const { extras } = yield* coalitionLayout(plan)
+  return { ...plan.spec, event, candidates: coalitionAssessmentArms.map(id => ({ id, summary: "Coalition intervention " + id,
+    relationUids: [...plan.spec.mandatoryRelationUids, ...extras[id]] })) }
+})
+
 const PairedTrace = Schema.Struct({ executionId: Schema.NonEmptyString, planSha256: sha, assemblySha256: sha, selectionSha256: sha,
   requestContent: CanonicalAtomV2ContentSchema, responseContent: CanonicalAtomV2ContentSchema, prediction: binary,
   backendConfigurationSha256: sha, uncertainty: Schema.String, verification: Schema.Unknown,
@@ -174,7 +206,7 @@ const PairedTrace = Schema.Struct({ executionId: Schema.NonEmptyString, planSha2
 const PairedRequest = Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown,
   presentation: Schema.Literal("finite_table_compact"), prompt: Schema.String, promptBytes: Schema.Number, verification: FiniteExecutionGuardSchema })
 
-const readPairedExecution = (runtime: Runtime, plan: ContextPlan, arm: typeof pairArms[number], content: CanonicalAtomV2Content) => Effect.gen(function* () {
+const readMatchedExecution = (runtime: Runtime, plan: ContextPlan, arm: string, content: CanonicalAtomV2Content) => Effect.gen(function* () {
   const trace = yield* Schema.decodeUnknownEither(PairedTrace)(
     yield* readJson(runtime, content, "application/vnd.hswm.semantic-context-trace-v1+json", 65536))
   const request = yield* decode(PairedRequest, yield* readJson(runtime, trace.requestContent, "application/vnd.hswm.semantic-context-request-v3+json", 1048576))
@@ -209,27 +241,30 @@ const readPairedExecution = (runtime: Runtime, plan: ContextPlan, arm: typeof pa
   return { prediction: trace.prediction, backend: contextHash([trace.backendConfigurationSha256, parameters]), rules: finite.guard.rules }
 })
 
-/** Apply normalized counterfactual contribution in a fresh, role-bound activation scope. */
-export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
-  const training = yield* decode(PairedActivationTrainingSchema, raw)
-  const { atom, policy } = yield* readActivationPolicy(runtime, plan, training.policyKey)
+const readFreshMatchedPolicy = (runtime: Runtime, plan: ContextPlan, policyKey: CanonicalAtomV2Key) => Effect.gen(function* () {
+  const { atom, policy } = yield* readActivationPolicy(runtime, plan, policyKey)
   if (policy.contract !== "hswm-context-activation-policy/v1" ||
       policy.config.featureNames[0] !== "bias" || policy.feedbackSha256 !== null ||
       contextHash(policy) !== contextHash(yield* initializeActivation(plan, policy.config))) {
-    return yield* Effect.fail(invalid("Paired credit requires a fresh activation policy with a bias feature"))
+    return yield* Effect.fail(invalid("Matched training requires a fresh activation policy with a bias feature"))
   }
+  return { atom, policy }
+})
+const readMatchedTraining = <K extends string>(runtime: Runtime, plan: ContextPlan, policy: ActivationPolicy,
+  cases: readonly { readonly event: string; readonly observation: typeof Measurement.Type; readonly traces: Readonly<Record<K, CanonicalAtomV2Content>> }[],
+  arms: readonly K[], specFor: (plan: ContextPlan, event: string) => Either.Either<ContextPlan["spec"], SemanticContextError>) => Effect.gen(function* () {
   const events = new Set<string>(), artifacts = new Set<string>(), backends = new Set<string>()
   const roles = new Map<string, string>()
   const boundFields = new Set<string>()
   const measured = []
-  for (const item of training.cases) {
+  for (const item of cases) {
     const eventSha256 = contextHash(item.event)
     if (events.has(eventSha256) || item.observation.eventSha256 !== eventSha256 ||
         item.observation.receipt.byteLength < 1 || item.observation.receipt.byteLength > 65536) {
       return yield* Effect.fail(invalid("Paired training needs distinct events and their exact outcome receipts"))
     }
     events.add(eventSha256)
-    for (const descriptor of [item.observation.receipt, ...pairArms.map(arm => item.traces[arm])]) {
+    for (const descriptor of [item.observation.receipt, ...arms.map(arm => item.traces[arm])]) {
       if (artifacts.has(descriptor.sha256)) return yield* Effect.fail(invalid("Paired training reused a receipt or an execution"))
       artifacts.add(descriptor.sha256)
     }
@@ -238,10 +273,10 @@ export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextP
     if (outcome.eventSha256 !== eventSha256 || outcome.output !== item.observation.output) {
       return yield* Effect.fail(invalid("Paired observation disagrees with its outcome receipt"))
     }
-    const assessment = yield* prepareSemanticContext(runtime, yield* pairedAssessmentSpec(plan, item.event))
-    const values = { base: 0, a: 0, b: 0, both: 0 }
-    for (const arm of pairArms) {
-      const execution = yield* readPairedExecution(runtime, assessment, arm, item.traces[arm])
+    const assessment = yield* prepareSemanticContext(runtime, yield* specFor(plan, item.event))
+    const outcomes = new Map<K, number>()
+    for (const arm of arms) {
+      const execution = yield* readMatchedExecution(runtime, assessment, arm, item.traces[arm])
       backends.add(execution.backend)
       for (const rule of execution.rules) {
         const id = canonicalAtomV2KeyId(rule.relationKey), digest = contextHash(rule)
@@ -249,15 +284,25 @@ export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextP
         roles.set(id, digest)
         for (const input of rule.inputs) boundFields.add(input.eventField)
       }
-      values[arm] = Number(execution.prediction === item.observation.output)
+      outcomes.set(arm, Number(execution.prediction === item.observation.output))
     }
     const features = yield* encodePairedActivationFeatures(policy.config, item.event)
-    measured.push({ eventSha256, features, values, ...allocatePairedContrast(values) })
+    const values = Object.fromEntries(outcomes) as Record<K, number>
+    measured.push({ eventSha256, features, values })
   }
   if (backends.size !== 1) return yield* Effect.fail(invalid("Paired executions used different backend configurations"))
   if (policy.config.featureNames.slice(1).some(field => !boundFields.has(field))) {
     return yield* Effect.fail(invalid("Paired feature fields must be bound inputs in the verified finite executions"))
   }
+  return measured
+})
+
+/** Apply normalized counterfactual contribution in a fresh, role-bound activation scope. */
+export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
+  const training = yield* decode(PairedActivationTrainingSchema, raw)
+  const { atom, policy } = yield* readFreshMatchedPolicy(runtime, plan, training.policyKey)
+  const outcomes = yield* readMatchedTraining(runtime, plan, policy, training.cases, pairArms, pairedAssessmentSpec)
+  const measured = outcomes.map(row => ({ ...row, ...allocatePairedContrast(row.values) }))
   const evidence = yield* runtime.stageContent(PAIRED_ACTIVATION_CREDIT_MEDIA, encode({
     contract: "hswm-paired-activation-credit/v1", training, scopeSha256: activationScopeHash(plan), measured,
     objective: "EXPECTED_NORMALIZED_MATCHED_RULE_CONTRIBUTION", normalization: "(contribution + 1) / 2",
@@ -272,6 +317,30 @@ export const preparePairedActivationLearning = (runtime: Runtime, plan: ContextP
   const successor = yield* decodeActivationPolicy({ ...learned, pairedCreditEvidence: evidence })
   const proposal = yield* prepareWrite(runtime, plan, successor, target, atom)
   return { ...proposal, pairedCreditEvidence: evidence }
+})
+
+/** Learn on actual joint outcomes while preserving the complete interventions for accountability. */
+export const prepareCoalitionActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
+  const training = yield* decode(CoalitionActivationTrainingSchema, raw)
+  const { atom, policy } = yield* readFreshMatchedPolicy(runtime, plan, training.policyKey)
+  const { choices } = yield* coalitionLayout(plan)
+  const outcomes = yield* readMatchedTraining(runtime, plan, policy, training.cases, coalitionAssessmentArms, coalitionAssessmentSpec)
+  const measured = outcomes.map(row => {
+    const { base, a, b, c, ab, ac, bc, abc } = row.values
+    return { ...row, interactions: { ab: ab - a - b + base, ac: ac - a - c + base, bc: bc - b - c + base,
+      abc: abc - ab - ac - bc + a + b + c - base } }
+  })
+  const evidence = yield* runtime.stageContent(COALITION_ACTIVATION_OUTCOME_MEDIA, encode({
+    contract: "hswm-coalition-activation-outcomes/v1", training, scopeSha256: activationScopeHash(plan), measured, choices,
+    objective: "EXPECTED_OBSERVED_TWO_RULE_COALITION_SUCCESS"
+  }))
+  let learned: ActivationPolicy = policy
+  for (const item of measured) for (const { arm, candidate } of choices) {
+    learned = yield* updateActivation(learned, candidate!, item.features, item.values[arm], evidence.sha256)
+  }
+  const successor = yield* decodeActivationPolicy({ ...learned, coalitionOutcomeEvidence: evidence })
+  const proposal = yield* prepareWrite(runtime, plan, successor, target, atom)
+  return { ...proposal, coalitionOutcomeEvidence: evidence }
 })
 
 /** A current executed decision is required; stale/duplicate feedback cannot update a successor. */
@@ -319,6 +388,7 @@ export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, r
   }
   const { atom, policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
   if (policy.pairedCreditEvidence) return yield* Effect.fail(invalid("Ordinary outcome rewards cannot update a paired-credit objective"))
+  if (policy.coalitionOutcomeEvidence) return yield* Effect.fail(invalid("Ordinary feedback cannot replace a matched coalition batch"))
   const outcome = { contract: "hswm-context-activation-feedback/v1", ...feedback, executionId: trace.executionId,
     policyKey: decision.policyKey, candidateId: prepared.selection.candidateId, selectionSha256: trace.selectionSha256,
     status: "CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED", ...(verification ? { verification } : {}) }

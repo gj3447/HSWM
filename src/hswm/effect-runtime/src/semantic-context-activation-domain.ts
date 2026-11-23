@@ -8,6 +8,7 @@ import { NeuralGateConfigSchema, NeuralGateSchema, initializeNeuralGate, neuralG
 export const ACTIVATION_MEDIA = "application/vnd.hswm.context-activation-policy-v1+json"
 export const NEURAL_ACTIVATION_MEDIA = "application/vnd.hswm.context-activation-policy-v2+json"
 export const PAIRED_ACTIVATION_CREDIT_MEDIA = "application/vnd.hswm.paired-activation-credit-v1+json"
+export const COALITION_ACTIVATION_OUTCOME_MEDIA = "application/vnd.hswm.coalition-activation-outcomes-v1+json"
 const finite = Schema.Number.pipe(Schema.finite())
 const names = Schema.Array(Schema.NonEmptyString.pipe(Schema.maxLength(128))).pipe(Schema.minItems(1), Schema.maxItems(16), Schema.filter(xs => new Set(xs).size === xs.length))
 export const ActivationConfigSchema = Schema.Struct({
@@ -25,6 +26,7 @@ export const ActivationPolicySchema = Schema.Struct({
   arms: Schema.Array(ArmSchema).pipe(Schema.minItems(1), Schema.maxItems(8)),
   feedbackSha256: Schema.NullOr(Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))),
   pairedCreditEvidence: Schema.optional(CanonicalAtomV2ContentSchema),
+  coalitionOutcomeEvidence: Schema.optional(CanonicalAtomV2ContentSchema),
   authority: Schema.Literal("OWNER_ADMITTED_CALLER_REWARDS_NOT_AUTHENTICATED")
 })
 export const NeuralActivationConfigSchema = Schema.Struct({ ...ActivationConfigSchema.fields, neural: NeuralGateConfigSchema })
@@ -108,9 +110,12 @@ const solve = (a: ReadonlyArray<ReadonlyArray<number>>, b: ReadonlyArray<number>
 
 export const decodeActivationPolicy = (raw: unknown) => Either.gen(function* () {
   const policy = yield* decode(Schema.Union(ActivationPolicySchema, NeuralActivationPolicySchema), raw)
-  if (policy.pairedCreditEvidence && (policy.contract !== "hswm-context-activation-policy/v1" ||
-      policy.pairedCreditEvidence.mediaType !== PAIRED_ACTIVATION_CREDIT_MEDIA ||
-      policy.pairedCreditEvidence.sha256 !== policy.feedbackSha256)) return yield* Either.left(invalid("Paired credit evidence differs from the recorded objective"))
+  const evidence = policy.pairedCreditEvidence ?? policy.coalitionOutcomeEvidence
+  if (policy.pairedCreditEvidence && policy.coalitionOutcomeEvidence ||
+      evidence && (policy.contract !== "hswm-context-activation-policy/v1" || evidence.sha256 !== policy.feedbackSha256 ||
+        evidence.mediaType !== (policy.pairedCreditEvidence ? PAIRED_ACTIVATION_CREDIT_MEDIA : COALITION_ACTIVATION_OUTCOME_MEDIA))) {
+    return yield* Either.left(invalid("Matched evidence differs from the recorded objective"))
+  }
   const n = policy.config.featureNames.length
   if (new Set(policy.arms.map(a => a.candidateId)).size !== policy.arms.length) return yield* Either.left(invalid("Duplicate arm"))
   for (const arm of policy.arms) {

@@ -23,11 +23,18 @@ private def optionalDescriptor (j : Json) : Except String (Option Descriptor) :=
   | _ => some <$> descriptor j
 private def entry (j : Json) : Except String Entry :=
   return ⟨← descriptor (← field j "descriptor"), ← bytes (← field j "bytes")⟩
-private def grant (j : Json) : Except String Grant :=
+private def grant (j : Json) : Except String Grant := do
+  let owners ← match field j "allowedWriteOwners" with
+    | .ok value => some <$> ((← list value).mapM Json.getStr?)
+    | .error _ => pure none
   return ⟨← str j "authorizationRef", ← str j "schemaVersion", ← str j "schemaContentSha256",
-    ← (← list (← field j "scopes")).mapM Json.getStr?⟩
-private def request (j : Json) : Except String Request :=
-  return ⟨← str j "authorizationRef", ← str j "schemaVersion", ← str j "schemaContentSha256", ← str j "scope"⟩
+    ← (← list (← field j "scopes")).mapM Json.getStr?, owners⟩
+private def request (j : Json) : Except String Request := do
+  let owners ← match field j "writes" with
+    | .ok value => (← list value).mapM fun atom => str atom "responsibilityOwner"
+    | .error _ => pure []
+  return ⟨← str j "authorizationRef", ← str j "schemaVersion", ← str j "schemaContentSha256",
+    ← str j "scope", owners⟩
 private def encodeEntry (e : Entry) : Json := .mkObj [
   ("descriptor", .mkObj [("mediaType", toJson e.descriptor.mediaType),
     ("byteLength", toJson e.descriptor.byteLength), ("sha256", toJson e.descriptor.sha256)]),
@@ -38,6 +45,7 @@ private def grantLabel : GrantDecision → String
   | .notGranted => "NOT_GRANTED"
   | .schemaMismatch => "SCHEMA_MISMATCH"
   | .scopeDenied => "SCOPE_DENIED"
+  | .ownerDenied => "OWNER_DENIED"
 private def planLabel : JournalPlan → String
   | .append => "APPEND"
   | .alreadyCommitted => "ALREADY_COMMITTED"

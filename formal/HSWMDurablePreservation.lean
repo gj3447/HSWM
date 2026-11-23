@@ -15,6 +15,7 @@ structure Grant where
   schemaVersion : String
   schemaContentSha256 : String
   scopes : List String
+  allowedWriteOwners : Option (List String) := none
 deriving Repr, DecidableEq
 
 structure Request where
@@ -22,10 +23,12 @@ structure Request where
   schemaVersion : String
   schemaContentSha256 : String
   scope : String
+  /-- Projected from the decoded command's written atom envelopes. -/
+  writeOwners : List String := []
 deriving Repr, DecidableEq
 
 inductive GrantDecision where
-  | allowed | schemaContentMismatch | notGranted | schemaMismatch | scopeDenied
+  | allowed | schemaContentMismatch | notGranted | schemaMismatch | scopeDenied | ownerDenied
 deriving Repr, DecidableEq
 
 def referenceGrants (grants : List Grant) (r : Request) :=
@@ -34,14 +37,22 @@ def schemaGrants (grants : List Grant) (r : Request) :=
   (referenceGrants grants r).filter (fun g => g.schemaVersion == r.schemaVersion)
 def contentGrants (active : String) (grants : List Grant) (r : Request) :=
   (schemaGrants grants r).filter (fun g => g.schemaContentSha256 == active)
+def scopedGrants (active : String) (grants : List Grant) (r : Request) :=
+  (contentGrants active grants r).filter (fun g => r.scope ∈ g.scopes)
+
+def permitsWriteOwners (g : Grant) (r : Request) : Bool :=
+  match g.allowedWriteOwners with
+  | none => true
+  | some owners => !r.writeOwners.isEmpty && r.writeOwners.all (fun owner => owner ∈ owners)
 
 def referenceGrantDecision (active : String) (grants : List Grant) (r : Request) : GrantDecision :=
   if r.schemaContentSha256 != active then .schemaContentMismatch
   else if (referenceGrants grants r).isEmpty then .notGranted
   else if (schemaGrants grants r).isEmpty then .schemaMismatch
   else if (contentGrants active grants r).isEmpty then .schemaContentMismatch
-  else if (contentGrants active grants r).any (fun g => r.scope ∈ g.scopes) then .allowed
-  else .scopeDenied
+  else if (scopedGrants active grants r).isEmpty then .scopeDenied
+  else if (scopedGrants active grants r).any (fun g => permitsWriteOwners g r) then .allowed
+  else .ownerDenied
 
 theorem allowed_binds_active_schema (h : referenceGrantDecision active grants r = .allowed) :
     r.schemaContentSha256 = active := by
@@ -50,42 +61,51 @@ theorem allowed_binds_active_schema (h : referenceGrantDecision active grants r 
 
 theorem allowed_has_matching_grant (h : referenceGrantDecision active grants r = .allowed) :
     ∃ g ∈ grants, g.authorizationRef = r.authorizationRef ∧ g.schemaVersion = r.schemaVersion ∧
-      g.schemaContentSha256 = active ∧ r.scope ∈ g.scopes := by
+      g.schemaContentSha256 = active ∧ r.scope ∈ g.scopes ∧ permitsWriteOwners g r = true := by
   unfold referenceGrantDecision at h
   split at h <;> try contradiction
   split at h <;> try contradiction
   split at h <;> try contradiction
   split at h <;> try contradiction
   split at h <;> try contradiction
+  split at h <;> try contradiction
   rename_i present
-  simp only [List.any_eq_true, decide_eq_true_eq] at present
-  rcases present with ⟨g, member, scope⟩
-  simp only [contentGrants, schemaGrants, referenceGrants, List.mem_filter, beq_iff_eq] at member
-  exact ⟨g, member.1.1.1, member.1.1.2, member.1.2, member.2, scope⟩
+  simp only [List.any_eq_true] at present
+  rcases present with ⟨g, member, owners⟩
+  simp only [scopedGrants, contentGrants, schemaGrants, referenceGrants, List.mem_filter,
+    beq_iff_eq, decide_eq_true_eq] at member
+  exact ⟨g, member.1.1.1.1, member.1.1.1.2, member.1.1.2, member.1.2, member.2, owners⟩
 
 theorem matching_grant_allowed (bound : r.schemaContentSha256 = active)
     (member : g ∈ grants) (reference : g.authorizationRef = r.authorizationRef)
     (schema : g.schemaVersion = r.schemaVersion) (content : g.schemaContentSha256 = active)
-    (scope : r.scope ∈ g.scopes) : referenceGrantDecision active grants r = .allowed := by
+    (scope : r.scope ∈ g.scopes) (owners : permitsWriteOwners g r = true) :
+    referenceGrantDecision active grants r = .allowed := by
   have hr : g ∈ referenceGrants grants r := by simp [referenceGrants, member, reference]
   have hs : g ∈ schemaGrants grants r := by simp [schemaGrants, hr, schema]
   have hc : g ∈ contentGrants active grants r := by simp [contentGrants, hs, content]
-  have ha : (contentGrants active grants r).any (fun g => r.scope ∈ g.scopes) = true := by
-    simp only [List.any_eq_true, decide_eq_true_eq]
-    exact ⟨g, hc, scope⟩
+  have hw : g ∈ scopedGrants active grants r := by simp [scopedGrants, hc, scope]
+  have ha : (scopedGrants active grants r).any (fun g => permitsWriteOwners g r) = true :=
+    List.any_eq_true.mpr ⟨g, hw, owners⟩
   have nr : (referenceGrants grants r).isEmpty = false := List.isEmpty_eq_false_iff.mpr (by intro empty; simp [empty] at hr)
   have ns : (schemaGrants grants r).isEmpty = false := List.isEmpty_eq_false_iff.mpr (by intro empty; simp [empty] at hs)
   have nc : (contentGrants active grants r).isEmpty = false := List.isEmpty_eq_false_iff.mpr (by intro empty; simp [empty] at hc)
-  simp [referenceGrantDecision, bound, nr, ns, nc, ha]
+  have nw : (scopedGrants active grants r).isEmpty = false := List.isEmpty_eq_false_iff.mpr (by intro empty; simp [empty] at hw)
+  simp [referenceGrantDecision, bound, nr, ns, nc, nw, ha]
 
 theorem reference_grant_allowed_iff : referenceGrantDecision active grants r = .allowed ↔
     r.schemaContentSha256 = active ∧ ∃ g ∈ grants,
       g.authorizationRef = r.authorizationRef ∧ g.schemaVersion = r.schemaVersion ∧
-      g.schemaContentSha256 = active ∧ r.scope ∈ g.scopes := by
+      g.schemaContentSha256 = active ∧ r.scope ∈ g.scopes ∧ permitsWriteOwners g r = true := by
   constructor
   · intro h; exact ⟨allowed_binds_active_schema h, allowed_has_matching_grant h⟩
-  · rintro ⟨bound, g, member, reference, schema, content, scope⟩
-    exact matching_grant_allowed bound member reference schema content scope
+  · rintro ⟨bound, g, member, reference, schema, content, scope, owners⟩
+    exact matching_grant_allowed bound member reference schema content scope owners
+
+theorem permitted_write_has_owner_in_restricted_grant (restricted : g.allowedWriteOwners = some owners)
+    (permitted : permitsWriteOwners g r = true) (written : owner ∈ r.writeOwners) : owner ∈ owners := by
+  simp [permitsWriteOwners, restricted, List.all_eq_true] at permitted
+  exact permitted.2 owner written
 
 theorem absent_reference_rejected (h : referenceGrants grants r = []) :
     referenceGrantDecision active grants r ≠ .allowed := by
@@ -323,10 +343,10 @@ theorem denied_grant_keeps_snapshot (denied : referenceGrantDecision active gran
 theorem ready_has_exact_grant (h : commitReady active grants s c = true) :
     c.request.schemaContentSha256 = active ∧ ∃ g ∈ grants,
       g.authorizationRef = c.request.authorizationRef ∧ g.schemaVersion = c.command.schemaVersion ∧
-      g.schemaContentSha256 = active ∧ c.request.scope ∈ g.scopes := by
+      g.schemaContentSha256 = active ∧ c.request.scope ∈ g.scopes ∧ permitsWriteOwners g c.request = true := by
   have facts := commit_ready_iff.mp h
-  rcases reference_grant_allowed_iff.mp facts.1 with ⟨bound, g, member, reference, schema, content, scope⟩
-  exact ⟨bound, g, member, reference, schema.trans facts.2.2.2.2.1, content, scope⟩
+  rcases reference_grant_allowed_iff.mp facts.1 with ⟨bound, g, member, reference, schema, content, scope, owners⟩
+  exact ⟨bound, g, member, reference, schema.trans facts.2.2.2.2.1, content, scope, owners⟩
 
 def ExtendsSnapshot (before after : Snapshot) : Prop :=
   CanonicalPreservation.ExtendsNative before.native after.native ∧

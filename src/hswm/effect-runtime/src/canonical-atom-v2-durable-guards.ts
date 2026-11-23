@@ -8,12 +8,12 @@ export const canonicalAtomV2ExactBytes = (left: Uint8Array, right: Uint8Array): 
   left.byteLength === right.byteLength && left.every((byte, index) => byte === right[index])
 
 export type CanonicalAtomV2ReferenceGrantDenial =
-  | "SCHEMA_CONTENT_MISMATCH" | "NOT_GRANTED" | "SCHEMA_MISMATCH" | "SCOPE_DENIED"
+  | "SCHEMA_CONTENT_MISMATCH" | "NOT_GRANTED" | "SCHEMA_MISMATCH" | "SCOPE_DENIED" | "OWNER_DENIED"
 
 export const canonicalAtomV2ReferenceGrantDecision = (
   activeSchemaSha256: string, grants: ReadonlyArray<CanonicalAtomV2ContentAuthorizationGrant>,
   input: Pick<CommitCanonicalAtomsV2ContentBound, "schemaContentSha256"> & {
-    readonly command: Pick<CommitCanonicalAtomsV2ContentBound["command"], "authorizationRef" | "schemaVersion" | "scope">
+    readonly command: Pick<CommitCanonicalAtomsV2ContentBound["command"], "authorizationRef" | "schemaVersion" | "scope" | "writes">
   }
 ): CanonicalAtomV2ReferenceGrantDenial | null => {
   if (input.schemaContentSha256 !== activeSchemaSha256) return "SCHEMA_CONTENT_MISMATCH"
@@ -23,8 +23,14 @@ export const canonicalAtomV2ReferenceGrantDecision = (
   if (matchingSchema.length === 0) return "SCHEMA_MISMATCH"
   const matchingContent = matchingSchema.filter(grant => grant.schemaContentSha256 === activeSchemaSha256)
   if (matchingContent.length === 0) return "SCHEMA_CONTENT_MISMATCH"
-  if (!matchingContent.some(grant => grant.scopes.includes(input.command.scope))) return "SCOPE_DENIED"
-  return null
+  const matchingScope = matchingContent.filter(grant => grant.scopes.includes(input.command.scope))
+  if (matchingScope.length === 0) return "SCOPE_DENIED"
+  const permitsAllWrites = matchingScope.some(({ allowedWriteOwners }) =>
+    allowedWriteOwners === undefined ||
+    (input.command.writes.length > 0 &&
+      input.command.writes.every(atom => allowedWriteOwners.includes(atom.responsibilityOwner)))
+  )
+  return permitsAllWrites ? null : "OWNER_DENIED"
 }
 
 const sameDescriptor = (left: CanonicalAtomV2StateJournalRecordDescriptor | null,

@@ -88,6 +88,11 @@ it("binds real grants to exact schema and scope; preserves all earlier payload b
   const example = await Effect.runPromise(graphExample(root))
   const { active, candidate } = example
   const grant = { authorizationRef, schemaVersion: active.schemaVersion, schemaContentSha256: active.content.sha256, scopes: [scope] as readonly string[] }
+  const owners = candidate.command.writes.map(atom => atom.responsibilityOwner)
+  const restricted = { ...grant, allowedWriteOwners: owners }
+  const otherOwner = "owner:outside-grant"
+  const mixed = { ...candidate, command: { ...candidate.command, writes: [...candidate.command.writes,
+    ...candidate.command.writes.map(atom => ({ ...atom, responsibilityOwner: otherOwner }))] } }
   const base = { activeSchemaSha256: active.content.sha256, grants: [grant], input: candidate, expected: "ALLOWED" }
   const cases = [base,
     { ...base, input: { ...candidate, schemaContentSha256: "0".repeat(64) }, expected: "SCHEMA_CONTENT_MISMATCH" },
@@ -96,6 +101,12 @@ it("binds real grants to exact schema and scope; preserves all earlier payload b
     { ...base, grants: [{ ...grant, schemaVersion: "other" }], expected: "SCHEMA_MISMATCH" },
     { ...base, grants: [{ ...grant, schemaContentSha256: "0".repeat(64) }], expected: "SCHEMA_CONTENT_MISMATCH" },
     { ...base, grants: [{ ...grant, scopes: ["other"] }], expected: "SCOPE_DENIED" },
+    { ...base, grants: [restricted] },
+    { ...base, grants: [{ ...restricted, allowedWriteOwners: [otherOwner] }], expected: "OWNER_DENIED" },
+    { ...base, grants: [restricted], input: mixed, expected: "OWNER_DENIED" },
+    { ...base, grants: [{ ...restricted, allowedWriteOwners: [otherOwner, ...owners] }], input: mixed },
+    { ...base, grants: [restricted, { ...restricted, allowedWriteOwners: [otherOwner] }], input: mixed, expected: "OWNER_DENIED" },
+    { ...base, grants: [{ ...restricted, scopes: ["other"] }, { ...restricted, allowedWriteOwners: [otherOwner] }], expected: "OWNER_DENIED" },
     // Fields split across different grants cannot be combined into authority.
     { ...base, grants: [{ ...grant, schemaVersion: "other" }, { ...grant, scopes: ["other"] }], expected: "SCOPE_DENIED" },
     { ...base, grants: [{ ...grant, authorizationRef: "authorization:other" }, grant], expected: "ALLOWED" },

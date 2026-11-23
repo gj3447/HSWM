@@ -573,6 +573,84 @@ it.effect("publishes genesis, recovers two predecessor-bound revisions after fre
   )
 )
 
+it.effect("applies each grant to all written owners and preserves both source lineages across a grant change", () =>
+  withTemporaryRoot(root => Effect.gen(function* () {
+    const ownerA = "owner:atom"
+    const ownerB = "owner:source"
+    const schema = schemaFixture()
+    const schemaBytes = utf8(JSON.stringify({
+      ...schema,
+      owners: [...schema.owners, { address: ownerB, obligation: "Answer for the separate source." }],
+      kinds: schema.kinds.map(kind => ({ ...kind, allowedOwners: [ownerA, ownerB] }))
+    }))
+    const schemaSha256 = rightOrThrow(decodeCanonicalAtomV2SchemaContent(schemaBytes)).binding.content.sha256
+    const grant = (authorizationRef: string, allowedWriteOwners: readonly string[]) => ({
+      authorizationRef, schemaVersion: SCHEMA_VERSION, schemaContentSha256: schemaSha256,
+      scopes: [WRITE_SCOPE], allowedWriteOwners
+    })
+    const a = grant("authorization:owner-a", [ownerA])
+    const b = grant("authorization:owner-b", [ownerB])
+    const bootstrap = grant("authorization:bootstrap", [ownerA, ownerB])
+    const usingGrants = (active: readonly CanonicalAtomV2ContentAuthorizationGrant[]) =>
+      makeCanonicalAtomV2DurableRuntimeFileLayer(root, JOURNAL_LINEAGE, schemaBytes, active)
+    const propose = (primary: CanonicalAtomV2, expectedStateRevision: number, authorizationRef: string,
+      readSet: readonly CanonicalAtomV2Key[], others: readonly CanonicalAtomV2[] = []) => {
+      const writes = [primary, ...others]
+      return makeCanonicalAtomV2ContentBoundInput(schemaSha256, {
+        ...commandFixture(primary, expectedStateRevision), authorizationRef, readSet, writes
+      }, writes.map(bindingFor))
+    }
+    const atomA0 = key("atom:local"), atomB0 = key("atom:source"), atomB1 = key("atom:source", 1)
+    const seed = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const local = atomFixture(atomA0.atomUid, yield* runtime.stageContent("text/plain", utf8("A0")))
+      const source = { ...atomFixture(atomB0.atomUid, yield* runtime.stageContent("text/plain", utf8("B0"))),
+        responsibilityOwner: ownerB }
+      return yield* runtime.submit(propose(local, 0, bootstrap.authorizationRef, [], [source]))
+    }).pipe(Effect.provide(usingGrants([bootstrap])))
+    const onlyA = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const local = atomFixture(atomA0.atomUid, yield* runtime.stageContent("text/plain", utf8("A1")), 1)
+      const source = { ...atomFixture(atomB0.atomUid, yield* runtime.stageContent("text/plain", utf8("B1")), 1),
+        responsibilityOwner: ownerB }
+      for (const active of [a, b]) {
+        const mixed = yield* runtime.submit(propose(local, 1, active.authorizationRef, [atomA0, atomB0], [source])).pipe(Effect.either)
+        expect(mixed).toMatchObject({ _tag: "Left", left: { reason: "OWNER_DENIED" } })
+        expect(yield* runtime.snapshot).toEqual(seed.state)
+      }
+      const first = yield* runtime.submit(propose(local, 1, a.authorizationRef, [atomA0, atomB0]))
+      const next = atomFixture(atomA0.atomUid, yield* runtime.stageContent("text/plain", utf8("A2")), 2)
+      return { first, source, next, stale: propose(next, 2, a.authorizationRef, [local.key, atomB0]), predecessor: local.key }
+    }).pipe(Effect.provide(usingGrants([a, b])))
+    const onlyB = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const revoked = yield* runtime.submit(onlyA.stale).pipe(Effect.either)
+      expect(revoked).toMatchObject({ _tag: "Left", left: { reason: "NOT_GRANTED" } })
+      expect(yield* runtime.snapshot).toEqual(onlyA.first.state)
+      return yield* runtime.submit(propose(onlyA.source, 2, b.authorizationRef, [atomB0]))
+    }).pipe(Effect.provide(usingGrants([b])))
+    const updatedA = yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const stale = yield* runtime.submit(onlyA.stale).pipe(Effect.either)
+      expect(stale).toMatchObject({ _tag: "Left", left: { code: "STATE_REVISION_CONFLICT" } })
+      expect(yield* runtime.snapshot).toEqual(onlyB.state)
+      return yield* runtime.submit(propose(onlyA.next, 3, a.authorizationRef, [onlyA.predecessor, atomB1]))
+    }).pipe(Effect.provide(usingGrants([a, b])))
+    yield* Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const history = yield* runtime.history
+      expect(history).toEqual([seed.receipt, onlyA.first.receipt, onlyB.receipt, updatedA.receipt])
+      expect((yield* runtime.snapshot).canonical.atoms).toHaveLength(5)
+      expect(history.map(receipt => receipt.commit.stateRevision)).toEqual([1, 2, 3, 4])
+      expect((yield* runtime.readContent(onlyA.source.content))).toEqual(utf8("B1"))
+      expect(yield* runtime.readContent(onlyA.next.content)).toEqual(utf8("A2"))
+      console.log(JSON.stringify({ evidence: "RESPONSIBILITY_OWNER_GRANT", revisions: [1, 2, 3, 4],
+        mixedOwnerRefusals: 2, reopenedGrantRefusal: "NOT_GRANTED", restoredGrantStaleRefusal: "STATE_REVISION_CONFLICT",
+        newSource: atomB1, ownSuccessor: onlyA.next.key, retainedAtomCount: 5 }))
+    }).pipe(Effect.provide(usingGrants([])))
+  }))
+)
+
 it.effect("uses the fixed journal slot as a one-winner CAS across independent runtime layers", () =>
   withTemporaryRoot((root) => {
     const attempt = (atomUid: string, payloadText: string) =>

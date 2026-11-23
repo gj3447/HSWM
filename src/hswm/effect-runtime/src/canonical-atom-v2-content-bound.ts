@@ -94,6 +94,8 @@ export interface CanonicalAtomV2ContentAuthorizationGrant {
   readonly schemaVersion: string
   readonly schemaContentSha256: string
   readonly scopes: ReadonlyArray<string>
+  /** When present, every written atom must name one of these responsibility owners. */
+  readonly allowedWriteOwners?: ReadonlyArray<string>
 }
 
 export const CanonicalAtomV2ContentAuthorizationGrantSchema: Schema.Schema<CanonicalAtomV2ContentAuthorizationGrant> =
@@ -104,6 +106,10 @@ export const CanonicalAtomV2ContentAuthorizationGrantSchema: Schema.Schema<Canon
     scopes: Schema.Array(Identifier).pipe(
       Schema.minItems(1),
       Schema.maxItems(128)
+    ),
+    allowedWriteOwners: Schema.optionalWith(
+      Schema.Array(Identifier).pipe(Schema.minItems(1), Schema.maxItems(128)),
+      { exact: true }
     )
   })
 

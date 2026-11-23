@@ -54,6 +54,7 @@ export class CanonicalAtomV2ContentAuthorizationDenied extends Data.TaggedError(
     | "SCHEMA_CONTENT_MISMATCH"
     | "SCHEMA_MISMATCH"
     | "SCOPE_DENIED"
+    | "OWNER_DENIED"
   readonly authorizationRef: string
 }> {}
 
@@ -118,7 +119,10 @@ const snapshotGrant = (
     authorizationRef: grant.authorizationRef,
     schemaVersion: grant.schemaVersion,
     schemaContentSha256: grant.schemaContentSha256,
-    scopes: Object.freeze([...grant.scopes])
+    scopes: Object.freeze([...grant.scopes]),
+    ...(grant.allowedWriteOwners === undefined ? {} : {
+      allowedWriteOwners: Object.freeze([...grant.allowedWriteOwners])
+    })
   })
 
 const snapshotContentReceipt = (
@@ -186,16 +190,18 @@ export const validateCanonicalAtomV2ContentGrantConfiguration = (
   const invalid =
     new Set(grantKeys).size !== grantKeys.length ||
     grants.some(
-      ({ schemaVersion, schemaContentSha256, scopes }) =>
+      ({ schemaVersion, schemaContentSha256, scopes, allowedWriteOwners }) =>
         schemaVersion !== schema.schemaVersion ||
         schemaContentSha256 !== schema.content.sha256 ||
-        new Set(scopes).size !== scopes.length
+        new Set(scopes).size !== scopes.length ||
+        (allowedWriteOwners !== undefined &&
+          (allowedWriteOwners.length === 0 || new Set(allowedWriteOwners).size !== allowedWriteOwners.length))
     )
   return invalid
     ? Effect.fail(
         new CanonicalAtomV2ContentAuthorizationConfigurationError({
           detail:
-            "content-bound grants must be unique and match the exact active schema bytes"
+            "content-bound grants must match the exact active schema bytes and contain unique references, scopes and write owners"
         })
       )
     : Effect.succeed(Object.freeze(grants.map(snapshotGrant)))

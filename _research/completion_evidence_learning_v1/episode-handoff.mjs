@@ -32,11 +32,16 @@ export async function openEpisodeHandoffGate(root) {
   }
 }
 
-export async function publishEpisodeHandoff(root, record) {
+async function prepareHandoffDirectory(root) {
   const directory = directoryFor(root)
   await mkdir(directory, { mode: 0o700, recursive: true })
   require(privateDirectory(await lstat(directory)), "Episode handoffs require a private directory")
   await syncDirectory(root)
+  return directory
+}
+
+export async function publishEpisodeHandoff(root, record) {
+  const directory = await prepareHandoffDirectory(root)
   await publishCompletionRecord(directory, `${record.ordinal}.json`, record)
 }
 
@@ -67,16 +72,41 @@ async function readEpisodeBytes(path) {
 
 export const readPublishedEpisode = (root, label) => readEpisodeBytes(join(root, "rows", `${label}.json`))
 
-export async function publishHandoffRow(root, ordinal, label, row, expected) {
-  const staging = directoryFor(root), rows = join(root, "rows")
-  require(privateDirectory(await lstat(staging)) && (await lstat(rows)).isDirectory(), "Invalid episode row publication directories")
-  const name = `${ordinal}-row.json`, stored = join(staging, name)
-  let staged = await readEpisodeBytes(stored)
+const stagedRowName = (ordinal, origin) => `${ordinal}${origin === "WORKER" ? "-worker" : ""}-row.json`
+
+export async function readWorkerHandoffRow(root, ordinal) {
+  const directory = directoryFor(root)
+  try {
+    require(privateDirectory(await lstat(directory)), "Episode handoffs require a private directory")
+    return await readEpisodeBytes(join(directory, stagedRowName(ordinal, "WORKER")))
+  } catch (error) {
+    if (error.code === "ENOENT") return null
+    throw error
+  }
+}
+
+async function stageHandoffRow(directory, name, row, expected) {
+  require(expected.byteLength > 0 && expected.byteLength <= 8388608, "Episode row exceeds the handoff limit")
+  const path = join(directory, name)
+  let staged = await readEpisodeBytes(path)
   if (staged === null) {
-    await publishCompletionRecord(staging, name, row)
-    staged = await readEpisodeBytes(stored)
+    await publishCompletionRecord(directory, name, row)
+    staged = await readEpisodeBytes(path)
   }
   require(staged !== null && staged.equals(expected), "Staged episode row differs from the verified handoff")
+  await syncDirectory(directory)
+  return path
+}
+
+export async function stageWorkerHandoffRow(root, ordinal, row, expected) {
+  const directory = await prepareHandoffDirectory(root)
+  await stageHandoffRow(directory, stagedRowName(ordinal, "WORKER"), row, expected)
+}
+
+export async function publishHandoffRow(root, ordinal, label, row, expected, origin) {
+  const staging = directoryFor(root), rows = join(root, "rows")
+  require(privateDirectory(await lstat(staging)) && (await lstat(rows)).isDirectory(), "Invalid episode row publication directories")
+  const stored = await stageHandoffRow(staging, stagedRowName(ordinal, origin), row, expected)
   // Only the complete row is linked into rows. A killed publisher cannot
   // leave an unregistered staging filename in the worker's episode prefix.
   await link(stored, join(rows, `${label}.json`))

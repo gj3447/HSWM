@@ -118,9 +118,11 @@ const crashCases = [
   { archived: false, name: "inspects the durable TRAIN prefix after the worker is killed with a second request in flight" },
   { archived: true, name: "rebuilds exact response files after the worker is killed following response publication" },
   { archived: true, audit: true, name: "finalizes a killed AUDIT from its stored response without writing W" },
-  { archived: true, audit: true, matched: true, name: "finalizes a killed matched AUDIT across publication interruptions" }
+  { archived: true, audit: true, matched: true, name: "finalizes a killed matched AUDIT across publication interruptions" },
+  { archived: true, normalHandoff: "unlock", name: "releases a killed TRAIN worker after the normal row was published" },
+  { archived: true, audit: true, normalHandoff: "descriptor", name: "publishes the staged row of a killed normal AUDIT worker" }
 ]
-for (const { archived, audit = false, matched = false, name } of crashCases) test(name, { timeout: 80000 }, async t => {
+for (const { archived, audit = false, matched = false, normalHandoff, name } of crashCases) test(name, { timeout: 80000 }, async t => {
   const { root, write } = await fixture(t, 0)
   const index = order.findIndex(episode => matched ? episode.arm === "observations" : episode.mode === (audit ? "AUDIT" : "TRAIN"))
   const episode = order[index]
@@ -214,7 +216,21 @@ for (const { archived, audit = false, matched = false, name } of crashCases) tes
   const storageOnly = "data:text/javascript," + encodeURIComponent("globalThis.fetch=()=>{throw new Error('unexpected network')}")
   // The live worker has already published and synced the response when it first
   // probes this projection path. The shim kills only the test subprocess.
-  const crashPoint = archived ? `
+  const rowPathForWorker = join(root, "rows", episode.label + ".json")
+  const descriptorPath = join(root, "episode-handoffs", "2.json")
+  const workerLock = join(root, "worker.lock")
+  const workerCrash = (method, index, expected) => `
+    import fs from "node:fs/promises";
+    import {syncBuiltinESMExports} from "node:module";
+    const saved=fs[${JSON.stringify(method)}];
+    fs[${JSON.stringify(method)}]=(...args)=>{
+      if(args[${index}]===${JSON.stringify(expected)}) process.kill(process.pid,"SIGKILL");
+      return saved(...args);
+    };
+    syncBuiltinESMExports();
+  `
+  const crashPoint = normalHandoff === "unlock" ? workerCrash("unlink", 0, workerLock) :
+    normalHandoff === "descriptor" ? workerCrash("link", 1, descriptorPath) : archived ? `
     import fs from "node:fs/promises";
     import {syncBuiltinESMExports} from "node:module";
     const lstat=fs.lstat;
@@ -257,8 +273,82 @@ for (const { archived, audit = false, matched = false, name } of crashCases) tes
     return yield* policies(yield* r.CanonicalAtomV2DurableRuntime)
   }), true))
   assert.equal(after.find(atom => atom.key.atomUid === "policy:root").key.revisionId, audit ? 0 : 1)
-  assert.equal(after.find(atom => atom.key.atomUid === `policy:${firstCase.sourceId}`).key.revisionId, 0)
+  assert.equal(after.find(atom => atom.key.atomUid === `policy:${firstCase.sourceId}`).key.revisionId, normalHandoff && !audit ? 1 : 0)
   assert.deepEqual(await inventory(root), snapshot)
+  if (normalHandoff) {
+    assert.equal(checked.status, "RESPONSE_PREFIX_RECORDED")
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
+    assert.deepEqual(await readFile(join(root, "wire", "2-response.body")), secondResponse)
+    const stagedPath = join(root, "episode-handoffs", "2-worker-row.json")
+    const staged = await readFile(stagedPath), row = JSON.parse(staged)
+    const claim = await readFile(workerLock)
+    const readNative = () => run(withStore(r, root, episode.arm, Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      const trace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(row.result.hops.at(-1).result.execution.trace.traceContent)))
+      return { snapshot: yield* runtime.snapshot, policies: yield* policies(runtime), trace }
+    }), true))
+    const before = await readNative()
+    assert.equal(before.trace.transport.request.sha256, checked.completed[1].requestSha256)
+    assert.equal(before.trace.transport.response.sha256, checked.completed[1].responseSha256)
+    assert.equal(row.beforeRevision + (audit ? 0 : 2), row.afterRevision)
+    assert.equal(row.status, "ANSWERED")
+    const finalize = () => promisify(execFile)(process.execPath,
+      ["--import", storageOnly, cli, "finalize-archived-episode", root, "2"], { timeout: 20000 })
+    if (normalHandoff === "descriptor") {
+      await assert.rejects(readFile(descriptorPath), { code: "ENOENT" })
+      await assert.rejects(readFile(rowPathForWorker), { code: "ENOENT" })
+      await chmod(stagedPath, 0o600)
+      await writeFile(stagedPath, JSON.stringify({ ...row, correct: !row.correct }))
+      await chmod(stagedPath, 0o400)
+      await assert.rejects(finalize(), error => error.code === 1 && /differs from evaluation/.test(error.stderr))
+      assert.deepEqual(await readFile(workerLock), claim)
+      await assert.rejects(readFile(rowPathForWorker), { code: "ENOENT" })
+      await chmod(stagedPath, 0o600)
+      await writeFile(stagedPath, staged)
+      await chmod(stagedPath, 0o400)
+    } else {
+      assert.deepEqual(await readFile(rowPathForWorker), staged)
+      assert.equal(JSON.parse(await readFile(descriptorPath)).rowSha256, sha256(staged))
+    }
+    const summaries = (await Promise.all([finalize(), finalize()])).map(output => JSON.parse(output.stdout))
+    assert.equal(summaries.filter(result => result.workerClaimReleased).length, 1)
+    assert.equal(summaries.filter(result => result.alreadyFinalized).length, 1)
+    assert.ok(summaries.every(result => result.providerCalls === 0 && result.calls === 2 && result.tokens === 51))
+    await assert.rejects(readFile(workerLock), { code: "ENOENT" })
+    assert.deepEqual(await readFile(rowPathForWorker), staged)
+    assert.deepEqual(await readFile(stagedPath), staged)
+    const handoff = JSON.parse(await readFile(descriptorPath))
+    assert.equal(handoff.origin, "WORKER")
+    assert.equal(handoff.worker.pid, worker.pid)
+    assert.equal(handoff.headSha256, before.snapshot.journalHead.sha256)
+    assert.equal(handoff.rowSha256, sha256(staged))
+    assert.deepEqual(await readNative(), before)
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 2, tokens: 51 })
+    await assert.rejects(readdir(join(root, "replay-proofs")), { code: "ENOENT" })
+    assert.equal(received.length, 2)
+    const next = order[index + 1]
+    allowFollowup = true
+    const followup = promisify(execFile)(process.execPath,
+      ["--import", loopbackImport(""), cli, "worker", root, next.arm, next.caseId, next.label, next.mode], { timeout: 25000 })
+    const send = await Promise.race([nextRequest, followup.then(() => { throw new Error("Worker completed before reaching transport") })])
+    send()
+    const nextSummary = JSON.parse((await followup).stdout)
+    assert.equal(nextSummary.status, "ANSWERED")
+    const nextRow = JSON.parse(await readFile(join(root, "rows", next.label + ".json")))
+    assert.equal(nextRow.policyBefore, row.policyAfter)
+    assert.deepEqual(nextRow.wireIds, [3, 4])
+    assert.deepEqual(await run(ledger(root, plan)), { calls: 4, tokens: 102 })
+    assert.equal(received.length, 4)
+    if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") console.log(JSON.stringify({
+      evidence: "EVIDENCE_NORMAL_WORKER_HANDOFF", mode: episode.mode, crashPoint: normalHandoff,
+      rowSha256: handoff.rowSha256, nativeHeadSha256: handoff.headSha256,
+      beforeRevision: row.beforeRevision, afterRevision: row.afterRevision, wireIds: row.wireIds,
+      preservedNativeHeadDuringRecovery: true, preservedWorkerRow: true, tokens: row.tokens, recoveryCalls: 0,
+      changedStagedOutcomeRejected: normalHandoff === "descriptor", successfulReleases: 1,
+      nextWireIds: nextRow.wireIds, nextPolicyChainMatched: nextRow.policyBefore === row.policyAfter, modelCalls: 0,
+    }))
+    return
+  }
   if (archived) {
     assert.equal(checked.status, "RESPONSE_PREFIX_RECORDED")
     assert.equal(checked.observedTokens, 51)

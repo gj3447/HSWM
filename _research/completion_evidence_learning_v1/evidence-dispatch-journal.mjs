@@ -1,5 +1,6 @@
 /** Bound exact request and response bytes without relying on the worker's error handler. */
 import { lstat, readFile, readdir } from "node:fs/promises"
+import { hostname } from "node:os"
 import { join } from "node:path"
 import { canonical, sha256 } from "./domain.mts"
 import { validateEpisode, validateTokenBudget, actualTokens } from "./guards.mts"
@@ -30,12 +31,22 @@ const recordedBytes = (record, allowEmpty = false) => {
   return bytes
 }
 
-export async function publishEvidenceIntent(root, next, raw, tokenized, observedTokens) {
+const checkpointContract = "application/vnd.hswm.evidence-hop-checkpoint-v1+json"
+const checkpointRecord = (checkpoint, worker) => {
+  require(checkpoint?.mediaType === checkpointContract && Number.isSafeInteger(checkpoint.byteLength) &&
+    checkpoint.byteLength > 0 && checkpoint.byteLength <= 262144 && /^[a-f0-9]{64}$/.test(checkpoint.sha256) &&
+    typeof worker?.host === "string" && worker.host.length > 0 && Number.isSafeInteger(worker.pid) && worker.pid > 1,
+  "Invalid native dispatch checkpoint or worker identity")
+  return { checkpoint, worker }
+}
+
+export async function publishEvidenceIntent(root, next, raw, tokenized, observedTokens, checkpoint) {
   const request = decode(raw)
   validateEpisode(next.episode)
   validateTokenBudget(tokenized, observedTokens, request.max_tokens)
   const record = { ...identity(next), ...encoded(raw), count: tokenized.count, max_model_len: tokenized.max_model_len,
-    reservedTokens: tokenized.count + request.max_tokens }
+    reservedTokens: tokenized.count + request.max_tokens,
+    ...(checkpoint === undefined ? {} : checkpointRecord(checkpoint, { host: hostname(), pid: process.pid })) }
   await publishCompletionRecord(journal(root), nameFor(next.ordinal, "intent"), record)
   return record.bodySha256
 }
@@ -80,7 +91,8 @@ export async function inspectEvidenceDispatch(root, plan, planSha256) {
     validateTokenBudget(source, observedTokens, request.max_tokens)
     require(source.reservedTokens === source.count + request.max_tokens && typeof request.model === "string" &&
       (plan.model === "UNIQUE_REGISTERED_MODEL" || request.model === plan.model), "Dispatch reservation or model mismatch")
-    const row = { ordinal, episode, requestSha256: source.bodySha256, requestBytes: source.byteLength, reservedTokens: source.reservedTokens }
+    const row = { ordinal, episode, requestSha256: source.bodySha256, requestBytes: source.byteLength, reservedTokens: source.reservedTokens,
+      ...(source.checkpoint === undefined ? {} : checkpointRecord(source.checkpoint, source.worker)) }
     if (!present.has(nameFor(ordinal, "response"))) {
       unresolved = row
       continue
@@ -160,4 +172,16 @@ export async function recoverEvidenceResponseProjection(root, plan, planSha256, 
   const restored = await projectEvidenceResponse(root, entry, recordedBytes(archived))
   return { status: "RESPONSE_PROJECTION_VERIFIED", ordinal, responseSha256: entry.responseSha256,
     elapsedMs: entry.elapsedMs, tokens: entry.tokens, restored, workerState: "UNMODIFIED" }
+}
+
+export async function readEvidenceHopForReplay(root, plan, planSha256, ordinal) {
+  const snapshot = await inspectEvidenceDispatch(root, plan, planSha256)
+  const entry = snapshot.completed.at(-1)
+  require(snapshot.unresolved === null && snapshot.budgetProblem === null && snapshot.pending === 0 &&
+    entry?.ordinal === ordinal && entry.checkpoint !== undefined, "Replay requires the last settled response and its exact native checkpoint")
+  const archived = await readCompletionRecord(join(journal(root), nameFor(ordinal, "response")))
+  const expected = identity({ planSha256, ordinal, episode: entry.episode })
+  require(archived.contract === expected.contract && canonical(identity(archived)) === canonical(expected) &&
+    archived.requestSha256 === entry.requestSha256 && archived.bodySha256 === entry.responseSha256, "Archived response changed before replay")
+  return { entry, response: recordedBytes(archived) }
 }

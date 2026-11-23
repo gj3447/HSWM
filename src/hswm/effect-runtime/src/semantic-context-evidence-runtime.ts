@@ -1,18 +1,20 @@
 /** Query-driven local retrieval using the existing native activation, owner admission and W loop. */
 import { Data, Effect, Either, Ref, Schema } from "effect"
 import type { CanonicalAtomV2DurableRuntime } from "./canonical-atom-v2-durable-runtime.js"
-import { canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
+import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, type CanonicalAtomV2Key } from "./canonical-atom-v2-schema.js"
 import { makeCanonicalAtomV2ContentDescriptor, type CanonicalAtomV2ContentDescriptor } from "./canonical-atom-v2-content.js"
-import { contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
+import { ContextSpecSchema, contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { parseJson } from "./adaptive-domain.js"
 import { evidenceActionUncertaintyFormat } from "./adaptive-output-domain.js"
 import { decodeContextCell, prepareSemanticContext } from "./semantic-context-runtime.js"
 import { executeActivationLoop, ActivationAssessmentSchema, type ActivationLoopPorts } from "./semantic-context-loop-runtime.js"
 import { ActivationFeaturesSchema, type ActivationFeatures } from "./semantic-context-activation-domain.js"
 import { EvidenceResourceScopeSchema, EvidenceStepSchema, inspectEvidenceAction, reserveEvidenceWire, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
-import { AdaptiveExecutorError } from "./adaptive-executor.js"
+import { AdaptiveExecutorError, type AdaptiveHttpRequest } from "./adaptive-executor.js"
 
 export const EVIDENCE_STEP_MEDIA = "application/vnd.hswm.evidence-step-v1+json"
+const checkpointMedia = "application/vnd.hswm.evidence-hop-checkpoint-v1+json"
+const wireMedia = "application/vnd.hswm.context-wire-request-v1+json"
 type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 type WireHold = { readonly reason: "WIRE_BUDGET"; readonly stepKey: CanonicalAtomV2Key;
   readonly maximumWireBytes: number; readonly remainingWireBytes: number; readonly attemptedRequest: CanonicalAtomV2ContentDescriptor }
@@ -29,6 +31,21 @@ export class EvidenceTraversalTransportError extends Data.TaggedError("EvidenceT
 }> {}
 const invalid = (detail: string) => contextError("EVIDENCE_TRAVERSAL_INVALID", detail)
 const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
+const digest = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))
+const HopCheckpoint = Schema.Struct({
+  contract: Schema.Literal("hswm-evidence-hop-checkpoint/v1"), journalLineageId: Schema.NonEmptyString,
+  headSha256: digest, stateRevision: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  stepKey: CanonicalAtomV2KeySchema, policyKey: CanonicalAtomV2KeySchema, planSha256: digest,
+  spec: ContextSpecSchema, features: ActivationFeaturesSchema, mode: Schema.Literal("TRAIN", "AUDIT"), cell: Schema.Unknown,
+  attemptedRequest: CanonicalAtomV2ContentSchema,
+  visited: Schema.Array(Schema.Struct({ sourceId: Schema.NonEmptyString, key: CanonicalAtomV2KeySchema, sha256: digest })).pipe(Schema.maxItems(64)),
+  previous: Schema.NullOr(Schema.Struct({ trace: CanonicalAtomV2ContentSchema, policyAfter: Schema.NullOr(CanonicalAtomV2KeySchema) }))
+})
+const evidenceText = (bytes: Uint8Array) => Effect.try({
+  try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes), catch: () => invalid("Evidence must be complete UTF-8")
+})
+const stage = (runtime: Runtime, media: string, record: unknown) => runtime.stageContent(media, new TextEncoder().encode(contextJson(record)))
+const transportError = (detail: string) => new AdaptiveExecutorError({ code: "HTTP_FAILED", detail })
 const currentAtom = (runtime: Runtime, key: CanonicalAtomV2Key) => Effect.gen(function* () {
   const state = (yield* runtime.snapshot).canonical
   const versions = state.atoms.filter(a => a.key.schemaVersion === key.schemaVersion && a.key.lineageId === key.lineageId && a.key.atomUid === key.atomUid)
@@ -51,7 +68,87 @@ export interface EvidenceTraversalPorts<E, R> extends ActivationLoopPorts<E, R> 
   readonly features: (plan: ContextPlan, step: EvidenceStep) => Effect.Effect<ActivationFeatures, E, R>
   readonly target: (policyKey: CanonicalAtomV2Key) => unknown
   readonly predictionOptions?: (plan: ContextPlan, step: EvidenceStep) => Effect.Effect<ReadonlyArray<string>, E, R>
+  /** The transport that durably binds its intent to the exact native checkpoint. */
+  readonly checkpointedHttp?: (request: AdaptiveHttpRequest, checkpoint: CanonicalAtomV2ContentDescriptor) =>
+    Effect.Effect<Uint8Array, AdaptiveExecutorError>
 }
+
+const bindAssessment = (runtime: Runtime, execution: Parameters<ActivationLoopPorts<never, never>["evaluate"]>[0],
+  external: typeof ActivationAssessmentSchema.Type, rejection: string | null) => Effect.gen(function* () {
+  const outcome = yield* stage(runtime, "application/vnd.hswm.evidence-action-outcome-v1+json", {
+    external, actionIntegrity: rejection ?? "VALID", trace: execution.trace?.traceContent ?? null, semanticTruth: "EXTERNAL_EVALUATOR_ONLY"
+  })
+  return { ...external, reward: rejection && external.reward !== null ? 0 : external.reward,
+    continue: rejection ? false : external.continue, observed: contextJson({ outcome, actionIntegrity: rejection ?? "VALID" }) }
+})
+
+/** Re-evaluate one archived response at its exact native head; the only transport is local byte comparison. */
+export const replayArchivedEvidenceHop = <E, R>(runtime: Runtime, rawCheckpoint: unknown,
+  archive: { readonly requestSha256: string; readonly response: Uint8Array; readonly mode: "TRAIN" | "AUDIT" },
+  ports: Pick<ActivationLoopPorts<E, R>, "evaluate" | "admit"> & { readonly target: (policyKey: CanonicalAtomV2Key) => unknown }) => Effect.gen(function* () {
+  const content = yield* Schema.decodeUnknown(CanonicalAtomV2ContentSchema)(rawCheckpoint, { onExcessProperty: "error" })
+  if (content.mediaType !== checkpointMedia || content.byteLength > 262144 || archive.response.byteLength < 1 || archive.response.byteLength > 1048576)
+    return yield* Effect.fail(invalid("Expected bounded archived response and native checkpoint"))
+  const saved = yield* Schema.decodeUnknown(HopCheckpoint)(
+    yield* parseJson(yield* evidenceText(yield* runtime.readContent(content))), { onExcessProperty: "error" })
+  if (saved.mode !== archive.mode) return yield* Effect.fail(invalid("Archived hop mode differs from the registered episode"))
+  const head = yield* runtime.snapshot
+  if (head.journalLineageId !== saved.journalLineageId || head.journalHead.sha256 !== saved.headSha256 ||
+      head.canonical.revision !== saved.stateRevision) return yield* Effect.fail(invalid("Archived hop's native head moved; refusing replay"))
+  const { step } = yield* readEvidenceStep(runtime, saved.stepKey)
+  if (step.policyUid !== saved.policyKey.atomUid)
+    return yield* Effect.fail(invalid("Archived hop no longer matches the admitted step"))
+  const plan = yield* prepareSemanticContext(runtime, { ...step.spec, event: saved.spec.event })
+  if (plan.planSha256 !== saved.planSha256 || contextHash(plan.spec) !== contextHash(saved.spec))
+    return yield* Effect.fail(invalid("Archived hop plan differs from native readback"))
+  const event = yield* Schema.decodeUnknown(Schema.Struct({
+    previous: Schema.NullOr(digest), allowedResources: Schema.optional(EvidenceResourceScopeSchema)
+  }))(yield* parseJson(saved.spec.event))
+  if (event.previous !== (saved.previous?.trace.sha256 ?? null) ||
+      (event.allowedResources !== undefined && !event.allowedResources.includes(step.resource)))
+    return yield* Effect.fail(invalid("Archived hop predecessor or resource scope differs"))
+  if (saved.previous) {
+    yield* runtime.readContent(saved.previous.trace)
+    if (saved.previous.policyAfter) yield* currentAtom(runtime, saved.previous.policyAfter)
+  }
+  if (new Set(saved.visited.map(source => source.sourceId)).size !== saved.visited.length)
+    return yield* Effect.fail(invalid("Archived evidence has duplicate source IDs"))
+  const visited = yield* Effect.forEach(saved.visited, source => Effect.gen(function* () {
+    const actual = yield* currentAtom(runtime, source.key)
+    if (actual.content.sha256 !== source.sha256 || !plan.bindings.some(binding =>
+      binding.participants.some(role => role.role === "evidence" && same(role.key, source.key) && role.content.sha256 === source.sha256)))
+      return yield* Effect.fail(invalid("Archived evidence differs from the exact native role"))
+    const text = yield* evidenceText(yield* runtime.readContent(actual.content))
+    return { ...source, text }
+  }))
+  if (saved.attemptedRequest.mediaType !== wireMedia || saved.attemptedRequest.byteLength > 1048576 ||
+      saved.attemptedRequest.sha256 !== archive.requestSha256)
+    return yield* Effect.fail(invalid("Archived request descriptor is outside the wire contract"))
+  const originalWire = yield* runtime.readContent(saved.attemptedRequest)
+  const response = Uint8Array.from(archive.response)
+  let replayed = false
+  const result = yield* executeActivationLoop(runtime, plan, {
+    mode: saved.mode, decision: { policyKey: saved.policyKey, features: saved.features, mode: saved.mode === "TRAIN" ? "EXPLORE" : "EXPLOIT" },
+    cell: saved.cell, target: ports.target(saved.policyKey),
+    presentation: event.allowedResources === undefined ? "source_evidence_tail" : "evidence_action_compact"
+  }, {
+    ...ports,
+    http: { postJson: request => Effect.suspend(() => {
+      if (replayed || request.body.byteLength !== originalWire.byteLength || !originalWire.every((byte, index) => byte === request.body[index]))
+        return Effect.fail(transportError("Rebuilt wire request differs from the archived checkpoint"))
+      replayed = true
+      return Effect.succeed(response)
+    }) },
+    evaluate: execution => Effect.gen(function* () {
+      if (!replayed || !execution.trace) return yield* Effect.fail(invalid("Archived response was not used"))
+      const checked = inspectEvidenceAction(execution.trace.prediction, step, visited, event.allowedResources)
+      const external = yield* Schema.decodeUnknown(ActivationAssessmentSchema)(yield* ports.evaluate(execution), { onExcessProperty: "error" })
+      return yield* bindAssessment(runtime, execution, external, Either.isLeft(checked) ? checked.left.code : null)
+    })
+  })
+  return { result, stepKey: saved.stepKey, prior: saved.previous, checkpoint: content }
+})
+
 export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   readonly entry: CanonicalAtomV2Key; readonly question: string; readonly mode: "TRAIN" | "AUDIT"; readonly cell: unknown
   readonly maximumHops: number; readonly maximumEvidenceBytes: number; readonly maximumWireBytes: number
@@ -125,7 +222,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
       if (sourceAtom.content.sha256 !== source.sha256) return yield* Effect.fail(invalid("Evidence content pin mismatch"))
       if (evidenceBytes + sourceAtom.content.byteLength > request.maximumEvidenceBytes) return yield* finish("EVIDENCE_BUDGET")
       const bytes = yield* runtime.readContent(sourceAtom.content)
-      const sourceText = yield* Effect.try({ try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes), catch: () => invalid("Evidence must be complete UTF-8") })
+      const sourceText = yield* evidenceText(bytes)
       evidenceBytes += bytes.byteLength
       visited.push({ ...source, text: sourceText }); pinned.push({ key: source.key, sha256: source.sha256 })
     }
@@ -150,7 +247,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
       mode: request.mode, target: ports.target(policy.key), cell, presentation: allowedResources === undefined ? "source_evidence_tail" : "evidence_action_compact" }, {
       ...ports,
       http: { postJson: call => Effect.gen(function* () {
-        const attemptedRequest = yield* makeCanonicalAtomV2ContentDescriptor("application/vnd.hswm.context-wire-request-v1+json", call.body)
+        const attemptedRequest = yield* makeCanonicalAtomV2ContentDescriptor(wireMedia, call.body)
           .pipe(Either.mapLeft(() => new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cannot describe the bounded request body" })))
         const wireBytesBeforeAttempt = wireBytes
         const reserved = reserveEvidenceWire(maximumWireBytes, wireBytesBeforeAttempt, call.body.byteLength)
@@ -161,7 +258,23 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
           return yield* Effect.fail(new AdaptiveExecutorError({ code: "HTTP_FAILED", detail: "Cumulative traversal wire budget exceeded before provider call" }))
         }
         wireBytes = reserved
-        const response = yield* ports.http.postJson(call).pipe(Effect.either)
+        let dispatched = (input: AdaptiveHttpRequest) => ports.http.postJson(input)
+        const boundTransport = ports.checkpointedHttp
+        if (boundTransport) {
+          const checkpoint = yield* Effect.gen(function* () {
+            const head = yield* runtime.snapshot
+            if (head.canonical.revision !== plan.stateRevision) return yield* Effect.fail(invalid("Native head changed before dispatch checkpoint"))
+            const previous = hops.at(-1)?.result
+            const bound: typeof HopCheckpoint.Type = { contract: "hswm-evidence-hop-checkpoint/v1",
+              journalLineageId: head.journalLineageId, headSha256: head.journalHead.sha256, stateRevision: plan.stateRevision,
+              stepKey: cursor, policyKey: policy.key, planSha256: plan.planSha256, spec: plan.spec, features, mode: request.mode,
+              cell, attemptedRequest, visited: visited.map(({ text: _text, ...v }) => v),
+              previous: previous?.execution.trace ? { trace: previous.execution.trace.traceContent, policyAfter: previous.readback?.atom.key ?? null } : null }
+            return yield* stage(runtime, checkpointMedia, bound)
+          }).pipe(Effect.mapError(() => transportError("Native dispatch checkpoint could not be staged")))
+          dispatched = input => boundTransport(input, checkpoint)
+        }
+        const response = yield* dispatched(call).pipe(Effect.either)
         if (Either.isRight(response)) return response.right
         const failed: UnknownTransport = { reason: "TRANSPORT_OUTCOME_UNKNOWN", stepKey: cursor,
           planSha256: plan.planSha256, policyKey: policy.key, maximumWireBytes, wireBytesBeforeAttempt,
@@ -176,12 +289,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
         rejection = execution.trace === null ? "NOT_EXECUTED" : Either.isLeft(checked) ? checked.left.code : null
         const external = yield* Schema.decodeUnknown(ActivationAssessmentSchema)(yield* ports.evaluate(execution), { onExcessProperty: "error" })
         yield* recheck()
-        const outcome = yield* runtime.stageContent("application/vnd.hswm.evidence-action-outcome-v1+json", new TextEncoder().encode(contextJson({
-          external, actionIntegrity: rejection ?? "VALID", trace: execution.trace?.traceContent ?? null, semanticTruth: "EXTERNAL_EVALUATOR_ONLY"
-        })))
-        return { ...external, reward: rejection && external.reward !== null ? 0 : external.reward,
-          continue: rejection ? false : external.continue,
-          observed: contextJson({ outcome, actionIntegrity: rejection ?? "VALID" }) }
+        return yield* bindAssessment(runtime, execution, external, rejection)
       })
     }).pipe(Effect.either)
     if (Either.isLeft(attempt)) {

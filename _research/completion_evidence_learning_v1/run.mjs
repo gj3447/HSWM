@@ -2,6 +2,7 @@
 /** Bounded research consumer of the native execution/admission loop. No replacement learner. */
 import { readFile, writeFile, mkdir, readdir, realpath, lstat, unlink, copyFile, link, chmod } from "node:fs/promises"
 import { constants } from "node:fs"
+import { hostname } from "node:os"
 import { resolve, join, dirname, basename, sep } from "node:path"
 import { pathToFileURL, fileURLToPath } from "node:url"
 import { execFile } from "node:child_process"
@@ -13,7 +14,7 @@ import { schema, grant, config, key, target, stepFor, seed } from "./bootstrap.m
 import { schedule, validateEpisode, validateProtocol, actualTokens, validateTokenBudget } from "./guards.mts"
 import { controlledProtocol, projectTrainingObservations, questionWithTrainingObservations, sharedObservationArms, usesMatchedObservations } from "./matched-observations.mts"
 import { evidenceDispatchContract, evidenceDispatchDirectory, inspectEvidenceDispatch, publishEvidenceIntent,
-  publishEvidenceResponse, projectEvidenceResponse, recoverEvidenceResponseProjection } from "./evidence-dispatch-journal.mjs"
+  publishEvidenceResponse, projectEvidenceResponse, recoverEvidenceResponseProjection, readEvidenceHopForReplay } from "./evidence-dispatch-journal.mjs"
 import { syncDirectory } from "./completion-immutable-record.mjs"
 
 export const io = f => Effect.tryPromise({ try: f, catch: e => new Error(String(e)) })
@@ -210,7 +211,7 @@ export const releaseEpisode = (root, label) => Effect.gen(function* () {
 })
 export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
   const { arm, caseId, label } = episode
-  return { postJson: request => Effect.gen(function* () {
+  return { postJson: (request, checkpoint) => Effect.gen(function* () {
       yield* scope(root)
       const used = yield* ledger(root, p), number = used.calls + 1
       yield* need(number <= p.maximumCalls && used.tokens < p.maximumTotalTokens, "Provider budget exhausted")
@@ -234,7 +235,7 @@ export const measuredHttp = (root, p, r, selectedModel, episode, wireIds) => {
         return sha256(raw)
       }) } : null
       const requestSha256 = dispatch === null ? null :
-        yield* io(() => publishEvidenceIntent(root, dispatch, request.body, tokenized, used.tokens))
+        yield* io(() => publishEvidenceIntent(root, dispatch, request.body, tokenized, used.tokens, checkpoint))
       if (dispatch !== null) {
         yield* need(canonical(yield* scope(root)) === canonical(p), "Dispatch plan changed after intent")
       }
@@ -338,6 +339,44 @@ export const matchedEntryContrast = (r, root, p, content, snapshots) => Effect.g
   return { observationSha256: content.sha256, rows, firstOperatorChanges: rows.filter(row => row.operatorChanged).length }
 })
 
+const evaluateEpisode = (p, c, sources) => execution => Effect.sync(() => {
+  const judged = assess(c, execution.selection.policyKey.atomUid.slice("policy:".length), parseAction(execution.trace?.prediction ?? ""), sources)
+  return { reward: Number(judged.correct), observed: JSON.stringify({ caseId: c.id, ...judged }), source: p.evaluator, continue: true }
+})
+
+const replayArchivedHop = (root, ordinal) => Effect.gen(function* () {
+  const p = yield* scope(root)
+  const { planSha256 } = yield* dispatchRegistration(root, p)
+  const { entry, response } = yield* io(() => readEvidenceHopForReplay(root, p, planSha256, ordinal))
+  const { episode, worker } = entry
+  const { pid, ...held } = yield* json(join(root, "worker.lock"))
+  yield* need(worker.host === hostname() && worker.pid === pid && canonical(held) === canonical(episode) &&
+    canonical(yield* json(join(root, "attempts", `${episode.label}.json`))) === canonical({ ...episode, pid }),
+  "Archived hop must belong to the native attempt on this host")
+  const gone = yield* io(async () => {
+    try { process.kill(pid, 0); return false } catch (error) { if (error.code === "ESRCH") return true; throw error }
+  })
+  yield* need(gone, "Original worker is still running")
+  const r = yield* loadRuntime()
+  const c = p.cases.find(candidate => candidate.id === episode.caseId)
+  const sources = Object.fromEntries(p.nodes.map(node => [node.id, node.source]))
+  return yield* withStore(r, root, episode.arm, Effect.gen(function* () {
+    const runtime = yield* r.CanonicalAtomV2DurableRuntime
+    const replay = yield* r.replayArchivedEvidenceHop(runtime, entry.checkpoint, {
+      requestSha256: entry.requestSha256, response, mode: episode.mode
+    }, {
+      target: key => target(key.atomUid, key.revisionId + 1), evaluate: evaluateEpisode(p, c, sources),
+      admit: proposal => Effect.gen(function* () {
+        yield* need(canonical(yield* scope(root)) === canonical(p), "Replay registration changed before native admission")
+        return yield* runtime.submit(proposal.candidate)
+      })
+    })
+    return { status: "ARCHIVED_HOP_REPLAYED", ordinal, episode, stepKey: replay.stepKey,
+      prior: replay.prior, trace: replay.result.execution.trace?.traceContent ?? null, policyAfter: replay.result.readback?.atom.key ?? null,
+      score: replay.result.assessment.reward, providerCalls: 0 }
+  }))
+})
+
 const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
   const p = yield* scope(root), episode = { arm, caseId, label, mode }
   yield* claimEpisode(root, episode)
@@ -353,13 +392,11 @@ const one = (root, arm, caseId, label, mode) => Effect.gen(function* () {
     }
     const input = traversalInput(p, c, question, mode, { base_url: p.transport, model: selectedModel.id, max_tokens: p.maxTokens })
     const result = yield* r.executeEvidenceTraversal(runtime, input, {
-      http, admit: proposal => runtime.submit(proposal.candidate), target: k => target(k.atomUid, k.revisionId + 1),
+      http, ...(p.dispatchJournal === evidenceDispatchContract ? { checkpointedHttp: http.postJson } : {}),
+      admit: proposal => runtime.submit(proposal.candidate), target: k => target(k.atomUid, k.revisionId + 1),
       predictionOptions: (_plan, step) => io(async () => evidenceChoices(step, sources, allowedResources(c))),
       features: traversalFeatures(r, c),
-      evaluate: execution => Effect.sync(() => {
-        const judged = assess(c, execution.selection.policyKey.atomUid.slice("policy:".length), parseAction(execution.trace?.prediction ?? ""), sources)
-        return { reward: Number(judged.correct), observed: JSON.stringify({ caseId, ...judged }), source: p.evaluator, continue: true }
-      })
+      evaluate: evaluateEpisode(p, c, sources)
     })
     const after = yield* policies(runtime), afterRevision = (yield* runtime.snapshot).canonical.revision
     yield* need(mode !== "AUDIT" || policyHash(before) === policyHash(after) && beforeRevision === afterRevision, "AUDIT changed canonical state")
@@ -482,8 +519,8 @@ const run = (root, stage = "FULL") => Effect.gen(function* () {
 })
 const main = () => Effect.gen(function* () {
   const [command, input, ...args] = process.argv.slice(2)
-  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch"].includes(command))
-    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
+  if (!input || !["prepare", "prepare-controlled", "run", "develop", "train", "resume-audit", "worker", "check", "inspect-dispatch", "recover-dispatch", "replay-archived-hop"].includes(command))
+    return { usage: "prepare NEW_ARTIFACT_ROOT USL_CHECKOUT [MODEL_ID] | prepare-controlled NEW_ARTIFACT_ROOT ARCHIVED_V3_STUDY [MODEL_ID] | run ROOT | develop ROOT | train ROOT | resume-audit ROOT | inspect-dispatch ROOT | recover-dispatch ROOT ORDINAL | replay-archived-hop ROOT ORDINAL | check ROOT (managed runner); worker is internal" }
   const root = resolve(input)
   if (command === "prepare") return yield* prepare(root, args[0] ?? "../USL", args[1])
   if (command === "prepare-controlled") {
@@ -496,6 +533,10 @@ const main = () => Effect.gen(function* () {
     yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Recovery requires one exact dispatch ordinal")
     const { plan, planSha256 } = yield* dispatchRegistration(root)
     return yield* io(() => recoverEvidenceResponseProjection(root, plan, planSha256, Number(args[0])))
+  }
+  if (command === "replay-archived-hop") {
+    yield* need(args.length === 1 && /^[1-9][0-9]{0,2}$/.test(args[0]), "Replay requires one exact dispatch ordinal")
+    return yield* replayArchivedHop(root, Number(args[0]))
   }
   if (command === "run") return yield* run(root)
   if (command === "develop") return yield* run(root, "DEVELOPMENT_ONLY")

@@ -1,21 +1,21 @@
 import assert from "node:assert/strict"
 import { execFile, spawn } from "node:child_process"
 import { once } from "node:events"
-import { chmod, mkdtemp, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { chmod, mkdtemp, mkdir, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
-import { Effect } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
+import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
 import { readAuditResumeRows } from "./check.mjs"
 import { cases, protocol, sha256 } from "./domain.mts"
 import { schedule } from "./guards.mts"
 import { controlledProtocol } from "./matched-observations.mts"
 import { claimEpisode, inventory, releaseEpisode, loadRuntime, policies, withStore, ledger } from "./run.mjs"
 import { sourceIds } from "./corpus.mjs"
-import { seed } from "./bootstrap.mjs"
+import { seed, target } from "./bootstrap.mjs"
 import { evidenceDispatchContract, evidenceDispatchDirectory } from "./evidence-dispatch-journal.mjs"
 
 const run = Effect.runPromise
@@ -212,7 +212,10 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
   worker.stderr.on("data", chunk => { stderr += chunk })
   worker.stdout.resume()
   t.after(() => { if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL") })
-  assert.deepEqual(await once(worker, "close"), [null, "SIGKILL"], stderr)
+  const exited = await once(worker, "close")
+  const diagnostics = worker.signalCode === "SIGKILL" ? [] :
+    await Promise.all((await readdir(root)).filter(file => /^failure-/.test(file)).map(file => readFile(join(root, file), "utf8")))
+  assert.deepEqual(exited, [null, "SIGKILL"], [stderr, ...diagnostics].join("\n"))
   if (!archived) assert.equal(killed, true, stderr)
   assert.equal(received.length, 2)
   const workerClaim = JSON.parse(await readFile(join(root, "worker.lock"), "utf8"))
@@ -276,12 +279,77 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
     await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, ...args], { timeout: 10000 }),
       error => error.code === 1 && /EEXIST/.test(error.stderr))
     assert.equal(received.length, 2)
+    const beforeReplay = await run(withStore(r, root, "learned", Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      const saved = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(response.checkpoint)))
+      const features = { ...saved.features, values: saved.features.values.map((value, index) => index === 1 ? value / 2 : value) }
+      const forged = yield* runtime.stageContent(response.checkpoint.mediaType, new TextEncoder().encode(JSON.stringify({ ...saved, features })))
+      const mismatch = yield* Effect.either(r.replayArchivedEvidenceHop(runtime, forged, {
+        requestSha256: response.requestSha256, response: secondResponse, mode: episode.mode
+      }, {
+        target: key => target(key.atomUid, key.revisionId + 1),
+        evaluate: () => Effect.die("Changed request must be refused before evaluation"),
+        admit: () => Effect.die("Changed request must be refused before admission")
+      }))
+      assert.equal(mismatch._tag, "Left")
+      assert.equal(mismatch.left.code, "CONTEXT_EXECUTION_FAILED")
+      return yield* runtime.snapshot
+    })))
+    const replay = () => promisify(execFile)(process.execPath,
+      ["--import", storageOnly, cli, "replay-archived-hop", root, "2"], { timeout: 15000 })
+    const intentPath = join(root, evidenceDispatchDirectory, "2-intent.json")
+    const originalIntent = await readFile(intentPath)
+    const { checkpoint: _checkpoint, worker: _worker, ...olderIntent } = JSON.parse(originalIntent)
+    await chmod(intentPath, 0o600)
+    await writeFile(intentPath, JSON.stringify(olderIntent))
+    await chmod(intentPath, 0o400)
+    await assert.rejects(replay(), error => error.code === 1 && /exact native checkpoint/.test(error.stderr))
+    await chmod(intentPath, 0o600)
+    await writeFile(intentPath, originalIntent)
+    await chmod(intentPath, 0o400)
+    const competitors = await Promise.allSettled([replay(), replay()])
+    const accepted = competitors.filter(result => result.status === "fulfilled")
+    assert.equal(accepted.length, 1, JSON.stringify(competitors))
+    assert.equal(competitors.filter(result => result.status === "rejected" && result.reason.code === 1).length, 1)
+    const resumed = JSON.parse(accepted[0].value.stdout)
+    assert.equal(resumed.status, "ARCHIVED_HOP_REPLAYED")
+    assert.equal(resumed.providerCalls, 0)
+    assert.deepEqual(resumed.episode, episode)
+    assert.ok(resumed.prior?.trace)
+    assert.equal(resumed.prior.policyAfter.atomUid, "policy:root")
+    assert.equal(resumed.prior.policyAfter.revisionId, 1)
+    assert.equal(resumed.policyAfter.atomUid, `policy:${firstCase.sourceId}`)
+    assert.equal(resumed.policyAfter.revisionId, 1)
+    const reopened = await run(withStore(r, root, "learned", Effect.gen(function* () {
+      const runtime = yield* r.CanonicalAtomV2DurableRuntime
+      const trace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(resumed.trace)))
+      assert.equal(trace.transport.request.sha256, response.requestSha256)
+      assert.equal(trace.transport.response.sha256, response.responseSha256)
+      assert.deepEqual(Buffer.from(yield* runtime.readContent(trace.transport.response)), secondResponse)
+      return yield* runtime.snapshot
+    }), true))
+    assert.equal(reopened.canonical.revision, beforeReplay.canonical.revision + 1)
+    assert.deepEqual(reopened.canonical.atoms.find(atom => atom.key.atomUid === "policy:root" && atom.key.revisionId === 1),
+      beforeReplay.canonical.atoms.find(atom => atom.key.atomUid === "policy:root" && atom.key.revisionId === 1))
+    const replayedStore = await inventory(join(root, "stores"))
+    await assert.rejects(replay(), error => error.code === 1)
+    assert.deepEqual(await inventory(join(root, "stores")), replayedStore)
+    assert.deepEqual(await inventory(join(root, "rows")), originalRows)
+    assert.deepEqual(await readFile(join(root, "worker.lock")), originalClaim)
+    assert.equal(received.length, 2)
     if (process.env.HSWM_WORKER_CRASH_EVIDENCE === "1") {
       console.log(JSON.stringify({ evidence: "EVIDENCE_RESPONSE_PROJECTION_SIGKILL", signal: worker.signalCode,
         localHttpRequests: received.length, archivedResponses: checked.completed.length, observedTokens: checked.observedTokens,
         responseSha256: response.responseSha256, restoredProjectionFiles: outcomes.flatMap(result => result.restored).length,
         elapsedFromArchive: true, legacyElapsedUnknown: true, conflictRejectedWithoutWrites: true,
         idempotent: true, nativeStoreUnchanged: true, workerClaimRetained: true, modelCalls: 0 }))
+      console.log(JSON.stringify({ evidence: "EVIDENCE_ARCHIVED_HOP_REPLAY", ordinal: resumed.ordinal,
+        localHttpRequests: received.length, replayProviderCalls: resumed.providerCalls,
+        beforeRevision: beforeReplay.canonical.revision, afterRevision: reopened.canonical.revision,
+        policyAfter: resumed.policyAfter, priorPolicy: resumed.prior.policyAfter,
+        requestSha256: response.requestSha256, responseSha256: response.responseSha256,
+        score: resumed.score, mismatchRejectedBeforeEvaluation: true, missingCheckpointRefused: true,
+        concurrentReplaySucceeded: accepted.length, duplicateRefused: true, workerClaimRetained: true }))
     }
     return
   }
@@ -293,7 +361,10 @@ for (const { archived, name } of crashCases) test(name, { timeout: 60000 }, asyn
   assert.deepEqual(checked.unresolved.episode, episode)
   assert.equal(checked.unresolved.reservedTokens, 20 + protocol.maxTokens)
   await assert.rejects(recover(), error => error.code === 1 && /No exact archived response/.test(error.stderr))
-  assert.deepEqual(await inventory(root), snapshot)
+  await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, "replay-archived-hop", root, "2"], { timeout: 10000 }),
+    error => error.code === 1 && /last settled response/.test(error.stderr))
+  // A replay refusal may append its diagnostic, but cannot touch any wire files.
+  assert.deepEqual((await inventory(root)).filter(item => !/^failure-/.test(item.path)), snapshot)
   await assert.rejects(promisify(execFile)(process.execPath, ["--import", storageOnly, cli, ...args], { timeout: 10000 }),
     error => error.code === 1 && /EEXIST/.test(error.stderr))
   assert.equal(received.length, 2)

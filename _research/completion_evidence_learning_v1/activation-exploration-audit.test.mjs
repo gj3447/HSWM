@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
 import { executeActivationLoop } from '../../src/hswm/effect-runtime/dist/semantic-context-loop-runtime.js'
 import { loadRuntime, unwrap } from './run.mjs'
-import { explorePrefix } from './activation-exploration-audit.mjs'
+import { exploreActionSupport, explorePrefix } from './activation-exploration-audit.mjs'
 
 const native = await Effect.runPromise(loadRuntime())
 const config = { encoderRevision: 'exploration-audit-test/v1', featureNames: ['bias'], alpha: 0.5 }
@@ -89,4 +89,22 @@ test('native TRAIN exposes both operators and paired AUDIT calls read the same t
     assert.deepEqual(control, learned)
     assert.deepEqual(learned.trainingObservations, observations)
   }).pipe(Effect.provide(memory)))
+})
+
+test('balanced training can leave evaluation choices unchanged or switch them under different rewards', () => {
+  const plan = { planSha256: 'fixture', spec: { event: 'fixture', mandatoryRelationUids: [], maximumContextBytes: 4096,
+    candidates: [{ id: 'left' }, { id: 'right' }] }, bindings: [] }
+  const anchor = { plan, features: features(plan) }
+  const visits = Array(4).fill(anchor)
+  const cold = unwrap(native.initializeActivation(plan, config))
+  const support = exploreActionSupport(native, cold, visits, [anchor], 6)
+  assert.equal(support.rewardHistories, 16)
+  assert.equal(support.minimumObservations, 2)
+  assert.deepEqual(support.initialChoices, ['left'])
+  assert.ok(support.historiesByChangedAnchors[0] > 0)
+  assert.ok(support.historiesByChangedAnchors[1] > 0)
+  assert.equal(support.historiesByChangedAnchors[0] + support.historiesByChangedAnchors[1], 16)
+  assert.deepEqual(support.unchangedExample, [0, 0, 0, 0])
+  assert.deepEqual(support.changedExample.selected, ['right'])
+  assert.throws(() => exploreActionSupport(native, cold, Array(13).fill(anchor), [anchor], 6), /bounded TRAIN/)
 })

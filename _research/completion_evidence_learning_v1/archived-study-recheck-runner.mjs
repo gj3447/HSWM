@@ -44,9 +44,15 @@ const { Effect } = await import(pathToFileURL(resolve("src/hswm/effect-runtime/n
 const { check } = await import(pathToFileURL(config.check))
 const audit = await Effect.runPromise(check(config.study))
 const result = { audit, verifiedReadPins: usedPins.size }
-if (config.activationEffects !== undefined) {
+if (config.activationEffects !== undefined || config.explorationSupport !== undefined) {
   assert.deepEqual(audit, config.expectedAudit, "Replayed native result differs from archived check")
+}
+if (config.activationEffects !== undefined) {
   const { auditActivationEffects } = await import(pathToFileURL(config.activationEffects))
   result.activationEffects = await Effect.runPromise(auditActivationEffects(config.study))
+}
+if (config.explorationSupport !== undefined) {
+  const { auditExplorationSupport } = await import(pathToFileURL(config.explorationSupport))
+  result.explorationSupport = await Effect.runPromise(auditExplorationSupport(config.study))
 }
 console.log(JSON.stringify({ ...result, loadedFilesInsideMirror: moduleReads.size }))

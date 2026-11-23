@@ -82,11 +82,13 @@ def mirror_pins(study, workspace, mirror, pins):
     return mapping, restored
 
 
-def recheck(study, workspace, npm_cache, activation_effects=False):
+def recheck(study, workspace, npm_cache, activation_effects=False, exploration_support=False):
     study, workspace = study.resolve(strict=True), workspace.resolve(strict=True)
     metadata = {name: (study / name).read_bytes() for name in SNAPSHOT_METADATA}
     plan = json.loads(metadata["plan.json"])
     need(plan["contract"] in PROFILES, "Unsupported archived study profile")
+    if exploration_support:
+        need(plan["contract"] == "hswm-completion-evidence-study/v3", "Exploration support uses the archived v3 TRAIN schedule")
     need(Path(plan["root"]).resolve() == study, "Study differs from the recorded artifact root")
     plan_sha = digest(metadata["plan.json"])
     need(json.loads(metadata["access.json"])["planSha256"] == plan_sha, "Archived access and plan hashes differ")
@@ -112,11 +114,18 @@ def recheck(study, workspace, npm_cache, activation_effects=False):
                 (path / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
         audit_config = {"mirror": str(mirror), "study": str(study), "nodeVersion": plan["nodeVersion"],
                         "check": str(hswm / STUDY / "check.mjs"), "pins": mapping}
-        if activation_effects:
-            supplemental = hswm / STUDY / "activation-effect-audit.mjs"
-            need(not supplemental.exists(), "The supplemental analysis would overwrite an archived module")
-            shutil.copyfile(Path(__file__).with_name(supplemental.name), supplemental)
-            audit_config.update(activationEffects=str(supplemental), expectedAudit=expected)
+        additional = {}
+        for enabled, name, filename in (
+            (activation_effects, "activationEffects", "activation-effect-audit.mjs"),
+            (exploration_support, "explorationSupport", "activation-exploration-audit.mjs"),
+        ):
+            if enabled:
+                supplemental = hswm / STUDY / filename
+                need(not supplemental.exists(), "The supplemental analysis would overwrite an archived module")
+                shutil.copyfile(Path(__file__).with_name(filename), supplemental)
+                additional[name] = str(supplemental)
+        if additional:
+            audit_config.update(additional, expectedAudit=expected)
         config = temporary / "audit.json"
         config.write_text(json.dumps(audit_config), encoding="utf-8")
         runner = Path(__file__).with_name("archived-study-recheck-runner.mjs").resolve()
@@ -133,7 +142,7 @@ def recheck(study, workspace, npm_cache, activation_effects=False):
              "nodeVersion": plan["nodeVersion"], "pins": len(pins), "restoredBlobs": restored,
              "verifiedDirectSources": len(pins) - restored, "packages": versions, "audit": replay["audit"],
              "identicalToArchivedCheck": True, "loadedFilesInsideMirror": replay["loadedFilesInsideMirror"],
-             "providerCalls": 0, **({"activationEffects": replay["activationEffects"]} if activation_effects else {}) }
+             "providerCalls": 0, **{name: replay[name] for name in additional} }
 
 
 if __name__ == "__main__":
@@ -144,5 +153,8 @@ if __name__ == "__main__":
                         help="original lock's local npm cache, with no downloads")
     parser.add_argument("--activation-effects", action="store_true",
                         help="compare the first differing observable step after rechecking the archive")
+    parser.add_argument("--exploration-support", action="store_true",
+                        help="check possible post-TRAIN choices on the archived v3 input anchors")
     options = parser.parse_args()
-    print(json.dumps(recheck(options.study, options.workspace, options.npm_cache, options.activation_effects), indent=2))
+    print(json.dumps(recheck(options.study, options.workspace, options.npm_cache,
+                             options.activation_effects, options.exploration_support), indent=2))

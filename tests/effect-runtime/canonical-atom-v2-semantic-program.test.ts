@@ -1,7 +1,8 @@
 import { closeSync, fsyncSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 
 import { expect, it } from "@effect/vitest"
 import { Effect, Either, Layer } from "effect"
@@ -11,7 +12,7 @@ import { BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-boun
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput, type CanonicalAtomV2ContentAuthorizationGrant, type CanonicalAtomV2WriteContentBinding } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { CanonicalAtomV2ContentStoreError } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content.js"
-import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, type LlmSemanticCell } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
+import { HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, readLlmSemanticTraceForFrame, type LlmSemanticCell, type SemanticReadFrame } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.js"
 import { HSWM_COMPOSED_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_COMPOSED_SEMANTIC_PROGRAM_REFERENCE, HSWM_SEMANTIC_PROGRAM_KIND, HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, HSWM_SEMANTIC_PROGRAM_OPCODE, HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-semantic-program.js"
 import { ComposedSemanticProgramFailure, HSWM_COMPOSED_PROGRAM_FAILURE_MEDIA_TYPE,
   continueScopedComposedSemanticProgram, describeComposedSemanticProgramScope, runComposedSemanticProgram, runComposedSemanticProgramWithEvidence,
@@ -38,7 +39,10 @@ const schema: HSWMCanonicalSchemaV2 = {
   kinds: [
     { kind: "semantic_participant", form: "ENTITY", revisionPolicy: "SINGLETON", allowedOwners: [owner], minimumArity: 0, referenceContracts: [] },
     { kind: "semantic_relation", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner], minimumArity: 3, referenceContracts: [
-      { referenceType: semanticRole, roles: ["subject", "context", "evidence"].map(role => ({ role, targetKinds: ["semantic_participant"], minimum: 1, maximum: 1 })) },
+      { referenceType: semanticRole, roles: [
+        ...["subject", "context", "evidence"].map(role => ({ role, targetKinds: ["semantic_participant"], minimum: 1, maximum: 1 })),
+        { role: "exception", targetKinds: ["semantic_participant"], minimum: 0, maximum: 2 }
+      ] },
       { referenceType: HSWM_SUPERSEDES_REFERENCE_TYPE, roles: [{ role: HSWM_SUPERSEDES_REFERENCE_ROLE, targetKinds: ["semantic_relation"], minimum: 0, maximum: 1 }] }
     ] },
     { kind: HSWM_SEMANTIC_PROGRAM_KIND, form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: [owner, groupOwner], minimumArity: 1, referenceContracts: [
@@ -805,3 +809,109 @@ it.effect("carries the verified input and output token reservation across contin
     expect(delivered).toHaveLength(6)
   })), Effect.provide(layer(root)))
 ).pipe(Effect.provide(noSubprocess)))
+
+it.effect("matches a reopened nested role and exception witness to the actual posted and stored requests", () => withRoot(root => {
+  const binding = (atom: CanonicalAtomV2) => ({ key: atom.key, owner: atom.responsibilityOwner, contentSha256: atom.content.sha256 })
+  const cases = Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    const participant = (uid: string) => Effect.gen(function* () {
+      const content = yield* runtime.stageContent("text/plain", encoder.encode(uid))
+      return atom(uid, "semantic_participant", content)
+    })
+    const shared = yield* participant("participant:repeated")
+    const evidence = yield* participant("participant:evidence")
+    const firstException = yield* participant("exception:one")
+    const secondException = yield* participant("exception:two")
+    const participants = [shared, evidence, firstException, secondException]
+    const incidence = [
+      ["subject", shared], ["context", shared], ["evidence", evidence],
+      ["exception", firstException], ["exception", secondException]
+    ] as const
+    const exceptionRefs = [secondException.key.atomUid, firstException.key.atomUid]
+    const relation = atom("relation:scoped", "semantic_relation", yield* runtime.stageContent(
+      HSWM_LLM_SEMANTIC_RELATION_MEDIA_TYPE, encoder.encode(JSON.stringify({ ...relationPayload("scoped"), exceptionRefs }))),
+      incidence.map(([role, target]) => ({ referenceType: semanticRole, role, target: target.key })))
+    const leaf = atom("program:exact-leaf", HSWM_SEMANTIC_PROGRAM_KIND, yield* runtime.stageContent(
+      HSWM_SEMANTIC_PROGRAM_MEDIA_TYPE, encoder.encode(JSON.stringify(programContent(["a"])))),
+      [{ referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, role: "a", target: relation.key }])
+    const frame = {
+      relationKey: relation.key, relationOwner: relation.responsibilityOwner, event: "event:a", exceptionRefs,
+      roles: incidence.map(([role, target]) => ({ referenceType: semanticRole, role, ...binding(target) }))
+    }
+    const leafProgram = { kind: "leaf", binding: binding(leaf), steps: [{ role: "a", frame }] }
+    const scope = (atom: CanonicalAtomV2, ...members: ReadonlyArray<{ role: string; child: unknown }>) =>
+      ({ kind: "composed", binding: binding(atom), members })
+    const inner = yield* composition(runtime, "program:exact-inner", [["leaf", leaf.key]])
+    const middle = yield* composition(runtime, "program:exact-middle", [["group", inner.key]])
+    const outer = yield* composition(runtime, "program:exact-outer", [["group", middle.key]])
+    const top = yield* composition(runtime, "program:exact-top", [["group", outer.key], ["copy", leaf.key]])
+    const program = scope(top, { role: "group", child: scope(outer, { role: "group",
+      child: scope(middle, { role: "group", child: scope(inner, { role: "leaf", child: leafProgram }) }) }) },
+      { role: "copy", child: leafProgram })
+    const writes = [...participants, relation, leaf, inner, middle, outer, top]
+    yield* submit(runtime, writes, "seed:exact-role-witness")
+    return { writes, program, frame, top }
+  })
+  return cases.pipe(Effect.provide(layer(root)), Effect.flatMap(({ writes, program, frame: expectedFrame, top }) =>
+    Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      const { canonical } = yield* runtime.snapshot
+      expect(canonical.atoms).toEqual(expect.arrayContaining(writes))
+      const sent: Array<{ frame: SemanticReadFrame; wireBody: Uint8Array }> = []
+      const http: AdaptiveHttpClientShape = { postJson: request => Effect.sync(() => {
+        const body = JSON.parse(new TextDecoder().decode(request.body)) as { messages: [{ content: string }] }
+        const { frame } = JSON.parse(body.messages[0].content) as { frame: SemanticReadFrame }
+        sent.push({ frame, wireBody: request.body.slice() })
+        return response()
+      }) }
+      const input = { programUid: top.key.atomUid, maximumDepth: 4, maximumSteps: 2, kernels: { "kernel:fixture": cell }, http }
+      const tooShallow = yield* runComposedSemanticProgram({ ...input, maximumDepth: 3 }).pipe(Effect.either)
+      expect(Either.isLeft(tooShallow) && "code" in tooShallow.left && tooShallow.left.code).toBe("COMPOSITION_LIMIT")
+      expect(sent).toHaveLength(0)
+      const result = yield* runComposedSemanticProgram(input)
+      expect(result.stateRevision).toBe(canonical.revision)
+      expect(result.traces.map(leaf => leaf.path)).toEqual([["group", "group", "group", "leaf", "a"], ["copy", "a"]])
+      expect(sent).toHaveLength(2)
+      const observed = yield* Effect.forEach(result.traces, (leaf, index) => Effect.gen(function* () {
+        const { frame, wireBody } = sent[index]!
+        const frameContentSha256 = createHash("sha256").update(JSON.stringify(frame)).digest("hex")
+        const stored = yield* readLlmSemanticTraceForFrame(runtime, leaf.trace.traceContent, {
+          target: frame.relation.key, event: frame.event, frameSha256: frame.frameSha256, frameContentSha256, cell, wireBody
+        })
+        expect(stored).toEqual(leaf.trace)
+        const projected = {
+          relationKey: frame.relation.key, relationOwner: frame.relation.owner, event: frame.event,
+          roles: frame.roles.map(({ referenceType, role, key, owner, contentSha256 }) => ({ referenceType, role, key, owner, contentSha256 })),
+          exceptionRefs: frame.relation.semantic.exceptionRefs
+        }
+        expect(projected).toEqual(expectedFrame)
+        return { path: leaf.path, ancestry: leaf.ancestry.map(({ key, owner, content }) => ({ key, owner, contentSha256: content.sha256 })),
+          stateRevision: frame.stateRevision, frame: projected }
+      }))
+      expect(observed[0]?.frame.roles.slice(0, 2).map(role => role.key)).toEqual([key("participant:repeated"), key("participant:repeated")])
+      expect(observed[0]?.frame.exceptionRefs).toEqual(["exception:two", "exception:one"])
+      if (process.env["HSWM_RUN_SEMANTIC_LEAN"] === "1") {
+        const wire = { contract: "hswm-composed-semantic-execution-witness/v1", stateRevision: canonical.revision, program, observed }
+        const binary = resolve(import.meta.dirname, "../../formal/.lake/build/bin/HSWMComposedSemanticExecution")
+        const check = (observed: unknown) => {
+          const result = spawnSync(binary, { input: JSON.stringify({ ...wire, observed }), encoding: "utf8", timeout: 5_000 })
+          expect(result.status, result.stderr).toBe(0)
+          return JSON.parse(result.stdout)
+        }
+        expect(check(observed)).toEqual({ contract: wire.contract, accepted: true, planned: 2, observed: 2 })
+        const [deep, copy] = observed
+        if (!deep || !copy) return yield* Effect.fail("Both observed occurrences are needed for the counterchecks")
+        const rejected = [
+          [copy, deep],
+          [{ ...deep, path: copy.path }, copy],
+          [{ ...deep, ancestry: deep.ancestry.slice(1) }, copy],
+          [{ ...deep, stateRevision: deep.stateRevision + 1 }, copy],
+          [{ ...deep, frame: { ...deep.frame, roles: [...deep.frame.roles].reverse() } }, copy],
+          [{ ...deep, frame: { ...deep.frame, exceptionRefs: deep.frame.exceptionRefs.slice(1) } }, copy],
+          [{ ...deep, frame: { ...deep.frame, exceptionRefs: [...deep.frame.exceptionRefs].reverse() } }, copy],
+          [deep]
+        ]
+        for (const mutation of rejected) expect(check(mutation).accepted).toBe(false)
+      }
+    }).pipe(Effect.provide(layer(root)))))
+}).pipe(Effect.provide(noSubprocess)))

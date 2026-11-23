@@ -60,7 +60,7 @@ export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policy
   if (!matchesActivationScope(plan, atom, policy)) return yield* Effect.fail(invalid("Rule/source revision, role or activation scope changed"))
   return { atom, policy }
 })
-export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
+export const readContextActivationSelection = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
   const decision = yield* decode(ActivationDecisionSchema, raw)
   const { atom, policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
   if ((policy.pairedCreditEvidence || policy.coalitionOutcomeEvidence) &&
@@ -69,8 +69,10 @@ export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw
   }
   const selection = yield* chooseActivation(plan, policy, decision.features, decision.mode)
   yield* checkSemanticContextPlan(runtime, plan)
-  return { ...selection, policyKey: atom.key, policyContent: atom.content }
+  return { selection: { ...selection, policyKey: atom.key, policyContent: atom.content }, policy }
 })
+export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) =>
+  readContextActivationSelection(runtime, plan, raw).pipe(Effect.map(({ selection }) => selection))
 export const assembleContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => selectContextActivation(runtime, plan, raw).pipe(
   Effect.flatMap(selection => assembleSelectedSemanticContext(runtime, plan, selection)))
 export const executeContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown, cell: unknown, http: AdaptiveHttpClientShape, presentation: ContextPresentation = "canonical_json", verification?: unknown) => selectContextActivation(runtime, plan, raw).pipe(

@@ -11,7 +11,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { type BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { type PosixFileSystem } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
 import { contextHash, type ContextPlan } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
-import { prepareSemanticContext, semanticContextRequestMedia } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
+import { executeSelectedSemanticContext, prepareSemanticContext, semanticContextRequestMedia } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { predictionResponseFormat } from "../../src/hswm/effect-runtime/src/adaptive-output-domain.js"
 import { chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import { prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation, readActivationPolicy } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
@@ -19,7 +19,7 @@ import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/sema
 import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixture.js"
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { projectDormantActivationFeatures, projectDormantActivationPolicy } from "../../_research/cross_layer_map_v1/dormant-activation-map.mjs"
-import { checkSchurActivation, projectSchurActivationPolicy } from "../../_research/cross_layer_map_v1/schur-activation-map.mjs"
+import { assembleSchurActivation, checkSchurActivation, projectSchurActivationPolicy, selectSchurActivation } from "../../_research/cross_layer_map_v1/schur-activation-map.mjs"
 
 const policySchema: HSWMCanonicalSchemaV2 = { ...schema, kinds: [...schema.kinds, {
   kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
@@ -470,4 +470,133 @@ it("rejects a Schur projection that changes the native floating-point choice", (
     _tag: "Left", left: { detail: "Native floating-point selection changes under Schur projection" }
   })
   expect(checkSchurActivation(plan, policy, features(plan, 1), "EXPLOIT", encoder)).toMatchObject({ _tag: "Left" })
+  const fallback = yield* selectSchurActivation(plan, policy, event, "EXPLOIT")
+  expect(fallback).toMatchObject({ status: "FULL", reason: "NATIVE_CHOICE_CHANGED", retained: [0, 1],
+    selection: { candidateId: "calendar" } })
+  expect(projectSchurActivationPolicy(policy, encoder, [1, 1])).toMatchObject({ _tag: "Left" })
+
 })))
+
+it("reselects the retained coordinates after native learning and after a separate process opens the graph", () => fixture((runtime, root) => Effect.gen(function* () {
+  const four = { encoderRevision: "dynamic-syntax/v1", featureNames: ["syntax", "relation", "context", "source"], alpha: 0.6 }
+  const initial = yield* prepareSemanticContext(runtime, spec)
+  yield* runtime.submit((yield* prepareActivationInitialization(runtime, initial, four, target(0))).candidate)
+  const observations = [
+    { values: [1, 0.5, 1, 0.5], valid: true }, { values: [-1, 1, -1, 0.5], valid: true },
+    { values: [1, 0.25, 1, -0.5], valid: false }, { values: [1, 0.5, 0, 0], valid: true },
+    { values: [0, 0.75, 1, 0], valid: false }, { values: [0.5, 0, 1, -0.25], valid: true },
+    { values: [1, 0.5, 0, 0], valid: false }
+  ]
+  const eventFor = (id: string) => {
+    const path = join(root, id + ".mjs")
+    const source = readFileSync(path, "utf8")
+    return { ...spec, event: JSON.stringify({ id, sourceSha256: contextHash(source) }) }
+  }
+  const createSource = (id: string, valid: boolean) => {
+    const source = "// " + id + "\n" + (valid ? "export const value = 1;" : "export const value = ;")
+    writeFileSync(join(root, id + ".mjs"), source, { flag: "wx", mode: 0o600 })
+  }
+  const observed = (id: string, plan: ContextPlan) => Effect.sync(() => {
+    const path = join(root, id + ".mjs")
+    expect(contextHash(readFileSync(path, "utf8"))).toBe(JSON.parse(plan.spec.event).sourceSha256)
+    const result = spawnSync(process.execPath, ["--check", path], { timeout: 3000, env: {}, encoding: "utf8" })
+    expect(result.error).toBeUndefined()
+    expect(result.signal).toBeNull()
+    expect([0, 1]).toContain(result.status)
+    return { exit: result.status!, sourceSha256: JSON.parse(plan.spec.event).sourceSha256 as string }
+  })
+  const input = (plan: ContextPlan, revision: number, values: number[], mode: "EXPLORE" | "EXPLOIT") => ({
+    policyKey: target(revision).key, mode, features: { encoderRevision: four.encoderRevision,
+      eventSha256: contextHash(plan.spec.event), values }
+  })
+  const http = { postJson: () => Effect.succeed(new TextEncoder().encode(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify({ prediction: "PASSED", uncertainty: "local fixture" }) } }]
+  }))) }
+  const trainingViews = []
+  for (const [revision, { values, valid }] of observations.entries()) {
+    const id = "dynamic-train-" + revision
+    createSource(id, valid)
+    const plan = yield* prepareSemanticContext(runtime, eventFor(id))
+    const decision = input(plan, revision, values, "EXPLORE")
+    const mapped = yield* assembleSchurActivation(runtime, plan, decision)
+    const native = yield* assembleContextActivation(runtime, plan, decision)
+    expect(mapped.selection).toEqual(native.selection)
+    expect(mapped.assembly).toEqual(native.assembly)
+    expect(mapped.sourceKey.revisionId).toBe(revision)
+    const trained = yield* executeActivationLoop(runtime, plan, { mode: "TRAIN", target: target(revision + 1), decision, cell }, {
+      http, admit: proposal => runtime.submit(proposal.candidate),
+      evaluate: result => observed(id, plan).pipe(Effect.map(outcome => ({
+        reward: Number(result.trace?.prediction === (outcome.exit === 0 ? "PASSED" : "FAILED")),
+        observed: JSON.stringify(outcome), source: "local:node-syntax-exit/v1", continue: true
+      })))
+    })
+    expect(trained.status).toBe("UPDATED")
+    expect(trained.execution.selection).toEqual(mapped.selection)
+    expect(trained.readback?.atom.key.revisionId).toBe(revision + 1)
+    expect((yield* Effect.either(assembleSchurActivation(runtime, plan, decision)))._tag).toBe("Left")
+    trainingViews.push({ status: mapped.view.status, retained: mapped.view.retained,
+      source: mapped.sourceContent.sha256, encoder: mapped.view.features.encoderRevision })
+  }
+  expect(trainingViews.map(row => row.status)).toEqual(["FULL", "FULL", "FULL", "MAPPED", "MAPPED", "MAPPED", "MAPPED"])
+  expect(trainingViews.slice(3).map(row => row.retained)).toEqual([[0, 1], [1, 2], [0, 2, 3], [0, 1]])
+  expect(trainingViews[3]?.encoder).toBe(trainingViews[6]?.encoder)
+  expect(trainingViews[3]?.source).not.toBe(trainingViews[6]?.source)
+
+  const audits = yield* Effect.gen(function* () {
+    const reopened = yield* CanonicalAtomV2DurableRuntime
+    const before = yield* reopened.snapshot
+    const cases = [
+      { values: [0, 0, -1, 0], retained: [2] }, { values: [0.75, -0.5, 0.25, 0.5], retained: [0, 1, 2, 3] },
+      { values: [0, 1, 0, 0.5], retained: [1, 3] }
+    ]
+    const checked = yield* Effect.forEach(cases, ({ values, retained }, index) => Effect.gen(function* () {
+      const id = "dynamic-audit-" + index
+      createSource(id, index !== 1)
+      const plan = yield* prepareSemanticContext(reopened, eventFor(id))
+      const decision = input(plan, observations.length, values, "EXPLOIT")
+      const result = yield* assembleSchurActivation(reopened, plan, decision)
+      expect(result.view.retained).toEqual(retained)
+      expect(result.view.status).toBe(retained.length < 4 ? "MAPPED" : "FULL")
+      expect(result.sourceKey.revisionId).toBe(7)
+      expect(result.selection).toEqual(yield* selectContextActivation(reopened, plan, decision))
+      const child = process.env["HSWM_DYNAMIC_SCHUR_PROCESS"]
+      if (child) {
+        const out = spawnSync(process.execPath, [child], { input: JSON.stringify({
+          durableRoot: root, journalLineageId: "activation-test-journal", schema: policySchema,
+          spec: plan.spec, decision, expectedPlanSha256: plan.planSha256
+        }), timeout: 5000, encoding: "utf8" })
+        expect(out.status, out.stderr).toBe(0)
+        expect(JSON.parse(out.stdout)).toEqual(result)
+      }
+      const execution = yield* executeSelectedSemanticContext(reopened, plan, result.selection, cell, http)
+      expect(execution.trace?.canonicalWrite).toBe(false)
+      return { id, status: result.view.status, retained, policyRevision: result.sourceKey.revisionId,
+        selection: result.selection.candidateId, observed: yield* observed(id, plan) }
+    }))
+    const plan = yield* prepareSemanticContext(reopened, eventFor("dynamic-audit-0"))
+    const policy = (yield* readActivationPolicy(reopened, plan, target(observations.length).key)).policy
+    let supportChecks = 0, largestScoreError = 0
+    for (const mode of ["EXPLORE", "EXPLOIT"] as const) {
+      for (let mask = 1; mask < 16; mask++) {
+        const values = [0.75, -0.5, 0.25, 0.5].map((value, index) => (mask & (1 << index)) === 0 ? 0 : value)
+        const retained = [0, 1, 2, 3].filter(index => values[index] !== 0)
+        const decision = input(plan, observations.length, values, mode)
+        const view = yield* selectSchurActivation(plan, policy, decision.features, mode)
+        expect(view.status).toBe(mask === 15 ? "FULL" : "MAPPED")
+        expect(view.retained).toEqual(retained)
+        expect(view.selection.candidateId).toBe(view.reference.candidateId)
+        for (const [index, score] of view.selection.scores.entries()) {
+          largestScoreError = Math.max(largestScoreError, Math.abs(score.score - view.reference.scores[index]!.score))
+        }
+        supportChecks++
+      }
+    }
+    expect(supportChecks).toBe(30)
+    expect(largestScoreError).toBeLessThan(1e-12)
+    expect((yield* reopened.snapshot).canonical.revision).toBe(before.canonical.revision)
+    return { outcomes: checked, supportChecks, largestScoreError }
+  }).pipe(Effect.provide(layer(root)))
+  if (process.env["HSWM_DYNAMIC_SCHUR_PROCESS"]) {
+    console.log(JSON.stringify({ evidence: "NATIVE_DYNAMIC_SCHUR_MAP", trainingViews, audits }))
+  }
+})), 90000)

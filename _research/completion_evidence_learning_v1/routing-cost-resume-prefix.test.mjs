@@ -406,3 +406,65 @@ test('the strict suffix preserves paid wire bytes and blocks native recovery on 
   }
   assert.equal(meter.mock.callCount(), 4)
 })
+
+test('only a complete verified first response with an untouched second slot can advance the suffix', async t => {
+  const data = await fixture(t, true, true)
+  const [next] = queue
+  const { arm, c, originalIndex } = next
+  const work = data.children[arm].workRoot, wire = join(work, 'wire')
+  const label = c.id + '-reasoned'
+  const request = { model: 'fixture', max_tokens: 4, messages: [] }
+  const response = { model: 'fixture', usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } }
+  const tokenizer = { count: 5, max_model_len: 16 }
+  const requestBytes = Buffer.from(JSON.stringify(request)), responseBytes = Buffer.from(JSON.stringify(response))
+  const stage = async (number, elapsedMs) => {
+    const path = join(wire, String(number))
+    await save(path + '-tokens.json', tokenizer)
+    await save(path + '-request.json', request)
+    await save(path + '-response.json', { label, response, elapsedMs })
+    await writeFile(path + '-request.body', requestBytes)
+    await writeFile(path + '-response.body', responseBytes)
+    await save(path + '-provider-timing.json', { contract: providerTimingContract, elapsedMs,
+      requestSha256: sha256(requestBytes), responseSha256: sha256(responseBytes) })
+    await save(path + '-dispatch-intent.json', { contract: dispatchIntentContract, number,
+      requestSha256: sha256(requestBytes), tokenizerSha256: sha256(await readFile(path + '-tokens.json')) })
+  }
+  await stage(1, 2)
+  const strict = { providerTiming: true, dispatchIntent: true, reconcileUsage: true }
+  const allow = { ...strict, allowFirstResponse: true }
+  await assert.rejects(data.verify(strict), /Uncommitted response bodies/)
+  await assert.rejects(data.verify({ ...allow, reconcileUsage: false }), /Uncommitted response bodies/)
+  const boundary = await data.verify(allow)
+  const { firstResponseCandidate: first } = boundary
+  assert.deepEqual([first.sequence, first.arm, first.originalIndex, first.caseId, first.wire.number], [0, arm, originalIndex, c.id, 1])
+  assert.deepEqual(first.wire.responseBody, responseBytes)
+  assert.equal(boundary.byArm[arm].tokens, 7)
+  assert.deepEqual(boundary.byArm[arm].wires, [1])
+  assert.equal(boundary.events.length, 0)
+  const nextRequest = join(wire, '2-request.body')
+  await writeFile(nextRequest, requestBytes)
+  await assert.rejects(data.verify(allow), /Uncommitted response bodies/)
+  await rm(nextRequest)
+  await stage(2, 3)
+  await assert.rejects(data.verify(allow), /Uncommitted response bodies/)
+  assert.equal((await data.verify({ ...strict, allowWireNext: true })).wireCandidate.tokens, 14)
+  const row = { caseId: c.id, label, operator: 'reasoned', panel: c.panel, split: c.split,
+    wireIds: [1, 2], replayedFirstWire: 1, tokens: 14, elapsedMs: 5, providerTiming: providerTimingContract, stages: [{}, {}] }
+  const rowPath = join(work, 'rows', label + '.json')
+  await save(rowPath, row)
+  const eventPath = join(data.root, 'resume-events', resumeEventName(0, arm, c.id))
+  const event = { sequence: 0, originalIndex, startUtcMs: null, monotonicElapsedMs: null, arm, caseId: c.id, label,
+    operator: 'reasoned', route: { selectedOperator: 'reasoned', elapsedMs: null }, recoveredFrom: 'VERIFIED_FIRST_RESPONSE',
+    rowSha256: sha256(canonical(row)), reads: { nativeSubmissions: 0 } }
+  await save(eventPath, event)
+  const complete = await data.verify(allow)
+  assert.equal(complete.firstResponseCandidate, null)
+  assert.equal(complete.byArm[arm].tokens, 14)
+  assert.deepEqual(complete.byArm[arm].wires, [1, 2])
+  await save(eventPath, { ...event, monotonicElapsedMs: 5 })
+  await assert.rejects(data.verify(allow), /does not match the locked|Event differs/)
+  const unlinked = { ...row }; delete unlinked.replayedFirstWire
+  await save(rowPath, unlinked)
+  await save(eventPath, { ...event, rowSha256: sha256(canonical(unlinked)) })
+  await assert.rejects(data.verify(allow), /does not match the recorded first response replay/)
+})

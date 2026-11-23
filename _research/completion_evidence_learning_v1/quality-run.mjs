@@ -67,9 +67,10 @@ const initialize = root => Effect.gen(function* () {
   yield* save(join(root, "initialization-read-audit.json"), initialization.reads)
   return { status: "INITIALIZED" }
 })
-export const client = (root, p, r, model, label, ids, verifyScope = scope, verifyResponseReceipt) => ({ postJson: request => Effect.gen(function* () {
+export const client = (root, p, r, model, label, ids, verifyScope = scope, verifyResponseReceipt, expectedWireNumber) => ({ postJson: request => Effect.gen(function* () {
   yield* verifyScope(root)
   const used = yield* ledger(root), number = used.calls + 1, body = JSON.parse(new TextDecoder().decode(request.body))
+  yield* need(expectedWireNumber === undefined || number === expectedWireNumber, "The next wire ordinal changed before dispatch")
   yield* need(number <= p.maximumCalls && request.url === p.transport + "/chat/completions" && body.model === model && body.max_tokens === p.maxTokens &&
     Object.entries(p.sampling).every(([k, v]) => body[k] === v), "Request outside registered scope")
   const counted = yield* io(async () => { const res = await fetch(p.transport.replace(/\/v1$/, "") + "/tokenize", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model, messages: body.messages }), signal: AbortSignal.timeout(10000) }); if (!res.ok) throw new Error(`Tokenizer ${res.status}`); return boundedJson(res) })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Effect } from '../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js'
-import { bindReplayedAnalysis, requestedAnalysis, withMemoryEvidence } from './routing-cost-archive-replay.mjs'
+import { bindReplayedAnalysis, replayFirstResponse, requestedAnalysis, withMemoryEvidence } from './routing-cost-archive-replay.mjs'
 import { sha256 } from './domain.mts'
 
 const encode = value => Buffer.from(JSON.stringify(value))
@@ -79,4 +79,27 @@ test('memory staging leaves frozen content and native mutation ports isolated', 
     assert.match(attempted.left.message, /cannot submit/)
   })))
   assert.equal(archivedReads, 1)
+})
+
+test('replays the first response only for the exact wire then invokes the suffix once', async () => {
+  const plan = { transport: 'http://fixture.invalid/v1' }, model = 'fictional-model'
+  const url = plan.transport + '/chat/completions'
+  const firstRequest = encode({ model, messages: [{ role: 'user', content: 'inspect the source' }] })
+  const secondRequest = encode({ model, messages: [{ role: 'user', content: 'judge using the analysis' }] })
+  const recorded = encode({ model, prediction: 'ANALYSIS_COMPLETE' })
+  const judgment = encode({ model, prediction: 'U' }), replayed = [], outgoing = []
+  const transport = replayFirstResponse({
+    number: 4, requestBody: firstRequest, response: { response: { model } }, responseBody: recorded
+  }, plan, model, { postJson: request => Effect.sync(() => { outgoing.push(request); return judgment }) }, id => replayed.push(id))
+
+  await assert.rejects(Effect.runPromise(transport.postJson({ url, body: secondRequest })), /first request differs/)
+  await assert.rejects(Effect.runPromise(transport.postJson({ url: 'http://other.invalid', body: firstRequest })), /first request differs/)
+  assert.deepEqual(outgoing, [])
+  assert.deepEqual(await Effect.runPromise(transport.postJson({ url, body: firstRequest })), recorded)
+  assert.deepEqual(replayed, [4])
+  assert.deepEqual(outgoing, [])
+  assert.deepEqual(await Effect.runPromise(transport.postJson({ url, body: secondRequest })), judgment)
+  assert.deepEqual(outgoing, [{ url, body: secondRequest }])
+  await assert.rejects(Effect.runPromise(transport.postJson({ url, body: secondRequest })), /third provider stage/)
+  assert.equal(outgoing.length, 1)
 })

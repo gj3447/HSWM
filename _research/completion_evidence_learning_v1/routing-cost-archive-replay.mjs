@@ -85,6 +85,28 @@ export const withMemoryEvidence = (frozen, use) => Effect.gen(function* () {
   return yield* use(runtime)
 }).pipe(Effect.provide(makeCanonicalAtomV2ContentStoreMemoryLayer()))
 
+const matchesRecordedRequest = (request, wire, plan, model) => wire !== undefined &&
+  Buffer.from(request.body).equals(Buffer.from(wire.requestBody)) &&
+  wire.response.response.model === model && request.url === `${plan.transport}/chat/completions`
+
+/** Consume a verified recorded response locally, then release the untouched second stage. */
+export function replayFirstResponse(wire, plan, model, next, onReplayed) {
+  let replayed = false, released = false
+  return { postJson: request => Effect.suspend(() => {
+    if (!replayed) {
+      if (!matchesRecordedRequest(request, wire, plan, model)) {
+        return Effect.fail(new Error('Rebuilt first request differs from the recorded wire'))
+      }
+      replayed = true
+      onReplayed(wire.number)
+      return Effect.succeed(wire.responseBody)
+    }
+    if (released) return Effect.fail(new Error('Resumed treatment attempted a third provider stage'))
+    released = true
+    return next.postJson(request)
+  }) }
+}
+
 export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, model, wires) => Effect.gen(function* () {
   if (wires.length !== 2) return yield* Effect.fail(new Error('Recorded replay requires exactly two captured responses'))
   const original = yield* readArchivedAnalysis(rt, join(storeRoot, 'stores', 'frozen'), wires[1].request, operator)
@@ -92,8 +114,7 @@ export const replayRecordedTreatment = (r, rt, storeRoot, c, operator, plan, mod
   let mismatch
   const http = { postJson: request => Effect.suspend(() => {
     const expected = wires[cursor++]
-    if (!expected || !Buffer.from(request.body).equals(Buffer.from(expected.requestBody)) ||
-      expected.response.response.model !== model || request.url !== `${plan.transport}/chat/completions`) {
+    if (!matchesRecordedRequest(request, expected, plan, model)) {
       mismatch = new Error('Rebuilt request bytes, model or destination differ from the archived wire')
       return Effect.fail(mismatch)
     }

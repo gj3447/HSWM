@@ -15,7 +15,7 @@ import {
   dispatchIntentContract, durableCompletionHttp, measuredProviderElapsed, providerTimingContract, providerUsageContract, publishResumeRecord,
   resumeEventName, syncCompletedRow, verifyDurableResponseUsage, verifyResumePrefix
 } from "./routing-cost-resume-prefix.mjs"
-import { replayRecordedTreatment } from "./routing-cost-archive-replay.mjs"
+import { replayFirstResponse, replayRecordedTreatment } from "./routing-cost-archive-replay.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const arms = ["always_reasoned", "fixed_router"]
@@ -99,7 +99,7 @@ const childScope = workRoot => Effect.gen(function* () {
   return plan
 })
 
-const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber) => Effect.gen(function* () {
+const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber, recovered) => Effect.gen(function* () {
   const model = (yield* readJson(join(workRoot, "model.json"))).id
   const frozen = yield* readJson(join(storeRoot, "frozen.json")), ids = []
   const providerTiming = child.providerTiming === providerTimingContract
@@ -110,10 +110,16 @@ const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber) =>
     durableCompletionHttp(wire, firstWireNumber, r.NativeAdaptiveHttpClient, scope,
       child.dispatchIntent === dispatchIntentContract, reconcileUsage) } : r
   const verifyReceipt = reconcileUsage ? (number, request, response) => verifyDurableResponseUsage(wire, number, request, response) : undefined
+  const http = client(workRoot, child, transport, model, label, ids, scope, verifyReceipt,
+    recovered === undefined ? undefined : firstWireNumber)
+  const dispatch = recovered === undefined ? http :
+    replayFirstResponse(recovered.wire, child, model, { postJson: request =>
+      recovered.confirm().pipe(Effect.zipRight(http.postJson(request))) }, number => ids.push(number))
   const session = yield* inStore(r, storeRoot, rt => Effect.gen(function* () {
     yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "cloned frozen state changed")
-    const result = yield* executeQuality(r, rt, c, op, child, model, client(workRoot, child, transport, model, label, ids, scope, verifyReceipt))
+    const result = yield* executeQuality(r, rt, c, op, child, model, dispatch)
     yield* need(ids.length === result.stages.length && ids.length >= 1, "missing observed provider step")
+    if (recovered !== undefined && ids.length === 1) yield* recovered.confirm()
     let tokens = 0, elapsedMs = 0
     for (const id of ids) {
       const response = yield* readJson(join(wire, `${id}-response.json`))
@@ -121,7 +127,8 @@ const runOne = (workRoot, storeRoot, child, r, c, op, label, firstWireNumber) =>
       elapsedMs += providerTiming ? yield* io(() => measuredProviderElapsed(wire, id)) : response.elapsedMs
     }
     yield* save(join(workRoot, "rows", `${label}.json`), { label, caseId: c.id, split: c.split, panel: c.panel, operator: op, wireIds: ids, tokens, elapsedMs,
-      ...(providerTiming ? { providerTiming: providerTimingContract } : {}), ...result })
+      ...(providerTiming ? { providerTiming: providerTimingContract } : {}),
+      ...(recovered === undefined ? {} : { replayedFirstWire: recovered.wire.number }), ...result })
     yield* io(() => syncCompletedRow(workRoot, label, ids, providerTiming))
     yield* need(stateHash(r, yield* rt.snapshot) === frozen.stateSha256, "AUDIT changed cloned frozen state")
     return undefined
@@ -365,9 +372,17 @@ const recoverRecordedWire = root => Effect.gen(function* () {
 const run = root => Effect.gen(function* () {
   const plan = yield* freshScope(root), r = yield* runtime()
   const queue = yield* io(async () => queueFor(plan))
-  const prefix = yield* readPrefix(root, plan, queue)
+  const prefix = yield* readPrefix(root, plan, queue, { allowFirstResponse: true })
+  const first = prefix.firstResponseCandidate
+  if (first !== null) yield* requireManagedRecovery(root)
   yield* checkPrefixBudgets(plan, prefix)
   yield* auditCompletedRows(plan, r, prefix)
+  const confirmFirstResponse = () => Effect.gen(function* () {
+    const again = yield* readPrefix(root, plan, queue, { allowFirstResponse: true })
+    const current = again.firstResponseCandidate
+    yield* need(current !== null && current.sequence === first.sequence && current.wire.number === first.wire.number &&
+      sameObservedWires(prefix, again), "Recorded first response or its untouched next wire changed during resume")
+  })
   const nextWireByArm = Object.fromEntries(arms.map(arm => [arm, prefix.byArm[arm].wires.length + 1]))
   for (const [offset, item] of queue.slice(prefix.events.length).entries()) {
     const sequence = prefix.events.length + offset
@@ -375,9 +390,18 @@ const run = root => Effect.gen(function* () {
     const started = performance.now(), startUtcMs = Date.now()
     const decision = item.arm === "always_reasoned" ? {selectedOperator:"reasoned", elapsedMs:null} : route(item.c.question)
     const op = decision.selectedOperator, label = labelFor(item.c,op)
-    const result = yield* runOne(child.workRoot, child.storeRoot, p, r, item.c, op, label, nextWireByArm[item.arm]), durationMs = performance.now()-started, row = yield* readJson(join(child.workRoot, "rows", `${label}.json`))
-    nextWireByArm[item.arm] += result.ids.length
-    yield* io(() => publishResumeRecord(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), { sequence, originalIndex: item.originalIndex, startUtcMs, route: decision, arm: item.arm, caseId: item.c.id, operator: op, label, monotonicElapsedMs: durationMs, rowSha256: sha256(canonical(row)), reads: result.reads }))
+    const recovered = first?.sequence === sequence ? { wire: first.wire, confirm: confirmFirstResponse } : undefined
+    const result = yield* runOne(child.workRoot, child.storeRoot, p, r, item.c, op, label, nextWireByArm[item.arm], recovered)
+    const timing = recovered === undefined
+      ? { startUtcMs, monotonicElapsedMs: performance.now() - started, route: decision }
+      : { startUtcMs: null, monotonicElapsedMs: null, route: { selectedOperator: op, elapsedMs: null },
+          recoveredFrom: "VERIFIED_FIRST_RESPONSE" }
+    const row = yield* readJson(join(child.workRoot, "rows", `${label}.json`))
+    nextWireByArm[item.arm] = result.ids.at(-1) + 1
+    yield* io(() => publishResumeRecord(join(root, "resume-events", resumeEventName(sequence, item.arm, item.c.id)), {
+      sequence, originalIndex: item.originalIndex, arm: item.arm, caseId: item.c.id, operator: op, label, ...timing,
+      rowSha256: sha256(canonical(row)), reads: result.reads
+    }))
   }
   const completed = yield* readPrefix(root, plan, queue)
   yield* checkPrefixBudgets(plan, completed)

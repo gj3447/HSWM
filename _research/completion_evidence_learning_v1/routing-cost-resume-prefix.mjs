@@ -266,7 +266,7 @@ async function readUnfinishedDispatch(directory, expected, observed, wireParts, 
   }
 }
 
-const eventTimingIsValid = event => event.recoveredFrom === 'VERIFIED_EXISTING_NATIVE_ROW'
+const eventTimingIsValid = event => ['VERIFIED_EXISTING_NATIVE_ROW', 'VERIFIED_FIRST_RESPONSE'].includes(event.recoveredFrom)
   ? event.startUtcMs === null && event.monotonicElapsedMs === null && event.route?.elapsedMs === null
   : event.recoveredFrom === undefined && count(event.startUtcMs) &&
     Number.isFinite(event.monotonicElapsedMs) && event.monotonicElapsedMs >= 0
@@ -279,7 +279,8 @@ async function addRecordedRow(workRoot, state, item, operator, expectedDigest) {
   need((expectedDigest === undefined || rowSha256 === expectedDigest) && row.caseId === c.id && row.label === label &&
     row.panel === c.panel && row.split === c.split && row.operator === operator &&
     Array.isArray(row.wireIds) && [1, 2].includes(row.wireIds.length) && Array.isArray(row.stages) &&
-    row.stages.length === row.wireIds.length && count(row.tokens),
+    row.stages.length === row.wireIds.length && count(row.tokens) &&
+    (row.replayedFirstWire === undefined || row.replayedFirstWire === row.wireIds[0]),
   `Persisted row differs from its ${expectedDigest === undefined ? 'locked treatment' : 'event'}: ${arm}`)
   for (const wire of row.wireIds) {
     need(wire === state.wires.length + 1, `Wire sequence overlaps or skips a response for ${arm}`)
@@ -291,7 +292,7 @@ async function addRecordedRow(workRoot, state, item, operator, expectedDigest) {
 
 /** All evidence here is from an already captured prefix, not a provider probe. */
 export async function verifyResumePrefix(root, queue, children, operatorFor, {
-  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, reconcileUsage = false, inspectDispatch = false
+  allowRecordedNext = false, allowWireNext = false, providerTiming = false, dispatchIntent = false, reconcileUsage = false, inspectDispatch = false, allowFirstResponse = false
 } = {}) {
   need(!reconcileUsage || providerTiming && dispatchIntent, 'Usage reconciliation requires durable provider timing and dispatch intent')
   const checks = { providerTiming, dispatchIntent, reconcileUsage }
@@ -311,7 +312,11 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
       event.label === label && event.operator === operator && event.route?.selectedOperator === operator &&
       eventTimingIsValid(event) && typeof event.rowSha256 === 'string' && /^[a-f0-9]{64}$/.test(event.rowSha256) &&
       event.reads?.nativeSubmissions === 0, `Event differs from the locked treatment at position ${sequence}`)
-    await addRecordedRow(children[arm].workRoot, byArm[arm], item, operator, event.rowSha256)
+    const { row } = await addRecordedRow(children[arm].workRoot, byArm[arm], item, operator, event.rowSha256)
+    const replayedFirst = row.replayedFirstWire !== undefined
+    need((!replayedFirst || reconcileUsage) && (event.recoveredFrom === 'VERIFIED_EXISTING_NATIVE_ROW' ||
+      replayedFirst === (event.recoveredFrom === 'VERIFIED_FIRST_RESPONSE')),
+    'Resume event does not match the recorded first response replay')
     events.push(event)
   }
 
@@ -328,7 +333,7 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
   }
 
   let wireCandidate = null
-  let unfinishedDispatch = null
+  let unfinishedDispatch = null, firstResponseCandidate = null
   const inspectedDirectories = []
   const next = queue[events.length]
   for (const arm of arms) {
@@ -341,21 +346,25 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
     const expectedWires = state.wires.flatMap(id => wireParts.map(part => `${id}-${part}`)).sort()
     const wireDir = join(child, 'wire')
     const observedWires = await files(wireDir)
-    if (inspectDispatch) inspectedDirectories.push([rowsDir, expectedRows], [wireDir, observedWires])
+    if (inspectDispatch || allowFirstResponse) inspectedDirectories.push([rowsDir, expectedRows], [wireDir, observedWires])
     if (!same(observedWires, expectedWires)) {
-      if (inspectDispatch && dispatchIntent && next?.arm === arm && candidate === null) {
+      if ((inspectDispatch || allowFirstResponse && reconcileUsage) && dispatchIntent && next?.arm === arm && candidate === null) {
         const decoded = await readUnfinishedDispatch(wireDir, expectedWires, observedWires,
           wireParts, next, arm, state.wires.length + 1, operatorFor(next), checks)
-        if (decoded !== null) {
+        const resumable = allowFirstResponse && reconcileUsage && decoded?.evidence === 'FIRST_RESPONSE_ONLY'
+        if (decoded !== null && (inspectDispatch || resumable)) {
           const { wires, ...evidence } = decoded
-          unfinishedDispatch = { ...evidence, arm, originalIndex: next.originalIndex }
+          if (resumable) {
+            firstResponseCandidate = { sequence: events.length, arm, originalIndex: next.originalIndex, caseId: next.c.id, wire: wires[0] }
+            state.wireDigests.push(...wires[0].digests)
+          } else unfinishedDispatch = { ...evidence, arm, originalIndex: next.originalIndex }
           for (const wire of wires) {
             if (wire.tokens !== null) state.tokens += wire.tokens
             state.wires.push(wire.number)
           }
         }
       }
-      if (unfinishedDispatch?.arm !== arm) {
+      if (unfinishedDispatch?.arm !== arm && firstResponseCandidate?.arm !== arm) {
         const known = new Set(expectedWires)
         const extra = observedWires.filter(name => !known.has(name))
         const bodies = extra.filter(name => /^\d+-response\.body$/.test(name)).length
@@ -398,5 +407,5 @@ export async function verifyResumePrefix(root, queue, children, operatorFor, {
     need(same(await files(directory), expected), 'Suffix artifacts changed during dispatch inspection')
   }
   need(same(await files(eventRoot), names), 'Suffix event directory changed during verification')
-  return { events, candidate, wireCandidate, unfinishedDispatch, byArm }
+  return { events, candidate, wireCandidate, firstResponseCandidate, unfinishedDispatch, byArm }
 }

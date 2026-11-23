@@ -4,10 +4,11 @@ import Lean.Data.Json
 # Local coalition selection
 
 Each ordered group is the already resolved offer set for one required role.
-The selector chooses distinct members with minimum declared reservation within
-the bound, breaking ties by the order of the Cartesian product. The adapter
-owns context, owner and revision validation. Declared reservations model
-neither transport cost nor task effectiveness.
+The selector chooses distinct members with minimum declared reservation
+within the reservation and dispatch-step limits, breaking ties by Cartesian
+order. The adapter obtains step counts from the native plans and owns context,
+owner and revision validation. Declared reservations model neither transport
+cost nor task effectiveness.
 -/
 
 namespace HSWM.CoalitionSelection
@@ -18,12 +19,16 @@ structure Offer where
   id : String
   memberId : String
   reservation : Nat
+  steps : Nat
 deriving DecidableEq, FromJson
 
 abbrev Coalition := List Offer
 
 def cost (offers : Coalition) : Nat :=
   (offers.map Offer.reservation).sum
+
+def dispatchSteps (offers : Coalition) : Nat :=
+  (offers.map Offer.steps).sum
 
 def chooses : List (List Offer) → Coalition → Prop
   | [], choice => choice = []
@@ -43,14 +48,15 @@ theorem mem_cartesian_iff (groups : List (List Offer)) (choice : Coalition) :
     | nil => simp [cartesian, chooses, List.mem_flatMap]
     | cons offer rest => simp [cartesian, chooses, List.mem_flatMap, ih]
 
-def feasible (groups : List (List Offer)) (budget : Nat) (choice : Coalition) : Prop :=
-  chooses groups choice ∧ (choice.map Offer.memberId).Nodup ∧ cost choice ≤ budget
+def feasible (groups : List (List Offer)) (budget maximumSteps : Nat) (choice : Coalition) : Prop :=
+  chooses groups choice ∧ (choice.map Offer.memberId).Nodup ∧ cost choice ≤ budget ∧ dispatchSteps choice ≤ maximumSteps
 
-def candidates (groups : List (List Offer)) (budget : Nat) : List Coalition :=
-  (cartesian groups).filter fun choice => decide ((choice.map Offer.memberId).Nodup ∧ cost choice ≤ budget)
+def candidates (groups : List (List Offer)) (budget maximumSteps : Nat) : List Coalition :=
+  (cartesian groups).filter fun choice =>
+    decide ((choice.map Offer.memberId).Nodup ∧ cost choice ≤ budget ∧ dispatchSteps choice ≤ maximumSteps)
 
-theorem mem_candidates_iff (groups : List (List Offer)) (budget : Nat) (choice : Coalition) :
-    choice ∈ candidates groups budget ↔ feasible groups budget choice := by
+theorem mem_candidates_iff (groups : List (List Offer)) (budget maximumSteps : Nat) (choice : Coalition) :
+    choice ∈ candidates groups budget maximumSteps ↔ feasible groups budget maximumSteps choice := by
   simp [candidates, feasible, mem_cartesian_iff]
 
 def stableMin : List Coalition → Option Coalition
@@ -107,8 +113,8 @@ theorem stableMin_first {choices : List Coalition} {chosen : Coalition}
         · omega
         · exact earlierBound other earlierMem
 
-def select (groups : List (List Offer)) (budget : Nat) : Option Coalition :=
-  stableMin (candidates groups budget)
+def select (groups : List (List Offer)) (budget maximumSteps : Nat) : Option Coalition :=
+  stableMin (candidates groups budget maximumSteps)
 
 def appendGroup (prefixes : List Coalition) (group : List Offer) : List Coalition :=
   prefixes.flatMap fun picks => group.map fun offer => picks ++ [offer]
@@ -152,42 +158,43 @@ theorem fold_stableMin (choices : List Coalition) (earlier : Option Coalition) :
     rw [List.foldl_cons, ih, stableMin_cons, keepEarlier_assoc]
 
 /-- Model of the runtime's prefix enumeration, budget/distinctness filter and left-to-right scan. -/
-def runtimeFold (groups : List (List Offer)) (budget : Nat) : Option Coalition :=
-  let allowed := (groups.foldl appendGroup [[]]).filter fun choice => decide ((choice.map Offer.memberId).Nodup ∧ cost choice ≤ budget)
+def runtimeFold (groups : List (List Offer)) (budget maximumSteps : Nat) : Option Coalition :=
+  let allowed := (groups.foldl appendGroup [[]]).filter fun choice =>
+    decide ((choice.map Offer.memberId).Nodup ∧ cost choice ≤ budget ∧ dispatchSteps choice ≤ maximumSteps)
   allowed.foldl (fun best choice => keepEarlier best (some choice)) none
 
-theorem runtimeFold_eq_select (groups : List (List Offer)) (budget : Nat) :
-    runtimeFold groups budget = select groups budget := by
+theorem runtimeFold_eq_select (groups : List (List Offer)) (budget maximumSteps : Nat) :
+    runtimeFold groups budget maximumSteps = select groups budget maximumSteps := by
   unfold runtimeFold
   rw [fold_cartesian_general, fold_stableMin]
   simp [keepEarlier, select, candidates]
 
-theorem select_held_iff (groups : List (List Offer)) (budget : Nat) :
-    select groups budget = none ↔ ∀ choice, ¬ feasible groups budget choice := by
+theorem select_held_iff (groups : List (List Offer)) (budget maximumSteps : Nat) :
+    select groups budget maximumSteps = none ↔ ∀ choice, ¬ feasible groups budget maximumSteps choice := by
   rw [select, stableMin_none_iff]
   constructor
   · intro empty choice valid
-    have mem := (mem_candidates_iff groups budget choice).mpr valid
+    have mem := (mem_candidates_iff groups budget maximumSteps choice).mpr valid
     simp [empty] at mem
   · intro none
-    cases h : candidates groups budget with
+    cases h : candidates groups budget maximumSteps with
     | nil => rfl
     | cons choice rest =>
-      have valid := (mem_candidates_iff groups budget choice).mp (by simp [h])
+      have valid := (mem_candidates_iff groups budget maximumSteps choice).mp (by simp [h])
       exact False.elim (none choice valid)
 
-theorem select_earliest_minimum {groups : List (List Offer)} {budget : Nat} {chosen : Coalition}
-    (h : select groups budget = some chosen) :
-    firstMinimum (candidates groups budget) chosen :=
+theorem select_earliest_minimum {groups : List (List Offer)} {budget maximumSteps : Nat} {chosen : Coalition}
+    (h : select groups budget maximumSteps = some chosen) :
+    firstMinimum (candidates groups budget maximumSteps) chosen :=
   stableMin_first h
 
-theorem select_sound_and_minimum {groups : List (List Offer)} {budget : Nat} {chosen : Coalition}
-    (h : select groups budget = some chosen) :
-    feasible groups budget chosen ∧ ∀ other, feasible groups budget other → cost chosen ≤ cost other := by
+theorem select_sound_and_minimum {groups : List (List Offer)} {budget maximumSteps : Nat} {chosen : Coalition}
+    (h : select groups budget maximumSteps = some chosen) :
+    feasible groups budget maximumSteps chosen ∧ ∀ other, feasible groups budget maximumSteps other → cost chosen ≤ cost other := by
   obtain ⟨earlier, later, split, earlierBound, laterBound⟩ := select_earliest_minimum h
-  refine ⟨(mem_candidates_iff groups budget chosen).mp (by simp [split]), ?_⟩
+  refine ⟨(mem_candidates_iff groups budget maximumSteps chosen).mp (by simp [split]), ?_⟩
   intro other valid
-  have mem := (mem_candidates_iff groups budget other).mpr valid
+  have mem := (mem_candidates_iff groups budget maximumSteps other).mpr valid
   rw [split] at mem
   rcases List.mem_append.mp mem with first | last
   · exact Nat.le_of_lt (earlierBound other first)
@@ -198,16 +205,18 @@ theorem select_sound_and_minimum {groups : List (List Offer)} {budget : Nat} {ch
 structure Selection where
   ids : List String
   reservation : Nat
+  steps : Nat
 deriving DecidableEq, FromJson
 
 structure Case where
   groups : List (List Offer)
   budget : Nat
+  maximumSteps : Nat
   expected : Option Selection
 deriving FromJson
 
 def check (test : Case) : Bool :=
-  (select test.groups test.budget).map (fun offers => ⟨offers.map Offer.id, cost offers⟩) == test.expected
+  (select test.groups test.budget test.maximumSteps).map (fun offers => ⟨offers.map Offer.id, cost offers, dispatchSteps offers⟩) == test.expected
 
 end HSWM.CoalitionSelection
 

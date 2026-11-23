@@ -985,7 +985,8 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
   }) }
   const input = { programUid: "program:formed", maximumDepth: 2, maximumSteps: 3,
     inputEvent: "same bounded syntax review", kernels: { "kernel:fixture": cell }, http }
-  const form = (revisionId: number, maximumReservation: number, context = key("context")) => ({ context, roles, maximumReservation,
+  const form = (revisionId: number, maximumReservation: number, context = key("context"), maximumSteps = input.maximumSteps) => ({
+    context, roles, maximumReservation, maximumSteps,
     target: { key: key(input.programUid, revisionId), owner, authorizationRef, scope, decidedAt: "2026-09-28T00:00:00.000Z" } })
   const dispatch = (denyGroup: boolean) => Effect.gen(function* () {
     const planned = yield* describeComposedSemanticProgramScope(input)
@@ -1017,6 +1018,14 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
       leafPrograms.set(id, { ...atom(`program:${id}`, HSWM_SEMANTIC_PROGRAM_KIND, content,
         [{ referenceType: HSWM_SEMANTIC_PROGRAM_TARGET_REFERENCE, role: "a", target: id === "leafAlt" ? relation.key : key("relation:a") }], 0, true), responsibilityOwner })
     }
+    leafPrograms.set("wide", yield* composition(runtime, "program:wide", [["leaf", key("program:order")]]))
+    const thick = yield* composition(runtime, "program:thick",
+      roles.map(role => [role, key("program:order")] as const))
+    leafPrograms.set("thick", thick)
+    leafPrograms.set("heavy", yield* composition(runtime, "program:heavy",
+      [["group", thick.key], ["leaf", thick.key], ["copy", key("program:wide")]]))
+    const programsToWrite = [...leafPrograms.values()]
+    leafPrograms.set("order", initialAtoms.find(atom => atom.key.atomUid === "program:order")!)
     const offer = (id: string, role: string, member: string, reservation: number, context = key("context"), revision = 0) => Effect.gen(function* () {
       const program = leafPrograms.get(member)!
       const content = yield* runtime.stageContent(SEMANTIC_COALITION_OFFER_MEDIA,
@@ -1029,18 +1038,45 @@ it.effect("learns from a formed three-role coalition and resumes only the untouc
     })
     const offers = [yield* offer("group-shared", "group", "shared", 1), yield* offer("group-alt", "group", "groupAlt", 3),
       yield* offer("leaf-shared", "leaf", "shared", 1), yield* offer("leaf-alt", "leaf", "leafAlt", 6),
-      yield* offer("checker", "copy", "checker", 2), yield* offer("other-context", "group", "shared", 4, key("subject"))]
-    yield* submit(runtime, [source, relation, ...leafPrograms.values(), ...offers], "seed:coalition-offers",
-      [key("context"), key("subject"), key("relation:a")])
+      yield* offer("group-wide", "group", "wide", 1), yield* offer("checker", "copy", "checker", 2),
+      yield* offer("other-context", "group", "shared", 4, key("subject"))]
+    const hostContext = atom("context:host-budget", "semantic_participant",
+      yield* runtime.stageContent("text/plain", encoder.encode("host maximum steps")), [], 0, true)
+    const hostOffers = [yield* offer("host-heavy", "group", "heavy", 1, hostContext.key),
+      yield* offer("host-wide", "group", "wide", 2, hostContext.key),
+      yield* offer("host-leaf", "leaf", "order", 1, hostContext.key),
+      yield* offer("host-copy", "copy", "checker", 1, hostContext.key)]
+    yield* submit(runtime, [source, relation, hostContext, ...programsToWrite, ...offers, ...hostOffers], "seed:coalition-offers",
+      [key("context"), key("subject"), key("relation:a"), key("program:order")])
+    const { maximumSteps: _stepLimit, ...hostRequest } = form(0, 4, hostContext.key)
+    const hostTarget = { ...hostRequest.target, key: key("program:host-budget") }
+    expect(yield* prepareSemanticCoalition(runtime, { ...hostRequest, maximumReservation: 3, target: hostTarget }))
+      .toMatchObject({ status: "HELD", reason: "NO_AFFORDABLE_DISTINCT_MEMBERS" })
+    const host = yield* prepareSemanticCoalition(runtime, { ...hostRequest, target: hostTarget })
+    if (host.status !== "FORMED") throw new Error("Expected the default host cap to retain the feasible alternative")
+    expect(host.receipt).toMatchObject({ maximumSteps: 16, plannedSteps: 5, reservation: 4 })
+    expect(host.receipt.offers.find(item => item.offer.atomUid === "offer:host-heavy")?.steps).toBe(14)
+    yield* runtime.submit(host.candidate)
+    const hostScope = yield* describeComposedSemanticProgramScope({ ...input, programUid: hostTarget.key.atomUid, maximumSteps: 16 })
+    expect(hostScope.scope.leaves).toHaveLength(5)
     const before = (yield* runtime.snapshot).canonical
     const reads: string[] = []
     const tracked = { ...runtime, readContent: (c: CanonicalAtomV2["content"]) => { reads.push(c.sha256); return runtime.readContent(c) } }
     expect(yield* prepareSemanticCoalition(tracked, form(0, 5))).toMatchObject({ status: "HELD", reason: "NO_AFFORDABLE_DISTINCT_MEMBERS" })
     expect(reads).not.toContain(offers.at(-1)!.content.sha256)
     expect(yield* prepareSemanticCoalition(runtime, form(0, 6, key("subject")))).toMatchObject({ status: "HELD", missingRoles: ["leaf", "copy"] })
+    const loose = yield* prepareSemanticCoalition(runtime, form(0, 6, key("context"), 4))
+    if (loose.status !== "FORMED") throw new Error("Expected the less expensive four-step coalition")
+    expect(loose.receipt).toMatchObject({ contract: "hswm-semantic-coalition-formation/v2", maximumSteps: 4, plannedSteps: 4, reservation: 4 })
+    expect(loose.receipt.selected[0]).toEqual(key("offer:group-wide"))
+    expect(loose.receipt.offers.find(item => item.offer.atomUid === "offer:group-wide")?.steps).toBe(2)
+    const { maximumSteps: _defaultLimit, ...defaultRequest } = form(0, 6)
+    expect(yield* prepareSemanticCoalition(runtime, defaultRequest)).toMatchObject({
+      status: "FORMED", receipt: { maximumSteps: 16, plannedSteps: 4, reservation: 4 }
+    })
     const first = yield* prepareSemanticCoalition(runtime, form(0, 6))
     if (first.status !== "FORMED") throw new Error("Expected a feasible three-role coalition")
-    expect(first.receipt.reservation).toBe(6)
+    expect(first.receipt).toMatchObject({ maximumSteps: 3, plannedSteps: 3, reservation: 6 })
     expect(first.receipt.selected.map(item => item.atomUid)).toEqual(["offer:group-alt", "offer:leaf-shared", "offer:checker"])
     expect((yield* runtime.snapshot).canonical).toEqual(before)
     const denied = { ...first.candidate, command: { ...first.candidate.command, authorizationRef: "unknown" } }

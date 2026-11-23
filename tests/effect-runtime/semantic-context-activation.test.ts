@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { spawnSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { Effect, Either } from "effect"
 import { expect, it } from "vitest"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer, makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
@@ -20,6 +21,8 @@ import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixtu
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { projectDormantActivationFeatures, projectDormantActivationPolicy } from "../../_research/cross_layer_map_v1/dormant-activation-map.mjs"
 import { assembleSchurActivation, checkSchurActivation, projectSchurActivationPolicy, selectSchurActivation } from "../../_research/cross_layer_map_v1/schur-activation-map.mjs"
+import { compareSchurNodeCost, observeNodeSyntax, readSchurNodeCorpus, schurBenchmarkConfig,
+  schurBenchmarkFeatures } from "../../_research/cross_layer_map_v1/schur-native-cost.mjs"
 
 const policySchema: HSWMCanonicalSchemaV2 = { ...schema, kinds: [...schema.kinds, {
   kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
@@ -600,3 +603,65 @@ it("reselects the retained coordinates after native learning and after a separat
     console.log(JSON.stringify({ evidence: "NATIVE_DYNAMIC_SCHUR_MAP", trainingViews, audits }))
   }
 })), 90000)
+
+const corpusPath = process.env["HSWM_SCHUR_BENCHMARK_CORPUS"]
+const corpusReport = process.env["HSWM_SCHUR_BENCHMARK_MANIFEST"]
+const tokenizerDirectory = process.env["HSWM_SCHUR_BENCHMARK_TOKENIZER"]
+
+it.skipIf(!corpusPath || !corpusReport || !tokenizerDirectory)("measures native and checked Schur paths over pinned Node sources", () =>
+  fixture((runtime, root) => Effect.gen(function* () {
+    const corpus = yield* Effect.promise(() => readSchurNodeCorpus(corpusReport!, corpusPath!))
+    const tokenizerModule = pathToFileURL(resolve(import.meta.dirname,
+      "../../_research/completion_evidence_learning_v1/routing-cost-local-tokenizer.mjs")).href
+    type PromptCounter = (request: { messages: readonly { role: string; content: string }[] }) => readonly number[]
+    const tokenizer = yield* Effect.promise(async () => {
+      const loaded = await import(/* @vite-ignore */ tokenizerModule) as { loadRoutingTokenizer(path: string): Promise<PromptCounter> }
+      return loaded.loadRoutingTokenizer(tokenizerDirectory!)
+    })
+    const first = yield* prepareSemanticContext(runtime, spec)
+    yield* runtime.submit((yield* prepareActivationInitialization(runtime, first, schurBenchmarkConfig, target(0))).candidate)
+    const training = [
+      { renderer: "CJS", source: "module.exports = {stagedCost: 1};" },
+      { renderer: "ESM", source: "export const stagedCost = 2;" },
+      { renderer: "CJS", source: "module.exports = { stagedCost: ; }" },
+      { renderer: "ESM", source: "export const malformedCost = ;" },
+      { renderer: "CJS", source: "/* " + "staged cost context ".repeat(10) + " */\nmodule.exports = 5;" },
+      { renderer: "ESM", source: "/* " + "unseen scope orientation ".repeat(10) + " */\nexport const observedCost = ;" }
+    ] as const
+    const syntacticHttp = { postJson: () => Effect.succeed(new TextEncoder().encode(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ prediction: "PASSED", uncertainty: "test prediction" }) } }]
+    }))) }
+    const observedTraining: Array<{ exit: number; decision: string; policySha256: string | undefined }> = []
+    for (const [index, example] of training.entries()) {
+      const event = JSON.stringify({ fixturePath: "train-" + index, moduleMode: example.renderer, source: example.source })
+      const path = join(root, "train-" + index + (example.renderer === "CJS" ? ".cjs" : ".mjs"))
+      writeFileSync(path, example.source, { flag: "wx", mode: 0o600 })
+      expect(corpus.sources.some(source => source.source === example.source)).toBe(false)
+      const plan = yield* prepareSemanticContext(runtime, { ...spec, event })
+      const learned = yield* executeActivationLoop(runtime, plan, { mode: "TRAIN", cell,
+        target: target(index + 1), decision: { policyKey: target(index).key, mode: "EXPLORE",
+          features: schurBenchmarkFeatures(example.renderer, example.source, event) }
+      }, {
+        http: syntacticHttp, admit: proposal => runtime.submit(proposal.candidate),
+        evaluate: () => Effect.sync(() => {
+          const exit = observeNodeSyntax(path)
+          return { reward: Number(exit === 0), observed: JSON.stringify({ exit, contentSha256: contextHash(example.source) }),
+            source: "local:node-syntax-exit/v1", continue: true }
+        })
+      })
+      expect(learned.readback?.atom.key.revisionId).toBe(index + 1)
+      observedTraining.push({ exit: JSON.parse(learned.assessment.observed).exit, decision: learned.execution.selection.candidateId,
+        policySha256: learned.readback?.atom.content.sha256 })
+    }
+    const readOnly = makeCanonicalAtomV2DurableRuntimeReadOnlyFileLayer(root, "activation-test-journal", schemaBytes, grants)
+    const measured = yield* Effect.gen(function* () {
+      const frozen = yield* CanonicalAtomV2DurableRuntime
+      return yield* compareSchurNodeCost(frozen, spec, target(training.length).key, corpus,
+        prompt => tokenizer({ messages: [{ role: "user", content: prompt }] }).length)
+    }).pipe(Effect.provide(readOnly))
+    expect(measured.rows).toHaveLength(81)
+    expect(measured.modelCalls).toBe(0)
+    expect(measured.latency.pairedAssemblyDelta.count).toBe(81)
+    expect(measured.rows.every(row => row.sourcePolicySha256 === observedTraining.at(-1)?.policySha256)).toBe(true)
+    console.log(JSON.stringify({ ...measured, observedTraining }))
+  })), 240000)

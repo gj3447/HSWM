@@ -16,6 +16,7 @@
  *   bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   compare-prefix ORIGINAL_ROOT
  *   compare-shared-analysis ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT
+ *   bound-observable-subrules ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT
  *   compare-held-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT [TOKENIZER_DIRECTORY]
  *   rehearse-shared-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT TOKENIZER_DIRECTORY
  *   rehearse-durable-shared-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT TOKENIZER_DIRECTORY LEDGER_ROOT prefix|resume
@@ -40,6 +41,7 @@ import { judgmentProtocol } from "./judgment-domain.mts"
 import { reassess } from "./routing-cost-response-assessment.mjs"
 import { boundRoutingPrefix, boundRoutingSuffix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
+import { beforeDispatchFeatures, observedRoutingSubruleEnvelope } from "./routing-cost-observable-subrules.mjs"
 import { captureJudgmentWithHeldAnalysis, captureJudgmentWithRecordedAnalysis, readRecordedAnalysisEvidence,
   rehearseDurableSharedJudgmentFlow, rehearseSharedJudgmentFlow, replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 import { buildResumeQueue, protocol as resumeProtocol, verifyCompletedRoutingContinuation } from "./live-routing-resume.mjs"
@@ -57,8 +59,7 @@ const write = (path, value) => save(path, value)
 
 const physicalChild = (original, arm) => resolve(original, arm)
 const expectedLabel = (arm, c) => `${c.id}-${arm === "always_reasoned" ? "reasoned" : route(c.question)}`
-const route = question => ((question.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) ?? []).length <= 8 && !/\d/.test(question) &&
-  !/\b(?:no|not|never|without|less|more|than|higher|lower|increase(?:d)?|decrease(?:d)?)\b/i.test(question) ? "direct" : "reasoned")
+const route = question => beforeDispatchFeatures(question).eligible ? "direct" : "reasoned"
 export const recoveryEvaluator = plan => {
   if (plan?.evaluator !== judgmentProtocol.evaluator) throw new Error("recovery evaluator differs from canonical judgment protocol")
   return plan.evaluator
@@ -837,6 +838,17 @@ const main = () => Effect.gen(function* () {
   if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
   if (command === "compare-shared-analysis" && first && second && third && !flag)
     return yield* compareSharedAnalysis(resolve(first), resolve(second), resolve(third))
+  if (command === "bound-observable-subrules" && first && second && third && !flag) {
+    const original = resolve(first)
+    const verified = yield* joinAudit(original, resolve(second), resolve(third))
+    const planBytes = yield* io(() => readFile(join(original, "plan.json")))
+    yield* need(sha256(planBytes) === verified.original_plan_sha256, "Original question manifest changed after the joined audit")
+    const plan = JSON.parse(planBytes)
+    const result = yield* Effect.try({ try: () => observedRoutingSubruleEnvelope(plan.cases, verified.paired.rows), catch: error => error })
+    return { ...result, originalPlanSha256: verified.original_plan_sha256,
+      continuationBoundarySha256: verified.continuationBoundarySha256,
+      auditedCalls: verified.totalCalls, auditedTokens: verified.totalTokens, newProviderCalls: 0 }
+  }
   if (command === "compare-held-judgments" && first && second && third && extra.length === 0)
     return yield* compareHeldJudgments(resolve(first), resolve(second), resolve(third), flag === undefined ? undefined : resolve(flag))
   if (command === "rehearse-shared-judgments" && first && second && third && flag && extra.length === 0)
@@ -850,7 +862,7 @@ const main = () => Effect.gen(function* () {
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | compare-prefix ORIGINAL_ROOT | compare-shared-analysis ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT | compare-held-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT [TOKENIZER_DIRECTORY] | rehearse-shared-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT TOKENIZER_DIRECTORY | rehearse-durable-shared-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT TOKENIZER_DIRECTORY LEDGER_ROOT prefix|resume | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | compare-prefix ORIGINAL_ROOT | compare-shared-analysis ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT | bound-observable-subrules ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT | compare-held-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT [TOKENIZER_DIRECTORY] | rehearse-shared-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT TOKENIZER_DIRECTORY | rehearse-durable-shared-judgments ORIGINAL_ROOT JOINED_ROOT RESUME_ROOT TOKENIZER_DIRECTORY LEDGER_ROOT prefix|resume | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

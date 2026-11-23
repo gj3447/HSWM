@@ -13,6 +13,7 @@
  *   tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   verify-prefix ORIGINAL_ROOT
  *   bound-prefix ORIGINAL_ROOT
+ *   bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY
  *   compare-prefix ORIGINAL_ROOT
  *   join ORIGINAL_ROOT CONTINUATION_ROOT RESUME_ROOT [--write]
  *
@@ -33,7 +34,7 @@ import { sha256, canonical } from "./domain.mts"
 import { actualTokens } from "./guards.mts"
 import { judgmentProtocol } from "./judgment-domain.mts"
 import { reassess } from "./routing-cost-response-assessment.mjs"
-import { boundRoutingPrefix } from "./routing-cost-prefix-bounds.mjs"
+import { boundRoutingPrefix, boundRoutingSuffix } from "./routing-cost-prefix-bounds.mjs"
 import { compareObservedReasonedPairs } from "./routing-cost-pair-diagnostics.mjs"
 import { replayRecordedTreatment, withMemoryEvidence } from "./routing-cost-archive-replay.mjs"
 import { buildResumeQueue, protocol as resumeProtocol } from "./live-routing-resume.mjs"
@@ -392,7 +393,7 @@ const previewSuffix = (original, tokenizerDirectory, rehearse = false) => Effect
     materializedRows: 0, newCalls: 0 }
 })
 
-const verifyPrefix = (original, mode = "verify") => Effect.gen(function* () {
+const verifyPrefix = (original, mode = "verify", calibration) => Effect.gen(function* () {
   const bounds = mode === "bounds"
   const r = yield* runtime(), source = yield* io(() => realpath(original)), results = []
   const plan = yield* readOriginal(source)
@@ -447,8 +448,15 @@ const verifyPrefix = (original, mode = "verify") => Effect.gen(function* () {
   yield* io(async () => enforceCostBudget(total, plan, "archived study"))
   if (bounds) {
     const result = yield* io(async () => boundRoutingPrefix(plan.cases, observations, budgets))
-    return { ...result, nativeRows: results.reduce((sum, arm) => sum + arm.rows, 0), observedCalls: total.calls,
-      planSha256: sha256(yield* io(() => readFile(join(source, "plan.json")))), newCalls: 0 }
+    const planSha256 = sha256(yield* io(() => readFile(join(source, "plan.json"))))
+    const prefix = { ...result, nativeRows: results.reduce((sum, arm) => sum + arm.rows, 0), observedCalls: total.calls,
+      planSha256, newCalls: 0 }
+    if (calibration === undefined) return prefix
+    yield* need(calibration.planSha256 === planSha256, "Calibrated suffix differs from the original plan")
+    const suffix = yield* io(async () => boundRoutingSuffix(plan.cases, observations, budgets, calibration, plan.maxTokens))
+    return { ...prefix, conditionalSuffix: suffix,
+      calibration: { rowsSha256: calibration.rowsSha256, previewSha256: sha256(canonical(calibration)),
+        calibratedWires: calibration.tokenizer.calibratedWires } }
   }
   if (mode === "compare") {
     const result = yield* io(async () => compareObservedReasonedPairs(prefixes.always_reasoned, prefixes.fixed_router))
@@ -532,13 +540,18 @@ const main = () => Effect.gen(function* () {
   if (command === "tokenize-suffix" && second) return yield* previewSuffix(resolve(first ?? ""), resolve(second))
   if (command === "verify-prefix") return yield* verifyPrefix(resolve(first ?? ""))
   if (command === "bound-prefix") return yield* verifyPrefix(resolve(first ?? ""), "bounds")
+  if (command === "bound-suffix" && first && second && !third) {
+    const original = resolve(first)
+    const calibration = yield* previewSuffix(original, resolve(second))
+    return yield* verifyPrefix(original, "bounds", calibration)
+  }
   if (command === "compare-prefix") return yield* verifyPrefix(resolve(first ?? ""), "compare")
   if (command === "join") {
     const summary = yield* joinAudit(resolve(first ?? ""), resolve(second ?? ""), resolve(third ?? ""))
     if (flag === "--write") yield* write(join(resolve(second ?? ""), "joined-audit-summary.json"), summary)
     return summary
   }
-  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
+  return yield* Effect.fail(new Error("usage: prepare NEW_MANAGED_ROOT ORIGINAL_ROOT | recover CONTINUATION_ROOT | rehearse-recovery ORIGINAL_ROOT | rehearse-reasoned-recovery ORIGINAL_ROOT | preview-suffix ORIGINAL_ROOT | rehearse-suffix ORIGINAL_ROOT | tokenize-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | verify-prefix ORIGINAL_ROOT | bound-prefix ORIGINAL_ROOT | bound-suffix ORIGINAL_ROOT TOKENIZER_DIRECTORY | compare-prefix ORIGINAL_ROOT | join OLD_ORIGINAL JOINED_ROOT RESUME_ROOT [--write]"))
 })
 
 if (import.meta.url === self) {

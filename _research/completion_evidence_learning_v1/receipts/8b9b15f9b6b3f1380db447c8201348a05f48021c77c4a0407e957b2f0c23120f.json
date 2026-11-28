@@ -1,0 +1,121 @@
+{
+  "authority": "agent(codex):OFFLINE_DEVELOPMENT_MEASUREMENT",
+  "decision": "HOLD_CURRENT_SELECTOR",
+  "inputs": {
+    "source-return-protocol-20261128.md": "469e61d66949f19f50ff5d7d36502bf5c4fe64895b9c8c6f5185f7f05b403380",
+    "source_return_replay.py": "eb2607420aa996d0bbb4d66902c2c1a4b2efa3f7a49ee86a99122df8a3788b9d",
+    "source_return_selection.py": "f1a752c841ba436422ba7ad70b043b242b3ca83c5955ba0cc4b520d9804f767c"
+  },
+  "newModelCalls": 0,
+  "postHoc": {
+    "differentMembership": [
+      "scifact-1166-9889151",
+      "scifact-1224-21932050",
+      "scifact-362-38587347",
+      "scifact-437-18399038",
+      "scifact-443-10165258",
+      "scifact-475-18678095",
+      "scifact-479-6325527"
+    ],
+    "fullEvidenceJsonBytesAllCases": 16685,
+    "missedWithShortestReferenceLength": {
+      "scifact-1224-21932050": 1,
+      "scifact-1246-7662395": 1,
+      "scifact-443-10165258": 3
+    },
+    "orderOnly": [
+      "scifact-598-25742130",
+      "scifact-619-20888849",
+      "scifact-628-24512064"
+    ]
+  },
+  "primary": {
+    "cases": 12,
+    "metrics": {
+      "source_only": {
+        "completeReferences": 5,
+        "emptyWhenNoReference": 0,
+        "excerptBytes": 5919,
+        "selectedIndices": 36,
+        "summaryBytes": 0
+      },
+      "summary_only": {
+        "completeReferences": 4,
+        "emptyWhenNoReference": 0,
+        "excerptBytes": 0,
+        "selectedIndices": 17,
+        "summaryBytes": 1643
+      },
+      "summary_return": {
+        "completeReferences": 5,
+        "emptyWhenNoReference": 0,
+        "excerptBytes": 5997,
+        "selectedIndices": 36,
+        "summaryBytes": 1643
+      }
+    },
+    "paired": {
+      "gains": [],
+      "losses": [],
+      "ties": [
+        "scifact-1224-21932050",
+        "scifact-1246-7662395",
+        "scifact-443-10165258",
+        "scifact-475-18678095",
+        "scifact-479-6325527",
+        "scifact-598-25742130",
+        "scifact-619-20888849",
+        "scifact-798-8551160"
+      ]
+    },
+    "withReference": 8,
+    "withoutReference": 4
+  },
+  "priorReceipt": "a37042dff16a227c9899709ed392809a3d8eba36175c3d79b39d81cb421f4e77",
+  "qualityPlanSha256": "e72f1cada2ed5e903f24f57f11d2031cfc15c831cecfa72f6fa5a32eda88d052",
+  "resultSha256": "63a204eb32e395ef533c4d3c7d26a9efcb6ecfe838af777c4d6ee257c14a7cf0",
+  "schema": "hswm-source-return-replay-observation/1",
+  "scope": "EXPOSED_DEVELOPMENT_RETRIEVAL_REPLAY",
+  "sensitivity": {
+    "cases": 12,
+    "metrics": {
+      "source_only": {
+        "completeReferences": 5,
+        "emptyWhenNoReference": 0,
+        "excerptBytes": 5919,
+        "selectedIndices": 36,
+        "summaryBytes": 0
+      },
+      "summary_only": {
+        "completeReferences": 0,
+        "emptyWhenNoReference": 4,
+        "excerptBytes": 0,
+        "selectedIndices": 0,
+        "summaryBytes": 3082
+      },
+      "summary_return": {
+        "completeReferences": 5,
+        "emptyWhenNoReference": 0,
+        "excerptBytes": 5919,
+        "selectedIndices": 36,
+        "summaryBytes": 3082
+      }
+    },
+    "paired": {
+      "gains": [],
+      "losses": [],
+      "ties": [
+        "scifact-1224-21932050",
+        "scifact-1246-7662395",
+        "scifact-443-10165258",
+        "scifact-475-18678095",
+        "scifact-479-6325527",
+        "scifact-598-25742130",
+        "scifact-619-20888849",
+        "scifact-798-8551160"
+      ]
+    },
+    "withReference": 8,
+    "withoutReference": 4
+  }
+}

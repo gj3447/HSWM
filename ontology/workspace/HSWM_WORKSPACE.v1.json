@@ -1787,6 +1787,48 @@
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_world_model_2026-10-26/shapes.ttl"
       ]
+    },
+    {
+      "id": "seminar-evidence",
+      "title": "Agent Native 발표와 비행기맨, HSWM 실험의 근거",
+      "lane": "RESEARCH",
+      "reading": "발표 기법과 군단장의 대응은 AI 해석이다. 결과는 각 실험의 과제·대조 조건과 함께 읽는다.",
+      "bundle": "ontology/development/HSWM_SEMINAR_RESEARCH_EVIDENCE.v2.json",
+      "document": "docs/research/HSWM_SEMINAR_RESEARCH_EVIDENCE.md",
+      "anchor_routes": [
+        {
+          "uid": "sym:AbstractNode:hswm-state-local-operator-hyperon-2026-09-14",
+          "entry": "state-operator",
+          "sha256": "261b5a024adf45e565033e00c12b96c8f08e425ae690fa4235cc4d26d601db33"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-tool-harness-2026-10-20-root",
+          "entry": "tool-harness",
+          "sha256": "5b4a81caa9badcc81928fb8991dd6d743e2a600004194e3d1b5b1eecdb8bb62b"
+        }
+      ],
+      "queries": [
+        {
+          "id": "methods",
+          "path": "ontology/queries/hswm_seminar_research_evidence/methods.rq"
+        },
+        {
+          "id": "application",
+          "path": "ontology/queries/hswm_seminar_research_evidence/application.rq"
+        },
+        {
+          "id": "findings",
+          "path": "ontology/queries/hswm_seminar_research_evidence/findings.rq"
+        },
+        {
+          "id": "comparison",
+          "path": "ontology/queries/hswm_seminar_research_evidence/comparison.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_seminar_research_evidence/shapes.roles.ttl"
+      ]
     }
   ],
   "workflows": [

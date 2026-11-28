@@ -1,0 +1,1172 @@
+{
+  "schema_version": "hswm-seminar-research-evidence/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+  "status": "SOURCE_BOUND_RESEARCH_EVIDENCE_MAP",
+  "nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION",
+  "authority_boundary": "Method names preserve the presenter’s slide 32 wording. Commander roles, assignments, application links and comparisons are AI interpretations. Findings report the scope and status of source experiments.",
+  "artifact_bindings": [
+    {
+      "path": "docs/canon/sources/HSWM_SEMINAR_LOCAL_ACTIVATION_2026-10-21.json",
+      "sha256": "82c779f345e7ae7219a1c20b7c9d1934364c75ccdffdc6353fd723203d506d2c"
+    },
+    {
+      "path": "ontology/queries/hswm_seminar_research_evidence/commander-mapping.v1.json",
+      "sha256": "fc15a0388dbfd7232c5ea31df0bd4563be745e091074152f618b039cb6f22185"
+    },
+    {
+      "path": "docs/operations/HSWM_MULTIHOP_ACTIVATION_2026-10-24.md",
+      "sha256": "1bb825f2fc6d4e3701033a08c6f5771ff10fd69082a2fe71d26ecf2cca78d8be"
+    },
+    {
+      "path": "_research/tool_harness_learning_v1/README.md",
+      "sha256": "3031d47946d38dac25780535ffc32d71a02bf792dfc6d55a58ca9f061815daff"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/README.md",
+      "sha256": "624c809c3009c4b2088bb712cb1fba9d473da8c4fe8a09f59bf425205b393117"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/transfer-findings.md",
+      "sha256": "dd86e47bc06f52df083f3ae5d14a84ac879cdc098d9efc7df3ae67e523fcc35c"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/semantic-repair-results-20261115.md",
+      "sha256": "eb73035a667c223d1cc6107c4035b93ffee0f7e5ccb7b725c7b525ca2ec786d9"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/semantic-repair-v2-results-20261115.md",
+      "sha256": "347947b00e137c52edc8a059d429067b847660fb227a4555c2f11545e2364526"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/refuted-recheck.md",
+      "sha256": "7fed09fd4646f9821a9ae9dae6ad5674da56957178d78f0d3aac85d21eba5ea9"
+    },
+    {
+      "path": "docs/research/HSWM_COMPLETION_FOUNDATIONS_REVIEW_2026-11-01.md",
+      "sha256": "2ede9090fbc44456b87bf05af4f84e7fe6d81a55f12f8b0dce068685b7250c0f"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/read-evidence.md",
+      "sha256": "0182360b5848462075a617b81e5079cc0b45711f9363c847dbbc5f48afa58e18"
+    },
+    {
+      "path": "_research/completion_evidence_learning_v1/validation-frontier.md",
+      "sha256": "88ed5a69c851b2d9b7b0105c5e92158b9f376db1c7849974acda92a45b66c0cf"
+    },
+    {
+      "path": "docs/canon/hswm/learning.md",
+      "sha256": "96e06bfd6a1d0783d5995e9d4937e613bca594306d1f09ba5723f0dc0fd44cd3"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 30,
+    "relations": 64,
+    "anchors": 2
+  },
+  "anchors": [
+    {
+      "uid": "sym:AbstractNode:hswm-state-local-operator-hyperon-2026-09-14",
+      "name": "HSWM state, local LLM operator and mandatory Hyperon comparison",
+      "required_labels": [
+        "AbstractNode"
+      ]
+    },
+    {
+      "uid": "sym:AbstractNode:hswm-tool-harness-2026-10-20-root",
+      "name": "회사 도구·설명서·개발 방법의 HSWM 적용 설계",
+      "required_labels": [
+        "Concept",
+        "AbstractNode"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "labels": [
+        "AbstractNode"
+      ],
+      "properties": {
+        "name": "발표 기법·비행기맨·HSWM 연구 근거 지도",
+        "description": "2026-10 세미나의 일곱 기법, 역할 해석, 구현 및 연구 결과를 출처와 범위로 연결한다.",
+        "standard_graph_role": "SEMINAR_RESEARCH_ROOT",
+        "authority_class": "SECONDARY_AI",
+        "record_lifecycle": "ACTIVE",
+        "recorded_on": "2026-11-19",
+        "claim_boundary": "SOURCE_BOUND_SEMINAR_AND_SCOPED_RESEARCH_EVIDENCE",
+        "source_path": "docs/canon/sources/HSWM_SEMINAR_LOCAL_ACTIVATION_2026-10-21.json",
+        "source_sha256": "82c779f345e7ae7219a1c20b7c9d1934364c75ccdffdc6353fd723203d506d2c",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "인터넷 검색내용을 HSWM 에 증강한다.",
+        "description": "발표 32쪽 목록의 1번 항목. 상세 설명은 33쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 1,
+        "source_slide": 33,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "프로메테우스",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 1, 상세 33쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "응용프로그램을 AI 가 쓸수있게 HSWM 에 연결한다.",
+        "description": "발표 32쪽 목록의 2번 항목. 상세 설명은 34쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 2,
+        "source_slide": 34,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "하데스",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 2, 상세 34쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-03-world-data-binding",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "물리 우주의 데이터를 HSWM 에 연결한다.",
+        "description": "발표 32쪽 목록의 3번 항목. 상세 설명은 35쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 3,
+        "source_slide": 35,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "롱기누스",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 3, 상세 35쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "HSWM 연결, 규칙들을 최적화한다.",
+        "description": "발표 32쪽 목록의 4번 항목. 상세 설명은 36쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 4,
+        "source_slide": 36,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "오캄",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 4, 상세 36쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "유사성을 찾아내어 HSWM 을 재 구조화 한다.",
+        "description": "발표 32쪽 목록의 5번 항목. 상세 설명은 37쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 5,
+        "source_slide": 37,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "유레카",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 5, 상세 37쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "적대적 검증하여 HSWM 을 재 구조화 한다. (테스트)",
+        "description": "발표 32쪽 목록의 6번 항목. 상세 설명은 38쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 6,
+        "source_slide": 38,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "나생문",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 6, 상세 38쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "한 단계 추상화 해서 작업한다",
+        "description": "발표 32쪽 목록의 7번 항목. 상세 설명은 39쪽.",
+        "standard_graph_role": "SEMINAR_METHOD",
+        "method_no": 7,
+        "source_slide": 39,
+        "authority_class": "USER_PRIMARY_TRANSCRIBED",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L141",
+        "primary_commander": "재배맨",
+        "mapping_attribution": "SECONDARY_AI",
+        "source_fragment": "32쪽 항목 7, 상세 39쪽",
+        "claim_boundary": "ORIGINAL_METHOD_WORDING; COMMANDER_MAPPING_IS_SECONDARY_AI",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-prometheus-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "프로메테우스",
+        "description": "외부 지식 획득 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "프로메테우스",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-longinus-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "롱기누스",
+        "description": "자료·도구·실세계 대상의 의미 결속 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "롱기누스",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-occam-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "오캄",
+        "description": "조건과 예외를 보존하며 구조를 정리하는 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "오캄",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-eureka-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "유레카",
+        "description": "공통 구조와 추상화 후보를 발견하는 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "유레카",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "나생문",
+        "description": "반례와 평가기 검증 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "나생문",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-jaebaeman-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "재배맨",
+        "description": "작업·문맥·실행 단위 계획 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "재배맨",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:commander-hades-seminar-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "하데스",
+        "description": "설계를 코드·도구 실행과 피드백으로 실현하는 역할.",
+        "standard_graph_role": "COMMANDER_ROLE",
+        "commander_name": "하데스",
+        "mapping_status": "SECONDARY_AI_INTERPRETATION",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:tool-learning-20261020",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "도구 선택의 outcome-bound 정책 갱신",
+        "description": "학습 정책은 새 OS 프로세스의 보류 사례 6/6, 초기·관측만·초기복원은 2/6이었다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "SCOPED_POSITIVE",
+        "scope": "세 작업 의도의 held-out 도구 선택. 일반 CLI 능력이나 전체 HSWM 효능이 아니다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/tool_harness_learning_v1/README.md",
+        "source_sha256": "3031d47946d38dac25780535ffc32d71a02bf792dfc6d55a58ca9f061815daff",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:multihop-traversal-20261024",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "발표 11·17·34·36쪽의 다단계 native 연결",
+        "description": "42 실제 모델 호출, 24 W 쓰기, 별도 OS 프로세스의 갱신 정책 재사용을 확인했다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "SCOPED_INTEGRATION_VERIFIED",
+        "scope": "노출 authored 입력의 연결 진단. 자연 과제 일반화·MoE 우월성·전체 지능은 미판정.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "docs/operations/HSWM_MULTIHOP_ACTIVATION_2026-10-24.md",
+        "source_sha256": "1bb825f2fc6d4e3701033a08c6f5771ff10fd69082a2fe71d26ecf2cca78d8be",
+        "source_slides": [
+          11,
+          17,
+          34,
+          36
+        ],
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:completion-v3-negative-20261103",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "문헌 그래프 W 학습 효능 기준 실패",
+        "description": "frozen 5/8, learned 4/8로 학습이 성능을 높였다는 결론에 도달하지 못했다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "NEGATIVE_RESULT",
+        "scope": "작성자 소규모 pilot. 형식 제약이 다른 버전 간 점수 비교는 하지 않는다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/README.md",
+        "source_sha256": "624c809c3009c4b2088bb712cb1fba9d473da8c4fe8a09f59bf425205b393117",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:short-judgment-positive-20261108",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "고정 W 판단 프로그램의 새 문헌 test 개선",
+        "description": "근거 포함 정답이 direct 16/30에서 reasoned 23/30으로 관측됐다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "SCOPED_POSITIVE",
+        "scope": "단일 모델·시드의 국소 판단 프로그램 비교. W 학습 효능이 아니다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/README.md",
+        "source_sha256": "624c809c3009c4b2088bb712cb1fba9d473da8c4fe8a09f59bf425205b393117",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:transfer-negative-20261109",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "판단 수정의 작성 영역 전이 신호 미충족",
+        "description": "새 18 사례에서 근거 포함 정답은 baseline 10/18, 수정 9/18이었다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "NEGATIVE_RESULT",
+        "scope": "작성된 논리 진단 사례이며 실제 사용자 업무 또는 자연 과제 일반화가 아니다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/transfer-findings.md",
+        "source_sha256": "dd86e47bc06f52df083f3ae5d14a84ac879cdc098d9efc7df3ae67e523fcc35c",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:semantic-repair-v1-rejected-20261115",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "semantic repair v1 후보 미채택",
+        "description": "근거 포함 정답은 15/20에서 16/20으로 늘었으나 사전 순증 기준 2에 도달하지 못했다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "DEVELOPMENT_GATE_FAILED",
+        "scope": "노출 개발 20쌍. fresh holdout 18문항은 열지 않았다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/semantic-repair-results-20261115.md",
+        "source_sha256": "eb73035a667c223d1cc6107c4035b93ffee0f7e5ccb7b725c7b525ca2ec786d9",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:semantic-repair-v2-rejected-20261115",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "semantic repair v2 후보 미채택",
+        "description": "근거 포함 +1, 라벨 -1, 라벨 회귀 3건으로 개발 gate가 실패했다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "DEVELOPMENT_GATE_FAILED",
+        "scope": "출력 요약 형식은 개선됐지만 총 tokens는 15.38% 증가했다. holdout 18문항은 열지 않았다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/semantic-repair-v2-results-20261115.md",
+        "source_sha256": "347947b00e137c52edc8a059d429067b847660fb227a4555c2f11545e2364526",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:refuted-recheck-diagnostic-20261116",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "REFUTED 재검 후보의 오류 위치 진단",
+        "description": "후보는 근거 포함 13/19로 대조군 12/19보다 한 건 증가해 기준에 못 미쳤고, 기록 부재를 모순으로 쓰는 오류가 1단계 분석에 있음을 좁혔다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "DEVELOPMENT_GATE_FAILED_DIAGNOSTIC",
+        "scope": "노출된 개발 자료의 적응적 후보. holdout은 열지 않았고, 제안한 1단계 출력 변경은 미실행.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/refuted-recheck.md",
+        "source_sha256": "7fed09fd4646f9821a9ae9dae6ad5674da56957178d78f0d3aac85d21eba5ea9",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:skills-invocation-unknown-20261119",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "11월 실험에서 군단장 호출과 기여 여부",
+        "description": "연구 기록은 판단 조건과 비용을 보존한다. 특정 군단장 스킬의 호출 또는 그 성능 기여를 식별하는 실험은 이 기록에서 확인되지 않는다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "UNKNOWN",
+        "scope": "스킬의 존재·로딩과 runtime 학습·실험 결과의 인과 관계는 별도 질문이다.",
+        "authority_class": "SECONDARY_AI",
+        "source_sha256": "7fed09fd4646f9821a9ae9dae6ad5674da56957178d78f0d3aac85d21eba5ea9",
+        "source_path": "_research/completion_evidence_learning_v1/refuted-recheck.md",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:whole-hswm-open-20261119",
+      "labels": [
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "전체 HSWM의 일반화·세계모델·프랙탈 합성",
+        "description": "자연 과제 학습 효능, 장기 일반화, 행동 조건부 세계·자기 예측, 프랙탈 합성 효용은 검증 설계가 있고 완료 증거는 없다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "evidence_status": "OPEN",
+        "scope": "동일 시스템 계보의 비교 실험과 사전 고정된 판정 기준이 필요하다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/validation-frontier.md",
+        "source_sha256": "88ed5a69c851b2d9b7b0105c5e92158b9f376db1c7849974acda92a45b66c0cf",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:approach-standard-graph-engineering-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "표준 그래프 엔지니어링",
+        "description": "발표 30–31쪽은 작업환경의 JSON 그래프, Git 이력과 수동 색인을 현재 HSWM과 유사한 LLM 기반 모델링 실천으로 제시한다. 이 노드의 비교 문장은 AI 해석이다.",
+        "standard_graph_role": "APPROACH",
+        "strength": "정확한 출처 추적, 관계의 역할과 시간 보존, 재현 가능한 조회·검증·상호운용에 강하다.",
+        "limitation": "스키마와 원문 색인을 유지하는 비용이 든다. 구조 검증만으로 선택 개선이나 경험의 효과를 판정할 수 없다.",
+        "authority_class": "SECONDARY_AI",
+        "source_sha256": "4474dad4aafc931705dc42403fbd042bea9928bd9e6543b6ffeb742ada4f79f1",
+        "source_slides": "30-31",
+        "source_uri": "https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/c84660accfd1ea2285a6c07f85aea80b421a1e6f/source/seminar-20261021.slides.json#L132",
+        "source_fragment": "30–31쪽, 36쪽",
+        "claim_boundary": "QUALITATIVE_COMPARISON_NOT_A_HEAD_TO_HEAD_BENCHMARK",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:approach-hswm-20261119",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "HSWM",
+        "description": "발표 17·36쪽은 국소 LLM 함수, 지속 학습, 비용과 규칙의 국소 활성화를 목표로 말한다. 이 노드의 비교 문장은 AI 해석이다.",
+        "standard_graph_role": "APPROACH",
+        "strength": "선택·실행·outcome·수정·다음 사용을 같은 상태 계보에 연결해 과제별 적응을 실험할 수 있다.",
+        "limitation": "현재 성공은 좁은 과제와 기록된 범위에 한정되며, 잘못된 평가·부족한 관측·일반화 실패를 자동으로 해결하지 않는다.",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "docs/canon/hswm/learning.md",
+        "source_sha256": "96e06bfd6a1d0783d5995e9d4937e613bca594306d1f09ba5723f0dc0fd44cd3",
+        "source_slides": "17,36",
+        "claim_boundary": "QUALITATIVE_COMPARISON_NOT_A_HEAD_TO_HEAD_BENCHMARK",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:commander-loading-20261024",
+      "labels": [
+        "Concept",
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "비행기맨 진입점과 일곱 역할 스킬 로딩",
+        "description": "2026-10-24 HSWM·bhgman 작업환경에서 여덟 스킬의 로딩을 확인했다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "scope": "당시 버전의 스킬 발견·로딩. 과제별 호출과 성능 기여는 별도 검증 대상.",
+        "evidence_status": "SCOPED_INTEGRATION_VERIFIED",
+        "authority_class": "SECONDARY_AI",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L293",
+        "source_sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:foundations-source-review-20261101",
+      "labels": [
+        "Concept",
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "완성 조건의 외부 문헌·코드 검토",
+        "description": "공개 문헌의 명제와 고정된 여섯 코드 저장소의 관련 구현을 검토해 HSWM 검증 질문으로 연결했다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "scope": "저자의 문헌·정적 소스 검토 기록. 외부 실험 재현이나 HSWM의 일반 효능은 측정하지 않았다.",
+        "evidence_status": "SCOPED_INTEGRATION_VERIFIED",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "docs/research/HSWM_COMPLETION_FOUNDATIONS_REVIEW_2026-11-01.md",
+        "source_sha256": "2ede9090fbc44456b87bf05af4f84e7fe6d81a55f12f8b0dce068685b7250c0f",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    },
+    {
+      "uid": "sym:ResearchFinding:record-decision-audit-20261110",
+      "labels": [
+        "Concept",
+        "ResearchFinding"
+      ],
+      "properties": {
+        "name": "근거 판정기 자체의 재검사",
+        "description": "과거 실험 기록 20개 질문에서 지지·반박·미확인을 확인하고 판정 그래프를 실제 CLI로 되읽었다.",
+        "standard_graph_role": "RESEARCH_FINDING",
+        "scope": "구조화 기록의 판정·재검증. 자연어 판단 일반화는 미검증.",
+        "evidence_status": "SCOPED_INTEGRATION_VERIFIED",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/completion_evidence_learning_v1/read-evidence.md",
+        "source_sha256": "0182360b5848462075a617b81e5079cc0b45711f9363c847dbbc5f48afa58e18",
+        "claim_boundary": "ONLY_THE_REPORTED_STUDY_SCOPE_AND_CONDITIONS",
+        "projection_nonclaim": "NOT_NEW_CANON_NOT_NEW_W_NOT_GENERAL_EFFICACY_NOT_COMMANDER_CAUSAL_ATTRIBUTION"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-03-world-data-binding",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:approach-standard-graph-engineering-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "APPROACH_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:approach-hswm-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "APPROACH_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "to_uid": "sym:ResearchFinding:tool-learning-20261020",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "to_uid": "sym:ResearchFinding:multihop-traversal-20261024",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "to_uid": "sym:ResearchFinding:multihop-traversal-20261024",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "to_uid": "sym:ResearchFinding:semantic-repair-v1-rejected-20261115",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "to_uid": "sym:ResearchFinding:semantic-repair-v2-rejected-20261115",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "to_uid": "sym:ResearchFinding:refuted-recheck-diagnostic-20261116",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:approach-hswm-20261119",
+      "to_uid": "sym:ResearchFinding:tool-learning-20261020",
+      "type": "HAS_EVIDENCE",
+      "scope": "APPROACH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:approach-hswm-20261119",
+      "to_uid": "sym:ResearchFinding:completion-v3-negative-20261103",
+      "type": "HAS_EVIDENCE",
+      "scope": "APPROACH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:approach-hswm-20261119",
+      "to_uid": "sym:ResearchFinding:skills-invocation-unknown-20261119",
+      "type": "HAS_EVIDENCE",
+      "scope": "APPROACH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:approach-standard-graph-engineering-20261119",
+      "to_uid": "sym:ResearchFinding:multihop-traversal-20261024",
+      "type": "HAS_EVIDENCE",
+      "scope": "APPROACH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "to_uid": "sym:Concept:commander-prometheus-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "to_uid": "sym:Concept:commander-longinus-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "to_uid": "sym:Concept:commander-hades-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "to_uid": "sym:Concept:commander-longinus-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "to_uid": "sym:Concept:commander-jaebaeman-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-03-world-data-binding",
+      "to_uid": "sym:Concept:commander-longinus-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-03-world-data-binding",
+      "to_uid": "sym:Concept:commander-prometheus-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-03-world-data-binding",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "to_uid": "sym:Concept:commander-occam-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "to_uid": "sym:Concept:commander-jaebaeman-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "to_uid": "sym:Concept:commander-eureka-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "to_uid": "sym:Concept:commander-occam-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "to_uid": "sym:Concept:commander-hades-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "to_uid": "sym:Concept:commander-jaebaeman-seminar-20261119",
+      "type": "REPRESENTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "to_uid": "sym:Concept:commander-eureka-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "to_uid": "sym:Concept:commander-hades-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "SUPPORTS",
+      "scope": "METHOD_COMMANDER_INTERPRETATION",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "to_uid": "sym:ResearchFinding:foundations-source-review-20261101",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "to_uid": "sym:ResearchFinding:record-decision-audit-20261110",
+      "type": "HAS_EVIDENCE",
+      "scope": "METHOD_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-prometheus-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-longinus-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-occam-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-eureka-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-jaebaeman-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:Concept:commander-hades-seminar-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:tool-learning-20261020",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:multihop-traversal-20261024",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:completion-v3-negative-20261103",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:short-judgment-positive-20261108",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:transfer-negative-20261109",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:semantic-repair-v1-rejected-20261115",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:semantic-repair-v2-rejected-20261115",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:refuted-recheck-diagnostic-20261116",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:skills-invocation-unknown-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:whole-hswm-open-20261119",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:commander-loading-20261024",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:foundations-source-review-20261101",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+      "to_uid": "sym:ResearchFinding:record-decision-audit-20261110",
+      "type": "HAS_CONCEPT",
+      "scope": "SEMINAR_INDEX",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:approach-hswm-20261119",
+      "to_uid": "sym:AbstractNode:hswm-state-local-operator-hyperon-2026-09-14",
+      "type": "REFERENCES",
+      "scope": "PRIOR_WORKSPACE_ENTRY",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    },
+    {
+      "from_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "to_uid": "sym:AbstractNode:hswm-tool-harness-2026-10-20-root",
+      "type": "REFERENCES",
+      "scope": "PRIOR_WORKSPACE_ENTRY",
+      "authority_class": "SECONDARY_AI",
+      "status": "DOCUMENTED"
+    }
+  ]
+}

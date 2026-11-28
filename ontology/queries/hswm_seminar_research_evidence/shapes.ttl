@@ -1,0 +1,95 @@
+@prefix kb: <https://hswm.invalid/kg-bundle-rdf/v1/> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix h: <https://hswm.invalid/seminar-research-evidence/v1/> .
+
+# Every node has exactly one role and a bound local source or pinned external URI.
+# Individual role shapes distinguish user-transcribed seminar material from the later AI interpretation.
+h:Node a sh:NodeShape ; sh:targetClass kb:Node ;
+  sh:property [ sh:path p:standard_graph_role ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in ("SEMINAR_RESEARCH_ROOT" "SEMINAR_METHOD" "COMMANDER_ROLE" "RESEARCH_FINDING" "APPROACH") ] ;
+  sh:or (
+    [ sh:property [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+      sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ]
+    [ sh:property [ sh:path p:source_uri ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+      sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ]
+  ) .
+
+h:Root a sh:NodeShape ; sh:targetClass role:SEMINAR_RESEARCH_ROOT ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:SEMINAR_METHOD ] ; sh:qualifiedMinCount 7 ; sh:qualifiedMaxCount 7 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:COMMANDER_ROLE ] ; sh:qualifiedMinCount 7 ; sh:qualifiedMaxCount 7 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:APPROACH ] ; sh:qualifiedMinCount 2 ; sh:qualifiedMaxCount 2 ] .
+
+# These seven nodes index the user's primary presentation. The commander mapping
+# lives on edges and must never promote the mapping to user-authored content.
+h:Method a sh:NodeShape ; sh:targetClass role:SEMINAR_METHOD ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "USER_PRIMARY_TRANSCRIBED" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:method_no ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 7 ] ;
+  sh:property [ sh:path p:source_slide ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 32 ; sh:maxInclusive 39 ] ;
+  sh:property [ sh:path p:primary_commander ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:mapping_attribution ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:REFERENCES ; sh:qualifiedValueShape [ sh:class role:COMMANDER_ROLE ] ; sh:qualifiedMinCount 1 ] .
+
+h:Commander a sh:NodeShape ; sh:targetClass role:COMMANDER_ROLE ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:commander_name ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:mapping_status ; sh:hasValue "SECONDARY_AI_INTERPRETATION" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:class role:SEMINAR_METHOD ; sh:minCount 1 ] .
+
+h:Finding a sh:NodeShape ; sh:targetClass role:RESEARCH_FINDING ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:evidence_status ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in ("SCOPED_POSITIVE" "SCOPED_INTEGRATION_VERIFIED" "NEGATIVE_RESULT" "DEVELOPMENT_GATE_FAILED" "DEVELOPMENT_GATE_FAILED_DIAGNOSTIC" "UNKNOWN" "OPEN") ] ;
+  sh:property [ sh:path p:scope ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+  sh:property [ sh:path p:description ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] .
+
+h:Approach a sh:NodeShape ; sh:targetClass role:APPROACH ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:name ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:strength ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+  sh:property [ sh:path p:limitation ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] .
+
+# Interpretation, evidence, and index edges are directional and carry their own
+# secondary-AI authority. A mapping or installed skill cannot become efficacy evidence.
+h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;
+  sh:property [ sh:path kb:authorityClass ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path kb:status ; sh:in ("DOCUMENTED" "PROPOSED") ; sh:maxCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "SEMINAR_INDEX" ] ;
+      sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ;
+      sh:property [ sh:path kb:from ; sh:class role:SEMINAR_RESEARCH_ROOT ] ;
+      sh:property [ sh:path kb:to ; sh:or ([ sh:class role:SEMINAR_METHOD ] [ sh:class role:COMMANDER_ROLE ] [ sh:class role:RESEARCH_FINDING ]) ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "APPROACH_INDEX" ] ;
+      sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ;
+      sh:property [ sh:path kb:from ; sh:class role:SEMINAR_RESEARCH_ROOT ] ;
+      sh:property [ sh:path kb:to ; sh:class role:APPROACH ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "METHOD_COMMANDER_INTERPRETATION" ] ;
+      sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ;
+      sh:property [ sh:path kb:from ; sh:class role:SEMINAR_METHOD ] ;
+      sh:property [ sh:path kb:to ; sh:class role:COMMANDER_ROLE ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "METHOD_EVIDENCE" ] ;
+      sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_EVIDENCE" ] ;
+      sh:property [ sh:path kb:from ; sh:class role:SEMINAR_METHOD ] ;
+      sh:property [ sh:path kb:to ; sh:class role:RESEARCH_FINDING ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "APPROACH_EVIDENCE" ] ;
+      sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_EVIDENCE" ] ;
+      sh:property [ sh:path kb:from ; sh:class role:APPROACH ] ;
+      sh:property [ sh:path kb:to ; sh:class role:RESEARCH_FINDING ] ]
+    [ sh:property [ sh:path kb:scope ; sh:hasValue "PRIOR_WORKSPACE_ENTRY" ] ;
+      sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ;
+      sh:property [ sh:path kb:from ; sh:or ([ sh:class role:SEMINAR_METHOD ] [ sh:class role:APPROACH ]) ] ;
+      sh:property [ sh:path kb:to ; sh:class kb:Anchor ] ]
+  ) .
+
+h:Edge sh:or (
+  [ sh:property [ sh:path kb:scope ; sh:in ("SEMINAR_INDEX" "APPROACH_INDEX" "METHOD_EVIDENCE" "APPROACH_EVIDENCE") ] ;
+    sh:property [ sh:path kb:status ; sh:hasValue "DOCUMENTED" ] ]
+  [ sh:property [ sh:path kb:scope ; sh:hasValue "PRIOR_WORKSPACE_ENTRY" ] ;
+    sh:property [ sh:path kb:status ; sh:hasValue "DOCUMENTED" ] ]
+  [ sh:property [ sh:path kb:scope ; sh:hasValue "METHOD_COMMANDER_INTERPRETATION" ] ;
+    sh:property [ sh:path kb:status ; sh:hasValue "PROPOSED" ] ]
+) .

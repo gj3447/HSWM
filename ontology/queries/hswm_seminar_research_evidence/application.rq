@@ -1,0 +1,24 @@
+PREFIX kb: <https://hswm.invalid/kg-bundle-rdf/v1/>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# An original seminar method remains visible even when no recorded finding is
+# linked to it. Linked rows expose only their bounded status and provenance.
+SELECT ?methodNo ?method ?slide ?finding ?status ?scope ?sourcePath ?sourceUri ?sourceSha WHERE {
+  ?methodNode a role:SEMINAR_METHOD ;
+    p:method_no ?methodNo ;
+    p:name ?method ;
+    p:source_slide ?slide .
+  OPTIONAL {
+    ?methodNode r:HAS_EVIDENCE ?findingNode .
+    ?findingNode a role:RESEARCH_FINDING ;
+      p:name ?finding ;
+      p:evidence_status ?status ;
+      p:scope ?scope ;
+      p:source_sha256 ?sourceSha .
+    OPTIONAL { ?findingNode p:source_path ?sourcePath . }
+    OPTIONAL { ?findingNode p:source_uri ?sourceUri . }
+  }
+}
+ORDER BY ?methodNo ?finding

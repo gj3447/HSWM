@@ -1,0 +1,66 @@
+{
+  "schema_version": "hswm-seminar-commander-mapping/v1",
+  "mapping_attribution": "SECONDARY_AI",
+  "claim_boundary": "TASK_METHOD_INTERPRETATION_NOT_EVIDENCE_OF_INVOCATION",
+  "source": {
+    "uri": "https://github.com/gj3447/bhgman/blob/b71c411dd1b85ca3fe69eae4a4d20127e9303e1e/docs/HSWM_SKILLS.md#L47",
+    "sha256": "2c21c3de59d45eb777493070c6483f65726dbe6ab3a2b21a03de4c1e1ec6a901"
+  },
+  "mappings": [
+    {
+      "method_uid": "sym:Concept:seminar-method-01-external-knowledge",
+      "primary_commander_uid": "sym:Concept:commander-prometheus-seminar-20261119",
+      "support_commander_uids": [
+        "sym:Concept:commander-longinus-seminar-20261119",
+        "sym:Concept:commander-naesengmoon-seminar-20261119"
+      ]
+    },
+    {
+      "method_uid": "sym:Concept:seminar-method-02-agent-native-tools",
+      "primary_commander_uid": "sym:Concept:commander-hades-seminar-20261119",
+      "support_commander_uids": [
+        "sym:Concept:commander-longinus-seminar-20261119",
+        "sym:Concept:commander-jaebaeman-seminar-20261119"
+      ]
+    },
+    {
+      "method_uid": "sym:Concept:seminar-method-03-world-data-binding",
+      "primary_commander_uid": "sym:Concept:commander-longinus-seminar-20261119",
+      "support_commander_uids": [
+        "sym:Concept:commander-prometheus-seminar-20261119",
+        "sym:Concept:commander-naesengmoon-seminar-20261119"
+      ]
+    },
+    {
+      "method_uid": "sym:Concept:seminar-method-04-rule-optimization",
+      "primary_commander_uid": "sym:Concept:commander-occam-seminar-20261119",
+      "support_commander_uids": [
+        "sym:Concept:commander-jaebaeman-seminar-20261119",
+        "sym:Concept:commander-naesengmoon-seminar-20261119"
+      ]
+    },
+    {
+      "method_uid": "sym:Concept:seminar-method-05-similarity-restructure",
+      "primary_commander_uid": "sym:Concept:commander-eureka-seminar-20261119",
+      "support_commander_uids": [
+        "sym:Concept:commander-occam-seminar-20261119",
+        "sym:Concept:commander-naesengmoon-seminar-20261119",
+        "sym:Concept:commander-hades-seminar-20261119"
+      ]
+    },
+    {
+      "method_uid": "sym:Concept:seminar-method-06-adversarial-restructure",
+      "primary_commander_uid": "sym:Concept:commander-naesengmoon-seminar-20261119",
+      "support_commander_uids": []
+    },
+    {
+      "method_uid": "sym:Concept:seminar-method-07-one-level-abstraction",
+      "primary_commander_uid": "sym:Concept:commander-jaebaeman-seminar-20261119",
+      "support_commander_uids": [
+        "sym:Concept:commander-eureka-seminar-20261119",
+        "sym:Concept:commander-hades-seminar-20261119",
+        "sym:Concept:commander-naesengmoon-seminar-20261119"
+      ]
+    }
+  ]
+}

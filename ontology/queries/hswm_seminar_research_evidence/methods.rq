@@ -1,0 +1,24 @@
+PREFIX kb: <https://hswm.invalid/kg-bundle-rdf/v1/>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# Which original seminar method has which representative and support commander roles?
+# Findings have their own query so an interpretation is never multiplied into evidence rows.
+SELECT ?methodNo ?method ?slide ?primaryCommander ?representative ?support ?mappingStatus WHERE {
+  ?methodNode a role:SEMINAR_METHOD ;
+    p:method_no ?methodNo ;
+    p:name ?method ;
+    p:source_slide ?slide ;
+    p:primary_commander ?primaryCommander ;
+    r:REPRESENTS ?representativeNode .
+  ?representativeNode a role:COMMANDER_ROLE ;
+    p:commander_name ?representative ;
+    p:mapping_status ?mappingStatus .
+  OPTIONAL {
+    ?methodNode r:SUPPORTS ?supportNode .
+    ?supportNode a role:COMMANDER_ROLE ;
+      p:commander_name ?support .
+  }
+}
+ORDER BY ?methodNo ?support

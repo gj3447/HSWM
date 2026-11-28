@@ -1,0 +1,18 @@
+PREFIX kb: <https://hswm.invalid/kg-bundle-rdf/v1/>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+
+# Read a finding together with its evidence state, narrow scope, and bound source.
+SELECT ?uid ?name ?status ?scope ?description ?authority ?sourcePath ?sourceUri ?sourceSha WHERE {
+  ?finding a role:RESEARCH_FINDING ;
+    kb:uid ?uid ;
+    p:name ?name ;
+    p:evidence_status ?status ;
+    p:scope ?scope ;
+    p:description ?description ;
+    p:authority_class ?authority ;
+    p:source_sha256 ?sourceSha .
+  OPTIONAL { ?finding p:source_path ?sourcePath . }
+  OPTIONAL { ?finding p:source_uri ?sourceUri . }
+}
+ORDER BY ?status ?name

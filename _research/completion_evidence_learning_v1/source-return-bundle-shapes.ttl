@@ -1,0 +1,145 @@
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix sr: <urn:hswm:source-return-bundle:v1:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+sr:CaseShape a sh:NodeShape ;
+    sh:targetClass sr:Case ;
+    sh:property [ sh:path sr:inCohort ; sh:class sr:Cohort ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sourceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:analysisTraceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:judgeTraceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:relation ; sh:in ( "SUPPORTED" "REFUTED" "INSUFFICIENT" ) ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:SentenceShape a sh:NodeShape ;
+    sh:targetClass sr:SentenceReference ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:index ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:MembershipShape a sh:NodeShape ;
+    sh:targetClass sr:BundleMembership ;
+    sh:property [ sh:path (sr:bundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:bundle ; sh:class sr:Bundle ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectionOrder ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "A bundle membership must reference a sentence from the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:RationaleMembershipShape a sh:NodeShape ;
+    sh:targetClass sr:RationaleMembership ;
+    sh:property [ sh:path (sr:rationaleSet sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "A rationale membership must reference a sentence from the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:DecisionShape a sh:NodeShape ;
+    sh:targetClass sr:DecisionAudit ;
+    sh:property [ sh:path (sr:selectedBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path (sr:lexicalBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path (sr:certificateBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path (sr:poolBundle sr:case) ; sh:equals sr:case ] ;
+    sh:sparql [
+        sh:message "Transition must agree with both outcome statuses." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:baselineStatus ?left ; sr:selectedStatus ?right ; sr:transition ?actual .
+          BIND(IF(?left = "NOT_APPLICABLE", "NOT_APPLICABLE", IF(?left = ?right, "TIE",
+            IF(?left = "FAIL", "GAIN", "LOSS"))) AS ?expected)
+          FILTER (?expected != ?actual || ((?left = "NOT_APPLICABLE") != (?right = "NOT_APPLICABLE")))
+        }"""
+    ] ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:lexicalBundle ; sh:class sr:Bundle ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectedBundle ; sh:class sr:Bundle ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:accepted ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:supportStatus ; sh:in ( "UNCONFIRMED_SEARCH_CANDIDATE" "HISTORICAL_CERTIFICATE_NOT_SUPPORT_CONFIRMED" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:baselineStatus ; sh:in ( "PASS" "FAIL" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectedStatus ; sh:in ( "PASS" "FAIL" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:transition ; sh:in ( "GAIN" "LOSS" "TIE" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "A fallback decision must preserve every lexical membership and order." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:accepted false ; sr:lexicalBundle ?lexical ; sr:selectedBundle ?selected .
+          { ?member a sr:BundleMembership ; sr:bundle ?lexical ; sr:sentence ?sentence ; sr:selectionOrder ?order .
+            FILTER NOT EXISTS { ?other a sr:BundleMembership ; sr:bundle ?selected ; sr:sentence ?sentence ; sr:selectionOrder ?order } }
+          UNION
+          { ?member a sr:BundleMembership ; sr:bundle ?selected ; sr:sentence ?sentence ; sr:selectionOrder ?order .
+            FILTER NOT EXISTS { ?other a sr:BundleMembership ; sr:bundle ?lexical ; sr:sentence ?sentence ; sr:selectionOrder ?order } }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Accepted bundles must retain every certificate member at the same order." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:accepted true ; sr:certificateBundle ?certificate ; sr:selectedBundle ?selected .
+          ?member a sr:BundleMembership ; sr:bundle ?certificate ; sr:sentence ?sentence ; sr:selectionOrder ?order .
+          FILTER NOT EXISTS { ?other a sr:BundleMembership ; sr:bundle ?selected ; sr:sentence ?sentence ; sr:selectionOrder ?order }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Accepted and fallback support states must remain distinct." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:accepted ?accepted ; sr:supportStatus ?status .
+          FILTER ((?accepted = true && ?status != "HISTORICAL_CERTIFICATE_NOT_SUPPORT_CONFIRMED") ||
+                  (?accepted = false && ?status != "UNCONFIRMED_SEARCH_CANDIDATE"))
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Fallback reasons must identify an unaccepted historical certificate condition." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:accepted false ; sr:reason ?reason .
+          FILTER (?reason NOT IN (
+            "CERTIFICATE_ABSENT", "CERTIFICATE_NOT_OBJECT", "CERTIFICATE_KEYS_INVALID",
+            "CERTIFICATE_SOURCE_SHA_MISMATCH", "CERTIFICATE_INDICES_NOT_LIST",
+            "CERTIFICATE_INDICES_EMPTY", "CERTIFICATE_INDICES_OVER_LIMIT",
+            "CERTIFICATE_INDEX_OUT_OF_RANGE", "CERTIFICATE_INDICES_DUPLICATE",
+            "CERTIFICATE_OUTSIDE_CANDIDATE_POOL"
+          ))
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "PASS must contain a complete alternative rationale set." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:selectedStatus "PASS" ; sr:case ?case ; sr:selectedBundle ?bundle .
+          FILTER NOT EXISTS {
+            ?set a sr:RationaleSet ; sr:case ?case .
+            FILTER NOT EXISTS {
+              ?member a sr:RationaleMembership ; sr:rationaleSet ?set ; sr:sentence ?sentence .
+              FILTER NOT EXISTS { ?chosen a sr:BundleMembership ; sr:bundle ?bundle ; sr:sentence ?sentence }
+            }
+          }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "FAIL cannot contain every index in an alternative rationale set." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:selectedStatus "FAIL" ; sr:case ?case ; sr:selectedBundle ?bundle .
+          ?set a sr:RationaleSet ; sr:case ?case .
+          FILTER NOT EXISTS {
+            ?member a sr:RationaleMembership ; sr:rationaleSet ?set ; sr:sentence ?sentence .
+            FILTER NOT EXISTS { ?chosen a sr:BundleMembership ; sr:bundle ?bundle ; sr:sentence ?sentence }
+          }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "NOT_APPLICABLE requires a case without rationale sets." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:selectedStatus "NOT_APPLICABLE" ; sr:case ?case .
+          ?set a sr:RationaleSet ; sr:case ?case .
+        }"""
+    ] .

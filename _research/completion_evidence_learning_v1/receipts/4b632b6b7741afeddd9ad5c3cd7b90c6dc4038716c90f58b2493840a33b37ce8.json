@@ -1,0 +1,251 @@
+{
+  "caseLogSha256": "9b01305113f92a37ce2eab3788f0169c37fd11ecdeea865c66166d55862726da",
+  "contract": "hswm-source-return-bundle-replay/v1",
+  "graphSha256": "432720f0d226fac07c06804810c1cdc78e4c61385af19176edea882389c501ee",
+  "priorDiagnosisReceipt": "e47971ccc94c86014840a003e52956319dc02901f460bfdeadb3bddedc9d1e21",
+  "qualityPlanSha256": "e72f1cada2ed5e903f24f57f11d2031cfc15c831cecfa72f6fa5a32eda88d052",
+  "result": {
+    "cohorts": {
+      "development": {
+        "acceptedOnNull": 1,
+        "arms": {
+          "certificate_top3": {
+            "byRelation": {
+              "REFUTED": [
+                1,
+                5
+              ],
+              "SUPPORTED": [
+                3,
+                3
+              ]
+            },
+            "complete": 4,
+            "emptyOnNull": 3,
+            "gainsVsLexical": [
+              "scifact-1224-21932050",
+              "scifact-443-10165258"
+            ],
+            "lossesVsLexical": [
+              "scifact-479-6325527",
+              "scifact-598-25742130",
+              "scifact-619-20888849"
+            ],
+            "selectedBytes": 1487
+          },
+          "lexical": {
+            "byRelation": {
+              "REFUTED": [
+                4,
+                5
+              ],
+              "SUPPORTED": [
+                1,
+                3
+              ]
+            },
+            "complete": 5,
+            "emptyOnNull": 0,
+            "gainsVsLexical": [],
+            "lossesVsLexical": [],
+            "selectedBytes": 5919
+          },
+          "selected": {
+            "byRelation": {
+              "REFUTED": [
+                4,
+                5
+              ],
+              "SUPPORTED": [
+                3,
+                3
+              ]
+            },
+            "complete": 7,
+            "emptyOnNull": 0,
+            "gainsVsLexical": [
+              "scifact-1224-21932050",
+              "scifact-443-10165258"
+            ],
+            "lossesVsLexical": [],
+            "selectedBytes": 5925
+          },
+          "ungated": {
+            "byRelation": {
+              "REFUTED": [
+                4,
+                5
+              ],
+              "SUPPORTED": [
+                3,
+                3
+              ]
+            },
+            "complete": 7,
+            "emptyOnNull": 0,
+            "gainsVsLexical": [
+              "scifact-1224-21932050",
+              "scifact-443-10165258"
+            ],
+            "lossesVsLexical": [],
+            "selectedBytes": 5925
+          }
+        },
+        "cases": 12,
+        "dispositions": {
+          "CERTIFICATE_ACCEPTED": 4,
+          "CERTIFICATE_INDICES_EMPTY": 7,
+          "CERTIFICATE_INDICES_OVER_LIMIT": 1
+        },
+        "eligible": 8,
+        "historicalProviderCalls": 24,
+        "historicalTokens": {
+          "analysis": {
+            "input": 25808,
+            "output": 715,
+            "total": 26523
+          },
+          "judge": {
+            "input": 46631,
+            "output": 319,
+            "total": 46950
+          }
+        },
+        "newModelCalls": 0,
+        "null": 4,
+        "passed": true,
+        "poolChangedCompletenessVsUngated": [],
+        "poolExclusionsVsUngated": [],
+        "sourceBytes": 16685
+      },
+      "transfer": {
+        "acceptedOnNull": 0,
+        "arms": {
+          "certificate_top3": {
+            "byRelation": {
+              "REFUTED": [
+                5,
+                5
+              ],
+              "SUPPORTED": [
+                7,
+                7
+              ]
+            },
+            "complete": 12,
+            "emptyOnNull": 6,
+            "gainsVsLexical": [
+              "scifact-1115-44048701"
+            ],
+            "lossesVsLexical": [],
+            "selectedBytes": 3372
+          },
+          "lexical": {
+            "byRelation": {
+              "REFUTED": [
+                5,
+                5
+              ],
+              "SUPPORTED": [
+                6,
+                7
+              ]
+            },
+            "complete": 11,
+            "emptyOnNull": 0,
+            "gainsVsLexical": [],
+            "lossesVsLexical": [],
+            "selectedBytes": 9481
+          },
+          "selected": {
+            "byRelation": {
+              "REFUTED": [
+                5,
+                5
+              ],
+              "SUPPORTED": [
+                7,
+                7
+              ]
+            },
+            "complete": 12,
+            "emptyOnNull": 0,
+            "gainsVsLexical": [
+              "scifact-1115-44048701"
+            ],
+            "lossesVsLexical": [],
+            "selectedBytes": 9636
+          },
+          "ungated": {
+            "byRelation": {
+              "REFUTED": [
+                5,
+                5
+              ],
+              "SUPPORTED": [
+                7,
+                7
+              ]
+            },
+            "complete": 12,
+            "emptyOnNull": 0,
+            "gainsVsLexical": [
+              "scifact-1115-44048701"
+            ],
+            "lossesVsLexical": [],
+            "selectedBytes": 9869
+          }
+        },
+        "cases": 18,
+        "dispositions": {
+          "CERTIFICATE_ACCEPTED": 9,
+          "CERTIFICATE_INDICES_EMPTY": 6,
+          "CERTIFICATE_OUTSIDE_CANDIDATE_POOL": 3
+        },
+        "eligible": 12,
+        "historicalProviderCalls": 36,
+        "historicalTokens": {
+          "analysis": {
+            "input": 39642,
+            "output": 1441,
+            "total": 41083
+          },
+          "judge": {
+            "input": 60859,
+            "output": 472,
+            "total": 61331
+          }
+        },
+        "newModelCalls": 0,
+        "null": 6,
+        "passed": true,
+        "poolChangedCompletenessVsUngated": [],
+        "poolExclusionsVsUngated": [
+          "scifact-1144-10071552",
+          "scifact-781-24338780",
+          "scifact-925-17077004"
+        ],
+        "sourceBytes": 30570
+      }
+    },
+    "decision": "RETAIN_FOR_FRESH_EVALUATION",
+    "newModelCalls": 0
+  },
+  "scope": "EXPOSED_DEVELOPMENT_AND_HISTORICAL_TRANSFER",
+  "sourcePins": {
+    "source-return-bundle-decisions.rq": "e4538aceb490b78ff45164fb9fedf59d7b689e817e120447e48b43f06c333287",
+    "source-return-bundle-protocol-20261129.md": "0b43b14b56388e005d79758009f93608734f3bca8be139c865da1642bb9fbb51",
+    "source-return-bundle-shapes.ttl": "532de89a0fff28d196172c37ec35470bf6e40644f34c62d7a41a462e08e25a32",
+    "source_return_bundle_graph.py": "5d1ddb1551c06c73cd2c6ed71f4d461530fcc7c49a9945ed81429669c83bd6f3",
+    "source_return_bundle_replay.py": "c1ff2afcb4d12070a19992e182803aa8734ec6b44d6496e10fec0f6183a99b38",
+    "source_return_bundle_selector.py": "8ab013a76a81513d034061969f43debe2345db65bb676a8e5c1b7ae0efb3bc68",
+    "source_return_diagnosis.py": "405be8cee6d1fb883bfb2230d67afbe8d04b1fee630d61fa75c028d95308eec6",
+    "source_return_quality_transfer.py": "a218065201f2f8460d6faa99da74778d556bfdef0213ded3d2a71f24504e5916",
+    "source_return_replay.py": "eb2607420aa996d0bbb4d66902c2c1a4b2efa3f7a49ee86a99122df8a3788b9d",
+    "source_return_selection.py": "f1a752c841ba436422ba7ad70b043b242b3ca83c5955ba0cc4b520d9804f767c"
+  },
+  "tracePairPins": {
+    "development": "8c34fc1c0262cfb404518287a6a74b484ad4a72bfe1500e2c62216e506abc032",
+    "transfer": "76228fda3e4f69c6d2843208ae3a45fe8da862d9d54f40b884d63325defe5505"
+  }
+}

@@ -1,0 +1,17 @@
+PREFIX sr: <urn:hswm:source-return-bundle:v1:>
+
+SELECT ?cohortId ?caseId ?relation ?reason ?accepted ?supportStatus
+       ?baselineStatus ?selectedStatus ?transition
+WHERE {
+  ?decision a sr:DecisionAudit ;
+            sr:case ?case ;
+            sr:reason ?reason ;
+            sr:accepted ?accepted ;
+            sr:supportStatus ?supportStatus ;
+            sr:baselineStatus ?baselineStatus ;
+            sr:selectedStatus ?selectedStatus ;
+            sr:transition ?transition .
+  ?case sr:inCohort ?cohort ; sr:caseId ?caseId ; sr:relation ?relation .
+  ?cohort sr:cohortId ?cohortId .
+}
+ORDER BY ?cohortId ?caseId

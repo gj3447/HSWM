@@ -1,0 +1,173 @@
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix sr: <urn:hswm:source-semantic-repair:v1:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+sr:CaseShape a sh:NodeShape ;
+    sh:targetClass sr:Case ;
+    sh:property [ sh:path sr:inCohort ; sh:class sr:Cohort ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sourceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:historicalVerdict ; sh:in ( "SUPPORTED" "REFUTED" "INSUFFICIENT" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:relation ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:SentenceShape a sh:NodeShape ;
+    sh:targetClass sr:SentenceReference ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:index ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:SelectionMembershipShape a sh:NodeShape ;
+    sh:targetClass sr:SelectionMembership ;
+    sh:property [ sh:path (sr:bundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:bundle ; sh:class sr:SelectionBundle ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectionOrder ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "Selection membership and sentence must belong to the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:ReferenceMembershipShape a sh:NodeShape ;
+    sh:targetClass sr:ReferenceMembership ;
+    sh:property [ sh:path (sr:referenceGroup sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "Reference membership and sentence must belong to the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:DecisionShape a sh:NodeShape ;
+    sh:targetClass sr:RefutationDecision ;
+    sh:property [ sh:path (sr:baselineBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path (sr:selectedBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path (sr:comparisonBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path (sr:certificateBundle sr:case) ; sh:equals sr:case ] ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:refutationStatus ; sh:in ( "REFUTED" "INSUFFICIENT" "REVIEW_REQUIRED" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:retrievalStatus ; sh:in ( "NOT_TRIGGERED" "FOUND" "NO_ELIGIBLE_COMPARISON" "AMBIGUOUS_MULTIPLE_COMPARISONS" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:baselineCoverage ; sh:in ( "PASS" "FAIL" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectedCoverage ; sh:in ( "PASS" "FAIL" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:checkedQuote ; sh:class sr:CheckedQuote ] ;
+    sh:property [ sh:path sr:comparisonRecord ; sh:class sr:ComparisonRecord ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "Only historically REFUTED cases can have a non-NOT_APPLICABLE refutation status." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:refutationStatus ?status .
+          ?case sr:historicalVerdict ?verdict .
+          FILTER ((?verdict != "REFUTED" && ?status != "NOT_APPLICABLE") ||
+                  (?verdict = "REFUTED" && ?status = "NOT_APPLICABLE"))
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Coverage is a separate selection measurement and must agree with the selected bundle." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:selectedBundle ?bundle ; sr:selectedCoverage ?status .
+          BIND(EXISTS {
+            ?group a sr:ReferenceGroup ; sr:case ?case .
+            FILTER NOT EXISTS {
+              ?member a sr:ReferenceMembership ; sr:referenceGroup ?group ; sr:sentence ?sentence .
+              FILTER NOT EXISTS { ?chosen a sr:SelectionMembership ; sr:bundle ?bundle ; sr:sentence ?sentence }
+            }
+          } AS ?complete)
+          BIND(EXISTS { ?any a sr:ReferenceGroup ; sr:case ?case } AS ?hasGroup)
+          BIND(IF(!?hasGroup, "NOT_APPLICABLE", IF(?complete, "PASS", "FAIL")) AS ?expected)
+          FILTER (?status != ?expected)
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Baseline coverage must agree with the baseline bundle." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:baselineBundle ?bundle ; sr:baselineCoverage ?status .
+          BIND(EXISTS {
+            ?group a sr:ReferenceGroup ; sr:case ?case .
+            FILTER NOT EXISTS {
+              ?member a sr:ReferenceMembership ; sr:referenceGroup ?group ; sr:sentence ?sentence .
+              FILTER NOT EXISTS { ?chosen a sr:SelectionMembership ; sr:bundle ?bundle ; sr:sentence ?sentence }
+            }
+          } AS ?complete)
+          BIND(EXISTS { ?any a sr:ReferenceGroup ; sr:case ?case } AS ?hasGroup)
+          BIND(IF(!?hasGroup, "NOT_APPLICABLE", IF(?complete, "PASS", "FAIL")) AS ?expected)
+          FILTER (?status != ?expected)
+        }"""
+    ] .
+
+sr:CheckedQuoteShape a sh:NodeShape ;
+    sh:targetClass sr:CheckedQuote ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "Checked quote sentence must belong to the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:ComparisonRecordShape a sh:NodeShape ;
+    sh:targetClass sr:ComparisonRecord ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sourceIndex ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sourceSentence ; sh:class sr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:comparisonBundle ; sh:class sr:SelectionBundle ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectedBundle ; sh:class sr:SelectionBundle ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:endpoint ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:unit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:denominator ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:population ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:kind ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:inversePath sr:comparison ] ; sh:class sr:ComparisonGroupObservation ; sh:minCount 2 ; sh:maxCount 2 ] ;
+    sh:sparql [
+        sh:message "Comparison source index and source sentence must agree in the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sourceIndex ?index ; sr:sourceSentence ?sentence .
+          ?sentence sr:case ?sentenceCase ; sr:index ?sentenceIndex .
+          FILTER (?case != ?sentenceCase || ?index != ?sentenceIndex)
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Comparison source sentence must be retained by comparison or selected bundles." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:sourceSentence ?sentence ; sr:comparisonBundle ?comparison ; sr:selectedBundle ?selected .
+          FILTER NOT EXISTS { ?member a sr:SelectionMembership ; sr:bundle ?comparison ; sr:sentence ?sentence }
+          FILTER NOT EXISTS { ?member a sr:SelectionMembership ; sr:bundle ?selected ; sr:sentence ?sentence }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "Comparison groups must have distinct labels." ;
+        sh:select """SELECT $this WHERE {
+          ?left sr:comparison $this ; sr:group ?label .
+          ?right sr:comparison $this ; sr:group ?label .
+          FILTER (?left != ?right)
+        }"""
+    ] .
+
+sr:ComparisonGroupShape a sh:NodeShape ;
+    sh:targetClass sr:ComparisonGroupObservation ;
+    sh:property [ sh:path sr:comparison ; sh:class sr:ComparisonRecord ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:group ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:value ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:ordinal ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:RefutedQuoteRequirementShape a sh:NodeShape ;
+    sh:targetClass sr:RefutationDecision ;
+    sh:sparql [
+        sh:message "REFUTED requires a checked source quote and does not follow from selection coverage." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:refutationStatus "REFUTED" .
+          FILTER NOT EXISTS { $this sr:checkedQuote ?quote . }
+        }"""
+    ] .

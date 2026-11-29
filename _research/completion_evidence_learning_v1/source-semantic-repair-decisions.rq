@@ -1,0 +1,32 @@
+PREFIX sr: <urn:hswm:source-semantic-repair:v1:>
+
+SELECT ?cohort ?caseId ?verdict ?relation ?retrieval ?status ?reason ?baselineCoverage ?selectedCoverage
+       ?sourceIndex ?endpoint ?unit ?denominator ?population ?kind ?group ?value ?groupOrder
+WHERE {
+  ?decision a sr:RefutationDecision ;
+            sr:case ?case ;
+            sr:retrievalStatus ?retrieval ;
+            sr:refutationStatus ?status ;
+            sr:refutationReason ?reason ;
+            sr:baselineCoverage ?baselineCoverage ;
+            sr:selectedCoverage ?selectedCoverage .
+  ?case sr:inCohort ?cohortNode ;
+        sr:caseId ?caseId ;
+        sr:historicalVerdict ?verdict ;
+        sr:relation ?relation .
+  ?cohortNode sr:cohortId ?cohort .
+  OPTIONAL {
+    ?decision sr:comparisonRecord ?comparison .
+    ?comparison sr:sourceIndex ?sourceIndex ;
+                sr:endpoint ?endpoint ;
+                sr:unit ?unit ;
+                sr:population ?population ;
+                sr:kind ?kind .
+    OPTIONAL { ?comparison sr:denominator ?denominator . }
+    ?observation sr:comparison ?comparison ;
+                 sr:group ?group ;
+                 sr:value ?value ;
+                 sr:ordinal ?groupOrder .
+  }
+}
+ORDER BY ?cohort ?caseId ?groupOrder

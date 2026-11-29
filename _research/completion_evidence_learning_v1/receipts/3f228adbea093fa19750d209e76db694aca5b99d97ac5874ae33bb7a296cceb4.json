@@ -1,0 +1,110 @@
+{
+  "caseLogSha256": "aa670b363e01f5913f0bf11c520e91d350044bcb6b995da3eb6a4b4c46b18061",
+  "graphSha256": "a6e4072bb83a641cb72533149ee0187b0384399aad013984616556a6bc3f8649",
+  "observation": {
+    "cohorts": {
+      "development": {
+        "baselineComplete": 7,
+        "changedLists": [
+          "scifact-1246-7662395"
+        ],
+        "comparisonsOnNull": [],
+        "gains": [
+          "scifact-1246-7662395"
+        ],
+        "grounded": 8,
+        "historicalTokens": {
+          "analysis": 26523,
+          "judge": 46950
+        },
+        "issuedFalse": [],
+        "issuedRefutations": 0,
+        "issuedTrue": 0,
+        "losses": [],
+        "n": 12,
+        "noReference": 4,
+        "pastRefutations": 2,
+        "pastTrueRefutations": 1,
+        "priorityReviewForMissingComponent": [
+          "scifact-362-38587347"
+        ],
+        "refutationDispositions": {
+          "REVIEW_REQUIRED": 2
+        },
+        "retrievalStatuses": {
+          "FOUND": 1,
+          "NOT_TRIGGERED": 5,
+          "NO_ELIGIBLE_COMPARISON": 6
+        },
+        "selectedBytes": {
+          "baseline": 5925,
+          "selected": 5881
+        },
+        "selectedComplete": 8,
+        "withheldFalse": [
+          "scifact-362-38587347"
+        ],
+        "withheldTrue": [
+          "scifact-798-8551160"
+        ]
+      },
+      "transfer": {
+        "baselineComplete": 12,
+        "changedLists": [],
+        "comparisonsOnNull": [],
+        "gains": [],
+        "grounded": 12,
+        "historicalTokens": {
+          "analysis": 41083,
+          "judge": 61331
+        },
+        "issuedFalse": [],
+        "issuedRefutations": 0,
+        "issuedTrue": 0,
+        "losses": [],
+        "n": 18,
+        "noReference": 6,
+        "pastRefutations": 5,
+        "pastTrueRefutations": 5,
+        "priorityReviewForMissingComponent": [],
+        "refutationDispositions": {
+          "REVIEW_REQUIRED": 5
+        },
+        "retrievalStatuses": {
+          "NOT_TRIGGERED": 12,
+          "NO_ELIGIBLE_COMPARISON": 6
+        },
+        "selectedBytes": {
+          "baseline": 9636,
+          "selected": 9636
+        },
+        "selectedComplete": 12,
+        "withheldFalse": [],
+        "withheldTrue": [
+          "scifact-1144-10071552",
+          "scifact-452-464511",
+          "scifact-542-19688024",
+          "scifact-781-24338780",
+          "scifact-925-17077004"
+        ]
+      }
+    },
+    "newModelCalls": 0,
+    "scope": "EXPOSED_HISTORICAL_DEVELOPMENT_AND_TRANSFER",
+    "trainWrites": 0
+  },
+  "priorBundleReceipt": "4b632b6b7741afeddd9ad5c3cd7b90c6dc4038716c90f58b2493840a33b37ce8",
+  "priorDiagnosisReceipt": "e47971ccc94c86014840a003e52956319dc02901f460bfdeadb3bddedc9d1e21",
+  "qualityPlanSha256": "e72f1cada2ed5e903f24f57f11d2031cfc15c831cecfa72f6fa5a32eda88d052",
+  "schema": "hswm-comparison-refutation-replay/v1",
+  "sourcePins": {
+    "comparison_evidence_repair.py": "af6bf692df35dfa06083dcd8f63cc7ace28bed051c45c2744fca514d1108ad29",
+    "refutation_evidence_repair.py": "93d129451e8424e730320ab26139e1dee1fca34c04b3d5f1709b3daf608f2105",
+    "source-semantic-repair-decisions.rq": "6769ce2ea405f431b6e204c0b436ccccc6141bfc58a600413cef77c0499b3cfd",
+    "source-semantic-repair-protocol-20261129.md": "6f5cb35b0b01770b8abc30b5c8608f753cf95d7097a16fd5218283b07d1403e1",
+    "source-semantic-repair-shapes.ttl": "ba0a51038b664b0c5094397df04aace328cd9607035b24fd83129b19529b0c0b",
+    "source_semantic_repair.py": "317272583404ceea91fd3e7f4d4cf98abc7e1a58046d9d05f47df0eeb71914e7",
+    "source_semantic_repair_graph.py": "992c416f9a5d246b449f40f380b546ca92dc928c95ada0532de954c5c461d0b4",
+    "source_semantic_repair_replay.py": "16f325d5bc9efb68b55b4317a000ae5cdca748b5d61de3147200d2432a039f65"
+  }
+}

@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-11-29 — 근거 누락의 문장별 적대 검증
+
+노출된 개발 문항의 기존 두 선택기가 놓친 참조 문장의 BM25 순위는 5위, 9위, 그리고 한 묶음 안에서 7·6·3위였다. 사전 고정한 수정 후보는 기존과 같은 5/8로 보류했다. 사후에 시험한 OBS 앵커의 앞뒤 문장을 포함한 후보 풀에서는 8/8이 도달 가능했고, 사례별 같은 수의 BM25 후보 풀에서는 6/8이었다. 실제 이웃 우선 최종 세 문장의 완전 회수는 6/8, 개선 2건과 회귀 1건이다. 신규 모델 호출과 W 쓰기 0회. [원인·테스트·재현](_research/completion_evidence_learning_v1/source-return-adversarial-20261129.md) · [RDF 스냅숏](_research/completion_evidence_learning_v1/source-return-adversarial-20261129.ttl).
+
 ## 2026-11-28 — 원 실행 복귀 개발 파일럿
 
 기존 SciFact 개발 문항 12개에서 참조가 있는 8개를 기준으로 요약 번호만 4/8, 요약과 원 실행 복귀 5/8, 같은 예산의 원문 검색 5/8이었다. 복귀 대 원문 검색의 문항별 개선·회귀는 각각 0개다. 요약 우선 선택 규칙의 승격을 보류했다. 새 모델 호출과 W 쓰기는 0회다. [조건·선택 변화·역사 감사](_research/completion_evidence_learning_v1/source-return-pilot-20261128.md) · [내용 주소형 근거](_research/completion_evidence_learning_v1/receipts/8b9b15f9b6b3f1380db447c8201348a05f48021c77c4a0407e957b2f0c23120f.json).

@@ -1,0 +1,140 @@
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix sr: <urn:hswm:source-return-diagnosis:v1:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+sr:RunShape a sh:NodeShape ;
+    sh:targetClass sr:DiagnosisRun ;
+    sh:property [ sh:path sr:contract ; sh:hasValue "hswm-source-return-diagnosis-graph/v1" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:observationVersion ; sh:hasValue "2026-11-29" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path <http://www.w3.org/ns/prov#wasDerivedFrom> ; sh:class <http://www.w3.org/ns/prov#Entity> ; sh:minCount 2 ] .
+
+sr:CaseShape a sh:NodeShape ;
+    sh:targetClass sr:Case ;
+    sh:property [ sh:path sr:inRun ; sh:class sr:DiagnosisRun ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:caseId ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sourceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:analysisTraceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:judgeTraceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:SentenceShape a sh:NodeShape ;
+    sh:targetClass sr:Sentence ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:index ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentenceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:bm25Rank ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:bm25Score ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sourceOnlyReason ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:summaryReturnReason ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:anchorPosition ; sh:or ( [ sh:datatype xsd:integer ; sh:minInclusive 1 ] [ sh:hasValue sr:NoAnchor ] ) ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:RationaleMembershipShape a sh:NodeShape ;
+    sh:targetClass sr:RationaleMembership ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:rationaleSet ; sh:class sr:RationaleSet ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:Sentence ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "A rationale membership must point to a sentence from the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:ArmEvaluationShape a sh:NodeShape ;
+    sh:targetClass sr:ArmEvaluation ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:armName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:scope ; sh:in ( sr:Predeclared sr:Posthoc ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:status ; sh:in ( "PASS" "FAIL" "NOT_APPLICABLE" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:interpretationStatus ; sh:in ( "PREDECLARED_OBSERVED" "POSTHOC_OBSERVED" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "Predeclared and posthoc arm interpretations must match their declared scope." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:scope ?scope ; sr:interpretationStatus ?status .
+          FILTER ((?scope = sr:Predeclared && ?status != "PREDECLARED_OBSERVED") ||
+                  (?scope = sr:Posthoc && ?status != "POSTHOC_OBSERVED"))
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "PASS requires complete membership of at least one rationale set." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:status "PASS" ; sr:case ?case .
+          FILTER NOT EXISTS {
+            ?set a sr:RationaleSet ; sr:case ?case .
+            FILTER NOT EXISTS {
+              ?member a sr:RationaleMembership ;
+                      sr:rationaleSet ?set ;
+                      sr:sentence ?sentence .
+              FILTER NOT EXISTS {
+                ?selection a sr:ArmSelection ;
+                           sr:arm $this ;
+                           sr:sentence ?sentence .
+              }
+            }
+          }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "FAIL cannot contain every sentence in an alternative rationale set." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:status "FAIL" ; sr:case ?case .
+          ?set a sr:RationaleSet ; sr:case ?case .
+          FILTER NOT EXISTS {
+            ?member a sr:RationaleMembership ;
+                    sr:rationaleSet ?set ;
+                    sr:sentence ?sentence .
+            FILTER NOT EXISTS {
+              ?selection a sr:ArmSelection ;
+                         sr:arm $this ;
+                         sr:sentence ?sentence .
+            }
+          }
+        }"""
+    ] ;
+    sh:sparql [
+        sh:message "NOT_APPLICABLE is reserved for a case without a rationale set." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:status "NOT_APPLICABLE" ; sr:case ?case .
+          ?set a sr:RationaleSet ; sr:case ?case .
+        }"""
+    ] .
+
+sr:ArmSelectionShape a sh:NodeShape ;
+    sh:targetClass sr:ArmSelection ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:arm ; sh:class sr:ArmEvaluation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:Sentence ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:selectionOrder ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "An arm selection must reference an arm and sentence from the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:arm ?arm ; sr:sentence ?sentence .
+          ?arm sr:case ?armCase .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?armCase || ?case != ?sentenceCase)
+        }"""
+    ] .
+
+sr:PosthocAnalysisShape a sh:NodeShape ;
+    sh:targetClass sr:PosthocAnalysis ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:status ; sh:hasValue "POSTHOC_ORACLE_ONLY" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sr:PosthocPoolMembershipShape a sh:NodeShape ;
+    sh:targetClass sr:PosthocPoolMembership ;
+    sh:property [ sh:path sr:case ; sh:class sr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:analysis ; sh:class sr:PosthocAnalysis ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:poolKind ; sh:in ( "expandedPool" "matchedDepthPool" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sr:sentence ; sh:class sr:Sentence ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "A posthoc pool membership must point to a sentence from the same case." ;
+        sh:select """SELECT $this WHERE {
+          $this sr:case ?case ; sr:sentence ?sentence .
+          ?sentence sr:case ?sentenceCase .
+          FILTER (?case != ?sentenceCase)
+        }"""
+    ] .

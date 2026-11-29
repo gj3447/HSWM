@@ -1,0 +1,108 @@
+{
+  "archiveReceiptSha256": "a37042dff16a227c9899709ed392809a3d8eba36175c3d79b39d81cb421f4e77",
+  "contract": "hswm-source-return-adversarial-replay/v1",
+  "exposedQualityPlanSha256": "e72f1cada2ed5e903f24f57f11d2031cfc15c831cecfa72f6fa5a32eda88d052",
+  "graphSha256": "c106fe4598f98e47ef5262e29e96533546c819786f5544c89a7d8a39e17981b5",
+  "reader": "source-return-adversarial-20261129.md and hswm-learning-efficacy",
+  "result": {
+    "cohort": 12,
+    "decision": "HOLD_CHALLENGER",
+    "eligible": 8,
+    "expandedPoolOracleAt3": 8,
+    "expandedPoolSizes": [
+      5,
+      5,
+      6,
+      4,
+      3,
+      5,
+      4,
+      4,
+      5,
+      4,
+      3,
+      3
+    ],
+    "matchedDepthOracleAt3": 6,
+    "newModelCalls": 0,
+    "pairedVsSource": {
+      "archived_second_stage": {
+        "gains": [
+          "scifact-1224-21932050",
+          "scifact-443-10165258"
+        ],
+        "losses": [
+          "scifact-479-6325527",
+          "scifact-598-25742130",
+          "scifact-619-20888849"
+        ]
+      },
+      "challenger": {
+        "gains": [],
+        "losses": []
+      },
+      "challenger_no_obs": {
+        "gains": [],
+        "losses": []
+      },
+      "posthoc_neighbor3": {
+        "gains": [
+          "scifact-1224-21932050",
+          "scifact-1246-7662395"
+        ],
+        "losses": [
+          "scifact-619-20888849"
+        ]
+      },
+      "summary_return": {
+        "gains": [],
+        "losses": []
+      }
+    },
+    "poolTextBytes": {
+      "adjacentPool": 8201,
+      "matchedDepth": 8361,
+      "sourceTop3": 5919
+    },
+    "scores": {
+      "archived_second_stage": {
+        "complete": 4,
+        "emptyNoReference": 3
+      },
+      "challenger": {
+        "complete": 5,
+        "emptyNoReference": 0
+      },
+      "challenger_no_obs": {
+        "complete": 5,
+        "emptyNoReference": 0
+      },
+      "posthoc_neighbor3": {
+        "complete": 6,
+        "emptyNoReference": 0
+      },
+      "source_only": {
+        "complete": 5,
+        "emptyNoReference": 0
+      },
+      "summary_return": {
+        "complete": 5,
+        "emptyNoReference": 0
+      }
+    },
+    "unionOracleAt3": 5,
+    "withoutReference": 4
+  },
+  "scope": "PREVIOUSLY_EXPOSED_DEVELOPMENT_AND_POSTHOC_DIAGNOSIS",
+  "sourcePins": {
+    "source-return-adversarial-protocol-20261129.md": "a909b09d77e0ac2bf6227b41ad1b6873c963ce2efd59cc9d2d2800a999aa935d",
+    "source-return-diagnosis-shapes.ttl": "032b8da2e02eb44d8bfecfe76f734f1018c71cb73486b12274afbd04a1f7a338",
+    "source-return-misses.rq": "da607086da3b5f61e9dd9485211280f652bc3b799f0e9e2b54970e28dcbc9fcf",
+    "source_return_challenger.py": "67ea86b9602337fb1657326f78894743ab49b1c160d642289e29195bab694b04",
+    "source_return_diagnosis.py": "405be8cee6d1fb883bfb2230d67afbe8d04b1fee630d61fa75c028d95308eec6",
+    "source_return_diagnosis_graph.py": "641a294f638df7469833e31a749504b69a4c048771d0cae7f9a683ac7481116c",
+    "source_return_rank_trace.py": "f5ff7ee6b2fa4db99124d5e9a71e0a7d86c3674dc9d26cd117f345c978ffc8c7",
+    "source_return_replay.py": "eb2607420aa996d0bbb4d66902c2c1a4b2efa3f7a49ee86a99122df8a3788b9d",
+    "source_return_selection.py": "f1a752c841ba436422ba7ad70b043b242b3ca83c5955ba0cc4b520d9804f767c"
+  }
+}

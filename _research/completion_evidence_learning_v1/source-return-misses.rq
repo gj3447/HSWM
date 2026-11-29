@@ -1,0 +1,32 @@
+PREFIX sr: <urn:hswm:source-return-diagnosis:v1:>
+
+SELECT ?caseId ?sourceSha256 ?armName ?rationaleSetOrdinal ?missingGoldIndex
+       ?bm25Rank ?bm25Score ?reason
+WHERE {
+  ?case a sr:Case ;
+        sr:caseId ?caseId ;
+        sr:sourceSha256 ?sourceSha256 .
+  VALUES ?armName { "source_only" "summary_return" }
+  ?arm a sr:ArmEvaluation ;
+       sr:case ?case ;
+       sr:armName ?armName ;
+       sr:status "FAIL" ;
+       sr:scope sr:Predeclared .
+  ?membership a sr:RationaleMembership ;
+              sr:case ?case ;
+              sr:rationaleSet ?rationaleSet ;
+              sr:sentence ?sentence .
+  ?rationaleSet sr:ordinal ?rationaleSetOrdinal .
+  FILTER NOT EXISTS {
+    ?selection a sr:ArmSelection ;
+               sr:arm ?arm ;
+               sr:sentence ?sentence .
+  }
+  ?sentence sr:index ?missingGoldIndex ;
+            sr:bm25Rank ?bm25Rank ;
+            sr:bm25Score ?bm25Score ;
+            sr:sourceOnlyReason ?sourceOnlyReason ;
+            sr:summaryReturnReason ?summaryReturnReason .
+  BIND(IF(?armName = "source_only", ?sourceOnlyReason, ?summaryReturnReason) AS ?reason)
+}
+ORDER BY ?caseId ?armName ?rationaleSetOrdinal ?missingGoldIndex

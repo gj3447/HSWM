@@ -1,0 +1,36 @@
+{
+  "contract": "hswm-numeric-uncertainty-probe/v3",
+  "recorded_on": "2026-12-01",
+  "authority": "SECONDARY_AI",
+  "question": "On the SAME prediction, does a numeric label distribution read from the token logprobs at the JSON 'prediction' value detect wrong predictions better than the free-text 'uncertainty' string that the same response contains?",
+  "why_v3": "v2 compared two different requests (JSON+string vs forced letter), so the two signals scored different predictions with different error sets (accuracy 60.8% vs 50.0%). v3 removes that confound: one request per unit, both signals describe one prediction and one error vector.",
+  "population": "identical to protocol.v2.json (SciFact train, 40 per label by sha256('hswm-numeric-uncertainty-v1:' + claim id), 120 units; same source-lock check)",
+  "model": {
+    "endpoint": "http://127.0.0.1:18801/v1",
+    "served_name": "qwen3-4b-real",
+    "root": "Qwen/Qwen3-4B",
+    "vllm_version": "0.25.1",
+    "label_first_tokens_checked_2026-12-01": {"SUPPORT": "S", "CONTRADICT": "CON", "NOT_ENOUGH_INFO": "NOT"}
+  },
+  "request": "Exactly the v2 STRING request (same prompt text, temperature 0, seed 0, non-thinking, max_tokens 160) plus logprobs true and top_logprobs 20. One request per unit, 120 requests.",
+  "signals": {
+    "STRING": "the response's 'uncertainty' string scored with the v2 string_score_rule unchanged",
+    "NUMERIC": "Locate the character offset where the JSON 'prediction' value starts (regex \"prediction\"\\s*:\\s*\" on the content; the content must equal the concatenation of the logprob tokens). Take the token whose span contains that offset and its top_logprobs. Let prefix = that token's text before the offset. An alternative token counts for a label when it starts with prefix and the remainder is a non-empty prefix of exactly one label. Label mass = sum of exp(logprob) of its alternatives; distribution = masses renormalised over the three labels. Score = normalised entropy (as v2). 'captured_mass' (sum before renormalising) is reported."
+  },
+  "validity": "A unit is valid when the content parses as the v2 STRING JSON contract and the NUMERIC position is located with the generated token itself mapping to the parsed prediction label. Invalid units are reported and excluded from the paired comparison (both signals are excluded together).",
+  "metrics": {
+    "accuracy": "of the single prediction (invalid = wrong), reported",
+    "error_detection_auroc": "AUROC of each signal for predicting the shared error vector; ties count half",
+    "bootstrap": "2000 resamples of valid units, seed 20261201, percentile 95% CI for each AUROC and for NUMERIC - STRING",
+    "numeric_calibration": "Brier and 10-bin ECE of the renormalised max probability",
+    "reproduction_check": "per unit, whether the content equals the v2 STRING response content for the same unit (temperature 0); reported, not used for the decision"
+  },
+  "decision_rule": "NUMERIC_BETTER if the 95% CI of (AUROC_NUMERIC - AUROC_STRING) excludes 0 on the positive side, STRING_BETTER if it excludes 0 on the negative side, else NOT_DISTINGUISHED. Computed only if at least 100 of 120 units are valid and both classes (error / correct) have at least 15 units; otherwise INSTRUMENT_NOT_QUALIFIED.",
+  "budget": {"max_requests": 120, "concurrency": 1, "timeout_seconds_per_request": 60, "no_retry": true, "output": "a new directory under .hswm-local; v1/v2 outputs are read only for the reproduction check"},
+  "nonclaims": [
+    "not HSWM learning efficacy",
+    "single 4B model and one task",
+    "train split items are public; diagnostic, not a benchmark claim",
+    "NUMERIC reads one token position; it is not a calibrated probability of correctness"
+  ]
+}

@@ -88,3 +88,20 @@ conditions and decision rule were committed before running (`a7bc38c`).
 
 Revised suggestion: adopt the complement decomposition for negation as a candidate operator. Treat counting operators as
 sort-dependent (set vs multiset) and validate the sort-selection rule on further preregistered items before proposing it.
+
+## Addendum 3 (same day): E9 preregistered, rule-generated items
+
+Consumer evidence `gj3447/HOW_TO_AGENT_UNIVERSE` @ `495a0dd`, `e9.lock.json`. The run is non-native: 60 items generated deterministically with
+truth computed by code, and an exact two-sided sign-test rule fixed before running (`6ee8793`).
+
+- **Occurrence counting — significant:** the model returns only the target string and code counts its occurrences in the page.
+  This scored 15/15 vs 2/15 for direct answering (13 vs 0 discordant, p=0.0002). Name-keyed counting gave no gain (2/15). Counting is a
+  multiset operation whose interpretation belongs in code.
+- **Distinct-item counting:** keyed distinct count 11/15 and sort-dependent 10/15 vs 8/15 direct. Not decided.
+- **Negation via complement — not supported on generated items:** 21/30 vs 27/30 direct (1 vs 7, p=0.07). Per-option label
+  accuracy fell to 88% on short name fragments. An exact complement needs every label right, while direct answering only needs a
+  relative judgment. A guarded operator (`if |complement| = 1 then complement else direct`) is the next preregistered hypothesis;
+  post-hoc it never underperformed either arm on E7/E8/E9.
+
+Updated suggestion: a candidate count operator should classify the sort and, for occurrence counts, return the target for code
+counting. Negation should be guarded by a uniqueness test, not used as an unconditional complement.

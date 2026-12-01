@@ -73,3 +73,18 @@ Algebraic design suggested for workspace operators:
   semantic operators arXiv:2407.11418, negation arXiv:2306.08189 and arXiv:2310.15941.
 - Learn the selection among non-equivalent operators from paired or relative feedback on the same item: dueling bandits
   arXiv:1312.3393, the counterfactual baseline in COMA arXiv:1705.08926, and leave-one-out baselines in arXiv:2402.14740.
+
+## Addendum 2 (same day): E8 preregistered replication — correction
+
+Consumer evidence `gj3447/HOW_TO_AGENT_UNIVERSE` @ `ef5c861`, `fresh-probe.lock.json`. The run is non-native. It used 24 fresh items whose
+conditions and decision rule were committed before running (`a7bc38c`).
+
+- **Replicated:** per-option stated/not-stated judgments plus a computed complement scored 11/12 vs 9/12 for direct answering
+  on NOT_STATED items, with 3 vs 1 discordant pairs. The single miss abstained (three options marked not stated) instead of guessing.
+- **Not replicated — correction to the E7 count claim:** keyed equivalence-class counting scored 7/12 and sort-first counting 6/12,
+  vs 8/12 for direct answering. The E7 count gain was overfitting. Occurrence counts are **multiset** cardinalities, and keying by name
+  collapsed repeated occurrences (4→1). Article counts instead need continued lines merged. The equivalence relation must depend
+  on the element sort (identity by name vs identity by position). One keyed rule for all counts is wrong.
+
+Revised suggestion: adopt the complement decomposition for negation as a candidate operator. Treat counting operators as
+sort-dependent (set vs multiset) and validate the sort-selection rule on further preregistered items before proposing it.

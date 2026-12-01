@@ -1,0 +1,89 @@
+{
+  "schema": "fulltext-review-sources/v1",
+  "verified_on": "2026-12-01",
+  "purpose": "Public full-text fallback review only; this lock neither changes historical labels nor automatically issues REFUTED.",
+  "redownload": {
+    "policy": "Fetch only the public URL into the ignored artifact root, then require the recorded SHA-256. A changed byte sequence is BYTE_HASH_MISMATCH and needs a new reviewed lock.",
+    "command_form": "curl --fail --location --max-time 60 --output <artifact> <public_url>"
+  },
+  "cases": [
+    {
+      "case_id": "scifact-452-464511",
+      "existing_number": 452,
+      "input_abstract_sha256": "3904eae42b2e2eedffa88db7454f72fd9727e0d2d95f7e18773386d38a8e1042",
+      "evidence_level": "full-text",
+      "artifact": "sources/452-pmc4019345.xml",
+      "source": {
+        "kind": "Europe PMC fullTextXML mirror of NIH PMC",
+        "public_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC4019345/fullTextXML",
+        "canonical_locator": "PMCID: PMC4019345",
+        "sha256": "d37a55db14c066fdf1cfec3d126eb685b0d76b4b430cd4c01605af3e91fc6fa6",
+        "bytes": 114167
+      },
+      "locator": {
+        "kind": "Figure 1c and adjacent Results paragraph",
+        "value": "Figure 1c (XML P6, F1)",
+        "figure": "Figure 1c",
+        "source_elements": ["P6", "F1"],
+        "human_summary": "동일 연구계의 시간추적에서 두 상태에 결부된 발현 지표가 서로 다른 방향을 보인다는 관측을 확인했다."
+      },
+      "locator_verification": {
+        "kind": "xml-elements",
+        "visible": {
+          "figure": "Figure 1c",
+          "source_elements": ["P6", "F1"]
+        },
+        "elements": [
+          {"id": "P6", "normalized_sha256": "d0e02061f08008bbd53b33c6363cfdafc362d79a32289f06c87908a58e571615"},
+          {"id": "F1", "normalized_sha256": "db995ea357969b8171cae8fac530b6d187def5b94345613c2dbcf9986de392dd"}
+        ]
+      },
+      "disposition": {
+        "status": "FULLTEXT_FOUND_CONDITIONAL",
+        "condition": "해당 균주·리포터·시간추적 연구계에서의 상태 전환 비교에 한정한다.",
+        "not_established": "다른 균주·환경·발현 지표 전체로의 일반화나 자동 반박 판정은 확정하지 않는다.",
+        "automatic_verdict": "PROHIBITED"
+      }
+    },
+    {
+      "case_id": "scifact-798-8551160",
+      "existing_number": 798,
+      "input_abstract_sha256": "17dba44b2895ef8d61baeaf8c493f9d988a8291d0a1920d80dda835a14a79297",
+      "evidence_level": "full-text",
+      "artifact": "sources/798-chan-2006-cell-review.pdf",
+      "source": {
+        "kind": "author-hosted official review PDF",
+        "public_url": "https://chanlab.caltech.edu/documents/2812/Chan_2006_Cell_review.pdf",
+        "canonical_locator": "DOI: 10.1016/j.cell.2006.06.010",
+        "sha256": "7b0cffd6518077dc4bf92edce1951aa376f435cc016ae88250959f12b1317548",
+        "bytes": 950310
+      },
+      "locator": {
+        "kind": "printed pp. 1246–1247, Figure 3",
+        "value": "Figure 3 (printed pp. 1246–1247, PDF pp. 6–7)",
+        "figure": "Figure 3",
+        "printed_pages": "1246–1247",
+        "pdf_pages": [6, 7],
+        "human_summary": "신경 말단 맥락에서 기능적 역할과 효과가 드러나는 조건을 구분해 논의하며, 이를 모든 조직·상태의 효과 크기로 확대하지 않는다."
+      },
+      "locator_verification": {
+        "kind": "pdftotext-page",
+        "visible": {
+          "figure": "Figure 3",
+          "printed_pages": "1246–1247",
+          "pdf_pages": [6, 7]
+        },
+        "pages": [
+          {"pdf_page": 6, "printed_page": "1246", "normalized_sha256": "b17e7ee8958b45ed5e6ac40ce549da30b9e0190bc777c15a8065eea5dcd46f23", "required_terms": ["nerve terminal", "calcium"]},
+          {"pdf_page": 7, "printed_page": "1247", "normalized_sha256": "ad2e90778a63c0d9f4630e3fca3d4a74322e4f468444a14ed1dc81e56949abb4", "required_terms": ["Figure 3", "nerve terminal", "sustained high"]}
+        ]
+      },
+      "disposition": {
+        "status": "FULLTEXT_FOUND_CONDITIONAL",
+        "condition": "신경 말단의 지속적·높은 활동 등 원문이 구분한 조건과 Figure 3의 맥락에 한정한다.",
+        "not_established": "모든 조직·상태에서의 단일 중요도 또는 보편적 효과 크기, 자동 반박 판정은 확정하지 않는다.",
+        "automatic_verdict": "PROHIBITED"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+PREFIX rr: <urn:hswm:review-resolution:v1:>
+
+SELECT ?caseId ?historicalVerdict ?reviewDisposition ?terminalState ?automatic
+       ?negativeControlPassed ?externalUrl
+       (GROUP_CONCAT(DISTINCT STR(?originalIndex); separator=",") AS ?originalIndices)
+       (GROUP_CONCAT(DISTINCT STR(?newIndex); separator=",") AS ?additionalIndices)
+WHERE {
+  ?case a rr:Case ; rr:caseId ?caseId ; rr:historicalVerdict ?historicalVerdict .
+  ?decision a rr:DecisionAudit ; rr:case ?case ; rr:originalSet ?original ; rr:additionalSet ?additional ;
+            rr:reviewDisposition ?reviewDisposition ; rr:terminalState ?terminalState ; rr:automatic ?automatic ;
+            rr:negativeControlPassed ?negativeControlPassed .
+  ?originalMember rr:indexSet ?original ; rr:sentence ?originalSentence .
+  ?originalSentence rr:index ?originalIndex .
+  OPTIONAL { ?newMember rr:indexSet ?additional ; rr:sentence ?newSentence . ?newSentence rr:index ?newIndex . }
+  OPTIONAL { ?external a rr:ExternalFulltextSource ; rr:case ?case ; rr:url ?externalUrl . }
+}
+GROUP BY ?caseId ?historicalVerdict ?reviewDisposition ?terminalState ?automatic ?negativeControlPassed ?externalUrl
+ORDER BY ?caseId

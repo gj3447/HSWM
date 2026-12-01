@@ -1,0 +1,336 @@
+{
+  "eventHeadSha256": "0436c2c91ebb49fa2a1b5c8ccef22e5f5cdc64d43cc2f8706ba378af6e7c1ffc",
+  "graphSha256": "43dbcf0e3fe8a8725443792662c32760b51a7f0d0afe00cc028414b1885b10e1",
+  "newModelCalls": 0,
+  "outcomesSha256": "6c30222a285546c51ece12c215e6a22456e448d4daa0fc108c575e2b070ac419",
+  "packetSha256": "d23a837a4c916db1ac2f41e1d4d3d4d2980bbdd5d173d39e951a4aed3643ca3a",
+  "schema": "hswm-reviewed-resolution-loop/v1",
+  "sourcePins": {
+    "fulltext-review-sources.v1.json": "230f18cde627f58f2e44af637a45a900d7b96b430d744ab970bf2582cfdaf03d",
+    "fulltext_review_evidence.py": "9f8ba84a5397c42cdc5f223dc1ea34bf7e0629cb6b38a2901aad8b974415f90d",
+    "review-resolution-cases.rq": "8013dd251ee3a2fc951665ac4459a694e7f22a08fc2b07ebaeef51a30aef06ac",
+    "review-resolution-protocol-20261201.md": "6d937067ea8be0ec61eda9d5d7a6c618ae33ca0ec39a5823331d222be927a9c0",
+    "review-resolution-shapes.ttl": "8a4b99cb0907ef80c61ab121cc33333f89964f038f30ea6f82aac91d24de16c6",
+    "review_evidence_guards.py": "15ca4e69479f60e6b63bf06d486ee607b70c2bfd8dba9cfd77c1658b4e18b341",
+    "review_loop_engine.py": "069055a06a5b76a48208a267480de9a296afcdcc47da153b74926496d55c1c88",
+    "review_resolution_graph.py": "cde74baa943218311434d2e1a7941a91a433b40f5712be57da17df060ead5138",
+    "review_resolution_loop.py": "860e311fb424624cc65be3af80325876b0c419a68802fe9f06d84cd6fc60ae63",
+    "source_endpoint_search.py": "adc2488cee4807b2473f8fe4ab8501fb1b3fdf73a962f0eab9a47dc496e2374c",
+    "subclaim_scope_annotations.v1.json": "bd1e0e520614609b5cf9239753d3a7c091b9f5fa1335ab9767f26b9a6668c82d",
+    "subclaim_scope_review.py": "fdf22042691a3f776722c8e8079ba0cf08c9fb6569b6218fe9a2dd666ceabe2b"
+  },
+  "summary": {
+    "budget": 21,
+    "cases": {
+      "scifact-1144-10071552": "VERIFIED",
+      "scifact-362-38587347": "VERIFIED",
+      "scifact-452-464511": "VERIFIED",
+      "scifact-542-19688024": "VERIFIED",
+      "scifact-781-24338780": "VERIFIED",
+      "scifact-798-8551160": "VERIFIED",
+      "scifact-925-17077004": "VERIFIED"
+    },
+    "identity": "32dc97b60a03fc016e52996fece30b76c5e15d12933bc78d02dc2958ae35adad",
+    "status": "VERIFIED",
+    "used": 21
+  },
+  "trainWrites": 0,
+  "transitions": [
+    {
+      "event_hash": "f75725a0634d4961c2772421de93b4bde67347c5d2f98de0d23e34bc5bc11dae",
+      "kind": "SUCCEEDED",
+      "previous_hash": null,
+      "reason": null,
+      "result_digest": "7de25ccf6ca4189c1f5f004155ca5be20a641c19d454f9b0a24f78719e09d8f0",
+      "sequence": 1,
+      "stage": "BASELINE",
+      "uid": "scifact-925-17077004",
+      "used_budget": 1
+    },
+    {
+      "event_hash": "293c2bfde7d19f4a2168fd988b5016a3a2cd689e5cb28d727cd12fdbf2a3975f",
+      "kind": "SUCCEEDED",
+      "previous_hash": "f75725a0634d4961c2772421de93b4bde67347c5d2f98de0d23e34bc5bc11dae",
+      "reason": null,
+      "result_digest": "1a972bfc6895e7c99002481e16fb549d401324deb05b4c1952a7f23d220d2179",
+      "sequence": 2,
+      "stage": "BASELINE",
+      "uid": "scifact-542-19688024",
+      "used_budget": 2
+    },
+    {
+      "event_hash": "d86ed7df2fcafc27423164894a1407e1dfabb70e933c88b6eddf33b8b1f1c47d",
+      "kind": "SUCCEEDED",
+      "previous_hash": "293c2bfde7d19f4a2168fd988b5016a3a2cd689e5cb28d727cd12fdbf2a3975f",
+      "reason": null,
+      "result_digest": "a58ed57b8d3fb83ebe2195e242db95e616e6d05d4da943ffaeef15f81e065c4a",
+      "sequence": 3,
+      "stage": "BASELINE",
+      "uid": "scifact-781-24338780",
+      "used_budget": 3
+    },
+    {
+      "event_hash": "329286aa81a29cbd4ea8b0868a35abb2c265e61442b48b84b6c47035e765972d",
+      "kind": "SUCCEEDED",
+      "previous_hash": "d86ed7df2fcafc27423164894a1407e1dfabb70e933c88b6eddf33b8b1f1c47d",
+      "reason": null,
+      "result_digest": "d756a33a5c467722790d136a75c449847d8cf491728f1aa95e29376ce35d23f1",
+      "sequence": 4,
+      "stage": "BASELINE",
+      "uid": "scifact-1144-10071552",
+      "used_budget": 4
+    },
+    {
+      "event_hash": "fa49f6c0b4eea68f68825f850cd4f44cbc527efb8f1aba0b02016266bc9c7557",
+      "kind": "SUCCEEDED",
+      "previous_hash": "329286aa81a29cbd4ea8b0868a35abb2c265e61442b48b84b6c47035e765972d",
+      "reason": null,
+      "result_digest": "d4aa7e410447d14ba84a779f7b7e83531ff96b96615fc285bdca5519f489b4c8",
+      "sequence": 5,
+      "stage": "BASELINE",
+      "uid": "scifact-452-464511",
+      "used_budget": 5
+    },
+    {
+      "event_hash": "da8f042fb2af4c98678a34fff000aab3d3072fef0a7553b3be23ab5309b6b44a",
+      "kind": "SUCCEEDED",
+      "previous_hash": "fa49f6c0b4eea68f68825f850cd4f44cbc527efb8f1aba0b02016266bc9c7557",
+      "reason": null,
+      "result_digest": "322bf448be5dbdd9ef004e7cef38af518a8d93c0e5c6c8ff78f4c02ffbdde8cb",
+      "sequence": 6,
+      "stage": "RESOLVE",
+      "uid": "scifact-925-17077004",
+      "used_budget": 6
+    },
+    {
+      "event_hash": "e03d1e373077c9d551d322f709ff7513e3db576e4f17c232560e8c03cb14d517",
+      "kind": "SUCCEEDED",
+      "previous_hash": "da8f042fb2af4c98678a34fff000aab3d3072fef0a7553b3be23ab5309b6b44a",
+      "reason": null,
+      "result_digest": "6d801d6e50ecfd203559bbd27f3080adec3f3f6ce862381a0d8c925da72d59bc",
+      "sequence": 7,
+      "stage": "RESOLVE",
+      "uid": "scifact-542-19688024",
+      "used_budget": 7
+    },
+    {
+      "event_hash": "1623ec9e53b6ee096df02c6cbd2159c3998ceb476a87af9bab763fbeccc9fa94",
+      "kind": "SUCCEEDED",
+      "previous_hash": "e03d1e373077c9d551d322f709ff7513e3db576e4f17c232560e8c03cb14d517",
+      "reason": null,
+      "result_digest": "b55edaea4012ad1ec8434e46d168776885c3a212f244fd245265e682dcd9728a",
+      "sequence": 8,
+      "stage": "RESOLVE",
+      "uid": "scifact-781-24338780",
+      "used_budget": 8
+    },
+    {
+      "event_hash": "4b2c2e7982747a26a6eba9238ae9b260320ff809edf176883f29f9cf60d13c5b",
+      "kind": "SUCCEEDED",
+      "previous_hash": "1623ec9e53b6ee096df02c6cbd2159c3998ceb476a87af9bab763fbeccc9fa94",
+      "reason": null,
+      "result_digest": "2c6ed654c650fefd729b53e47b7233f223ba05c9600f6ed17b7d09e6daf93952",
+      "sequence": 9,
+      "stage": "RESOLVE",
+      "uid": "scifact-1144-10071552",
+      "used_budget": 9
+    },
+    {
+      "event_hash": "c52c470f4d858e2beb00d687a630e3018a07a8ba2faad2b3f93c64981a8c9061",
+      "kind": "BLOCKED",
+      "previous_hash": "4b2c2e7982747a26a6eba9238ae9b260320ff809edf176883f29f9cf60d13c5b",
+      "reason": "FULLTEXT_NOT_HYDRATED",
+      "result_digest": null,
+      "sequence": 10,
+      "stage": "RESOLVE",
+      "uid": "scifact-452-464511",
+      "used_budget": 9
+    },
+    {
+      "event_hash": "abdea66236b444ad062707ec9d4e3ca934355d42d71fade2ea2e29f4a5c41dfe",
+      "kind": "SUCCEEDED",
+      "previous_hash": "c52c470f4d858e2beb00d687a630e3018a07a8ba2faad2b3f93c64981a8c9061",
+      "reason": null,
+      "result_digest": "0269039256988853d66dc992697249642da08bbacc5963c30c236b3ac090ba23",
+      "sequence": 11,
+      "stage": "BASELINE",
+      "uid": "scifact-798-8551160",
+      "used_budget": 10
+    },
+    {
+      "event_hash": "9c0ee94cc8cf59075c2cdf5273ae2e6dff748f6d1492367efe0e0f908da071b3",
+      "kind": "SUCCEEDED",
+      "previous_hash": "abdea66236b444ad062707ec9d4e3ca934355d42d71fade2ea2e29f4a5c41dfe",
+      "reason": null,
+      "result_digest": "bbf400843e5e252f962ed0e807fdaa233a04b7a8fd8aa8ee974e6312e774e12f",
+      "sequence": 12,
+      "stage": "BASELINE",
+      "uid": "scifact-362-38587347",
+      "used_budget": 11
+    },
+    {
+      "event_hash": "8a6432a0cc75bd647dae05e73b8c04d7ae499b866419ef3e3adc9e483be878f4",
+      "kind": "SUCCEEDED",
+      "previous_hash": "9c0ee94cc8cf59075c2cdf5273ae2e6dff748f6d1492367efe0e0f908da071b3",
+      "reason": null,
+      "result_digest": "498c213deba2688b5988832975b222656b98988d5d102e565ab9ae721417142a",
+      "sequence": 13,
+      "stage": "CONTROL",
+      "uid": "scifact-925-17077004",
+      "used_budget": 12
+    },
+    {
+      "event_hash": "83bfb393f5015e05c3fd014c192e91619f7823536f63dee2c5d0c4c4435be321",
+      "kind": "SUCCEEDED",
+      "previous_hash": "8a6432a0cc75bd647dae05e73b8c04d7ae499b866419ef3e3adc9e483be878f4",
+      "reason": null,
+      "result_digest": "a778b2ba8c95529d5440a64451cfc22c1ac6ae8eac2b325470c2a0ddcefcc6e2",
+      "sequence": 14,
+      "stage": "CONTROL",
+      "uid": "scifact-542-19688024",
+      "used_budget": 13
+    },
+    {
+      "event_hash": "49a0c31ce644dc4324617767d948f3b262ce3a400234c4ce86bc5344a216f093",
+      "kind": "SUCCEEDED",
+      "previous_hash": "83bfb393f5015e05c3fd014c192e91619f7823536f63dee2c5d0c4c4435be321",
+      "reason": null,
+      "result_digest": "eda45d0d83b05399a53210ecfc2b46a197cab14abea25a674308086ccf4dd007",
+      "sequence": 15,
+      "stage": "CONTROL",
+      "uid": "scifact-781-24338780",
+      "used_budget": 14
+    },
+    {
+      "event_hash": "5668b2fbf9d9a87715a9ee1904873183ec54bf6ba7417663785c9e12d5301429",
+      "kind": "SUCCEEDED",
+      "previous_hash": "49a0c31ce644dc4324617767d948f3b262ce3a400234c4ce86bc5344a216f093",
+      "reason": null,
+      "result_digest": "41944b6d4d5e20a8f8b701e2b8de13f9b66ca248b504f93b07c06af8c0c283f7",
+      "sequence": 16,
+      "stage": "CONTROL",
+      "uid": "scifact-1144-10071552",
+      "used_budget": 15
+    },
+    {
+      "event_hash": "e028eb902c8cae225689cc398a4a817ee6fead7ffc27f037332c5153de9a2c07",
+      "kind": "BLOCKED",
+      "previous_hash": "5668b2fbf9d9a87715a9ee1904873183ec54bf6ba7417663785c9e12d5301429",
+      "reason": "FULLTEXT_NOT_HYDRATED",
+      "result_digest": null,
+      "sequence": 17,
+      "stage": "RESOLVE",
+      "uid": "scifact-798-8551160",
+      "used_budget": 15
+    },
+    {
+      "event_hash": "7d136748cf1bddf37ccfc38c16a77f6cd147762d44827ed8b7de2313ea8f499b",
+      "kind": "SUCCEEDED",
+      "previous_hash": "e028eb902c8cae225689cc398a4a817ee6fead7ffc27f037332c5153de9a2c07",
+      "reason": null,
+      "result_digest": "6a154b3925cf37148907c9eb6b9c720f4c9132d88212856d6f6ed2ccb2034ea3",
+      "sequence": 18,
+      "stage": "RESOLVE",
+      "uid": "scifact-362-38587347",
+      "used_budget": 16
+    },
+    {
+      "event_hash": "7f7e67ba16f13890c011a4631712cb45338fde396f3346153355b7b61e0ce727",
+      "kind": "SUCCEEDED",
+      "previous_hash": "7d136748cf1bddf37ccfc38c16a77f6cd147762d44827ed8b7de2313ea8f499b",
+      "reason": null,
+      "result_digest": "058448beadbbe3c4d3bc2be5374368e2777e5f26fe0d86f0697f8bf2ae862855",
+      "sequence": 19,
+      "stage": "CONTROL",
+      "uid": "scifact-362-38587347",
+      "used_budget": 17
+    },
+    {
+      "event_hash": "dd24cb2ba4f4af1135ec85e2c9002195fc07788595465ad42e67638ece149162",
+      "kind": "SUCCEEDED",
+      "previous_hash": "7f7e67ba16f13890c011a4631712cb45338fde396f3346153355b7b61e0ce727",
+      "reason": null,
+      "result_digest": "0ac65846b5e89709f6335e260a3304b2003aed46be406fa012b529d378b09458",
+      "sequence": 20,
+      "stage": "RESOLVE",
+      "uid": "scifact-452-464511",
+      "used_budget": 18
+    },
+    {
+      "event_hash": "c55a790e8f987f6f01b77ba32589c088c3c4e3718fe5a91ab20d4cc9a77bfbfa",
+      "kind": "SUCCEEDED",
+      "previous_hash": "dd24cb2ba4f4af1135ec85e2c9002195fc07788595465ad42e67638ece149162",
+      "reason": null,
+      "result_digest": "04a343c040734682f9da9e22fb0752d7d9ddd6e05b094249c312a9bd811a6f83",
+      "sequence": 21,
+      "stage": "RESOLVE",
+      "uid": "scifact-798-8551160",
+      "used_budget": 19
+    },
+    {
+      "event_hash": "b9d5b8262707e004e982ab9c45ec825bd4fc14e19e07b139d77a13983a5199b3",
+      "kind": "SUCCEEDED",
+      "previous_hash": "c55a790e8f987f6f01b77ba32589c088c3c4e3718fe5a91ab20d4cc9a77bfbfa",
+      "reason": null,
+      "result_digest": "64af7b37dfb3789d824beb88c7b241308af38d165bf7081be1888f11126e4b0d",
+      "sequence": 22,
+      "stage": "CONTROL",
+      "uid": "scifact-452-464511",
+      "used_budget": 20
+    },
+    {
+      "event_hash": "0436c2c91ebb49fa2a1b5c8ccef22e5f5cdc64d43cc2f8706ba378af6e7c1ffc",
+      "kind": "SUCCEEDED",
+      "previous_hash": "b9d5b8262707e004e982ab9c45ec825bd4fc14e19e07b139d77a13983a5199b3",
+      "reason": null,
+      "result_digest": "64af7b37dfb3789d824beb88c7b241308af38d165bf7081be1888f11126e4b0d",
+      "sequence": 23,
+      "stage": "CONTROL",
+      "uid": "scifact-798-8551160",
+      "used_budget": 21
+    }
+  ],
+  "verifiedChecks": {
+    "scifact-1144-10071552": {
+      "NO_OBSERVED_POLICY_EFFECT": true,
+      "SAME_SOURCE_READBACK": true,
+      "WITHOUT_SCENARIO_NO_CONCLUSION": true
+    },
+    "scifact-362-38587347": {
+      "MENTION_ALONE_CANNOT_ISSUE_REFUTATION": true,
+      "ORIGINAL_NO_DIRECT_REFUTATION": true,
+      "SAME_SOURCE_READBACK": true
+    },
+    "scifact-452-464511": {
+      "ABSTRACT_ONLY_CANNOT_CONFIRM_FULLTEXT": true,
+      "CHANGED_ABSTRACT_REJECTED": true,
+      "FULLTEXT_LIMITS_RETAINED": true,
+      "SAME_SOURCE_READBACK": true
+    },
+    "scifact-542-19688024": {
+      "CHANGED_CLAIM_REJECTED": true,
+      "CHANGED_EVIDENCE_REJECTED": true,
+      "NO_AUTOMATIC_WHOLE_CLAIM": true,
+      "RESULT_CLAUSE_REMAINS_CONDITIONAL": true,
+      "SAME_SOURCE_READBACK": true
+    },
+    "scifact-781-24338780": {
+      "CHANGED_CLAIM_REJECTED": true,
+      "CHANGED_EVIDENCE_REJECTED": true,
+      "NO_AUTOMATIC_WHOLE_CLAIM": true,
+      "OTHER_BRANCH_UNTESTED": true,
+      "SAME_SOURCE_READBACK": true
+    },
+    "scifact-798-8551160": {
+      "ABSTRACT_ONLY_CANNOT_CONFIRM_FULLTEXT": true,
+      "CHANGED_ABSTRACT_REJECTED": true,
+      "FULLTEXT_LIMITS_RETAINED": true,
+      "SAME_SOURCE_READBACK": true
+    },
+    "scifact-925-17077004": {
+      "REMOVE_SINGLE_ENDPOINT_MUST_HOLD": true,
+      "REQUIRE_TARGET_ENDPOINT_AND_NULL_EXCLUSION": true,
+      "SAME_SOURCE_READBACK": true
+    }
+  }
+}

@@ -1,0 +1,114 @@
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rr: <urn:hswm:review-resolution:v1:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+rr:RunShape a sh:NodeShape ;
+  sh:targetClass rr:ReviewResolutionRun ;
+  sh:property [ sh:path [ sh:inversePath rr:inRun ] ; sh:class rr:Case ; sh:minCount 7 ; sh:maxCount 7 ] ;
+  sh:sparql [ sh:message "A review resolution run must contain exactly seven distinct cases." ;
+    sh:select """PREFIX rr: <urn:hswm:review-resolution:v1:>
+    SELECT $this WHERE {
+      { SELECT $this (COUNT(DISTINCT ?case) AS ?count) WHERE { ?case a rr:Case ; rr:inRun $this } GROUP BY $this }
+      FILTER (?count != 7)
+    }""" ] ;
+  sh:sparql [ sh:message "Case IDs must be unique inside a review resolution run." ;
+    sh:select """PREFIX rr: <urn:hswm:review-resolution:v1:>
+    SELECT $this WHERE {
+      ?left a rr:Case ; rr:inRun $this ; rr:caseId ?id .
+      ?right a rr:Case ; rr:inRun $this ; rr:caseId ?id .
+      FILTER (?left != ?right)
+    }""" ] .
+
+rr:RequiredRunShape a sh:NodeShape ;
+  sh:targetNode <urn:hswm:review-resolution:v1:run/review-resolution> ;
+  sh:class rr:ReviewResolutionRun ;
+  sh:property [ sh:path [ sh:inversePath rr:inRun ] ; sh:class rr:Case ; sh:minCount 7 ; sh:maxCount 7 ] .
+
+rr:CaseShape a sh:NodeShape ;
+  sh:targetClass rr:Case ;
+  sh:closed true ;
+  sh:ignoredProperties ( rdf:type ) ;
+  sh:property [ sh:path rr:inRun ; sh:class rr:ReviewResolutionRun ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:caseId ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:sourceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:historicalVerdict ; sh:in ( "SUPPORTED" "REFUTED" "INSUFFICIENT" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:scope ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Every case requires one decision audit." ;
+    sh:select """SELECT $this WHERE {
+      FILTER NOT EXISTS { ?decision a rr:DecisionAudit ; rr:case $this }
+    }""" ] ;
+  sh:sparql [ sh:message "A case must not have more than one decision audit." ;
+    sh:select """SELECT $this WHERE {
+      ?left a rr:DecisionAudit ; rr:case $this .
+      ?right a rr:DecisionAudit ; rr:case $this .
+      FILTER (?left != ?right)
+    }""" ] .
+
+rr:IndexMembershipShape a sh:NodeShape ;
+  sh:targetClass rr:IndexMembership ;
+  sh:property [ sh:path rr:case ; sh:class rr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:indexSet ; sh:class rr:IndexSet ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:sentence ; sh:class rr:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Indexes must refer to a sentence in their own case." ;
+    sh:select """SELECT $this WHERE {
+      $this rr:case ?case ; rr:indexSet ?set ; rr:sentence ?sentence .
+      ?sentence rr:case ?sentenceCase .
+      ?set rr:case ?setCase .
+      FILTER (?case != ?sentenceCase || ?case != ?setCase)
+    }""" ] .
+
+rr:DecisionShape a sh:NodeShape ;
+  sh:targetClass rr:DecisionAudit ;
+  sh:property [ sh:path rr:case ; sh:class rr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:originalSet ; sh:class rr:IndexSet ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:additionalSet ; sh:class rr:IndexSet ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:reviewDisposition ; sh:datatype xsd:string ; sh:pattern "^[A-Z][A-Z0-9_]*$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:terminalState ; sh:in ( "VERIFIED" "FAILED" "BLOCKED" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:automatic ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:negativeControlPassed ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Verified terminal state requires a passed negative guard and scope." ;
+    sh:select """SELECT $this WHERE {
+      $this rr:terminalState "VERIFIED" ; rr:case ?case .
+      { FILTER NOT EXISTS { $this rr:negativeControlPassed true } }
+      UNION { FILTER NOT EXISTS { ?case rr:scope ?scope } }
+    }""" ] ;
+  sh:sparql [ sh:message "FULLTEXT_FOUND_CONDITIONAL requires external fulltext provenance." ;
+    sh:select """SELECT $this WHERE {
+      $this rr:reviewDisposition "FULLTEXT_FOUND_CONDITIONAL" ; rr:case ?case .
+      FILTER NOT EXISTS { ?source a rr:ExternalFulltextSource ; rr:case ?case }
+    }""" ] ;
+  sh:sparql [ sh:message "Additional index membership must not overlap original membership." ;
+    sh:select """SELECT $this WHERE {
+      $this rr:originalSet ?original ; rr:additionalSet ?additional .
+      ?left rr:indexSet ?original ; rr:sentence ?sentence .
+      ?right rr:indexSet ?additional ; rr:sentence ?sentence .
+    }""" ] ;
+  sh:sparql [ sh:message "Original and additional sets must belong to the decision case." ;
+    sh:select """SELECT $this WHERE {
+      $this rr:case ?case ; rr:originalSet ?original ; rr:additionalSet ?additional .
+      ?original rr:case ?originalCase .
+      ?additional rr:case ?additionalCase .
+      FILTER (?case != ?originalCase || ?case != ?additionalCase)
+    }""" ] .
+
+rr:ExternalSourceShape a sh:NodeShape ;
+  sh:targetClass rr:ExternalFulltextSource ;
+  sh:property [ sh:path rr:case ; sh:class rr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:url ; sh:nodeKind sh:IRI ; sh:pattern "^https://" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:sha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:locator ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rr:ExternalSourceUseShape a sh:NodeShape ;
+  sh:targetClass rr:ExternalSourceUse ;
+  sh:property [ sh:path prov:activity ; sh:class rr:ReviewResolutionRun ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path prov:entity ; sh:class rr:ExternalFulltextSource ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:case ; sh:class rr:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path rr:role ; sh:hasValue "FULLTEXT_REVIEW_PROVENANCE" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "An external source use must retain the source case." ;
+    sh:select """SELECT $this WHERE {
+      $this prov:entity ?source ; rr:case ?case .
+      ?source rr:case ?sourceCase .
+      FILTER (?case != ?sourceCase)
+    }""" ] .

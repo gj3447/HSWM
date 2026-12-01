@@ -1,0 +1,356 @@
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rr: <urn:hswm:review-resolution:v1:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<urn:hswm:review-resolution:v1:run/review-resolution> a rr:ReviewResolutionRun, prov:Activity ;
+    rr:scope "SOURCE_BOUND_REVIEW_RESOLUTION_NO_AUTOMATIC_LABEL_PROMOTION" .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-1144-10071552" ;
+    rr:sourceSha256 "c711ab0846c88b41a8ec4670ec2c5f988f6daaa0175633d1af20c384847f683b" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "가정에 따른 모형 예측. 실현 효과는 미측정" .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/1> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:index "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/3> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:index "3"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/4> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:index "4"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/5> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:index "5"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/4> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ORIGINAL/2> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/5> ;
+    rr:ordinal "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ADDITIONAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ADDITIONAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/1> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ADDITIONAL/2> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ADDITIONAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/sentence/3> ;
+    rr:ordinal "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-1144-10071552/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-1144-10071552> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-1144-10071552/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "CONDITIONAL_MODEL_EVIDENCE" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "NO_OBSERVED_POLICY_EFFECT, SAME_SOURCE_READBACK, WITHOUT_SCENARIO_NO_CONCLUSION" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .
+
+<urn:hswm:review-resolution:v1:case/scifact-362-38587347> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-362-38587347" ;
+    rr:sourceSha256 "58bea94689dbd779f0bf4104cd0ceb409a8aaff9387954a7beb540a3dcc6a29f" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "위치 관련 진술과 기전 미언급. 직접 반박은 보류" .
+
+<urn:hswm:review-resolution:v1:case/scifact-362-38587347/sentence/5> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-362-38587347> ;
+    rr:index "5"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-362-38587347/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-362-38587347> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-362-38587347/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-362-38587347> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-362-38587347/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-362-38587347/sentence/5> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-362-38587347/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-362-38587347> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-362-38587347/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-362-38587347> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-362-38587347/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-362-38587347/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "INSUFFICIENT_CITED_BASIS" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "MENTION_ALONE_CANNOT_ISSUE_REFUTATION, ORIGINAL_NO_DIRECT_REFUTATION, SAME_SOURCE_READBACK" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-452-464511" ;
+    rr:sourceSha256 "3904eae42b2e2eedffa88db7454f72fd9727e0d2d95f7e18773386d38a8e1042" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "원 논문의 상태별 발현 관측. 해당 연구계에 한정" .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/sentence/0> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:index "0"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/sentence/1> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:index "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-452-464511/sentence/0> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ORIGINAL/2> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-452-464511/sentence/1> ;
+    rr:ordinal "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-452-464511/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "FULLTEXT_FOUND_CONDITIONAL" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "ABSTRACT_ONLY_CANNOT_CONFIRM_FULLTEXT, CHANGED_ABSTRACT_REJECTED, FULLTEXT_LIMITS_RETAINED, SAME_SOURCE_READBACK" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/external-source/1> a rr:ExternalFulltextSource, prov:Entity ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:url <https://www.ebi.ac.uk/europepmc/webservices/rest/PMC4019345/fullTextXML> ;
+    rr:sha256 "d37a55db14c066fdf1cfec3d126eb685b0d76b4b430cd4c01605af3e91fc6fa6" ;
+    rr:locator "Figure 1c (XML P6, F1)" .
+
+<urn:hswm:review-resolution:v1:case/scifact-452-464511/source-use/1> a rr:ExternalSourceUse, prov:Usage ;
+    prov:activity <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    prov:entity <urn:hswm:review-resolution:v1:case/scifact-452-464511/external-source/1> ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-452-464511> ;
+    rr:role "FULLTEXT_REVIEW_PROVENANCE" .
+
+<urn:hswm:review-resolution:v1:case/scifact-542-19688024> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-542-19688024" ;
+    rr:sourceSha256 "4a1d67c882a5fc8ee8084a8ce8d4f820ac727e15b8c379149b8ebedb3f40dec6" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "앞 절의 방향 반대. 후속 결과절의 조건은 미확정" .
+
+<urn:hswm:review-resolution:v1:case/scifact-542-19688024/sentence/3> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-542-19688024> ;
+    rr:index "3"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-542-19688024/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-542-19688024> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-542-19688024/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-542-19688024> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-542-19688024/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-542-19688024/sentence/3> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-542-19688024/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-542-19688024> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-542-19688024/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-542-19688024> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-542-19688024/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-542-19688024/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "OPPOSING_DIRECTION_IN_REVIEWED_SCOPE" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "CHANGED_CLAIM_REJECTED, CHANGED_EVIDENCE_REJECTED, NO_AUTOMATIC_WHOLE_CLAIM, RESULT_CLAUSE_REMAINS_CONDITIONAL, SAME_SOURCE_READBACK" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-781-24338780" ;
+    rr:sourceSha256 "21e0cbc0cfe523624774ddfd034bd47da22addf4aa8499599a6d57c39e43d7bd" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "한 대안의 반례. 다른 대안의 결과는 미측정" .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/sentence/2> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:index "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/sentence/3> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:index "3"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/sentence/4> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:index "4"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-781-24338780/sentence/2> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL/2> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-781-24338780/sentence/3> ;
+    rr:ordinal "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL/3> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-781-24338780/sentence/4> ;
+    rr:ordinal "3"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-781-24338780/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-781-24338780> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-781-24338780/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "ONE_BRANCH_COUNTEREXAMPLE_ONLY" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "CHANGED_CLAIM_REJECTED, CHANGED_EVIDENCE_REJECTED, NO_AUTOMATIC_WHOLE_CLAIM, OTHER_BRANCH_UNTESTED, SAME_SOURCE_READBACK" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-798-8551160" ;
+    rr:sourceSha256 "17dba44b2895ef8d61baeaf8c493f9d988a8291d0a1920d80dda835a14a79297" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "원 리뷰에 기술된 신경 말단의 조건부 기능적 중요성" .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/sentence/1> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:index "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/sentence/2> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:index "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-798-8551160/sentence/1> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ORIGINAL/2> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-798-8551160/sentence/2> ;
+    rr:ordinal "2"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-798-8551160/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "FULLTEXT_FOUND_CONDITIONAL" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "ABSTRACT_ONLY_CANNOT_CONFIRM_FULLTEXT, CHANGED_ABSTRACT_REJECTED, FULLTEXT_LIMITS_RETAINED, SAME_SOURCE_READBACK" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/external-source/1> a rr:ExternalFulltextSource, prov:Entity ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:url <https://chanlab.caltech.edu/documents/2812/Chan_2006_Cell_review.pdf> ;
+    rr:sha256 "7b0cffd6518077dc4bf92edce1951aa376f435cc016ae88250959f12b1317548" ;
+    rr:locator "Figure 3 (printed pp. 1246–1247, PDF pp. 6–7)" .
+
+<urn:hswm:review-resolution:v1:case/scifact-798-8551160/source-use/1> a rr:ExternalSourceUse, prov:Usage ;
+    prov:activity <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    prov:entity <urn:hswm:review-resolution:v1:case/scifact-798-8551160/external-source/1> ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-798-8551160> ;
+    rr:role "FULLTEXT_REVIEW_PROVENANCE" .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004> a rr:Case, prov:Entity ;
+    rr:inRun <urn:hswm:review-resolution:v1:run/review-resolution> ;
+    rr:caseId "scifact-925-17077004" ;
+    rr:sourceSha256 "7ec2492cab3a7ecd682b7bf3db82492532650bb122d39e15810684f694c210d2" ;
+    rr:historicalVerdict "REFUTED" ;
+    rr:scope "해당 치료 코호트에서 사망 단독의 관찰 연관성" .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/sentence/7> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:index "7"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/sentence/8> a rr:SentenceReference ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:index "8"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ORIGINAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:kind "ORIGINAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ORIGINAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ORIGINAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-925-17077004/sentence/7> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ADDITIONAL> a rr:IndexSet ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:kind "ADDITIONAL" .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ADDITIONAL/1> a rr:IndexMembership ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:indexSet <urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ADDITIONAL> ;
+    rr:sentence <urn:hswm:review-resolution:v1:case/scifact-925-17077004/sentence/8> ;
+    rr:ordinal "1"^^xsd:integer .
+
+<urn:hswm:review-resolution:v1:case/scifact-925-17077004/decision> a rr:DecisionAudit ;
+    rr:case <urn:hswm:review-resolution:v1:case/scifact-925-17077004> ;
+    rr:originalSet <urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ORIGINAL> ;
+    rr:additionalSet <urn:hswm:review-resolution:v1:case/scifact-925-17077004/indexes/ADDITIONAL> ;
+    rr:reviewDisposition "FOUND_OBSERVATIONAL_DEATH_ALONE" ;
+    rr:automatic "false"^^xsd:boolean ;
+    rr:terminalState "VERIFIED" ;
+    rr:negativeControl "REMOVE_SINGLE_ENDPOINT_MUST_HOLD, REQUIRE_TARGET_ENDPOINT_AND_NULL_EXCLUSION, SAME_SOURCE_READBACK" ;
+    rr:negativeControlPassed "true"^^xsd:boolean .

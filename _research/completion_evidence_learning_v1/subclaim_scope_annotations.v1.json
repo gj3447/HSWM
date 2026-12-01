@@ -1,0 +1,174 @@
+{
+  "schema": "hswm-subclaim-scope-annotations/v1",
+  "authority": "SECONDARY_AI_REVIEW",
+  "scope": "EXPOSED_HISTORICAL_CASES_WITH_HUMAN_REVIEW_REQUIRED",
+  "annotations": [
+    {
+      "case_id": "scifact-542-19688024",
+      "source_sha256": "4a1d67c882a5fc8ee8084a8ce8d4f820ac727e15b8c379149b8ebedb3f40dec6",
+      "question_sha256": "e63c6b2933de52a07f54a7f99e8ac424147e1d3b07e15831d76bcdddf09082eb",
+      "claim_spans": [
+        {
+          "start": 0,
+          "end": 53,
+          "sha256": "bd6e00417379f05d2c223084e187fe82815e3b1b0e6acf573650e284b19de45c"
+        },
+        {
+          "start": 55,
+          "end": 95,
+          "sha256": "51aadd53743aa98335ae5684125d388a72e692e096bb25033f12edaca6a0e4ed"
+        }
+      ],
+      "citations": [
+        {
+          "sentence_index": 3,
+          "sha256": "8340ef472ef22295533838eb0fc564807e9a0eab60ebe80d5d55544f2ddc2f33"
+        }
+      ],
+      "local_conclusion": "OPPOSING_DIRECTION_IN_REVIEWED_SCOPE",
+      "remaining_conditions": [
+        "COMPOUND_CLAIM_REQUIRES_HUMAN_SCOPE_REVIEW",
+        "INTERACTION_CONDITION_NOT_AUTOMATICALLY_RESOLVED"
+      ],
+      "or_alternatives": [],
+      "counterexamples": [
+        {
+          "kind": "role-order-variant",
+          "subclaim_ids": [
+            "local-opposition"
+          ]
+        },
+        {
+          "kind": "scope-branch-variant",
+          "subclaim_ids": [
+            "local-opposition"
+          ]
+        }
+      ],
+      "sentence_vector_sha256": "de4c3d2d7dd7badc5365bfce4ec4d77b165d5d0422b6d64e4fe05a1dad6cfc42",
+      "evidence_parts": [
+        {
+          "id": "local-opposition",
+          "span": {
+            "start": 0,
+            "end": 53,
+            "sha256": "bd6e00417379f05d2c223084e187fe82815e3b1b0e6acf573650e284b19de45c"
+          },
+          "relation": "OPPOSES_LOCAL",
+          "citations": [
+            3
+          ]
+        },
+        {
+          "id": "result-clause",
+          "span": {
+            "start": 55,
+            "end": 95,
+            "sha256": "51aadd53743aa98335ae5684125d388a72e692e096bb25033f12edaca6a0e4ed"
+          },
+          "relation": "CONDITION_DEPENDENT",
+          "citations": []
+        }
+      ]
+    },
+    {
+      "case_id": "scifact-781-24338780",
+      "source_sha256": "21e0cbc0cfe523624774ddfd034bd47da22addf4aa8499599a6d57c39e43d7bd",
+      "question_sha256": "2e7a0a4dacda017e74dfd205e3bd3e1ef2800e8cff0a37626e897d491f99df16",
+      "claim_spans": [
+        {
+          "start": 15,
+          "end": 27,
+          "sha256": "99fd2a57a203ff77f35fd8d9c137f883a9fba87b6e454c46a7f780701ecd9ebb"
+        },
+        {
+          "start": 31,
+          "end": 43,
+          "sha256": "c3f11a4455665bfd8356049ba157a945caed9d50e742229ec1a3e4a42002ae78"
+        },
+        {
+          "start": 44,
+          "end": 106,
+          "sha256": "04a7a4f2e5350dab07c5797280093e272bc9fc9832f607bb8a43a4e7d73013c3"
+        }
+      ],
+      "citations": [
+        {
+          "sentence_index": 2,
+          "sha256": "0da6a9a6c216b78c30a1b031afaeeea63f2221c0156ed80b47796dcb4ae489db"
+        },
+        {
+          "sentence_index": 3,
+          "sha256": "0ac1d1a1496762e0c7929d6068ec3468ec44f30a59a426f3d87e2c23303db70a"
+        },
+        {
+          "sentence_index": 4,
+          "sha256": "7cf9c24846e1233e802b395aab7f02208d0ad4c25c030b608bd04145c3b7a2d1"
+        }
+      ],
+      "local_conclusion": "ONE_BRANCH_COUNTEREXAMPLE_ONLY",
+      "remaining_conditions": [
+        "OR_BRANCH_NOT_AUTOMATICALLY_RESOLVED",
+        "COMPOUND_CLAIM_REQUIRES_HUMAN_SCOPE_REVIEW"
+      ],
+      "or_alternatives": [
+        [
+          "branch-a"
+        ],
+        [
+          "branch-b"
+        ]
+      ],
+      "counterexamples": [
+        {
+          "kind": "or-branch-variant",
+          "subclaim_ids": [
+            "branch-b"
+          ]
+        },
+        {
+          "kind": "role-order-variant",
+          "subclaim_ids": [
+            "branch-b"
+          ]
+        }
+      ],
+      "sentence_vector_sha256": "a3fe8e4d7f4b113e953e6cff416fc1ab4c4f6680b254fd1e5646976489fc11de",
+      "evidence_parts": [
+        {
+          "id": "branch-a",
+          "span": {
+            "start": 15,
+            "end": 27,
+            "sha256": "99fd2a57a203ff77f35fd8d9c137f883a9fba87b6e454c46a7f780701ecd9ebb"
+          },
+          "relation": "UNTESTED",
+          "citations": []
+        },
+        {
+          "id": "branch-b",
+          "span": {
+            "start": 31,
+            "end": 43,
+            "sha256": "c3f11a4455665bfd8356049ba157a945caed9d50e742229ec1a3e4a42002ae78"
+          },
+          "relation": "COUNTEREXAMPLE_IN_SCOPE",
+          "citations": [
+            2,
+            3
+          ]
+        },
+        {
+          "id": "shared-predicate",
+          "span": {
+            "start": 44,
+            "end": 106,
+            "sha256": "04a7a4f2e5350dab07c5797280093e272bc9fc9832f607bb8a43a4e7d73013c3"
+          },
+          "relation": "SHARED_PREDICATE",
+          "citations": []
+        }
+      ]
+    }
+  ]
+}

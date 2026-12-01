@@ -117,3 +117,20 @@ Consumer evidence `gj3447/HOW_TO_AGENT_UNIVERSE` @ `734a279`, `e10.lock.json`. T
 - **Combined with E9 (occurrence counts 15/15 when the model only names the target):** the model should emit the *predicate*
   (intension), and code should extract and count the elements (extension). Candidate operators should be "compile a query, let the
   engine evaluate it", not "generate the elements".
+
+## Addendum 5 (same day): E11 preregistered — the model compiles a query, code evaluates it
+
+Consumer evidence `gj3447/HOW_TO_AGENT_UNIVERSE` @ `48b8a14`, `e11.lock.json`. The run is non-native and was preregistered at `92da70f`.
+It used 40 generated count items over five predicate families (prefix, suffix, contains, all-caps, minimum length). On every item,
+occurrence and distinct counts differ.
+
+- **Query compilation:** the model sees only the question and returns `{page, unit, kind, value, min_length}`, and code evaluates it on the
+  page text. This scored **40/40 vs 6/40** for direct answering (34 vs 0 discordant, p=1.2e-10), with 8/8 in every family. It used 22% of
+  the direct arm's tokens, because no evidence is sent.
+- Strict query equality was 9/40. All 31 differences were an unused `min_length` field, and the post-hoc semantic match was 40/40.
+  Compiled queries should be compared up to observational equivalence, not syntax.
+- **Limits:** the questions were templated from the query language, so translation was easy. Paraphrased questions, predicates outside the
+  query language, and other documents and models are untested.
+
+Suggestion: a workspace operator for counting and set questions should be "translate into a closed query language, then evaluate
+deterministically against the evidence store". It should fall back to direct answering when the query does not parse, as in the E10 guard.

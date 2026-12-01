@@ -1,0 +1,68 @@
+{
+  "schema": "hswm-refutation-nli-source-lock/v1",
+  "model": {
+    "repository": "cross-encoder/nli-deberta-v3-small",
+    "revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+    "license": "apache-2.0",
+    "model_card_url": "https://huggingface.co/cross-encoder/nli-deberta-v3-small",
+    "revision_api_url": "https://huggingface.co/api/models/cross-encoder/nli-deberta-v3-small/revision/fa2804872c3b4bd748f38c0185cc85775361e735?blobs=true",
+    "expected_id2label": {
+      "0": "contradiction",
+      "1": "entailment",
+      "2": "neutral"
+    },
+    "files": [
+      {
+        "path": "config.json",
+        "hub_blob_id": "69a0f734d3ab525dc1eb951b46f1d0f7dd52230c",
+        "bytes": 1052
+      },
+      {
+        "path": "onnx/model_qint8_avx512.onnx",
+        "hub_blob_id": "af96cb2855679035eada34f005ee72b6f78f31f1",
+        "hub_lfs_sha256": "a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd8714e6e",
+        "bytes": 172503006
+      },
+      {
+        "path": "tokenizer.json",
+        "hub_blob_id": "12cc2e86bad0e731393847b017b32a7405ebd4f8",
+        "bytes": 8656624
+      },
+      {
+        "path": "tokenizer_config.json",
+        "hub_blob_id": "734481711f0d172bd376a6d06c545286d58d8159",
+        "bytes": 1346
+      },
+      {
+        "path": "special_tokens_map.json",
+        "hub_blob_id": "21ee423233314af53c84b2a229398f8b425672f5",
+        "bytes": 301
+      },
+      {
+        "path": "spm.model",
+        "hub_blob_id": "b1b95e5b0fef33623979511f423eaeee465c46f0",
+        "hub_lfs_sha256": "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd",
+        "bytes": 2464616
+      }
+    ]
+  },
+  "runtime": {
+    "node": "/home/lagyeongjun/.local/bin/node",
+    "node_version": "v24.20.0",
+    "transformers_js_version": "4.2.0",
+    "onnxruntime_node_version": "1.24.3"
+  },
+  "local_hydration": {
+    "status": "HYDRATED_NODE_SMOKE_PASS",
+    "model_dir": null,
+    "local_file_sha256": {
+      "config.json": "885d0dceae8fa5c136da9209121ec9eb11160488e840de3bc1f29353674e5712",
+      "onnx/model_qint8_avx512.onnx": "a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd8714e6e",
+      "tokenizer.json": "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964",
+      "tokenizer_config.json": "f3eecd07c370ef0bf7dd3780d3cd68cf9c8b00c267e21a208ddcd8f82bfec1a6",
+      "special_tokens_map.json": "ed7c099c988dbb414b18a6980d20cb57b91b7cd119f6f6941eb364b0e892e712",
+      "spm.model": "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd"
+    },
+    "reason": "Public files hydrated and checksummed. Managed Node smoke verified explicit labels, pair length 13 versus 7, two separator tokens, capped pair length 8, and normalized three-way output."
+  }
+}

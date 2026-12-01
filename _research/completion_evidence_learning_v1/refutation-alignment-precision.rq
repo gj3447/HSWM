@@ -1,0 +1,12 @@
+PREFIX ra: <urn:hswm:refutation-alignment:v1:>
+SELECT ?precision ?scope ?caseId ?cited ?control ?delta ?repeatAgrees ?disposition ?automatic
+WHERE {
+  ?run ra:precision ?precision .
+  GRAPH ?run {
+    ?case a ra:Case ; ra:caseId ?caseId ; ra:historicalVerdict "REFUTED" ; ra:inCohort/ra:scope ?scope .
+    ?decision a ra:DecisionAudit ; ra:case ?case ; ra:nli ?nli ; ra:repeat/ra:passes ?repeatAgrees ;
+              ra:disposition ?disposition ; ra:automatic ?automatic .
+    ?nli ra:citedContradiction ?cited ; ra:controlContradiction ?control ; ra:contradictionDelta ?delta .
+  }
+}
+ORDER BY ?scope ?caseId ?precision

@@ -1,0 +1,16 @@
+PREFIX ra: <urn:hswm:refutation-alignment:v1:>
+
+SELECT ?scope ?caseId ?referenceLabel ?historicalVerdict ?priorStatus ?witnessStatus
+       ?family ?nliStatus ?nliCalls ?repeatPasses ?disposition ?automatic
+WHERE {
+  ?case a ra:Case ; ra:inCohort ?cohort ; ra:caseId ?caseId ;
+        ra:referenceLabel ?referenceLabel ; ra:historicalVerdict ?historicalVerdict ;
+        ra:priorStatus ?priorStatus .
+  ?cohort ra:scope ?scope .
+  ?decision a ra:DecisionAudit ; ra:case ?case ; ra:nli ?nli ;
+            ra:disposition ?disposition ; ra:automatic ?automatic .
+  OPTIONAL { ?decision ra:witness ?witness . ?witness ra:status ?witnessStatus ; ra:family ?family . }
+  ?nli ra:status ?nliStatus ; ra:calls ?nliCalls .
+  OPTIONAL { ?decision ra:repeat ?repeat . ?repeat ra:passes ?repeatPasses . }
+}
+ORDER BY ?scope ?caseId

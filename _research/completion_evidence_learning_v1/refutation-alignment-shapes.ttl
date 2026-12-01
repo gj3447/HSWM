@@ -1,0 +1,71 @@
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ra: <urn:hswm:refutation-alignment:v1:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ra:CaseShape a sh:NodeShape ;
+  sh:targetClass ra:Case ;
+  sh:property [ sh:path ra:sourceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:analysisTraceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:judgeTraceSha256 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:citedReferenceComplete ; sh:or ( [ sh:datatype xsd:boolean ] [ sh:hasValue ra:NoReference ] ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:reviewFlag ; sh:datatype xsd:string ; sh:pattern "^[A-Z][A-Z0-9_]*$" ] .
+
+ra:IndexMembershipShape a sh:NodeShape ;
+  sh:targetClass ra:IndexMembership ;
+  sh:property [ sh:path ra:case ; sh:class ra:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:indexSet ; sh:class ra:IndexSet ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:sentence ; sh:class ra:SentenceReference ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Index membership must use a sentence from its own case." ;
+    sh:select """SELECT $this WHERE { $this ra:case ?case ; ra:sentence ?sentence . ?sentence ra:case ?other . FILTER (?case != ?other) }""" ] .
+
+ra:DecisionShape a sh:NodeShape ;
+  sh:targetClass ra:DecisionAudit ;
+  sh:property [ sh:path ra:case ; sh:class ra:Case ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:witness ; sh:class ra:Witness ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:nli ; sh:class ra:NliEvaluation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:repeat ; sh:class ra:RepeatSummary ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Only a verified witness may issue an automatic source contradiction." ;
+    sh:select """SELECT $this WHERE {
+      $this ra:automatic true ; ra:disposition "VERIFIED_SOURCE_CONTRADICTION" .
+      FILTER NOT EXISTS { $this ra:witness ?w . ?w ra:status "VERIFIED" }
+    }""" ] ;
+  sh:sparql [ sh:message "NLI and repeat signals alone cannot issue verified source contradiction." ;
+    sh:select """SELECT $this WHERE {
+      $this ra:disposition "VERIFIED_SOURCE_CONTRADICTION" .
+      FILTER NOT EXISTS { $this ra:witness ?w . ?w ra:status "VERIFIED" }
+    }""" ] ;
+  sh:sparql [ sh:message "A joint review candidate needs passing NLI and repeat signals without gap or automation." ;
+    sh:select """SELECT $this WHERE {
+      $this ra:disposition "MODEL_AND_REPEAT_REVIEW_CANDIDATE" ;
+            ra:nli ?nli ; ra:repeat ?repeat ; ra:gapFlag ?gap ; ra:automatic ?automatic .
+      { FILTER (?gap != false || ?automatic != false) }
+      UNION { FILTER NOT EXISTS { ?nli ra:passes true } }
+      UNION { FILTER NOT EXISTS { ?repeat ra:passes true } }
+    }""" ] ;
+  sh:sparql [ sh:message "NOT_A_REFUTATION must not invent witness or repeat evidence." ;
+    sh:select """SELECT $this WHERE {
+      $this ra:disposition "NOT_A_REFUTATION" .
+      { $this ra:witness ?w } UNION { $this ra:repeat ?r }
+    }""" ] ;
+  sh:sparql [ sh:message "Repeated citation review requires repeat agreement without gap or automation." ;
+    sh:select """SELECT $this WHERE {
+      $this ra:disposition "REPEATED_CITATION_REVIEW" ;
+            ra:repeat ?repeat ; ra:gapFlag ?gap ; ra:automatic ?automatic .
+      { FILTER (?gap != false || ?automatic != false) }
+      UNION { FILTER NOT EXISTS { ?repeat ra:passes true } }
+    }""" ] .
+
+ra:NliShape a sh:NodeShape ;
+  sh:targetClass ra:NliEvaluation ;
+  sh:property [ sh:path ra:status ; sh:in ( "NOT_RUN" "NOT_TARGETED" "NO_CITATION" "NO_MATCHED_CONTROL" "TRUNCATED" "SCORED" ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:calls ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Unrun NLI must have zero calls." ;
+    sh:select """SELECT $this WHERE { $this ra:status ?status ; ra:calls ?calls . FILTER (?status IN ("NOT_RUN", "NOT_TARGETED") && ?calls != 0) }""" ] .
+
+ra:RepeatVoteShape a sh:NodeShape ;
+  sh:targetClass ra:RepeatVote ;
+  sh:property [ sh:path ra:verdict ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ra:traceSha256 ; sh:or ( [ sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ] [ sh:hasValue ra:NoTrace ] ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "Unconfirmed repeat failures cannot carry a trace." ;
+    sh:select """SELECT $this WHERE { $this ra:verdict ?verdict ; ra:traceSha256 ?trace . FILTER (?verdict IN ("INVALID_OUTPUT", "UNCONFIRMED_FAILURE") && ?trace != ra:NoTrace) }""" ] .

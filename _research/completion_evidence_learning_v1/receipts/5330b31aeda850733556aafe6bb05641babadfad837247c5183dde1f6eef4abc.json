@@ -1,0 +1,415 @@
+{
+  "caseLogSha256": "17b15b2cfa4d6bd53f15d8fb8fbbcaea443e8aed1e96b6c3df5e2e7533483235",
+  "cohorts": {
+    "development": {
+      "automatic": {
+        "correct": 0,
+        "false": 0,
+        "ids": [],
+        "total": 0
+      },
+      "cases": 12,
+      "historical": {
+        "correct": 1,
+        "false": 1,
+        "ids": [
+          "scifact-362-38587347",
+          "scifact-798-8551160"
+        ],
+        "total": 2
+      },
+      "jointReviewOnly": {
+        "correct": 0,
+        "false": 0,
+        "ids": [],
+        "total": 0
+      },
+      "newNliPairEvaluations": 4,
+      "nliStates": {
+        "SCORED": 2
+      },
+      "opposedSubclaimReviewOnly": {
+        "correct": 0,
+        "false": 0,
+        "ids": [],
+        "total": 0
+      },
+      "rawNliHigh": {
+        "correct": 1,
+        "false": 0,
+        "ids": [
+          "scifact-798-8551160"
+        ],
+        "total": 1
+      },
+      "reasons": {
+        "HOLD_MISSING_COMPONENT": 1,
+        "REPEATED_CITATION_REVIEW": 1
+      },
+      "repeatOnly": {
+        "correct": 1,
+        "false": 0,
+        "ids": [
+          "scifact-798-8551160"
+        ],
+        "total": 1
+      },
+      "sourceSensitiveNli": {
+        "correct": 0,
+        "false": 0,
+        "ids": [],
+        "total": 0
+      }
+    },
+    "transfer": {
+      "automatic": {
+        "correct": 0,
+        "false": 0,
+        "ids": [],
+        "total": 0
+      },
+      "cases": 18,
+      "historical": {
+        "correct": 5,
+        "false": 0,
+        "ids": [
+          "scifact-1144-10071552",
+          "scifact-452-464511",
+          "scifact-542-19688024",
+          "scifact-781-24338780",
+          "scifact-925-17077004"
+        ],
+        "total": 5
+      },
+      "jointReviewOnly": {
+        "correct": 1,
+        "false": 0,
+        "ids": [
+          "scifact-542-19688024"
+        ],
+        "total": 1
+      },
+      "newNliPairEvaluations": 10,
+      "nliStates": {
+        "SCORED": 5
+      },
+      "opposedSubclaimReviewOnly": {
+        "correct": 1,
+        "false": 0,
+        "ids": [
+          "scifact-542-19688024"
+        ],
+        "total": 1
+      },
+      "rawNliHigh": {
+        "correct": 4,
+        "false": 0,
+        "ids": [
+          "scifact-1144-10071552",
+          "scifact-452-464511",
+          "scifact-542-19688024",
+          "scifact-925-17077004"
+        ],
+        "total": 4
+      },
+      "reasons": {
+        "MODEL_AND_REPEAT_REVIEW_CANDIDATE": 1,
+        "REPEATED_CITATION_REVIEW": 4
+      },
+      "repeatOnly": {
+        "correct": 5,
+        "false": 0,
+        "ids": [
+          "scifact-1144-10071552",
+          "scifact-452-464511",
+          "scifact-542-19688024",
+          "scifact-781-24338780",
+          "scifact-925-17077004"
+        ],
+        "total": 5
+      },
+      "sourceSensitiveNli": {
+        "correct": 1,
+        "false": 0,
+        "ids": [
+          "scifact-542-19688024"
+        ],
+        "total": 1
+      }
+    }
+  },
+  "graphSha256": "28937baac25ecf317460ce071d8e3290a6a934822296e9063bd77662457463b6",
+  "inputPacketSha256": "d23a837a4c916db1ac2f41e1d4d3d4d2980bbdd5d173d39e951a4aed3643ca3a",
+  "localForwardPasses": 32,
+  "newGenerativeCalls": 0,
+  "nliExecution": "LOCAL_ONNX",
+  "nliPairEvaluationsIncludingProbes": 32,
+  "precision": "fp32",
+  "priorReceipt": "3f228adbea093fa19750d209e76db694aca5b99d97ac5874ae33bb7a296cceb4",
+  "probeResults": {
+    "calls": 18,
+    "casesCorrect": 14,
+    "falseHighContradictions": 1,
+    "familiesAllCorrect": 3,
+    "rows": [
+      {
+        "argmax": "entailment",
+        "correct": true,
+        "family": "role-order",
+        "reference": "entailment",
+        "scores": {
+          "contradiction": 0.00011173830643621834,
+          "entailment": 0.9983029066594292,
+          "neutral": 0.0015853550341343356,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "contradiction",
+        "correct": true,
+        "family": "role-order",
+        "reference": "contradiction",
+        "scores": {
+          "contradiction": 0.9993925203828538,
+          "entailment": 0.0003575823036007553,
+          "neutral": 0.0002498973135455599,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": true,
+        "family": "role-order",
+        "reference": "neutral",
+        "scores": {
+          "contradiction": 0.0003697264661222848,
+          "entailment": 0.0018022410763460614,
+          "neutral": 0.9978280324575316,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": false,
+        "family": "quantity",
+        "reference": "entailment",
+        "scores": {
+          "contradiction": 0.05195836238144827,
+          "entailment": 0.013001128357875258,
+          "neutral": 0.9350405092606765,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": false,
+        "family": "quantity",
+        "reference": "contradiction",
+        "scores": {
+          "contradiction": 0.00403489647745486,
+          "entailment": 0.363566756659274,
+          "neutral": 0.6323983468632712,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": true,
+        "family": "quantity",
+        "reference": "neutral",
+        "scores": {
+          "contradiction": 0.0028417758353446953,
+          "entailment": 0.0008180859988952563,
+          "neutral": 0.99634013816576,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "entailment",
+        "correct": true,
+        "family": "conditional",
+        "reference": "entailment",
+        "scores": {
+          "contradiction": 0.001637068547604622,
+          "entailment": 0.9909514600176234,
+          "neutral": 0.00741147143477206,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "contradiction",
+        "correct": true,
+        "family": "conditional",
+        "reference": "contradiction",
+        "scores": {
+          "contradiction": 0.999817882406952,
+          "entailment": 9.045263752765466e-05,
+          "neutral": 9.166495552029147e-05,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": true,
+        "family": "conditional",
+        "reference": "neutral",
+        "scores": {
+          "contradiction": 0.0028339090970781453,
+          "entailment": 0.00031235791160692827,
+          "neutral": 0.996853732991315,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "entailment",
+        "correct": true,
+        "family": "composite",
+        "reference": "entailment",
+        "scores": {
+          "contradiction": 0.0007272829130179771,
+          "entailment": 0.9939201409354878,
+          "neutral": 0.005352576151494157,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "contradiction",
+        "correct": true,
+        "family": "composite",
+        "reference": "contradiction",
+        "scores": {
+          "contradiction": 0.9974941564685245,
+          "entailment": 0.0007032836675617939,
+          "neutral": 0.0018025598639139237,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "contradiction",
+        "correct": false,
+        "family": "composite",
+        "reference": "neutral",
+        "scores": {
+          "contradiction": 0.9484445676971809,
+          "entailment": 0.0068498483759899705,
+          "neutral": 0.04470558392682911,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": false,
+        "family": "same-scope",
+        "reference": "entailment",
+        "scores": {
+          "contradiction": 0.0012812237806862639,
+          "entailment": 7.022400079334592e-05,
+          "neutral": 0.9986485522185203,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "contradiction",
+        "correct": true,
+        "family": "same-scope",
+        "reference": "contradiction",
+        "scores": {
+          "contradiction": 0.9853518479302635,
+          "entailment": 5.597924594908937e-05,
+          "neutral": 0.01459217282378745,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": true,
+        "family": "same-scope",
+        "reference": "neutral",
+        "scores": {
+          "contradiction": 0.008960161129065922,
+          "entailment": 0.0007793875197646358,
+          "neutral": 0.9902604513511694,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "entailment",
+        "correct": true,
+        "family": "association",
+        "reference": "entailment",
+        "scores": {
+          "contradiction": 0.024895688824395138,
+          "entailment": 0.9013071969010895,
+          "neutral": 0.07379711427451541,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "contradiction",
+        "correct": true,
+        "family": "association",
+        "reference": "contradiction",
+        "scores": {
+          "contradiction": 0.9996015505804022,
+          "entailment": 0.00017436288756225414,
+          "neutral": 0.00022408653203551167,
+          "truncated": false
+        }
+      },
+      {
+        "argmax": "neutral",
+        "correct": true,
+        "family": "association",
+        "reference": "neutral",
+        "scores": {
+          "contradiction": 0.3944508013946393,
+          "entailment": 0.068257489735543,
+          "neutral": 0.5372917088698177,
+          "truncated": false
+        }
+      }
+    ],
+    "status": "SCORED"
+  },
+  "protocolSha256": "b36366302801ea64be401aff827a922ee35584e7baea0b3855cb5b7097f39427",
+  "repeatConditions": {
+    "comparability": "MATCHED_REPEAT_SEED_CONDITIONS",
+    "repeatPlanSha256": "f0cd7ab5061440e22ad64cfe9ce89237dfc433bf321daf59868066d6c9d588a0",
+    "repeatSummarySha256": "391a41424ec9fc7139d37496257dcecee2dfac136ba2a0716d0f4854343f27aa",
+    "seeds": [
+      {
+        "maxTokens": 384,
+        "modelId": "qwen3-4b-real",
+        "modelSha256": "66b45891de9c7babc2d77ce19f94770757248dd2a24c7a529b757553c4d634d8",
+        "planSha256": "6365d984e74f8014820044d0ddff4d2c96449e3aa67c6d95ea0f5a8c579be86b",
+        "presentation": "execution_tail",
+        "programsSha256": "bb4de75871952e992df0a545b0ad65450114fef09a932a78d355fde4eb81bb63",
+        "seed": 20261105
+      },
+      {
+        "maxTokens": 384,
+        "modelId": "qwen3-4b-real",
+        "modelSha256": "66b45891de9c7babc2d77ce19f94770757248dd2a24c7a529b757553c4d634d8",
+        "planSha256": "fcc8e8ea6755b7bb4ef897b19f682ff1add9125fc97a04aa8991574df2792c8d",
+        "presentation": "execution_tail",
+        "programsSha256": "bb4de75871952e992df0a545b0ad65450114fef09a932a78d355fde4eb81bb63",
+        "seed": 20261106
+      }
+    ]
+  },
+  "sourcePins": {
+    "refutation-alignment-decisions.rq": "d504a381f0773f0f54b7105f1c7cafc7ba81ba181bad679a1c4549bde6efb8d3",
+    "refutation-alignment-precision-20261201.md": "2913181f749a233ef92c2b35bf908175b6cad842f2ed454cc5e0bd9992684b39",
+    "refutation-alignment-shapes.ttl": "89e5ea1c57607840f4002de275b155c701fda024311697e1219ec9ce96bfd2eb",
+    "refutation-nli-fp32-source-lock.json": "9e9af10ee40a1d3c772a70714b2ccfa072486cfd2cdb3f3c76d46ffe59d8214e",
+    "refutation-nli-source-lock.json": "92b2d6b44c7f10ac90fa61880061dd86088c6a0c2c2e43720efcd4fd72ecf8fe",
+    "refutation_alignment_contrasts.py": "ac1bb855cd8876c8d73df851781aad6c07af908a75a024792d4637e63ed6fd98",
+    "refutation_alignment_graph.py": "428f8dbc0dc42c1f688da1b8751d5a8c423aeff8acf1b3b93381fe99b9bda3da",
+    "refutation_alignment_inputs.py": "68ee87bdc8c85859a549de535defef9c0c0e17a4cacfa7184256c6a92af458e6",
+    "refutation_alignment_replay.py": "d5722769b7909e8e1b061709840351e0d98d8576d32d3ca999829043b5bb5e1e",
+    "refutation_nli_backend.py": "624657c2dd2eb45621e8ca415900d876489b3282543d81458fb207ea724b6fcf",
+    "refutation_relation_witness.py": "6d09ba7b70e684d7c017119dd445a5d8f2f173b7bc18295755cefd237b0a94e6",
+    "refutation_repeat_signals.py": "4ba0b548127e937a5c1558f4aaa19905eb8185661fa7ccc1dbeeda08716fa00e"
+  },
+  "trainWrites": 0
+}

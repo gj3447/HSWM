@@ -46,3 +46,30 @@ authored by an AI over a 40-page seminar transcript.
 Same model, same pinned items (the HOW_TO_AGENT_UNIVERSE E5 set or an independent one) and the same budget. Pre-register discordant-pair
 counts per operator and per question type, and report held-out accuracy with each held-out item used once. A passing structural
 check or a single policy revision is not efficacy. Negative or null results are kept.
+
+## Addendum (same day): E7 operator-algebra probe
+
+Consumer evidence `gj3447/HOW_TO_AGENT_UNIVERSE` @ `2f0f45c`, `research/hswm-seminar/algebra-probe.lock.json`. It is
+non-native (same model, part evidence and enum contract, called outside HSWM).
+
+| Item type | direct | enumerate-then-answer | local judgments + computed set operation | keyed equivalence classes | native E5 |
+|---|---|---|---|---|---|
+| NOT_STATED | 9/11 | 10/11 | **11/11** (44/44 per-option labels) | — | 3/11 |
+| COUNT | 7/11 | 9/11 | 7/11 (item-boundary errors) | **9/11** | 8/11 |
+
+Reading: the model only fails negation when asked to resolve it in one step. Asking for a positive per-option judgment
+(stated or not) and computing the complement in code removed every error on these items. For counting, `|S|` was right but `S`
+was mis-segmented. Keys that collapse continued lines into one equivalence class fixed over-splitting. Two errors remain where
+the parent group was taken as a single element, so a "choose the element sort first" step is next. Both designs were tuned on
+the same 22 items and need fresh items before any runtime change.
+
+Algebraic design suggested for workspace operators:
+
+- Treat candidates as composable operators and quotient them by observational equivalence on pinned items. Equivalent
+  candidates, as `extract`/`explain` were here, collapse to one choice. Equality saturation (egg, arXiv:2004.03082) and
+  (G)KAT (Kozen 1997; arXiv:1907.05920) give the equational vocabulary; LLM operator equivalence can only be approximated by observation.
+- Factor each operator into **neural local judgments** (per element) plus **exact algebraic steps** in code (complement,
+  cardinality, quotient by key). Supporting work: PAL arXiv:2211.10435, PoT arXiv:2211.12588, Least-to-Most arXiv:2205.10625,
+  semantic operators arXiv:2407.11418, negation arXiv:2306.08189 and arXiv:2310.15941.
+- Learn the selection among non-equivalent operators from paired or relative feedback on the same item: dueling bandits
+  arXiv:1312.3393, the counterfactual baseline in COMA arXiv:1705.08926, and leave-one-out baselines in arXiv:2402.14740.

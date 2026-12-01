@@ -1,4 +1,4 @@
-# 수치(logprob) 불확실성 대 HSWM 문자열 불확실성 — v1 측정 도구 실패, v2 대기
+# 수치(logprob) 불확실성 대 HSWM 문자열 불확실성 — v1 측정 실패, v2 결과: 구별되지 않음
 
 2026-12-01. [범주론 원문 정독](../category_theory_world_model_v1/FINDINGS.md)에서 HSWM 의미 relation의 예측과
 불확실성이 JSON 문자열이라는 사실이 확인됐다(공백 `G-STRING-UNCERTAINTY`). magnitude·엔트로피(P41)처럼 수치 불확실성을
@@ -46,7 +46,7 @@ HSWM 런타임의 `uncertainty` 문자열은 형식이 정해져 있지 않다. 
 "low"라는 말과 실제 오답률도 맞지 않았다. 이는 `G-STRING-UNCERTAINTY`의 직접 관측이다.
 다만 수치 불확실성이 더 낫다는 근거는 아직 없다.
 
-## v2: 고친 측정, 서비스 복구 후 실행
+## v2: 고친 측정
 
 [protocol.v2.json](protocol.v2.json)(SHA-256 `101060da…`)이 v1을 대체한다. v1 결과를 보기 전에 정한 비교 질문·표본·
 판정 규칙은 그대로 두고 측정만 고쳤다.
@@ -63,3 +63,27 @@ python3 _research/numeric_uncertainty_v1/probe.py analyze .hswm-local/numeric-un
 
 v1 원본 응답(`.hswm-local/numeric-uncertainty-20261201/`)은 지우지 않는다. 같은 명령에서 `--protocol` 없이 `analyze`하면
 위 무효 값이 그대로 재현된다.
+
+## v2 결과 (2026-12-01, 240/240 응답)
+
+모델 서비스 중단의 원인은 DGX `vllm-receiver` 컨테이너가 09:41 UTC에 재시작된 것이었다. 재시작 정책은 `unless-stopped`이다.
+복구 확인 시점에 서비스는 이미 정상이었고 아무것도 재시작하지 않았다. 같은 모델(`qwen3-4b-real`, vLLM 0.25.1)로 v2를 실행했다.
+
+| 항목 | STRING (HSWM 현행) | LOGPROB (수치) |
+| --- | --- | --- |
+| 정답률 | 73/120 (60.8%) | 60/120 (50.0%) |
+| 오답 검출 AUROC [95% 구간] | 0.587 [0.492, 0.683] | 0.698 [0.601, 0.789] |
+| 무효 | JSON 무효 1 | A/B/C 누락 10 |
+
+- **판정: `NOT_DISTINGUISHED`.** 품질 조건(완료 120/120, A/B/C 모두 든 LOGPROB 110/120)을 통과했다.
+  AUROC 차이(LOGPROB − STRING)의 95% 구간이 [−0.003, 0.224]로 0을 포함한다.
+- **문자열 불확실성은 우연 수준을 벗어나지 못했다.** STRING AUROC 구간이 0.5를 포함한다. 120건 중 56건(47%)이
+  `uncertainty` 칸에 불확실성 대신 근거 문장을 썼고, 숫자를 쓴 것은 14건이었다. 서로 다른 문구는 81종이었다.
+- **수치 불확실성은 오답을 어느 정도 가려내지만 과신한다.** 구간이 0.5를 넘는다. 다만 Brier 0.426, 10구간 ECE 0.426이다.
+  가장 많은 오류는 CONTRADICT를 SUPPORT로 본 경우(21건)와 NOT_ENOUGH_INFO를 SUPPORT로 본 경우(16건)다.
+- **두 방식의 질문 형식이 달라 정답률도 다르다.** 한 글자 선택(LOGPROB)이 JSON 출력(STRING)보다 정답률이 낮았다.
+  그래서 이 비교는 같은 예측에 붙은 두 불확실성 신호의 비교가 아니라, 두 출력 방식 각각의 자기 오답 검출력 비교다.
+
+HSWM에 대한 함의는 다음과 같다. 현재 `uncertainty` 문자열은 이 모델·과제에서 오답 위험 신호로 쓸 수 없다. logprob 엔트로피가 더 나을
+가능성은 보였지만 사전 기준으로 입증되지 않았다. 다음 비교는 같은 예측 하나에 대해 두 신호를 함께 얻는 설계여야 한다.
+예를 들어 JSON의 `prediction` 토큰 위치의 logprob을 읽는다. 원본 응답은 `.hswm-local/numeric-uncertainty-v2-20261201/`에 있다.

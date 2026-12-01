@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-12-01 — ungated sham 실행과 수치 불확실성 v2
+
+모델 서비스 중단의 원인은 DGX `vllm-receiver` 컨테이너의 자동 재시작(09:41 UTC, `unless-stopped`)이었다. 확인 시점에 이미 정상이어서 재시작하지 않았다. 사용자 승인(최대 48회, 당일 만료) 후 ungated sham을 실행했다. GATED·CONTROL·UNGATED가 두 seed 모두 31/64였고, 문항별 예측도 세 조건 간 64/64 일치했다. seed 29의 UNGATED 규칙은 논리적으로 달랐는데도 예측이 같았다. 모델 예측은 저장된 규칙과 17–19/32만 일치했다. 지속학습 무개선의 병목은 gate가 아니라 규칙 실행이다. 수치 불확실성 v2(240/240 응답)는 `NOT_DISTINGUISHED`였다. AUROC는 STRING 0.587 [0.492, 0.683], LOGPROB 0.698 [0.601, 0.789], 차이 구간 [−0.003, 0.224]다. HSWM 형식 `uncertainty` 문자열은 56/120이 근거 문장이었고 우연 수준을 벗어나지 못했다. 노출된 문항·단일 4B 모델의 진단이며 효능 주장 없음. [sham](_research/ungated_sham_v1/README.md) · [불확실성](_research/numeric_uncertainty_v1/README.md).
+
 ## 2026-12-01 — 범주론 후속 4건: 추가 전용 독립성, 수치 불확실성, ungated sham, 문맥 정책
 
 로컬 정본 저널 80개 기록(커밋 299)에서 초기 적재 이후 갱신 219건의 쓰기는 레이블 변경 129, 구조 추가 139였다. 삭제와 형식 변경은 0이다. 연속 커밋의 독립 쌍은 36/219였고, 순서를 바꿔 재생해도 36/36이 통과했다. 의존 깊이 합은 271/299로, atom 단위 잠금의 이득 상한은 약 9%다. Lean `HSWMAppendOnlyIndependence.swap`으로 독립 추가 전용 커밋의 교환 가능성을 증명했다(공리 propext·Quot.sound). 수치 대 문자열 불확실성 비교는 사전 등록(`f21fb18`) 후 240회를 실행했으나 측정 도구가 실패해 무효다. top_logprobs 3에 A/B/C가 다 든 응답이 10/97뿐이었고, 195번째 요청 이후 서비스가 중단돼 전송 오류가 45건 났다. 기계적 `NUMERIC_BETTER` 값은 무효로 보존했고, 고친 v2를 사전 등록했다(서비스 복구 대기). 사후 탐색으로 HSWM 형식 `uncertainty` 문자열 98건 중 42건이 불확실성 대신 근거 문장이었다. ungated sham(48회)은 프로토콜과 무호출 점검을 통과했으나 원 승인이 만료돼 `NOT_READY`다. `T-CONTEXT-POLICY`는 bandit·OPE 문헌 14건으로 채웠다. 핵심은 선택 확률이 기록되지 않아 IPS/DR을 지금 로그로 쓸 수 없다는 점이다. HSWM 효능 주장 없음. [독립성](_research/category_theory_world_model_v1/REVISION_INDEPENDENCE.md) · [불확실성](_research/numeric_uncertainty_v1/README.md) · [sham](_research/ungated_sham_v1/README.md) · [문맥 정책](_research/context_policy_evidence_v1/README.md).

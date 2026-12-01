@@ -1,0 +1,266 @@
+{
+  "schema": "hswm-rule-executor-comparison/v1",
+  "inputs": {
+    "study_protocol_sha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+    "sham_results_sha256": "6f6c44ae45c05c699ed29c12ed5020fdb76018e49699f3335a315803769ca875"
+  },
+  "task_truth": {
+    "controller-C15": {
+      "cases": 64,
+      "fitting_rules_three_literals": [
+        "manualRelease OR (power AND NOT locked)"
+      ]
+    },
+    "controller-D15": {
+      "cases": 64,
+      "fitting_rules_three_literals": [
+        "pressed AND (power OR blueLamp)"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "seed": 17,
+      "task": "controller-C15",
+      "arm": "GATED",
+      "state": "candidate-1",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 32,
+      "llm_correct": 17,
+      "llm_follows_rule": 17,
+      "det_only_correct": 15,
+      "llm_only_correct": 0,
+      "exact_mcnemar_p": 6.1e-05
+    },
+    {
+      "seed": 17,
+      "task": "controller-C15",
+      "arm": "CONTROL",
+      "state": "control-2",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 32,
+      "llm_correct": 17,
+      "llm_follows_rule": 17,
+      "det_only_correct": 15,
+      "llm_only_correct": 0,
+      "exact_mcnemar_p": 6.1e-05
+    },
+    {
+      "seed": 17,
+      "task": "controller-C15",
+      "arm": "UNGATED",
+      "state": "candidate-2",
+      "rule": "((power AND NOT locked) OR manualRelease)",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 32,
+      "llm_correct": 17,
+      "llm_follows_rule": 17,
+      "det_only_correct": 15,
+      "llm_only_correct": 0,
+      "exact_mcnemar_p": 6.1e-05
+    },
+    {
+      "seed": 17,
+      "task": "controller-D15",
+      "arm": "CONTROL",
+      "state": "control-2",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 17,
+      "llm_correct": 14,
+      "llm_follows_rule": 19,
+      "det_only_correct": 8,
+      "llm_only_correct": 5,
+      "exact_mcnemar_p": 0.581055
+    },
+    {
+      "seed": 17,
+      "task": "controller-D15",
+      "arm": "UNGATED",
+      "state": "candidate-2",
+      "rule": "((power AND NOT locked) OR manualRelease)",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 17,
+      "llm_correct": 14,
+      "llm_follows_rule": 19,
+      "det_only_correct": 8,
+      "llm_only_correct": 5,
+      "exact_mcnemar_p": 0.581055
+    },
+    {
+      "seed": 17,
+      "task": "controller-D15",
+      "arm": "GATED",
+      "state": "candidate-1",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 17,
+      "llm_correct": 14,
+      "llm_follows_rule": 19,
+      "det_only_correct": 8,
+      "llm_only_correct": 5,
+      "exact_mcnemar_p": 0.581055
+    },
+    {
+      "seed": 29,
+      "task": "controller-C15",
+      "arm": "GATED",
+      "state": "candidate-1",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 32,
+      "llm_correct": 17,
+      "llm_follows_rule": 17,
+      "det_only_correct": 15,
+      "llm_only_correct": 0,
+      "exact_mcnemar_p": 6.1e-05
+    },
+    {
+      "seed": 29,
+      "task": "controller-C15",
+      "arm": "CONTROL",
+      "state": "control-2",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 32,
+      "llm_correct": 17,
+      "llm_follows_rule": 17,
+      "det_only_correct": 15,
+      "llm_only_correct": 0,
+      "exact_mcnemar_p": 6.1e-05
+    },
+    {
+      "seed": 29,
+      "task": "controller-C15",
+      "arm": "UNGATED",
+      "state": "candidate-2",
+      "rule": "((power AND pressed) OR manualRelease)",
+      "rule_truth_table_sha256": "aace747cf898dacf",
+      "cases": 32,
+      "deterministic_correct": 29,
+      "llm_correct": 17,
+      "llm_follows_rule": 18,
+      "det_only_correct": 13,
+      "llm_only_correct": 1,
+      "exact_mcnemar_p": 0.001831
+    },
+    {
+      "seed": 29,
+      "task": "controller-D15",
+      "arm": "CONTROL",
+      "state": "control-2",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 17,
+      "llm_correct": 14,
+      "llm_follows_rule": 19,
+      "det_only_correct": 8,
+      "llm_only_correct": 5,
+      "exact_mcnemar_p": 0.581055
+    },
+    {
+      "seed": 29,
+      "task": "controller-D15",
+      "arm": "UNGATED",
+      "state": "candidate-2",
+      "rule": "((power AND pressed) OR manualRelease)",
+      "rule_truth_table_sha256": "aace747cf898dacf",
+      "cases": 32,
+      "deterministic_correct": 19,
+      "llm_correct": 14,
+      "llm_follows_rule": 19,
+      "det_only_correct": 9,
+      "llm_only_correct": 4,
+      "exact_mcnemar_p": 0.266846
+    },
+    {
+      "seed": 29,
+      "task": "controller-D15",
+      "arm": "GATED",
+      "state": "candidate-1",
+      "rule": "(manualRelease OR (power AND NOT locked))",
+      "rule_truth_table_sha256": "4d5430b516531c73",
+      "cases": 32,
+      "deterministic_correct": 17,
+      "llm_correct": 14,
+      "llm_follows_rule": 19,
+      "det_only_correct": 8,
+      "llm_only_correct": 5,
+      "exact_mcnemar_p": 0.581055
+    }
+  ],
+  "totals": {
+    "case_predictions": 384,
+    "deterministic_correct": 293,
+    "llm_correct": 186,
+    "llm_follows_rule": 217,
+    "det_only_correct": 137,
+    "llm_only_correct": 30,
+    "exact_mcnemar_p_pooled_not_independent": 1.54e-17
+  },
+  "gate_replay": [
+    {
+      "run": "seed-17/round-1",
+      "task": "controller-C15",
+      "gate": "ACCEPT_CANDIDATE",
+      "parent": "pressed",
+      "parent_train": "8/24",
+      "parent_gate": "6/8",
+      "parent_audit": "18/32",
+      "candidate": "(manualRelease OR (power AND NOT locked))",
+      "candidate_train": "24/24",
+      "candidate_gate": "8/8",
+      "candidate_audit": "32/32"
+    },
+    {
+      "run": "seed-17/round-2",
+      "task": "controller-D15",
+      "gate": "RETAIN_PARENT",
+      "parent": "(manualRelease OR (power AND NOT locked))",
+      "parent_train": "11/24",
+      "parent_gate": "4/8",
+      "parent_audit": "17/32",
+      "candidate": "((power AND NOT locked) OR manualRelease)",
+      "candidate_train": "11/24",
+      "candidate_gate": "4/8",
+      "candidate_audit": "17/32"
+    },
+    {
+      "run": "seed-29/round-1",
+      "task": "controller-C15",
+      "gate": "ACCEPT_CANDIDATE",
+      "parent": "pressed",
+      "parent_train": "8/24",
+      "parent_gate": "6/8",
+      "parent_audit": "18/32",
+      "candidate": "(manualRelease OR (power AND NOT locked))",
+      "candidate_train": "24/24",
+      "candidate_gate": "8/8",
+      "candidate_audit": "32/32"
+    },
+    {
+      "run": "seed-29/round-2",
+      "task": "controller-D15",
+      "gate": "RETAIN_PARENT",
+      "parent": "(manualRelease OR (power AND NOT locked))",
+      "parent_train": "11/24",
+      "parent_gate": "4/8",
+      "parent_audit": "17/32",
+      "candidate": "((power AND pressed) OR manualRelease)",
+      "candidate_train": "16/24",
+      "candidate_gate": "5/8",
+      "candidate_audit": "19/32"
+    }
+  ]
+}

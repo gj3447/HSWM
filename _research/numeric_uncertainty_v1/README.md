@@ -1,4 +1,4 @@
-# 수치(logprob) 불확실성 대 HSWM 문자열 불확실성 — v1 측정 실패, v2 결과: 구별되지 않음
+# 수치(logprob) 불확실성 대 HSWM 문자열 불확실성 — v1 측정 실패, v2 구별되지 않음, v3(같은 예측) 수치가 우수
 
 2026-12-01. [범주론 원문 정독](../category_theory_world_model_v1/FINDINGS.md)에서 HSWM 의미 relation의 예측과
 불확실성이 JSON 문자열이라는 사실이 확인됐다(공백 `G-STRING-UNCERTAINTY`). magnitude·엔트로피(P41)처럼 수치 불확실성을
@@ -86,4 +86,41 @@ v1 원본 응답(`.hswm-local/numeric-uncertainty-20261201/`)은 지우지 않�
 
 HSWM에 대한 함의는 다음과 같다. 현재 `uncertainty` 문자열은 이 모델·과제에서 오답 위험 신호로 쓸 수 없다. logprob 엔트로피가 더 나을
 가능성은 보였지만 사전 기준으로 입증되지 않았다. 다음 비교는 같은 예측 하나에 대해 두 신호를 함께 얻는 설계여야 한다.
-예를 들어 JSON의 `prediction` 토큰 위치의 logprob을 읽는다. 원본 응답은 `.hswm-local/numeric-uncertainty-v2-20261201/`에 있다.
+예를 들어 JSON의 `prediction` 토큰 위치의 logprob을 읽는다. 이 설계는 아래 v3에서 실행했다. 원본 응답은 `.hswm-local/numeric-uncertainty-v2-20261201/`에 있다.
+
+## v3: 같은 예측에서 두 신호 비교 (2026-12-01, 120/120 응답)
+
+v2는 두 요청(JSON+문자열, 한 글자 선택)을 비교했다. 그래서 두 신호가 서로 다른 예측과 오답 집합을 평가했다.
+[protocol.v3.json](protocol.v3.json)(SHA-256 `70157d35…`, 실행 전 커밋 `a167987`)은 이 혼입을 없앤다.
+
+- 단위마다 한 번만 요청한다. 요청은 v2 STRING 요청과 같고, `logprobs`와 `top_logprobs 20`만 추가한다.
+- STRING 신호는 응답의 `uncertainty` 문자열을 v2 규칙 그대로 점수화한 값이다.
+- NUMERIC 신호는 같은 응답의 JSON `prediction` 값이 시작되는 토큰에서 읽는다. 세 라벨의 첫 토큰은 `S`·`CON`·`NOT`으로 서로 다르다.
+  그 위치의 상위 토큰 확률을 라벨별로 모아 다시 정규화하고, 그 엔트로피를 쓴다.
+
+```sh
+python3 _research/numeric_uncertainty_v1/probe_v3.py run .hswm-local/numeric-uncertainty-v3-<date>
+python3 _research/numeric_uncertainty_v1/probe_v3.py analyze .hswm-local/numeric-uncertainty-v3-<date> .hswm-local/numeric-uncertainty-v2-<date>
+```
+
+**실행 후 분석 수정 1건.** vLLM은 logprob 토큰 목록에 종료 토큰 `<|im_end|>`을 넣지만 응답 본문에는 넣지 않는다.
+그래서 "본문 = 토큰 연결"이라는 사전 조건이 120건 모두에서 깨졌고, 유효 단위가 0이었다. 끝의 `<|im_end|>` 토큰 하나만
+빼고 비교하도록 고쳤다. 다른 판정 규칙은 바꾸지 않았다. 이 수정 전에는 결과를 볼 수 없었다. 수정은 `probe_v3.py`에 주석으로 남겼다.
+
+| 항목 | STRING (같은 응답의 문자열) | NUMERIC (같은 응답의 토큰 확률) |
+| --- | --- | --- |
+| 오답 검출 AUROC [95% 구간] | 0.579 [0.482, 0.670] | **0.710 [0.616, 0.803]** |
+
+- **판정: `NUMERIC_BETTER`.** 유효 119/120이었고 JSON 무효는 1건이다. 오답은 46건, 정답은 73건이었다.
+  차이(NUMERIC − STRING)의 95% 구간이 [0.022, 0.237]로 0을 넘는다.
+- **측정 도구 점검:** 응답 본문은 120/120이 v2 STRING 응답과 바이트 단위로 같았다. temperature 0 재현이고, `logprobs` 추가가 출력을
+  바꾸지 않았다.
+  - 첫 토큰 확률의 argmax는 실제 생성 라벨과 119/119 일치했다.
+  - 세 라벨에 모인 확률 질량은 최소 0.9997이었다.
+- **과신은 여전하다.** Brier 0.366, ECE 0.365다. 오답 검출용 순위 신호로는 쓸 수 있지만, 확률 값 자체를 정답 확률로 읽으면 안 된다.
+- 문자열 쪽은 v2와 같은 응답이므로 같은 문제가 그대로 있다. 119건 중 56건이 규칙에 대응하지 않는 근거 문장이다.
+
+**HSWM 함의.** 같은 예측, 같은 응답, 같은 비용에서 토큰 확률이 문자열보다 오답을 더 잘 가려냈다. 그러므로 예측 원자의
+`uncertainty`는 모델이 쓴 문장 대신, 응답의 라벨 토큰 logprob에서 계산한 수치 분포를 기록하는 쪽이 낫다. 문자열은 근거 설명으로
+따로 남긴다. 단일 4B 모델, 단일 과제, 공개 문항에 대한 진단이며 효능 근거가 아니다. 원본 응답은
+`.hswm-local/numeric-uncertainty-v3-20261201/`에 있다.

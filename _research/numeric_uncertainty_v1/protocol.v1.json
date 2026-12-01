@@ -1,0 +1,32 @@
+{
+  "contract": "hswm-numeric-uncertainty-probe/v1",
+  "recorded_on": "2026-12-01",
+  "authority": "SECONDARY_AI",
+  "question": "Does a numeric label distribution from token logprobs detect wrong predictions better than the free-text uncertainty string HSWM currently stores?",
+  "origin": "Category-theory findings G5-6/G5-31 (P41 magnitude/entropy; metta-motto no-logprob) and target G-STRING-UNCERTAINTY",
+  "population": {
+    "source": ".hswm-local/judgment-scifact-v1/claims_train.jsonl + corpus.jsonl (SciFact release, source-lock.json)",
+    "split": "train only; dev is exposed by earlier HSWM studies",
+    "unit": "claim x its first cited document",
+    "label_rule": "SUPPORT or CONTRADICT if the claim's evidence lists that document with that label (first annotation); NOT_ENOUGH_INFO if the claim has empty evidence; otherwise excluded",
+    "selection": "per label, sort eligible units by sha256('hswm-numeric-uncertainty-v1:' + claim id) and take the first 40",
+    "size": 120
+  },
+  "model": {"endpoint": "http://127.0.0.1:18801/v1", "served_name": "qwen3-4b-real", "root": "Qwen/Qwen3-4B", "vllm_version": "0.25.1",
+            "answer_token_ids": {"A": 32, "B": 33, "C": 34}},
+  "generation": {"temperature": 0, "seed": 0, "enable_thinking": false},
+  "arms": {
+    "STRING": "HSWM runtime contract: return a JSON object with exactly 'prediction' (one of SUPPORT, CONTRADICT, NOT_ENOUGH_INFO) and 'uncertainty' (free string). max_tokens 160. No parser repair; invalid output counts as wrong with uncertainty UNPARSEABLE.",
+    "LOGPROB": "Same claim/abstract; answer with one letter A=SUPPORT, B=CONTRADICT, C=NOT_ENOUGH_INFO. max_tokens 1, allowed_token_ids [32,33,34], logprobs true, top_logprobs 3. Distribution = softmax of the three returned logprobs; prediction = argmax."
+  },
+  "string_score_rule": "Fixed before running. Lowercased uncertainty text. If it contains a number in [0,1] or a percentage, score = that value read as confidence if the text mentions confiden/certain/sure/likely, else as uncertainty (confidence = 1 - value). Otherwise keyword levels: very low|minimal|none -> uncertainty 0.1; low -> 0.25; moderate|medium|some -> 0.5; high|significant|considerable -> 0.75; very high|extreme|cannot -> 0.9. No match -> UNMAPPED (scored 0.5 and counted).",
+  "metrics": {
+    "accuracy": "per arm, invalid = wrong",
+    "error_detection_auroc": "AUROC of the arm's uncertainty score for predicting its own error; ties count half",
+    "logprob_calibration": "Brier score and 10-bin ECE of max probability for LOGPROB",
+    "bootstrap": "2000 resamples of units, seed 20261201, percentile 95% CI for each AUROC and for the AUROC difference LOGPROB - STRING"
+  },
+  "decision_rule": "Numeric uncertainty is reported as more useful for error detection only if the 95% CI of (AUROC_LOGPROB - AUROC_STRING) excludes 0. Otherwise the result is NOT_DISTINGUISHED. Accuracy differences are reported, not used for the decision.",
+  "budget": {"max_requests": 240, "concurrency": 1, "timeout_seconds_per_request": 60},
+  "nonclaims": ["not HSWM learning efficacy", "single 4B model and one task", "train split is public; not an unexposed benchmark"]
+}

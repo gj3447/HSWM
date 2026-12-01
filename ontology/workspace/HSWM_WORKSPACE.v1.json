@@ -1829,6 +1829,76 @@
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_seminar_research_evidence/shapes.roles.ttl"
       ]
+    },
+    {
+      "id": "category-theory",
+      "title": "범주론으로 읽는 HSWM 월드모델: 논문·오픈소스와 여섯 능력",
+      "lane": "RESEARCH",
+      "reading": "Source-bound category-theory review mapped to the six world-model capabilities. Conditions, limitations and proposed experiments remain distinct from source claims and HSWM efficacy.",
+      "bundle": "ontology/development/HSWM_CATEGORY_THEORY_WORLD_MODEL_2026-12-01.v1.json",
+      "document": "_research/category_theory_world_model_v1/README.md",
+      "anchor_routes": [
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c1",
+          "entry": "world-model",
+          "sha256": "0de45a3063bbec8286f373a53c60febb2d03e09e429b95937e2070ebe0585a2a"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c2",
+          "entry": "world-model",
+          "sha256": "0de45a3063bbec8286f373a53c60febb2d03e09e429b95937e2070ebe0585a2a"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c3",
+          "entry": "world-model",
+          "sha256": "0de45a3063bbec8286f373a53c60febb2d03e09e429b95937e2070ebe0585a2a"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c4",
+          "entry": "world-model",
+          "sha256": "0de45a3063bbec8286f373a53c60febb2d03e09e429b95937e2070ebe0585a2a"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c5",
+          "entry": "world-model",
+          "sha256": "0de45a3063bbec8286f373a53c60febb2d03e09e429b95937e2070ebe0585a2a"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c6",
+          "entry": "world-model",
+          "sha256": "0de45a3063bbec8286f373a53c60febb2d03e09e429b95937e2070ebe0585a2a"
+        }
+      ],
+      "queries": [
+        {
+          "id": "capabilities",
+          "path": "ontology/queries/hswm_category_theory_world_model_2026-12-01/capabilities.rq"
+        },
+        {
+          "id": "claims",
+          "path": "ontology/queries/hswm_category_theory_world_model_2026-12-01/claims.rq"
+        },
+        {
+          "id": "implementations",
+          "path": "ontology/queries/hswm_category_theory_world_model_2026-12-01/implementations.rq"
+        },
+        {
+          "id": "sources",
+          "path": "ontology/queries/hswm_category_theory_world_model_2026-12-01/sources.rq"
+        },
+        {
+          "id": "searches",
+          "path": "ontology/queries/hswm_category_theory_world_model_2026-12-01/searches.rq"
+        },
+        {
+          "id": "identity",
+          "path": "ontology/queries/hswm_category_theory_world_model_2026-12-01/identity.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_category_theory_world_model_2026-12-01/shapes.ttl"
+      ]
     }
   ],
   "workflows": [

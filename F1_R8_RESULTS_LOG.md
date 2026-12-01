@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-12-01 — 범주론 논문·오픈소스의 월드모델 능력 연결
+
+네 갈래 웹 조사의 77개 후보에서 arXiv 논문 49편과 고정 commit 오픈소스 16개를 받아 81/81 바이트 검증했다. 각 논문의 주장·조건·한계·다음 실험을 월드모델 능력 C1–C6에 결속했다(C1 9, C2 4, C3 5, C4 13, C5 6, C6 12편). 첫 획득에서 arXiv 2410.08373v2가 404였고 저자 철회로 확인되어 제외했다. 가장 직접적인 후보는 가중치만 바꾸는 갱신을 다루는 PBPO+ relabeling과 AlgebraicRewriting.jl, 국소 판정의 전역 불일치를 재는 sheaf Laplacian·consistency radius다. LLM 비결정성을 의미론에 포함한 범주론 틀과 결과 기반 규칙 학습 이론은 찾지 못했다. 제안한 실험 6개는 미실행이며 HSWM 효능 주장 없음. [근거·공백·재검사](_research/category_theory_world_model_v1/README.md) · `hswm-workspace query category-theory capabilities`.
+
 ## 2026-12-01 — 보류된 7건의 근거 판독과 재개 검증
 
 기존 인용에서 빠진 종점·주장 구간·예측 조건·본문 위치를 7건에서 재검토했다. 925번은 비교 집단을 담은 7번과 사망 단독 결과를 담은 8번을 함께 확인했다. 362번은 직접 반박 근거 부족을 유지했다. 전문 두 파일이 없는 조건에서 5건 완료·2건 대기였고, 자료 복구 후 21단계로 7건의 검토가 끝났다. 완료 후 재실행의 추가 단계와 자동 반박 발행은 각각 0이었다. [사례별 결과와 재현](_research/completion_evidence_learning_v1/review-resolution-20261201.md) · [실행 전이 로그](_research/completion_evidence_learning_v1/receipts/30c63f5404246a528631bb241add4d6ab37b1535dc027c5c9a9528468853d0ea.json).

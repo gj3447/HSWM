@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+SELECT ?capability ?name ?question ?experiment ?anchor (COUNT(DISTINCT ?claim) AS ?claims) (COUNT(DISTINCT ?code) AS ?code_archives) WHERE {
+ ?cap a role:CT_CAPABILITY ; p:capability_id ?capability ; p:name ?name ; p:question ?question ;
+    r:REFERENCES ?test, ?target .
+ ?test a role:CT_EXPERIMENT ; p:name ?experiment .
+ ?target a kg:Anchor ; kg:uid ?anchor .
+ OPTIONAL { ?claim a role:CT_CLAIM ; p:capability_id ?capability . }
+ OPTIONAL { ?code a role:CT_SOURCE ; p:resource_kind "CODE_ARCHIVE" ; r:REFERENCES ?cap . }
+} GROUP BY ?capability ?name ?question ?experiment ?anchor ORDER BY ?capability

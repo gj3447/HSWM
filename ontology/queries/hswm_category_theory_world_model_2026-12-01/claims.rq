@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+SELECT ?id ?capability ?kind ?claim ?condition ?limitation ?title ?version ?url ?sha ?local WHERE {
+ ?c a role:CT_CLAIM ; p:source_id ?id ; p:capability_id ?capability ; p:evidence_kind ?kind ; p:name ?claim ;
+    r:HAS_PARTICIPATION ?ps, ?pc, ?pl .
+ ?ps p:participant_role "source" ; r:REFERENCES ?s .
+ ?pc p:participant_role "condition" ; r:REFERENCES ?cond .
+ ?pl p:participant_role "limitation" ; r:REFERENCES ?lim .
+ ?cond p:name ?condition . ?lim p:name ?limitation .
+ ?s p:name ?title ; p:version ?version ; p:url ?url ; p:external_sha256 ?sha ; p:local_path ?local .
+} ORDER BY ?capability ?id

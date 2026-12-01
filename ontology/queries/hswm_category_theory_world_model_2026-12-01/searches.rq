@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+SELECT ?search ?query ?capability ?date ?origin ?source WHERE {
+ ?q a role:CT_SEARCH ; p:search_id ?search ; p:name ?query ; p:capability_id ?capability ;
+    p:searched_on ?date ; p:origin ?origin ; r:REFERENCES ?s .
+ ?s p:source_id ?source .
+} ORDER BY ?search ?source

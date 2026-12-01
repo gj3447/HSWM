@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+SELECT ?id ?title ?kind ?capability ?version ?status ?sha ?bytes ?local ?url ?version_check WHERE {
+ ?s a role:CT_SOURCE ; p:source_id ?id ; p:name ?title ; p:resource_kind ?kind ; p:capability_id ?capability ;
+    p:version ?version ; p:capture_status ?status ; p:external_sha256 ?sha ; p:byte_length ?bytes ;
+    p:local_path ?local ; p:url ?url ; p:version_check ?version_check .
+} ORDER BY ?id

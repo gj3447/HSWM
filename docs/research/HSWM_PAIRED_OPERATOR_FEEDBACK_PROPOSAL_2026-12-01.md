@@ -105,3 +105,15 @@ truth computed by code, and an exact two-sided sign-test rule fixed before runni
 
 Updated suggestion: a candidate count operator should classify the sort and, for occurrence counts, return the target for code
 counting. Negation should be guarded by a uniqueness test, not used as an unconditional complement.
+
+## Addendum 4 (same day): E10 preregistered — guarded complement, model-listed elements
+
+Consumer evidence `gj3447/HOW_TO_AGENT_UNIVERSE` @ `734a279`, `e10.lock.json`. The run is non-native and was preregistered at `e65fbf2`.
+
+- **Guarded complement** (complement when it has exactly one element, else direct) matched the better arm on 30 new items:
+  27/30 vs 27/30 direct and 24/30 complement. Not significant, but never worse. A guard makes the algebraic operator safe to deploy.
+- **Model-listed elements fail:** asking the model to list every word occurrence for code-side de-duplication scored 3/19 vs
+  7/19 direct. The small model degenerated into repeated tokens or mixed in other pages.
+- **Combined with E9 (occurrence counts 15/15 when the model only names the target):** the model should emit the *predicate*
+  (intension), and code should extract and count the elements (extension). Candidate operators should be "compile a query, let the
+  engine evaluate it", not "generate the elements".

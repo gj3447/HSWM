@@ -1,0 +1,25 @@
+{
+  "contract": "hswm-ungated-sham/v1",
+  "recorded_on": "2026-12-01",
+  "authority": "SECONDARY_AI",
+  "question": "In the 2026-10-15 assisted continual-learning study, does admitting the learner's held round-2 revision without the performance gate (the metta-motto pattern: LLM output written straight to the knowledge base) change final accuracy relative to the gated state and the observation-only control?",
+  "origin": "Category-theory findings G5-30/G5-33 (metta-motto add-atom without verification); target G-CONTINUAL-NO-GAIN",
+  "source_study": {
+    "owner": "HSWM_LIKENESS (uncommitted working tree of another session)",
+    "root": "../HSWM_LIKENESS/.local/continuous-learning-2026-10-15/assisted-experiment",
+    "seeds": [17, 29],
+    "states": {"GATED": "round-2.json effectiveRoot (candidate-1)", "CONTROL": "control-2", "UNGATED": "candidate-2 (held by the gate in both seeds)"},
+    "cases": "protocol.json cases with split=audit, 32 per task, tasks controller-C15 and controller-D15"
+  },
+  "execution": {
+    "harness": "the study's own predict path: native.predict on the state root, chunks of 8, assessBits; transport-assisted.mjs with its frozen settings (temperature 0.7, top_p 0.8, top_k 20, seed = study seed, non-thinking, 256 tokens, 30 s)",
+    "order": "per seed and task, arm order rotates GATED, CONTROL, UNGATED / CONTROL, UNGATED, GATED to spread drift",
+    "calls": 48,
+    "no_retry": true,
+    "state_immutability": "canonical sha256 of every state must be identical before and after prediction; source states are never written"
+  },
+  "prerequisite": "HSWM-connected execution: a current owner approval naming this purpose, the loopback endpoint, at most 48 calls, an expiry and revocation. The 2026-10-15 registration expired 2026-10-16 and is not reused.",
+  "metrics": {"accuracy": "correct bits / 64 per state and seed (invalid chunk = all wrong)", "paired": "per-case agreement UNGATED vs GATED and UNGATED vs CONTROL"},
+  "decision_rule": "Describe only. Two seeds and exposed audit items cannot establish efficacy. UNGATED is reported as worse/better than GATED only if both seeds move in the same direction by at least 2/64.",
+  "nonclaims": ["audit items were exposed by the original study", "stochastic decoding: a single re-audit is not the original audit", "not HSWM learning efficacy"]
+}

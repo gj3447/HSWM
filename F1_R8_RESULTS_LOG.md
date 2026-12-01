@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-12-01 — 범주론 후속 4건: 추가 전용 독립성, 수치 불확실성, ungated sham, 문맥 정책
+
+로컬 정본 저널 80개 기록(커밋 299)에서 초기 적재 이후 갱신 219건의 쓰기는 레이블 변경 129, 구조 추가 139였다. 삭제와 형식 변경은 0이다. 연속 커밋의 독립 쌍은 36/219였고, 순서를 바꿔 재생해도 36/36이 통과했다. 의존 깊이 합은 271/299로, atom 단위 잠금의 이득 상한은 약 9%다. Lean `HSWMAppendOnlyIndependence.swap`으로 독립 추가 전용 커밋의 교환 가능성을 증명했다(공리 propext·Quot.sound). 수치 대 문자열 불확실성 비교는 사전 등록(`f21fb18`) 후 240회를 실행했으나 측정 도구가 실패해 무효다. top_logprobs 3에 A/B/C가 다 든 응답이 10/97뿐이었고, 195번째 요청 이후 서비스가 중단돼 전송 오류가 45건 났다. 기계적 `NUMERIC_BETTER` 값은 무효로 보존했고, 고친 v2를 사전 등록했다(서비스 복구 대기). 사후 탐색으로 HSWM 형식 `uncertainty` 문자열 98건 중 42건이 불확실성 대신 근거 문장이었다. ungated sham(48회)은 프로토콜과 무호출 점검을 통과했으나 원 승인이 만료돼 `NOT_READY`다. `T-CONTEXT-POLICY`는 bandit·OPE 문헌 14건으로 채웠다. 핵심은 선택 확률이 기록되지 않아 IPS/DR을 지금 로그로 쓸 수 없다는 점이다. HSWM 효능 주장 없음. [독립성](_research/category_theory_world_model_v1/REVISION_INDEPENDENCE.md) · [불확실성](_research/numeric_uncertainty_v1/README.md) · [sham](_research/ungated_sham_v1/README.md) · [문맥 정책](_research/context_policy_evidence_v1/README.md).
+
 ## 2026-12-01 — 범주론 원문 위치의 HSWM 대상 연결과 반박 검토
 
 내려받은 논문 49편·코드 16개를 다섯 갈래로 정독해 원문 위치 163건을 HSWM 대상 29개(구현 10곳, CR/FCL 16개, 기록된 공백 3개)에 연결했다. 발췌 163건 모두 원문 바이트에서 기계 확인했다. 정독자가 DIRECT로 표시한 42건을 반박 검토한 결과 4건만 유지됐다. 수정 필요 21건, 유사성 16건, 거부 1건이다. 하향을 가른 사실은 다섯 가지다. 정본 atom은 삭제 없이 추가만 한다. 투영은 write-back 금지 view다. W는 실제 outcome으로 학습한다. 예측·불확실성은 문자열이다. 근거 방문 기록은 누적 배열이다. 유지된 4건은 CR-2 식별가능성 정의(P21 §7.1)와 metta-motto의 Hyperon 비교 기준선 3건이다. `T-CONTEXT-POLICY`는 근거 0건이다. 최종 162건은 DIRECT 4, ADAPTATION_REQUIRED 130, ANALOGY_ONLY 28이며 검토하지 않은 121건은 상한 추정이다. HSWM 효능 주장 없음. [위치·검토·다음 일](_research/category_theory_world_model_v1/FINDINGS.md) · `hswm-workspace query category-theory-findings coverage`.

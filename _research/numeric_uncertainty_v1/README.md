@@ -1,0 +1,65 @@
+# 수치(logprob) 불확실성 대 HSWM 문자열 불확실성 — v1 측정 도구 실패, v2 대기
+
+2026-12-01. [범주론 원문 정독](../category_theory_world_model_v1/FINDINGS.md)에서 HSWM 의미 relation의 예측과
+불확실성이 JSON 문자열이라는 사실이 확인됐다(공백 `G-STRING-UNCERTAINTY`). magnitude·엔트로피(P41)처럼 수치 불확실성을
+쓰면 실제 오답을 더 잘 가려내는지 비교하려 했다.
+
+## v1: 사전 등록과 실행
+
+[protocol.v1.json](protocol.v1.json)(SHA-256 `557eb395…`)을 모델 호출 전에 커밋했다(`f21fb18`).
+설계는 다음과 같다.
+
+- **표본:** SciFact train 120건(라벨당 40)
+- **STRING:** HSWM 런타임과 같은 `{prediction, uncertainty}` 자유 문자열 출력
+- **LOGPROB:** 같은 질문을 A/B/C 한 토큰으로 받고 logprob 분포의 엔트로피를 계산
+- **판정:** 각 신호가 자기 오답을 가려내는 AUROC 차이의 bootstrap 95% 구간이 0을 넘는지 본다
+
+로컬 vLLM(`qwen3-4b-real`, 0.25.1)에 240회 요청을 보냈다.
+
+**결과: 측정 도구가 실패해 비교는 무효다.** 사전 등록 규칙이 기계적으로 계산한 값은 다음과 같고, 무효로 보존한다.
+
+- 판정: `NUMERIC_BETTER`
+- AUROC: LOGPROB 0.984, STRING 0.747
+- 차이 구간: [0.155, 0.326]
+
+두 가지 결함이 이 값을 만들었다.
+
+1. **읽기 설계 오류.** vLLM의 `allowed_token_ids`는 샘플링만 A/B/C로 제한한다. `top_logprobs`는 제한 전 분포에서 나온다.
+   상위 3개에 "The", "Answer" 같은 토큰이 섞여, 응답이 온 97건 중 A/B/C가 모두 들어 있는 경우는 10건뿐이었다.
+   나머지는 INVALID(오답, 엔트로피 1)로 처리돼 LOGPROB 정답률은 4.2%다.
+   그런데 INVALID가 곧 오답이자 최대 불확실성이므로 AUROC가 저절로 높아졌다.
+2. **서비스 중단.** 195번째 요청 이후 loopback 서비스가 응답 없이 연결을 끊었다. 전송 오류는 45건이다.
+   기록 시점에도 연결이 거부된다. 공용 서비스이므로 재시작하지 않았다.
+
+## 무효 비교와 별개인 관측 (사후 탐색)
+
+STRING 쪽 응답은 서비스가 살아 있던 구간에서 98건을 정상 수신했다. 아래는 사전 등록 판정이 아니라 기술 관측이다.
+
+| 관측 | 값 |
+| --- | --- |
+| 정답률 | 67/98 (68.4%). 가장 많은 오류는 CONTRADICT를 SUPPORT로 판정(16건) |
+| `uncertainty` 칸에 불확실성이 아니라 판단 근거 문장을 쓴 응답 | 42/98 (43%) |
+| `uncertainty`가 정확히 "low"인 응답 | 39건, 그중 정답 30건(76.9%) |
+| 숫자로 불확실성·확신을 적은 응답 | 9건 |
+
+HSWM 런타임의 `uncertainty` 문자열은 형식이 정해져 있지 않다. 이 모델과 과제에서는 거의 절반이 불확실성 정보를 담지 않았고,
+"low"라는 말과 실제 오답률도 맞지 않았다. 이는 `G-STRING-UNCERTAINTY`의 직접 관측이다.
+다만 수치 불확실성이 더 낫다는 근거는 아직 없다.
+
+## v2: 고친 측정, 서비스 복구 후 실행
+
+[protocol.v2.json](protocol.v2.json)(SHA-256 `101060da…`)이 v1을 대체한다. v1 결과를 보기 전에 정한 비교 질문·표본·
+판정 규칙은 그대로 두고 측정만 고쳤다.
+
+- `top_logprobs`를 20으로 늘린다. A/B/C가 모두 있을 때만 유효로 보고, 세 값으로 다시 정규화한다.
+- 전송 실패는 오답이 아니라 두 방식 모두에서 해당 사례 제외로 처리하고, 제외 수를 보고한다.
+- 두 방식 모두 완료된 사례가 100개 미만이거나 A/B/C가 모두 있는 LOGPROB 응답이 100개 미만이면
+  `INSTRUMENT_NOT_QUALIFIED`로 판정하지 않는다.
+
+```sh
+python3 _research/numeric_uncertainty_v1/probe.py run .hswm-local/numeric-uncertainty-v2-<date> --protocol=protocol.v2.json
+python3 _research/numeric_uncertainty_v1/probe.py analyze .hswm-local/numeric-uncertainty-v2-<date> --protocol=protocol.v2.json
+```
+
+v1 원본 응답(`.hswm-local/numeric-uncertainty-20261201/`)은 지우지 않는다. 같은 명령에서 `--protocol` 없이 `analyze`하면
+위 무효 값이 그대로 재현된다.

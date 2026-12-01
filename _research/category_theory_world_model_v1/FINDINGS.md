@@ -149,6 +149,16 @@ DIRECT로 남은 것은 정의 하나와 Hyperon 비교 기준선 세 건뿐이�
 4. **`T-CONTEXT-POLICY` 공백.** 문맥 선택 정책에 해당하는 문헌(bandit, 정보 가치 등)은 이번 범주론 묶음 밖이다.
    별도 검색으로 채운다.
 
+### 진행 결과 (같은 날)
+
+- 1번: 추가 전용 갱신으로 다시 물었다. 실제 저널 219개 갱신 중 레이블 변경이 129건이었다. 독립 쌍은 36/219였고,
+  순서를 바꿔 재생해도 36/36이 통과했다. Lean 정리 `swap`도 증명했다. [REVISION_INDEPENDENCE.md](REVISION_INDEPENDENCE.md)
+- 2번: 수치 불확실성 비교를 사전 등록하고 실행했다. [numeric_uncertainty_v1](../numeric_uncertainty_v1/README.md)
+- 3번: sham 기준선의 프로토콜과 실행 스크립트를 준비했다. 원 실험의 승인이 만료돼 모델 호출은 `NOT_READY`다.
+  [ungated_sham_v1](../ungated_sham_v1/README.md)
+- 4번: `T-CONTEXT-POLICY` 공백을 bandit·오프라인 정책 평가 문헌 14건으로 채웠다.
+  [context_policy_evidence_v1](../context_policy_evidence_v1/README.md)
+
 ## 조회와 재검사
 
 ```sh

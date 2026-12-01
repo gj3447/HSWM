@@ -1,0 +1,15 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Where can HSWM target X find help? One row per (target, finding), strongest first.
+SELECT ?target ?targetKind ?targetPath ?finding ?strength ?relation ?source ?locator ?page ?codePath ?codeLines ?contribution ?howToUse WHERE {
+ ?t a role:CTF_TARGET ; p:target_id ?target ; p:target_kind ?targetKind ; p:target_path ?targetPath .
+ ?pt p:participant_role "target" ; r:REFERENCES ?t .
+ ?f a role:CTF_FINDING ; r:HAS_PARTICIPATION ?pt, ?pl ; p:finding_id ?finding ; p:strength ?strength ;
+    p:relation_kind ?relation ; p:name ?contribution ; p:how_to_use ?howToUse .
+ ?pl p:participant_role "locator" ; r:REFERENCES ?l .
+ ?l p:source_id ?source ; p:locator_label ?locator .
+ OPTIONAL { ?l p:page ?page . } OPTIONAL { ?l p:code_path ?codePath ; p:code_lines ?codeLines . }
+ BIND(IF(?strength = "DIRECT", 0, IF(?strength = "ADAPTATION_REQUIRED", 1, 2)) AS ?rank)
+} ORDER BY ?target ?rank ?finding

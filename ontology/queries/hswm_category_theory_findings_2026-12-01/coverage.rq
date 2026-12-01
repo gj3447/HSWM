@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# How well is each target covered? Targets without DIRECT/ADAPTATION_REQUIRED help are open.
+SELECT ?target ?targetKind (SUM(IF(COALESCE(?s, "") = "DIRECT", 1, 0)) AS ?direct) (SUM(IF(COALESCE(?s, "") = "ADAPTATION_REQUIRED", 1, 0)) AS ?adaptation) (SUM(IF(COALESCE(?s, "") = "ANALOGY_ONLY", 1, 0)) AS ?analogy) WHERE {
+ ?t a role:CTF_TARGET ; p:target_id ?target ; p:target_kind ?targetKind .
+ OPTIONAL { ?pt p:participant_role "target" ; r:REFERENCES ?t . ?f r:HAS_PARTICIPATION ?pt ; p:strength ?s . }
+} GROUP BY ?target ?targetKind ORDER BY ?target

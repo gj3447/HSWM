@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Exact code locations inside pinned archives, with the HSWM targets they serve.
+SELECT ?source ?codePath ?codeLines ?locator ?finding ?target ?strength ?howToUse WHERE {
+ ?l a role:CTF_LOCATOR ; p:evidence_kind "PINNED_ARCHIVE_MEMBER" ; p:source_id ?source ; p:code_path ?codePath ;
+    p:code_lines ?codeLines ; p:locator_label ?locator .
+ ?pl p:participant_role "locator" ; r:REFERENCES ?l .
+ ?f r:HAS_PARTICIPATION ?pl ; p:finding_id ?finding ; p:strength ?strength ; p:how_to_use ?howToUse .
+ OPTIONAL { ?f r:HAS_PARTICIPATION ?pt . ?pt p:participant_role "target" ; r:REFERENCES ?t . ?t p:target_id ?target . }
+} ORDER BY ?source ?codePath ?finding

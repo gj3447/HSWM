@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+# Adversarial review of reader DIRECT labels: what survived and why.
+SELECT ?finding ?source ?readerStrength ?verdict ?strength ?reason ?checked WHERE {
+ ?f a role:CTF_FINDING ; p:finding_id ?finding ; p:source_id ?source ; p:reader_strength ?readerStrength ;
+    p:review_verdict ?verdict ; p:strength ?strength .
+ FILTER(?verdict != "NOT_REVIEWED")
+ OPTIONAL { ?f p:review_reason ?reason . } OPTIONAL { ?f p:review_checked ?checked . }
+} ORDER BY ?verdict ?finding

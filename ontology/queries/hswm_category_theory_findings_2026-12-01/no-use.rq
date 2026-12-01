@@ -1,0 +1,10 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Sources a reader judged to have no direct HSWM use, with the scope passage.
+SELECT ?finding ?source ?locator ?page ?reason ?excerpt WHERE {
+ ?f a role:CTF_FINDING ; p:finding_id ?finding ; p:strength "NONE" ; p:name ?reason ; r:HAS_PARTICIPATION ?pl .
+ ?pl p:participant_role "locator" ; r:REFERENCES ?l .
+ ?l p:source_id ?source ; p:locator_label ?locator ; p:excerpt ?excerpt . OPTIONAL { ?l p:page ?page . }
+} ORDER BY ?source

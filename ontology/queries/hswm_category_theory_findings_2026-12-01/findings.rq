@@ -1,0 +1,14 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+SELECT ?finding ?capability ?source ?kind ?locator ?page ?codePath ?codeLines ?excerpt ?strength ?relation ?contribution ?precondition ?gap ?test WHERE {
+ ?f a role:CTF_FINDING ; p:finding_id ?finding ; p:capability_id ?capability ; p:strength ?strength ; p:relation_kind ?relation ;
+    p:name ?contribution ; r:HAS_PARTICIPATION ?pl, ?pp, ?pg, ?px .
+ ?pl p:participant_role "locator" ; r:REFERENCES ?l .
+ ?pp p:participant_role "precondition" ; r:REFERENCES ?pre . ?pre p:name ?precondition .
+ ?pg p:participant_role "gap" ; r:REFERENCES ?g . ?g p:name ?gap .
+ ?px p:participant_role "test" ; r:REFERENCES ?x . ?x p:name ?test .
+ ?l p:source_id ?source ; p:locator_kind ?kind ; p:locator_label ?locator ; p:excerpt ?excerpt .
+ OPTIONAL { ?l p:page ?page . } OPTIONAL { ?l p:code_path ?codePath ; p:code_lines ?codeLines . }
+} ORDER BY ?capability ?finding

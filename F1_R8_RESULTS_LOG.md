@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-12-01 — 범주론 원문 위치의 HSWM 대상 연결과 반박 검토
+
+내려받은 논문 49편·코드 16개를 다섯 갈래로 정독해 원문 위치 163건을 HSWM 대상 29개(구현 10곳, CR/FCL 16개, 기록된 공백 3개)에 연결했다. 발췌 163건 모두 원문 바이트에서 기계 확인했다. 정독자가 DIRECT로 표시한 42건을 반박 검토한 결과 4건만 유지됐다. 수정 필요 21건, 유사성 16건, 거부 1건이다. 하향을 가른 사실은 다섯 가지다. 정본 atom은 삭제 없이 추가만 한다. 투영은 write-back 금지 view다. W는 실제 outcome으로 학습한다. 예측·불확실성은 문자열이다. 근거 방문 기록은 누적 배열이다. 유지된 4건은 CR-2 식별가능성 정의(P21 §7.1)와 metta-motto의 Hyperon 비교 기준선 3건이다. `T-CONTEXT-POLICY`는 근거 0건이다. 최종 162건은 DIRECT 4, ADAPTATION_REQUIRED 130, ANALOGY_ONLY 28이며 검토하지 않은 121건은 상한 추정이다. HSWM 효능 주장 없음. [위치·검토·다음 일](_research/category_theory_world_model_v1/FINDINGS.md) · `hswm-workspace query category-theory-findings coverage`.
+
 ## 2026-12-01 — 범주론 논문·오픈소스의 월드모델 능력 연결
 
 네 갈래 웹 조사의 77개 후보에서 arXiv 논문 49편과 고정 commit 오픈소스 16개를 받아 81/81 바이트 검증했다. 각 논문의 주장·조건·한계·다음 실험을 월드모델 능력 C1–C6에 결속했다(C1 9, C2 4, C3 5, C4 13, C5 6, C6 12편). 첫 획득에서 arXiv 2410.08373v2가 404였고 저자 철회로 확인되어 제외했다. 가장 직접적인 후보는 가중치만 바꾸는 갱신을 다루는 PBPO+ relabeling과 AlgebraicRewriting.jl, 국소 판정의 전역 불일치를 재는 sheaf Laplacian·consistency radius다. LLM 비결정성을 의미론에 포함한 범주론 틀과 결과 기반 규칙 학습 이론은 찾지 못했다. 제안한 실험 6개는 미실행이며 HSWM 효능 주장 없음. [근거·공백·재검사](_research/category_theory_world_model_v1/README.md) · `hswm-workspace query category-theory capabilities`.

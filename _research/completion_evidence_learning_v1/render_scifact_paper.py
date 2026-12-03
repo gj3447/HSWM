@@ -13,6 +13,8 @@ import tempfile
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 REPO = "https://github.com/gj3447/HSWM"
@@ -124,6 +126,7 @@ def main() -> None:
     )
     english = a.input.name.endswith(".en.md")
     language = "en" if english else "ko"
+    text_fonts = ("'DejaVu Sans'," if english else "") + "'Noto Sans CJK KR','Noto Sans KR',sans-serif"
     if english:
         body = body.replace("<strong>공동저자</strong>", "<strong>Authors</strong>")
         body = body.replace("<strong>연구 저장소</strong>", "<strong>Research repository</strong>")
@@ -134,7 +137,7 @@ def main() -> None:
         base = directory / "paper-base.pdf"
         html_path.write_text(
             f"""<!doctype html><html lang="{language}"><meta charset="utf-8"><style>
-    @page{{size:A4;margin:18mm 17mm 28mm}}body{{font-family:'Noto Sans CJK KR','Noto Sans KR',sans-serif;color:#17212b;font-size:10pt;line-height:1.62}}h1{{font-size:21pt;word-break:keep-all;text-wrap:balance;line-height:1.3;margin:0 0 4mm}}h2,h3{{break-after:avoid}}h2{{color:#005b8f;border-left:3px solid #0072b2;padding-left:3mm;margin-top:8mm;font-size:14pt}}h3{{color:#1f4c6e;font-size:11.5pt;margin-top:6mm}}p{{text-align:justify;margin:0 0 3mm}}a{{color:#006daa;text-decoration:none}}.byline{{background:#eaf2f8;padding:3mm;border-radius:3mm;font-size:8.8pt;margin-bottom:6mm}}.byline .authors{{font-size:12pt;margin-bottom:1.2mm}}.byline .authors strong{{font-size:8.8pt;color:#52606d}}p.reference{{text-align:left}}figure{{break-inside:avoid;margin:4mm 0}}figure img{{width:100%;border:.4pt solid #d8dee6}}figcaption{{text-align:center;color:#52606d;font-size:8pt}}table{{width:100%;border-collapse:collapse;font-size:8.3pt;break-inside:avoid}}th{{background:#005b8f;color:white;text-align:left}}td,th{{border:.35pt solid #c8d2dc;padding:2mm;vertical-align:top}}td{{background:#f8fafc}}</style><body>{body}</body></html>""",
+    @page{{size:A4;margin:18mm 17mm 28mm}}body{{font-family:{text_fonts};color:#17212b;font-size:10pt;line-height:1.62}}h1{{font-size:21pt;word-break:keep-all;text-wrap:balance;line-height:1.3;margin:0 0 4mm}}h2,h3{{break-after:avoid}}h2{{color:#005b8f;border-left:3px solid #0072b2;padding-left:3mm;margin-top:8mm;font-size:14pt}}h3{{color:#1f4c6e;font-size:11.5pt;margin-top:6mm}}p{{text-align:justify;margin:0 0 3mm}}a{{color:#006daa;text-decoration:none}}.byline{{background:#eaf2f8;padding:3mm;border-radius:3mm;font-size:8.8pt;margin-bottom:6mm}}.byline .authors{{font-size:12pt;margin-bottom:1.2mm}}.byline .authors strong{{font-size:8.8pt;color:#52606d}}p.reference{{text-align:left}}figure{{break-inside:avoid;margin:4mm 0}}figure img{{width:100%;border:.4pt solid #d8dee6}}figcaption{{text-align:center;color:#52606d;font-size:8pt}}table{{width:100%;border-collapse:collapse;font-size:8.3pt;break-inside:avoid}}th{{background:#005b8f;color:white;text-align:left}}td,th{{border:.35pt solid #c8d2dc;padding:2mm;vertical-align:top}}td{{background:#f8fafc}}</style><body>{body}</body></html>""",
             encoding="utf-8",
         )
         subprocess.run(
@@ -160,10 +163,11 @@ def main() -> None:
                 "/ManuscriptSHA256": hashlib.sha256(a.input.read_bytes()).hexdigest(),
             }
         )
+        pdfmetrics.registerFont(TTFont("PaperFooter", "Vera.ttf"))
         for n, page in enumerate(reader.pages, 1):
             overlay = io.BytesIO()
-            c = Canvas(overlay, pagesize=(float(page.mediabox.width), float(page.mediabox.height)))
-            c.setFont("Helvetica", 7)
+            c = Canvas(overlay, initialFontName="PaperFooter", pagesize=(float(page.mediabox.width), float(page.mediabox.height)))
+            c.setFont("PaperFooter", 7)
             c.drawRightString(float(page.mediabox.width) - 48, 28, f"{n} / {len(reader.pages)}")
             c.save()
             overlay.seek(0)

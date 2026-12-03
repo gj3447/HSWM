@@ -82,6 +82,10 @@ def main() -> None:
         copy_file(pack, KO_SVG, "source/" + KO_SVG.name),
         copy_file(pack, BIB, "source/" + BIB.name),
     ]
+    receipt = next(iter(re.findall(r"\]\((receipts/[0-9a-f]{64}\.json)\)", EN_MD.read_text())), None)
+    if not receipt:
+        raise ValueError("missing aggregate receipt reference")
+    items.append(copy_file(pack, HERE / receipt, "source/" + receipt))
     if len(abstract) > 1920 or not abstract.isascii():
         raise ValueError("English abstract must fit the arXiv ASCII metadata field")
     if args.korean_pdf:
@@ -98,6 +102,7 @@ def main() -> None:
         "1. 영문판 PDF는 upload/manuscript-en.pdf입니다. 원고는 Markdown에서 만들었습니다. "
         "arXiv에서 PDF 제출을 선택하고 이 파일을 올리세요. source/는 저자 보관용 원본입니다. "
         "https://info.arxiv.org/help/submit_pdf.html\n"
+        "공개 소스 트리 https://github.com/gj3447/HSWM/tree/scifact-preprint-v1.1/_research/completion_evidence_learning_v1\n"
         "2. https://arxiv.org/submit 에 책임저자 계정으로 로그인하고 cs.CL 분야의 제출 자격을 확인하세요. "
         "추천이 필요하면 제출 화면에서 절차를 시작할 수 있습니다. https://info.arxiv.org/help/endorsement.html\n"
         "3. english-metadata.txt에서 제목과 초록을 옮기고, 세 공동저자가 승인한 영문 이름 표기와 순서를 입력하세요. "

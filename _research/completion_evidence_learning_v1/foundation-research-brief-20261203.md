@@ -14,6 +14,14 @@
 
 이 결과는 이미 살펴본 자료에서 검토 순서를 조정한 관측입니다. 우리가 다음에 확인하고 싶은 것은 처음 보는 문서에서도 같은 수의 후보를 읽었을 때 더 많은 옳은 반박을 찾는지입니다. 특히 주어진 근거만으로 답하기 어려운데 AI가 지지나 반박을 단정한 사례에 관심이 있습니다. 원 논문의 주장, 관련 문장 번호, 어떤 결론이 가능한지 함께 제시해 주시면 재현 가능한 반례가 됩니다. [연구노트](scifact-review-paper-20261203.md) · [공유용 그림](scifact-review-figure-20261203.svg) · [재현 코드와 근거](open-comparison-results-20261203.md)
 
+## 독자가 직접 확인하는 방법
+
+HSWM 저장소를 받은 뒤 아래 명령을 루트에서 실행하면 공개 영수증의 바이트 해시, Git에 보존된 방법·자료의 판본, 후보 집계와 짝지은 성적을 확인할 수 있다. 이 검사는 모델 호출 없이 동작한다. [집계 영수증](receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json)
+
+```sh
+python3 _research/completion_evidence_learning_v1/publication_snapshot.py check _research/completion_evidence_learning_v1/receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json
+```
+
 ## MetaHumotonic Foundation Initiative에서 제안할 일
 
 기존 MetaHumotonic Open Source Foundation Initiative는 공개 헌장과 제안 절차를 운영하고 있으며, 공식 프로젝트 목록에서 HSWM은 `Candidate`다. README는 별도 재단법인 설립을 미완료로 기재한다. 이번 연구의 소개 주체는 HSWM 연구 프로젝트로 표기하고, 이니셔티브에는 독립 재현을 제안한다. [재단 이니셔티브의 공개 상태](https://github.com/gj3447/metahumotonic-foundation/blob/41f31697c8aae1e9b269cf8147f88d2e1de78494/README.md) · [프로젝트 목록](https://github.com/gj3447/metahumotonic-foundation/blob/41f31697c8aae1e9b269cf8147f88d2e1de78494/PROJECTS.md)

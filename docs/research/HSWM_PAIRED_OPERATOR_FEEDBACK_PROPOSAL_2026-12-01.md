@@ -202,3 +202,14 @@ HSWM `8dc3c5d` types the `IN` label by the markers present in the evidence. Cons
 `8451c03`) reran the E15 seminar design with only the decoding pattern changed: guarded counts 30/40 vs 9/40 (21/0, p=9.5e-7; E15 23/40),
 unanswered in-language count queries 8 → 2, no invented labels, other kinds not worse (28 vs 26, 20 vs 19, 4 vs 4). The model still
 never returns `UNSUPPORTED` for out-of-language conditions; the code-side option check remains the only defence there.
+
+## Addendum 11 (2026-12-03): wider query language v3 (E19)
+
+HSWM `e8175c1` adds an opt-in query language `hswm-workspace-query/v3` (`EXACT_LENGTH n`, `VOWEL_START`, `MIN_OCCURRENCE n`); the seeded
+rule of a partition fixes its interpreter language. Consumer E19 (preregistered `e509b52`, 600 native calls, `894fd8c`) reran the E18
+seminar design with the v3 rule and grammar and 60 added audit items. Fresh items for the new predicates: guarded 19/30 vs 7/30 (12/0,
+p=4.9e-4). The earlier out-of-language items, now expressible, stayed undecided (8/30 vs 4/30, p=0.125). In-language counts 31/40 vs
+7/40; other kinds not worse. All 41 queries emitted for new-predicate items had the right predicate, argument and segment; 20 chose the
+wrong counting unit (OCCURRENCE vs DISTINCT) and every query with the right unit was correct. Five wrong-unit or forced queries produced
+a count that happened to be an option, so the option check passed a wrong answer. `UNSUPPORTED` was still never returned (0 of 600 rows).
+The results-log entry for E19 is deferred: `F1_R8_RESULTS_LOG.md` carries another session's uncommitted lines.

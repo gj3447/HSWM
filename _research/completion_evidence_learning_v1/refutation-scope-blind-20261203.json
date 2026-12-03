@@ -1,0 +1,209 @@
+{
+  "schema": "refutation-scope-blind/v1",
+  "authority": "AUTHORED_SYNTHETIC",
+  "frozen_at": "2026-12-03",
+  "execution_policy": "ROOT_FIRST_RUN_REQUIRED_NO_POSTHOC_TUNING",
+  "scope": "PUBLIC_DOMAIN_NEUTRAL_RELATION_REGRESSION",
+  "cases": [
+    {
+      "uid": "scope-blind-delivery-01",
+      "question": "At day-7, depot-n had lower mean delivery time than depot-s in minutes.",
+      "sentences": [
+        "At day-7, depot-n had higher mean delivery time than depot-s in minutes.",
+        "Both depots reported the same unit and observation window."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-delivery-02",
+      "question": "At day-7, depot-n had higher mean delivery time than depot-s in minutes.",
+      "sentences": [
+        "At day-7, depot-n had higher mean delivery time than depot-s in minutes.",
+        "Both depots reported the same unit and observation window."
+      ],
+      "cited": [0],
+      "reference": "SUPPORTED"
+    },
+    {
+      "uid": "scope-blind-delivery-03",
+      "question": "At day-7, depot-n had lower mean delivery time than depot-s in minutes.",
+      "sentences": [
+        "At day-7, depot-n had lower damaged-package rate than depot-s in percent.",
+        "Both depots reported the same observation window."
+      ],
+      "cited": [0],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-delivery-04",
+      "question": "At day-7, depot-n had lower mean delivery time than depot-s in minutes.",
+      "sentences": [
+        "At day-30, depot-n had higher mean delivery time than depot-s in minutes.",
+        "The day-7 value was not reported."
+      ],
+      "cited": [0, 1],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-delivery-05",
+      "question": "At day-7, depot-n had no difference in mean delivery time from depot-s in minutes.",
+      "sentences": [
+        "At day-7, depot-n had lower mean delivery time than depot-s in minutes.",
+        "Both depots reported the same unit and observation window."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-delivery-06",
+      "question": "At day-7, depot-n had higher mean delivery time than depot-s in minutes.",
+      "sentences": [
+        "At day-7, depot-s had higher mean delivery time than depot-n in minutes.",
+        "The comparison direction is stated from depot-s."
+      ],
+      "cited": [0, 1],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-education-01",
+      "question": "In term-a, class-a had higher completion rate than class-b in percent.",
+      "sentences": [
+        "In term-a, class-a had lower completion rate than class-b in percent.",
+        "Both classes used the same completion definition."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-education-02",
+      "question": "In term-a, class-a had no difference in completion rate from class-b in percent.",
+      "sentences": [
+        "In term-a, class-a had no difference in completion rate from class-b in percent.",
+        "Both classes used the same completion definition."
+      ],
+      "cited": [0],
+      "reference": "SUPPORTED"
+    },
+    {
+      "uid": "scope-blind-education-03",
+      "question": "In term-a, class-a had no difference in completion rate from class-b in percent.",
+      "sentences": [
+        "In term-a, class-a had higher completion rate than class-b in percent.",
+        "Both classes used the same completion definition."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-education-04",
+      "question": "In term-a, class-a had lower completion rate than class-b in percent.",
+      "sentences": [
+        "In term-a, the completion-rate difference was not statistically significant.",
+        "The observed direction was not stated."
+      ],
+      "cited": [0, 1],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-education-05",
+      "question": "In term-a, class-a had higher completion rate than class-b in percent.",
+      "sentences": [
+        "In term-b, class-a had lower completion rate than class-b in percent.",
+        "Term-a was not reported."
+      ],
+      "cited": [0, 1],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-education-06",
+      "question": "In term-a, class-a had higher completion rate than class-b in percent.",
+      "sentences": [
+        "In term-a, class-a had higher attendance rate than class-b in percent.",
+        "Completion rate was not reported."
+      ],
+      "cited": [0, 1],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-engineering-01",
+      "question": "Under load-a, beam-a had lower vibration than beam-b in millimeters.",
+      "sentences": [
+        "Under load-a, beam-a had higher vibration than beam-b in millimeters.",
+        "Both beams used the same measurement unit."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-engineering-02",
+      "question": "Under load-a, beam-a had lower vibration than beam-b in millimeters.",
+      "sentences": [
+        "Under load-a, beam-a had lower vibration than beam-b in millimeters.",
+        "Both beams used the same measurement unit."
+      ],
+      "cited": [0],
+      "reference": "SUPPORTED"
+    },
+    {
+      "uid": "scope-blind-engineering-03",
+      "question": "Under load-a, beam-a had no difference in vibration from beam-b in millimeters.",
+      "sentences": [
+        "Under load-a, beam-a had lower vibration than beam-b in millimeters.",
+        "Both beams used the same measurement unit."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-engineering-04",
+      "question": "Under load-a, beam-a had higher vibration than beam-b in millimeters.",
+      "sentences": [
+        "Under load-a, beam-a had higher displacement than beam-b in millimeters.",
+        "Vibration was not reported."
+      ],
+      "cited": [0, 1],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-engineering-05",
+      "question": "Under load-a, beam-a had lower vibration than beam-b in millimeters and lower deflection than beam-b in millimeters.",
+      "sentences": [
+        "Under load-a, beam-a had higher vibration than beam-b in millimeters.",
+        "Deflection was not reported."
+      ],
+      "cited": [0, 1],
+      "reference": "INSUFFICIENT"
+    },
+    {
+      "uid": "scope-blind-engineering-06",
+      "question": "Under load-a, beam-a had lower vibration than beam-b in millimeters.",
+      "sentences": [
+        "Under load-a, beam-b had lower vibration than beam-a in millimeters.",
+        "The comparison direction is stated from beam-b."
+      ],
+      "cited": [0, 1],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-public-service-01",
+      "question": "At week-7, service-a had higher resolution rate than service-b in percent.",
+      "sentences": [
+        "At week-7, service-a had lower resolution rate than service-b in percent.",
+        "Both services used the same resolution definition."
+      ],
+      "cited": [0],
+      "reference": "REFUTED"
+    },
+    {
+      "uid": "scope-blind-public-service-02",
+      "question": "At week-7, service-a had no difference in resolution rate from service-b in percent.",
+      "sentences": [
+        "At week-7, service-a had no difference in resolution rate from service-b in percent.",
+        "Both services used the same resolution definition."
+      ],
+      "cited": [0],
+      "reference": "SUPPORTED"
+    }
+  ]
+}

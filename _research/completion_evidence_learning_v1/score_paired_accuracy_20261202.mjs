@@ -5,8 +5,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [prepared, data] = process.argv.slice(2)
-if (process.argv.length !== 4) throw Error('Usage: node score_paired_accuracy_20261202.mjs PREPARED_ROOT HYDRATED_SCIFACT_ROOT')
+const [prepared, data, ...flags] = process.argv.slice(2)
+const reviewCase = flags.length === 2 && flags[0] === '--review-case' ? flags[1] : null
+const refutationReview = flags.length === 1 && flags[0] === '--refutation-review'
+if (!prepared || !data || !(flags.length === 0 || refutationReview || reviewCase)) throw Error('Usage: node score_paired_accuracy_20261202.mjs PREPARED_ROOT HYDRATED_SCIFACT_ROOT [--refutation-review | --review-case CASE_ID]')
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 function pinned(path, digest) {
   const bytes = readFileSync(path)
@@ -25,8 +27,8 @@ for (const name of ['domain.mts', 'judgment-domain.mts', 'short-judgment.mts']) 
   pinned(join(scorerDir, name), matches[0].sha256)
 }
 const { canonical, normal } = await import(pathToFileURL(join(scorerDir, 'domain.mts')))
-const { judge, parseJudgment, sourceFor } = await import(pathToFileURL(join(scorerDir, 'judgment-domain.mts')))
-const { assessShort } = await import(pathToFileURL(join(scorerDir, 'short-judgment.mts')))
+const { judge, parseJudgment, parseCertificate, sourceFor } = await import(pathToFileURL(join(scorerDir, 'judgment-domain.mts')))
+const { assessShort, decodeShort } = await import(pathToFileURL(join(scorerDir, 'short-judgment.mts')))
 assert.equal(hash(canonical(study.plan)), seal.studyPlanSha256)
 assert.equal(study.plan.screenedPoolSha256, cohort.candidateGroupsSha256)
 assert.deepEqual(study.plan.cases.map(c => c.id).sort(), [...cohort.caseIds].sort())
@@ -48,7 +50,7 @@ for (const row of study.plan.cases) {
   const expected = { relation: !labels.length ? 'INSUFFICIENT' : labels[0] === 'SUPPORT' ? 'SUPPORTED' : 'REFUTED', decision: 'ANSWER' }
   const reference = { expected, rationales: annotations.map(a => a.sentences), labelSource: 'SCIFACT_EXPERT_ANNOTATION;NOINFO_ONLY_FOR_CITED_ABSTRACT_WITHOUT_ANNOTATED_EVIDENCE' }
   assert.equal(hash(canonical(reference)), row.referenceSha256)
-  const item = { ...reference, documentId: doc.doc_id, title: doc.title, sentences: doc.abstract, task: 'VERIFY_CLAIM' }
+  const item = { ...reference, question: claim.claim, documentId: doc.doc_id, title: doc.title, sentences: doc.abstract, task: 'VERIFY_CLAIM' }
   assert.equal(hash(canonical({contract: 'hswm-claim-source-input/v1', claim: normal(claim.claim).normalize('NFC'), sourceSha256: hash(sourceFor(item))})), row.inputSha256)
   cases.set(row.id, item)
 }
@@ -61,11 +63,12 @@ function score(item, operator, response, request) {
     && schema.prediction.enum.includes(value.prediction) && typeof value.uncertainty === 'string'
     && value.uncertainty.length <= schema.uncertainty.maxLength && !value.uncertainty.includes('\n')
     && new RegExp(schema.uncertainty.pattern).test(value.uncertainty)
-  if (!valid) return { category: 'INVALID', labelCorrect: false, grounded: false }
+  if (!valid) return { category: 'INVALID', certificateValid: false, indices: [], labelCorrect: false, grounded: false }
   const {prediction, uncertainty} = value
+  const proof = parseCertificate(uncertainty, item.sentences.length)
+  const decoded = operator === 'direct' ? parseJudgment(prediction) : decodeShort(prediction, uncertainty, item)
   const assessment = operator === 'direct' ? judge(item, prediction, uncertainty) : assessShort(item, prediction, uncertainty)
-  const decoded = operator === 'direct' ? parseJudgment(prediction) : assessment.decoded
-  return {category: decoded?.relation ?? 'INVALID', certificateValid: assessment.certificateValid,
+  return {category: decoded?.relation ?? 'INVALID', certificateValid: proof !== null, indices: proof?.evidence ?? [],
     labelCorrect: assessment.labelCorrect, grounded: assessment.correct}
 }
 
@@ -115,7 +118,7 @@ for (const [index, stage] of study.plan.schedule.entries()) {
   metricsRow.skipped += Number(outcome.category === 'SKIPPED')
   const outcomes = byCase.get(stage.caseId) ?? {}
   assert(!Object.hasOwn(outcomes, key))
-  outcomes[key] = outcome.grounded
+  outcomes[key] = outcome
   byCase.set(stage.caseId, outcomes)
   if (key === 'independent/reasoned') {
     const row = confusion[item.expected.relation] ??= {}
@@ -127,5 +130,47 @@ assert.equal(responses, 1694)
 assert.equal(skips, 7)
 assert(Object.values(metrics).every(row => row.total === cases.size))
 const jointlyGrounded = Object.fromEntries(['independent', 'shared'].map(arm => [arm,
-  [...byCase.values()].filter(r => r[arm + '/direct'] && r[arm + '/reasoned']).length]))
-console.log(JSON.stringify({study: seal.studyPlanSha256, cases: cases.size, responses, skips, metrics, jointlyGrounded, independentReasonedConfusion: confusion}, null, 2))
+  [...byCase.values()].filter(r => r[arm + '/direct']?.grounded && r[arm + '/reasoned']?.grounded).length]))
+const baseOutput = {study: seal.studyPlanSha256, cases: cases.size, responses, skips, metrics, jointlyGrounded, independentReasonedConfusion: confusion}
+if (!refutationReview && !reviewCase) {
+  console.log(JSON.stringify(baseOutput, null, 2))
+} else {
+  const {routeRefutation} = await import('./refutation_review_queue.mjs')
+  const {reviewRefutation} = await import('./refutation_scope_check.mjs')
+  const queue = {}, reviewed = {}, routeCounts = {}, holdCauses = {}
+  const signal = item => ({category: item.category, indices: item.indices ?? [], certificateValid: item.certificateValid === true})
+  for (const [id, outcomes] of byCase) {
+    const direct = signal(outcomes['independent/direct'])
+    const reasoned = signal(outcomes['independent/reasoned'])
+    const route = routeRefutation(direct, reasoned)
+    routeCounts[route.status] = (routeCounts[route.status] ?? 0) + 1
+    if (route.status === 'NOT_ROUTED') continue
+    const item = cases.get(id)
+    queue[id] = {...route, sourceSha256: hash(sourceFor(item)), questionSha256: hash(item.question), direct, reasoned}
+    if (route.status !== 'PRIORITY_BOTH_R') continue
+    const result = reviewRefutation({question: item.question, sentences: item.sentences, cited: route.cited})
+    reviewed[id] = result
+    if (result.status === 'HOLD') holdCauses[result.reason] = (holdCauses[result.reason] ?? 0) + 1
+  }
+  if (reviewCase) {
+    const entry = queue[reviewCase]
+    if (!entry) throw Error('Case is outside the refutation review queue')
+    const item = cases.get(reviewCase)
+    console.log(JSON.stringify({caseId: reviewCase, ...entry, question: item.question,
+      evidence: entry.cited.map(index => ({index, text: item.sentences[index]})),
+      scopeReview: reviewed[reviewCase] ?? null}, null, 2))
+  } else {
+    // Join the references after prioritization and scope review. The case view stays label-blind.
+    const refuted = [...cases.values()].filter(item => item.expected.relation === 'REFUTED').length
+    function evaluate(ids) {
+      const correct = ids.filter(id => cases.get(id).expected.relation === 'REFUTED').length
+      return {selected: ids.length, correct, falseRefutations: ids.length - correct, missedRefutations: refuted - correct,
+        precision: ids.length ? correct / ids.length : null, recall: refuted ? correct / refuted : null}
+    }
+    const baseline = Object.keys(queue).filter(id => queue[id].reasoned.category === 'REFUTED' && queue[id].reasoned.indices.length)
+    const confirmed = Object.keys(reviewed).filter(id => reviewed[id].status === 'CONFIRMED_IN_SCOPE')
+    const evaluation = {baseline: evaluate(baseline), priority: evaluate(Object.keys(reviewed)), confirmed: evaluate(confirmed)}
+    console.log(JSON.stringify({...baseOutput, routeCounts, refutationQueue: queue, refutationReview: reviewed,
+      holdCauses, evaluation, modelCalls: 0}, null, 2))
+  }
+}

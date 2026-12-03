@@ -3,13 +3,17 @@
 
 **연구 저장소**　[github.com/gj3447/HSWM](https://github.com/gj3447/HSWM)
 
-2026년 12월 3일 · 공개 연구논문 · 프리프린트 v1.0
+2026년 12월 3일 · 공개 연구논문 · 프리프린트 v1.1
 
 ## 초록
 
-과학 문헌에서 잘못된 반박을 먼저 읽는 데 드는 비용은, 올바른 반박을 놓치는 비용과 함께 평가해야 한다. 본 연구는 Hypergraph Semantic Weight Map(HSWM)의 두 판정 프로그램이 같은 주장에 동의하는지를 검토 우선순위에 활용했다. 공개 SciFact의 고정된 주장–초록 243쌍에서 추론 판정이 반박으로 선택한 46건 중 공식 주석과 일치한 것은 28건이었다. 직접 판정도 반박하고 두 판정의 인용이 유효한 경우만 먼저 읽도록 했을 때, 37건 중 27건이 일치했다. 검토 후보는 19.6% 감소했고 후보 정밀도는 60.9%에서 73.0%로 상승했다. 실제 반박 39건에 대한 재현율은 71.8%에서 69.2%로 하락했다. 정답 근거가 주석된 149쌍에서는 두 방법에 총 206문장씩을 배정했을 때, 공식 근거 집합을 완전히 회수한 사례가 HSWM 115건, TF–IDF 79건이었다. 과학 문헌 전용 VeriSci의 SciBERT 구성과 같은 공식 dev 61쌍을 비교했을 때 라벨 정답은 HSWM 42건, VeriSci 35건이었다. 한쪽만 맞힌 사례는 20 대 13으로, 이 소표본에서 전용 모델에 대한 일반적 우위를 확정하기에는 불확실성이 크다. 이 결과는 이미 관측한 문서에서 사람의 검토 순서를 개선할 가능성을 보여준다. 새 문서에서의 일반화와 그래프 자체의 기여는 별도의 확인 실험을 필요로 한다.
+과학 문헌에서 잘못된 반박을 먼저 읽는 데 드는 비용은, 올바른 반박을 놓치는 비용과 함께 평가해야 한다. 본 연구는 Hypergraph Semantic Weight Map(HSWM)의 두 판정 프로그램이 같은 주장에 동의하는지를 검토 우선순위에 활용했다. 공개 SciFact의 고정된 주장–초록 243쌍에서 추론 판정이 반박으로 선택한 46건 중 공식 주석과 일치한 것은 28건이었다. 직접 판정도 반박하고 두 판정의 인용이 유효한 경우만 먼저 읽도록 했을 때, 37건 중 27건이 일치했다. 검토 후보는 19.6% 감소했고 후보 정밀도는 60.9%에서 73.0%로 상승했다. 실제 반박 39건에 대한 재현율은 71.8%에서 69.2%로 하락했다. 정답 근거가 주석된 149쌍에서는 두 방법에 총 206문장씩을 배정했을 때, 공식 근거 집합을 완전히 회수한 사례가 HSWM 115건, TF–IDF 79건이었다. 과학 문헌 전용 VeriSci의 SciBERT 구성과 같은 공식 dev 61쌍을 비교했을 때 라벨 정답은 HSWM 42건, VeriSci 35건이었다. 한쪽만 맞힌 사례는 20 대 13으로, 이 소표본에서 전용 모델에 대한 일반적 우위를 확정하기에는 불확실성이 크다. 2026년 공개 모델 Gemma 4 E4B는 같은 61쌍에서 50건을 맞혔다. HSWM과의 순차이 8건은 모두 근거 부족 범주에서 나왔다. 이 결과는 이미 관측한 문서에서 사람의 검토 순서를 개선할 가능성을 보여준다. 새 문서에서의 일반화와 그래프 자체의 기여는 별도의 확인 실험을 필요로 한다.
 
 **핵심어**　과학적 주장 검증 · 검토 우선순위 · 근거 문장 회수 · SciFact · HSWM
+
+## Abstract
+
+We study how to prioritize scientific claims for human review when a model says that a paper refutes them. On 243 public SciFact claim-abstract pairs, a reasoned HSWM program flagged 46 candidates, including 28 annotated refutations. Requiring a second program to agree and both programs to cite valid sentence indices retained 27 refutations among 37 candidates. Precision rose from 60.9% to 73.0% and recall fell from 71.8% to 69.2%. With identical per-abstract budgets totaling 206 sentences on 149 annotated pairs, HSWM recovered a complete annotated evidence set on 115 pairs and TF-IDF on 79. On 61 previously inspected development pairs, HSWM, VeriSci-SciBERT and Gemma 4 E4B correctly classified 42, 35 and 50 pairs, respectively. Gemma recovered 22 of 25 insufficient-evidence cases versus 14 for HSWM. Of 18 disagreements in correctness, Gemma alone was correct on 13 and HSWM alone on five (exact paired p=0.096). An independent November 2026 release had 107 traceable training-split pairs in common with our study and no development pairs. These findings quantify a review-workload trade-off on observed documents. Generalization and the contribution of the HSWM graph require prospective controls.
 
 ## 1. 서론
 
@@ -80,6 +84,34 @@ HSWM에서 라벨·응답 행동·인용 근거까지 맞힌 경우는 170/243(7
 
 두 방식의 강점도 달랐다. 근거가 주석된 dev 36쌍에서 VeriSci는 65문장을 골라 29개 근거 집합을 완전히 회수했고 HSWM은 55문장을 골라 26개를 회수했다. 여기서는 문장 예산이 달랐다. VeriSci에서 근거 집합을 모두 찾고도 최종 라벨이 틀린 사례는 14건, HSWM에서는 2건이었다. 근거 포함 정답의 짝지은 비교에서도 HSWM만 맞힌 경우가 21건, VeriSci만 맞힌 경우가 11건이었다(양측 p=0.110). 근거 문장을 찾는 능력과 그 근거를 해석하는 능력을 한 점수로 대신하기 어려운 이유다. [비교 결과와 실행 판본](open-comparison-results-20261203.md)
 
+### 3.4 2026년 공개 모델과의 비교
+
+Google의 공개 가중치 Gemma 4 E4B instruction-tuned를 4비트 QAT Q4_0 판본으로 실행했다. 공식 dev 61쌍 각각에 같은 제목·초록 전체·주장을 주고, 한 번의 호출에서 지지·반박·근거 부족 중 하나를 반환하도록 제한했다. 모델·지시문·비교 기준을 먼저 고정했다. 입력 절단이나 보류는 0건이었다. HSWM의 추론 판정에는 중간 분석과 인용 생성이 포함된다. 두 시스템의 라벨을 비교하며 호출·토큰 비용 또는 근거 회수율을 맞춘 실험은 아니다. [비교 계획](current-open-comparison-protocol-20261203.md) · [Google 모델](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) · [실행 코드](compare_gemma4_dev.py)
+
+| 공식 dev의 동일한 61쌍 | HSWM 추론 판정 | Gemma 4 E4B |
+| --- | ---: | ---: |
+| 세 범주 정답 | 42/61 (68.9%) | 50/61 (82.0%) |
+| 세 범주 macro-F1 | 0.669 | 0.780 |
+| 실제 지지 중 정답 | 22/26 | 22/26 |
+| 실제 반박 중 정답 | 6/10 | 6/10 |
+| 실제 근거 부족 중 정답 | 14/25 | 22/25 |
+| 보류 | 2/61 | 0/61 |
+
+Gemma가 더 맞힌 8건의 순차이는 모두 근거 부족 범주에서 나왔다. 양쪽 정답 37건, HSWM만 정답 5건, Gemma만 정답 13건, 양쪽 오답 6건이었다. 양측 McNemar 정확 검정은 p=0.096이었다. 두 방법이 지지·반박에서 맞힌 총수가 같아도 개별 문항의 판정은 다를 수 있다.
+
+2026년 11월의 독립 연구는 SciFact와 CliniFact 합계 2,035건에서 상위 다섯 근거 문장을 검색한 뒤 세 공개 언어 모델을 비교했다. 저자 공개 판정을 받아 세 범주 이름을 통일했고, 전체 macro-F1이 Qwen3-8B 0.7937, Llama 3.1-8B 0.7204, Mistral-7B 0.6388로 재현됨을 확인했다. 저자 측 SciFact 448쌍의 주장과 초록을 원자료와 대조했다. HSWM과 일치한 107쌍에는 검색 문장 번호·내용과 참조 라벨도 일치했다. 모두 공식 train에 속했고 지지 79건, 반박 28건, 근거 부족 0건이었다. 나머지 136쌍과 공식 dev 비교에는 이 예측을 전용하지 않았다. [원 논문 v2](https://arxiv.org/abs/2611.03093v2) · [고정 저자 저장소](https://github.com/plan28-06/Scientific_Claim_Verification_Pipeline/tree/3a40641e15cb182c686e7fec2238348dc756744e)
+
+| 같은 train 107쌍에서 채점한 방식 | 전체 정답 | 실제 반박 중 정답 |
+| --- | ---: | ---: |
+| HSWM 추론 판정, 전체 초록 | 80/107 | 21/28 |
+| Qwen3-8B, 저자 검색 문장 | 77/107 | 22/28 |
+| Llama 3.1-8B, 저자 검색 문장 | 79/107 | 12/28 |
+| Mistral-7B, 저자 검색 문장 | 79/107 | 7/28 |
+
+Qwen은 전체 정답이 세 건 적었지만 실제 반박은 한 건 더 찾았다. 저자 연구에서 NLI와 언어 모델이 불일치하면 근거 부족으로 바꾼 결합 방식은 단독 Qwen보다 낮은 macro-F1을 보였다. 본 연구의 불일치는 사람의 검토 순서를 늦추는 데 쓰인다. 그러므로 합의가 검토 목록의 정밀도를 높인 관측에서 세 범주 분류 개선을 추론할 수 없다.
+
+다른 과제에서의 최신 성능도 확인했다. 2026년 12월 3일 LLM-AggreFact 공개 순위에서 Apache-2.0 가중치를 배포한 Cloudflare Clef 27B는 79.0점을 기록했다. 이 수치는 11개 이진 근거성 자료의 균형정확도 평균이다. HSWM은 여기서 평가하지 않았고 Clef의 위 61쌍 성적도 측정하지 않았다. [공식 순위표](https://llm-aggrefact.github.io/) · [Clef 모델 카드](https://huggingface.co/Cloudflare/clef)
+
 ## 4. 논의와 한계
 
 오탐이 줄어든 주된 지점은 최종 라벨의 불일치였다. 문장 번호 형식을 추가 검사한 효과는 작았고 실제 반박도 하나 잃었다. 문장이 올바른 위치를 가리켜도 판단 방향은 틀릴 수 있다. 지지인 문항을 반박이라고 한 8건 중 7건에서는 추론 프로그램이 공식 **지지** 근거 집합을 이미 완전히 인용했다. 반박 여부를 사람이 검토할 때에는 인용 존재 여부와 인용이 주장에 미치는 방향을 별도로 확인할 필요가 있다.
@@ -94,9 +126,9 @@ VeriSci와 MultiVerS는 과학 문헌 검증에 맞춰 학습한 관련 시스�
 
 ## 데이터·코드 및 인용
 
-연구 저장소는 [github.com/gj3447/HSWM](https://github.com/gj3447/HSWM)이다. 공개 영수증에서 자료와 생성 코드의 해시, 분모, 짝지은 정답 수를 검산할 수 있다. 최신 영수증과 검산 명령은 [논문 공개 안내](hswm-scifact-announcement.md)에 정리했다. 원래 HSWM 모델 호출과 응답 원장을 처음부터 재생하려면 해당 자원에 대한 별도 접근이 필요하다. 세 공동저자의 연구를 정리하는 과정에서 원고 작성·코드 점검에 AI 도구를 사용했다. 이 판본은 동료심사 전 공개 원고다. [첫 검증 기록](receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json)
+연구 저장소는 [github.com/gj3447/HSWM](https://github.com/gj3447/HSWM)이다. 공개 영수증에서 자료와 생성 코드의 해시, 분모, 짝지은 정답 수를 검산할 수 있다. [영문 전문](hswm-scifact-paper.en.md)과 [최근 모델 비교 집계](receipts/4f6df1c028f67d2976081ab75599cefb46b805dc584eee934713cf1542a4e113.json)를 제공한다. 최신 영수증과 검산 명령은 [논문 공개 안내](hswm-scifact-announcement.md)에 정리했다. 원래 HSWM 모델 호출과 응답 원장을 처음부터 재생하려면 해당 자원에 대한 별도 접근이 필요하다. 세 공동저자의 연구를 정리하는 과정에서 원고 작성·코드 점검에 AI 도구를 사용했다. 이 판본은 동료심사 전 공개 원고다. [첫 검증 기록](receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json)
 
-권장 인용 표기 — 초공동의 용사, 라경준, 메타휴모토닉. 2026. 「과학 문헌에서 어떤 반박 후보를 먼저 읽을 것인가?」 HSWM 연구 프로젝트, 프리프린트 v1.0. [BibTeX](hswm-scifact-paper.bib)
+권장 인용 표기 — 초공동의 용사, 라경준, 메타휴모토닉. 2026. 「과학 문헌에서 어떤 반박 후보를 먼저 읽을 것인가?」 HSWM 연구 프로젝트, 프리프린트 v1.1. [BibTeX](hswm-scifact-paper.bib)
 
 ## 참고문헌
 
@@ -105,3 +137,5 @@ VeriSci와 MultiVerS는 과학 문헌 검증에 맞춰 학습한 관련 시스�
 [2] Wadden, D., Lo, K., Wang, L. L., Cohan, A., Beltagy, I., & Hajishirzi, H. (2022). *MultiVerS: Improving scientific claim verification with weak supervision and full-document context*. Findings of NAACL, 61–76. [DOI 10.18653/v1/2022.findings-naacl.6](https://doi.org/10.18653/v1/2022.findings-naacl.6)
 
 [3] Sentence Transformers. *cross-encoder/nli-deberta-v3-small*. 모델 판본 `fa2804872c3b4bd748f38c0185cc85775361e735`. [모델 카드](https://huggingface.co/cross-encoder/nli-deberta-v3-small/blob/fa2804872c3b4bd748f38c0185cc85775361e735/README.md)
+
+[4] Lakshmi Narayanan P, Narenkarthik K, & Naren Kumar C (2026). *An Experimental Study of Hybrid Retrieval, NLI and Open-source LLMs for Scientific Claim Verification*. [arXiv:2611.03093v2](https://arxiv.org/abs/2611.03093v2)

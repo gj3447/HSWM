@@ -10,7 +10,7 @@ SciFact의 같은 주장·문서 쌍에서 HSWM의 추론 판정과 공개 추�
 | 직접 프로그램의 라벨도 반박 | 39 | 28 | 11 | 71.8% |
 | 직접 프로그램의 인용도 유효 | 37 | 27 | 10 | 73.0% |
 
-두 프로그램은 모두 같은 Qwen 계열 등록 모델에서 분석 후 판정한다. 독립 분석 조건에서는 각자 만든 분석을 읽고, 공유 조건에서는 같은 분석을 읽는다.
+두 프로그램은 모두 같은 등록 모델 `qwen3-4b-real`에서 분석 후 판정한다. 이는 제공자가 기록한 모델 이름이며 해당 실행의 가중치 파일 해시를 독립적으로 확인한 것은 아니다. 독립 분석 조건에서는 각자 만든 분석을 읽고, 공유 조건에서는 같은 분석을 읽는다.
 
 첫 필터에서 직접 프로그램이 ‘지지’라고 판정한 7건이 빠졌다. 실제 정답은 지지 5건과 근거 부족 2건으로, 7건 모두 기존의 반박 오탐이었다. 직접 판정이 이 중 두 건의 세 범주 정답까지 고친 것은 아니다. 두 번째 필터에서는 두 프로그램이 모두 반박한 2건의 직접 인용이 무효여서 보류했다. 두 응답 모두 5개 인용 번호 중 하나를 중복 기입했고 범위를 벗어난 번호는 없었다. 이 형식 검사에서 오탐 하나와 옳은 반박 하나가 함께 빠졌다. 남은 오탐 10건은 근거 부족 8건과 지지 2건이다. 검토량은 46건에서 37건으로 19.6% 줄었다. 73.0%는 선택한 후보 중 실제 반박의 비율이고, 전체 243건의 세 범주 정답률은 74.9%다.
 
@@ -36,7 +36,7 @@ HSWM이 모든 범주에서 더 많이 맞힌 것은 아니다. 전체에서 실
 
 VeriSci의 SciBERT 구성도 별도로 준비했다. 저자가 배포한 SciFact 학습 근거 선택기가 제공된 초록의 모든 문장을 보고, FEVER+SciFact 학습 라벨 판정기가 선택된 구절을 읽는 방식이다. 정답 구절을 주는 실험이나 논문의 기본 RoBERTa-large 성적을 이 비교에 대입하지 않았다. 공식 train 사례 182개는 제외했다. 남은 dev 61개 중 25개는 공식 학습 주장에서 인용한 적이 있는 문서이고, 36개는 그 문서 인벤토리에 없었다. 두 하위 집합을 구분하도록 채점기를 구현했다. [저자 모델 배포와 옵션](https://github.com/allenai/scifact/tree/68b98a56d93e0f9da0d2aab4e6c3294699a0f72e) · [저자 근거 선택 코드](https://github.com/allenai/scifact/blob/68b98a56d93e0f9da0d2aab4e6c3294699a0f72e/verisci/inference/rationale_selection/transformer.py)
 
-**VeriSci 61건의 실측 결과는 없다.** 고정 버전의 공식 S3 아카이브 두 개에서 범위 요청으로 버전과 크기(각각 408,530,091·408,530,142바이트)를 확인했다. 관리 실행은 한 번에 두 모델을 올리는 구성을 순차 로딩으로 줄여 재시도했으나 세 대기 창 안에 호스트의 메모리 또는 CPU 부하 조건이 충족되지 않았다. 모델 전체 다운로드·설치·추론이 시작되지 않았다. 준비된 실행기의 구문, 61건 입력 선택 및 원천 해시를 검증했다. 가중치 호환성·최종 예측은 미검증이다. HSWM의 42/61이나 다른 논문의 F1로 이 모델과의 순위를 정할 수 없다. [실행 준비](prepare_verisci_dev.sh) · [61건 비교 실행기](compare_verisci_dev.py)
+공식 가중치 두 개를 버전별 URL에서 내려받아 바이트를 확인했다. 근거 선택기 압축 파일의 SHA-256은 `7a69a41bd7a708601818cb0f9971ca7c3af61a60751bd71cf47ab07bc3858969`, 라벨 판정기는 `6a9289cf2dd2c1532746717244242b470a7686c4a943fcf7b5f81cb6b531b60f`다. 초기 관리 실행 세 차례는 자원 대기 단계에서 만료됐고, 이후 일반 설치는 공유 파일시스템에서 PyTorch 헤더를 쓰다가 시간 한도에 도달했다. 공식 CPU wheel 24개를 보존하고, 추론에 쓰지 않는 C++ 개발 헤더만 제외해 나머지 파일을 한 번씩 실체화하면서 원 배포 RECORD를 검증했다. 실행 중 셸 파일을 수정하면서 설치 직후 명령이 끊겼다. 런타임과 가중치를 재사용해 추론만 다시 제출했으나 호스트 CPU 부하가 600초 대기 창에서도 실행 기준을 넘었다. 최종 시점까지 61건의 예측 파일은 생성되지 않았고 전용 모델의 우열은 미측정이다. 준비 파일은 보존했고, 실행기는 시작할 때 셸 판본을 복사해 공유 체크아웃 편집이 실행 중인 명령을 바꾸지 않도록 수정했다. [실행 환경 잠금](verisci-cpu-cp311-requirements.txt) · [실행 준비](prepare_verisci_dev.sh) · [61건 비교 실행기](compare_verisci_dev.py)
 
 ## 재현과 입력 결속
 
@@ -57,8 +57,8 @@ proxmox-scratch run hswm-open-nli-comparison --timeout 900 --wait-seconds 180 --
 python3 "$d/grade_open_comparison.py" .hswm-local/judgment-scifact-v1 "$p/operator-decisions.json" "$p/full-nli-verified.json" --cited-scores .hswm-local/refutation-transfer-20261203/direction-confirmed.json
 ```
 
-전용 비교 경로는 다음 명령으로 시작한다. 이 경로의 결과 파일이 실제로 생긴 뒤 채점기에 `--verisci-dev "$p/verisci-dev.json"`를 추가하면 문서의 훈련 중복 유무와 근거 포함 정답률을 함께 볼 수 있다.
+전용 비교 경로는 아래와 같다. 준비된 관리 산출물의 `verisci-dev`를 `VERISCI_PREPARED_ROOT`로 지정하면 기존 런타임·가중치를 읽고 추론만 수행한다. 결과 파일이 생성되면 채점기에 `--verisci-dev "$p/verisci-dev.json"`를 추가하면 문서의 훈련 중복 유무와 근거 포함 정답률을 함께 볼 수 있다.
 
 ```sh
-proxmox-scratch run hswm-verisci-dev --timeout 1200 --wait-seconds 300 --max-bytes 8589934592 --ram-bytes 4294967296 -- bash "$d/prepare_verisci_dev.sh"
+proxmox-scratch run hswm-verisci-dev --timeout 3600 --wait-seconds 300 --max-bytes 8589934592 --ram-bytes 4294967296 -- bash "$d/prepare_verisci_dev.sh"
 ```

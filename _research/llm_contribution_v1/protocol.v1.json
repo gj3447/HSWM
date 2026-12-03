@@ -1,0 +1,61 @@
+{
+  "contract": "hswm-llm-contribution/v1",
+  "acceptance": "A11",
+  "recorded_on": "2026-12-03",
+  "authority": "SECONDARY_AI",
+  "research_module": "https://github.com/gj3447/HOW_TO_hswm-llm-contribution (steps S1-S5)",
+  "question": "Does the LLM inside HSWM (code search first, LLM proposes, every proposal checked against the known labels and executed in code) predict unseen cases better than code alone, a budget-matched uniform prior and the same LLM alone?",
+  "approval": {
+    "purpose": "hswm-llm-contribution/v1",
+    "file": ".hswm-local/approvals/llm-contribution-20261203.json",
+    "endpoint": "http://127.0.0.1:18801/v1",
+    "model": "qwen3-4b-real",
+    "cap": 1000,
+    "expires": "2026-12-04T15:00:00Z",
+    "user_words": "환경 키워줘봐 ㄱㄱ 푸시해줘 비공개로 만들어 일단 ㅇㅇ 모델 호출 승인할게"
+  },
+  "code": {
+    "path": "_research/llm_contribution_v1/scaled_env.py",
+    "sha256": "16daf6de29ddb6a3ec81f06feecc5258392b8dce7abf6c09d2d73375e5db0dfe"
+  },
+  "environment": "variables n in {10,14} x names {SEMANTIC, ANON} x label noise {0, 0.05} x target literals {3,4,5,6}; 3 tasks per cell = 96 tasks per seed; 128 sampled inputs: train 48 / gate 16 / audit 64 (audit clean)",
+  "seeds": [
+    201,
+    202,
+    203
+  ],
+  "provider": "one call per task: temperature 0.7, top_p 0.8, top_k 20, seed = run seed, no thinking, 512 tokens, 60 s, no retry; failures recorded and scored as no candidates",
+  "pilots": {
+    "seed": 200,
+    "calls": 16,
+    "use": "checked parsing and changed the prompt once (the LLM listed memorized rows; the prompt now states the rule class every code arm already uses). Excluded from all analyses."
+  },
+  "arms": {
+    "CODE": "first 256 read-once rules by increasing literal count, fewest known-label errors, ties fewer literals then order",
+    "SHAM": "CODE pool + m uniform-prior rules, m = parseable LLM candidates of that task",
+    "HYBRID": "CODE pool + parseable LLM candidates, same selection",
+    "LLM_ONLY": "first parseable LLM candidate, unchecked; train+gate majority constant if none"
+  },
+  "primary_budget": 256,
+  "criterion": {
+    "test": "per task d = HYBRID audit correct - baseline audit correct, pooled over the 288 tasks of the three seeds; one-sided exact sign test over tasks with d != 0",
+    "pass": "p < 0.05 and sum(d) > 0 in each of the three seeds",
+    "K-CODE": "HYBRID vs CODE",
+    "K-PRIOR": "HYBRID vs SHAM",
+    "K-HSWM": "HYBRID vs LLM_ONLY",
+    "claims": {
+      "CL2 (LLM adds beyond code and a uniform prior)": "SUPPORTED only if K-CODE and K-PRIOR both pass; REFUTED_IN_ENVIRONMENT if neither passes",
+      "CL1 (HSWM makes the same LLM learn better)": "K-HSWM pass alone shows HYBRID beats the bare LLM; it is attributed to the LLM only together with K-PRIOR. If K-HSWM passes and K-PRIOR fails, the gain is recorded as coming from code, not from the LLM"
+    }
+  },
+  "secondary": [
+    "HYBRID@256 vs CODE@4096 (do the LLM's few candidates beat 3840 more enumerated rules)",
+    "per cell: SEMANTIC vs ANON difference of HYBRID - SHAM (name prior)",
+    "rate at which HYBRID selects an LLM candidate",
+    "parse rate and failures"
+  ],
+  "nonclaims": [
+    "one 4B model at temperature 0.7; a failure is about this model and prompt, not LLMs in general",
+    "authored synthetic read-once rules; no claim about other rule families"
+  ]
+}

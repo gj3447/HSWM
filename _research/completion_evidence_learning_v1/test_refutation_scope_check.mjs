@@ -78,3 +78,17 @@ test('both dated readings must be cited with consistent units and groups', () =>
   assert.equal(review(question,[readings[0], readings[1].replace('minutes','seconds')],[0,1]).status,'HOLD')
   assert.equal(review(question,[...readings,readings[0].replace('2 minutes','7 minutes')],[0,1]).status,'HOLD')
 })
+
+test('polar measurement queries use the same period, value, unit and source group', () => {
+  const a = 'The recorded total tickets of hall A in 2018 was 2,080 tickets.'
+  const b = 'The recorded total tickets of hall B in 2018 was 1,030 tickets.'
+  const compare = 'Was the total tickets of hall A smaller than that of hall B in 2018?'
+  assert.equal(review(compare,[a,b],[0,1]).reason, 'CONTRADICTED_BY_REPORTED_VALUES')
+  assert.equal(review(compare,[a,b],[0]).reason, 'MISSING_GROUP_OR_PERIOD')
+  assert.equal(review(compare,[a,b.replace('2018','2019')],[0,1]).status, 'HOLD')
+  assert.equal(review(compare,[a,b,a.replace('2,080','980')],[0,1]).status, 'HOLD')
+  assert.equal(review('Was the total tickets of hall A 2,080 tickets in 2018?',[a]).reason,'EVIDENCE_SUPPORTS_CLAIM')
+  assert.equal(review('Was the total tickets of hall A 980 tickets in 2018?',[a]).status, 'CONFIRMED_IN_SCOPE')
+  assert.equal(review('Was the total tickets of hall A 980 passengers in 2018?',[a]).status, 'HOLD')
+  assert.equal(review('Was the total tickets of hall A 2,08 tickets in 2018?',[a]).status,'HOLD')
+})

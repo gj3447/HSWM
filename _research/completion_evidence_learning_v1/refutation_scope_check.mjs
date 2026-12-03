@@ -218,6 +218,52 @@ function comparePredicate(claim, question, sentences, cited) {
     checks: Object.fromEntries(relation.map(key => [key, true])), claimSha256: hash(question),
     evidenceSha256: indices.map(i => hash(sentences[i])), roleSha256: Object.fromEntries(relation.map(k => [k, hash(claim[k])]))}
 }
+// Polar questions about a reported indicator. Here a year is an observation key;
+// the answer just compares the recorded numbers, without making a population inference.
+const recordedNumber = '(-?(?:[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,12})(?:\\.[0-9]{1,6})?)'
+const observationYear = '([12]\\d{3})'
+const countReading = new RegExp(`^(?:the )?recorded ${noun} of ${noun} in ${observationYear} was ${recordedNumber} ${unit}\\.$`)
+const equalsQuery = new RegExp(`^(?:was|is) (?:the )?${noun} of ${noun} ${recordedNumber} ${unit} in ${observationYear}\\?$`)
+const orderQuery = new RegExp(`^(?:was|is) (?:the )?${noun} of ${noun} (larger|higher|greater|lower|smaller|less) than (?:that of )?${noun} in ${observationYear}\\?$`)
+const decimalValue = text => Number(text.replaceAll(',', ''))
+function indicatorQuestion(question) {
+  const s = normalize(question)
+  if (risk.test(s) || /[;:“”]/.test(s)) return null
+  const eq = equalsQuery.exec(s)
+  const order = eq ? null : orderQuery.exec(s)
+  if (!eq && !order) return null
+  const metric = name((eq ?? order)[1]), left = name((eq ?? order)[2])
+  const groups = eq ? [left] : [left, name(order[4])]
+  if (new Set(groups).size !== groups.length || [metric, ...groups].some(role => extraClause.test(role))) return null
+  return {metric, groups, year: (eq ?? order)[5], unit: eq ? namedUnit(eq[4]) : null,
+    value: eq ? decimalValue(eq[3]) : null, direction: order ? (up.has(order[3]) ? 1 : -1) : null}
+}
+
+function verifyIndicator(target, question, sentences, cited) {
+  const values = new Map(), indices = []
+  let commonUnit = target.unit
+  for (const [i, text] of sentences.entries()) {
+    const normalized = normalize(text)
+    if (risk.test(normalized) && normalized.includes(target.metric)) return held('QUALIFIED_SOURCE')
+    const m = countReading.exec(normalized)
+    if (!m || name(m[1]) !== target.metric || !target.groups.includes(name(m[2])) || m[3] !== target.year) continue
+    const group = name(m[2]), u = namedUnit(m[5]), value = decimalValue(m[4])
+    if (commonUnit && u !== commonUnit) return held('MEASUREMENT_UNIT_MISMATCH')
+    commonUnit = u
+    if (values.has(group) && values.get(group).value !== value) return held('AMBIGUOUS_GROUP_READINGS')
+    const fromCitation = cited.includes(i)
+    values.set(group, {value, cited: fromCitation || Boolean(values.get(group)?.cited)})
+    if (fromCitation) indices.push(i)
+  }
+  if (!target.groups.every(group => values.get(group)?.cited)) return held('MISSING_GROUP_OR_PERIOD')
+  const [a, b] = target.groups.map(group => values.get(group).value)
+  const supports = target.direction === null ? a === target.value : compare(a,b) === target.direction
+  const checks = {groups:true, metric:true, observationScope:true, unit:true}
+  if (supports) return held('EVIDENCE_SUPPORTS_CLAIM', indices, checks)
+  return {status: 'CONFIRMED_IN_SCOPE', reason:'CONTRADICTED_BY_REPORTED_VALUES', indices, checks,
+    claimSha256:hash(question), evidenceSha256:indices.map(i => hash(sentences[i])), measurementUnit:commonUnit,
+    roleSha256:{groups:target.groups.map(hash), metric:hash(target.metric), time:hash(target.year)}}
+}
 export function reviewRefutation({question, sentences, cited}) {
   if (typeof question !== 'string' || !Array.isArray(sentences) ||
       sentences.some(s => typeof s !== 'string') || !Array.isArray(cited) || !cited.length ||
@@ -227,6 +273,8 @@ export function reviewRefutation({question, sentences, cited}) {
   if (sentences.some(s => /\b(?:retracted|withdrawn|misreported|superseded|erratum|incorrectly reported|measurements? (?:were|was) invalid)\b/i.test(s))) {
     return held('SOURCE_CORRECTION_REQUIRES_REVIEW')
   }
+  const indicator = indicatorQuestion(question)
+  if (indicator) return verifyIndicator(indicator, question, sentences, cited)
   const event = eventFact(question)
   if (event) return compareEvent(event, question, sentences, cited)
   const predicate = predicateFact(question)

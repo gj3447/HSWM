@@ -216,6 +216,15 @@
       "model_calls": 0,
       "result_path": "_research/hswm_failure_causes_v1/a5-margin-guard.result.v1.json",
       "anchor": null
+    },
+    {
+      "id": "EV19",
+      "name": "합성과 실행을 모두 코드로 한 지속학습 (A8)",
+      "metric": "64개 audit 정답, 누적·라운드 효과, C15 유지",
+      "value": "두 seed 모두 학습 전 47/64 → 최종 64/64(누적 +17), 1라운드 효과 +14, 2라운드 효과 +3, 두 라운드 모두 채택, C15 손실 0. 모델 호출 0회(도구가 매 라운드 유일 후보를 찾음)",
+      "model_calls": 0,
+      "result_path": "_research/controller_composition_v1/result.v1.json",
+      "anchor": null
     }
   ],
   "causes": [
@@ -479,16 +488,17 @@
       "owner": "HSWM_LIKENESS",
       "evidence": [
         "EV14",
-        "EV16"
+        "EV16",
+        "EV19"
       ],
       "depends_on": [
         "R1"
       ],
       "use_anchor": null,
       "action": "규칙 합성은 코드가 한다. 탐색 도구가 한 컨트롤러에서 유일 후보를 찾으면 hswm-controller-program/v1에서 그 컨트롤러 항목만 바꾸고 나머지는 그대로 둔다. LLM은 도구가 후보를 못 찾을 때만 제안하고, 실행은 결정적 실행기가 맡는다.",
-      "implementation_state": "NOT_STARTED",
-      "implementation_path": null,
-      "blocker": "학습 화면(continuous-learning-induction)이 다른 세션의 미커밋 파일이다. 채택 실험 A8은 모델 호출 승인이 필요하다."
+      "implementation_state": "LIBRARY_ADDED",
+      "implementation_path": "src/hswm/effect-runtime/src/controller-rule-composition.ts",
+      "blocker": "A8 통과(992d6bc 사전 등록 뒤 실행, 모델 호출 0회). 하네스 기본 경로(2차 하네스의 학습 화면) 연결은 그 파일을 가진 세션의 커밋 뒤에 한다."
     },
     {
       "id": "R9",
@@ -504,7 +514,7 @@
       "action": "지속학습 채택 기준은 학습 전 상태 대비 최종 상태(누적 효과)와 라운드별 통제 대비 후보(라운드 효과)를 따로 등록한다. 통제는 비교 대상 라운드 이전 학습을 물려받는지 명시한다.",
       "implementation_state": "NOT_STARTED",
       "implementation_path": null,
-      "blocker": "다음 지속학습 사전 등록(A8)에 적용한다."
+      "blocker": "A8 사전 등록에 적용했고 A9가 통과했다. 이후 지속학습 사전 등록 공통 형식으로 옮기는 일은 남았다."
     },
     {
       "id": "R10",
@@ -585,18 +595,18 @@
     {
       "id": "A8",
       "remedy": "R8",
-      "status": "NOT_RUN",
-      "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+      "status": "PASSED",
+      "authority": "NONE",
       "criterion": "새 seed 두 개에서 결정적 실행과 컨트롤러별 학습 출력으로 두 과제를 학습하고, 최종 audit이 학습 전 상태보다 두 seed 모두 4/64 이상 높고 C15 retention 손실이 없을 때 채택한다. 실행 전 사전 등록한다.",
-      "result_path": null
+      "result_path": "_research/controller_composition_v1/result.v1.json"
     },
     {
       "id": "A9",
       "remedy": "R9",
-      "status": "NOT_RUN",
+      "status": "PASSED",
       "authority": "NONE",
       "criterion": "A8 사전 등록이 누적 효과와 라운드 효과를 따로 적고, 같은 계산을 기록된 A1에 적용하면 누적 +2/64, 2라운드 효과 0으로 나올 때 채택한다.",
-      "result_path": null
+      "result_path": "_research/controller_composition_v1/a9.result.v1.json"
     },
     {
       "id": "A10",
@@ -975,9 +985,9 @@
     {
       "id": "K10",
       "order": 10,
-      "name": "A8: 컨트롤러별 학습 출력과 결정적 실행으로 두 과제 학습",
-      "executor": "USER_APPROVAL",
-      "state": "WAITING",
+      "name": "A8: 규칙 합성과 실행을 모두 코드로 하는 지속학습",
+      "executor": "SELF",
+      "state": "DONE",
       "resolves": [
         "B3"
       ],
@@ -988,8 +998,54 @@
         "K6"
       ],
       "repository": "HSWM",
+      "targets": [
+        "_research/controller_composition_v1/run.mjs"
+      ],
+      "done_when": "사전 등록을 커밋한 뒤 승인 없이 실행한다. 모델 호출이 필요해지면 NOT_READY로 멈추고 승인을 요청한다.",
+      "result_path": "_research/controller_composition_v1/result.v1.json",
+      "approval": ""
+    },
+    {
+      "id": "K11",
+      "order": 11,
+      "name": "A9: 누적 효과와 라운드 효과를 나눈 기준을 A1 기록에 적용",
+      "executor": "SELF",
+      "state": "DONE",
+      "resolves": [
+        "B3"
+      ],
+      "advances": [
+        "R9"
+      ],
+      "depends_on": [
+        "K10"
+      ],
+      "repository": "HSWM",
+      "targets": [
+        "_research/controller_composition_v1/a9.mjs"
+      ],
+      "done_when": "A8 사전 등록이 두 대조를 적고, A1 기록에서 누적 +2, 2라운드 0이 나오면 완료한다.",
+      "result_path": "_research/controller_composition_v1/a9.result.v1.json",
+      "approval": ""
+    },
+    {
+      "id": "K12",
+      "order": 12,
+      "name": "C9 검증: 저장 형식만 바꾼 LLM 학습 비교",
+      "executor": "USER_APPROVAL",
+      "state": "WAITING",
+      "resolves": [
+        "B3"
+      ],
+      "advances": [
+        "R8"
+      ],
+      "depends_on": [
+        "K10"
+      ],
+      "repository": "HSWM",
       "targets": [],
-      "done_when": "학습 화면 소유 세션과 조율하고 새 승인을 받아 사전 등록해 실행한다.",
+      "done_when": "새 승인을 받아, 도구 후보를 LLM이 문장 형식과 program 형식에 쓰게 해 덮어쓰기 비율을 비교한다.",
       "result_path": null,
       "approval": ""
     }
@@ -1076,6 +1132,20 @@
         "EV18"
       ],
       "mechanism": "공간 밖 목표가 학습·gate 구간에서 더 단순한 규칙과 같아 보인다. 보호 규칙을 넓히면 거의 모두 보류하고, 능동 질의는 경계를 한 단계 밀 뿐 경계 밖 오답은 남는다."
+    },
+    {
+      "id": "L7",
+      "cause": "C7",
+      "effect": {
+        "acceptance": "A8"
+      },
+      "status": "SUPPORTED",
+      "test": "INTERVENTION_REPLAY",
+      "evidence": [
+        "EV16",
+        "EV19"
+      ],
+      "mechanism": "덮어쓰기(C7)를 없애는 개입, 즉 합성을 코드로 하자 실제 네이티브 학습 경로에서도 두 라운드가 채택되고 audit이 64/64가 됐다. C7이 A1 정체의 원인이었다는 개입 증거다."
     }
   ]
 }

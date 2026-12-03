@@ -1,0 +1,40 @@
+{
+  "schema": "hswm-split-criterion-a9/v1",
+  "modelCalls": 0,
+  "inputs": {
+    "a1ResultSha256": "90c3f658b2766967d1544a8f3437792c6095b8c4bb20af420d4c30aa1b476f60",
+    "a8PreregistrationSha256": "976d098bf5a9e91e95d62dd70c4370dd50324fa65e88da7b677cee44870b5397"
+  },
+  "a8NamesBothContrasts": true,
+  "seeds": [
+    {
+      "seed": 41,
+      "audit": {
+        "initial": 47,
+        "afterRound1": 49,
+        "final": 49,
+        "control1": 47,
+        "control2": 49
+      },
+      "cumulative": 2,
+      "round1": 2,
+      "round2": 0
+    },
+    {
+      "seed": 53,
+      "audit": {
+        "initial": 47,
+        "afterRound1": 49,
+        "final": 49,
+        "control1": 47,
+        "control2": 49
+      },
+      "cumulative": 2,
+      "round1": 2,
+      "round2": 0
+    }
+  ],
+  "acceptance": {
+    "A9": "PASSED"
+  }
+}

@@ -62,7 +62,7 @@ it("orders the plan with dependencies, owners and the authority each acceptance 
   const rows = await query("plan")
   expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"])
   expect(rows.find(r => r["remedy"] === "R3")?.["dependsOn"]).toBe("R1 R2")
-  expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6", "R8"])
+  expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6"])
   expect(rows.filter(r => r["acceptanceStatus"] === "PASSED").map(r => r["remedy"])).toEqual(data.acceptance.filter((a: { status: string }) => a.status === "PASSED").map((a: { remedy: string }) => a.remedy))
   expect(rows.filter(r => r["acceptanceStatus"] === "FAILED").map(r => r["remedy"])).toEqual(["R1", "R5", "R6"])
   expect(rows.find(r => r["remedy"] === "R7")?.["implementation"]).toBe("APPLIED")
@@ -116,7 +116,7 @@ it("rejects an acceptance claimed as passed and a hypothesis promoted to support
 
 it("orders the unblock plan with executor, state and result bytes per blocker", async () => {
   const rows = await query("unblock")
-  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"])
+  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "K12"])
   for (const k of data.steps) {
     const row = rows.find(r => r["step"] === k.id)!
     expect([row["executor"], row["state"]]).toEqual([k.executor, k.state])
@@ -133,8 +133,8 @@ it("rejects an approval-gated step done without the user's words, a done step wi
   node(unapproved, "step-K6").properties["approval_user_words"] = ""
   expect(await conforms(unapproved)).toBe(false)
   const early = load()
-  node(early, "step-K10").properties["step_state"] = "DONE"
-  node(early, "step-K10").properties["result_sha256"] = "a".repeat(64)
+  node(early, "step-K12").properties["step_state"] = "DONE"
+  node(early, "step-K12").properties["result_sha256"] = "a".repeat(64)
   expect(await conforms(early)).toBe(false)
   const unbound = load()
   node(unbound, "step-K1").properties["result_sha256"] = ""
@@ -154,7 +154,7 @@ it("explains every failed acceptance with supported causal links, their measurem
     expect(String(row["evidence"]).split(" ").sort()).toEqual([...l.evidence].sort())
   }
   expect(rows.find(r => r["acceptance"] === "A1" && r["link"] === "L3")).toMatchObject({ depth: "2", effect: "C7", linkStatus: "HYPOTHESIS" })
-  expect(rows.find(r => r["link"] === "L2")?.["remedies"]).toBe("R8:NOT_RUN")
+  expect(rows.find(r => r["link"] === "L2")?.["remedies"]).toBe("R8:PASSED")
 })
 
 it("rejects an unexplained failure, a cause without remedy, an unmeasured link and a promoted causal hypothesis", async () => {

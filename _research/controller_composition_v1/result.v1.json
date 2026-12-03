@@ -1,0 +1,111 @@
+{
+  "schema": "hswm-controller-composition-result/v1",
+  "preregistration": "_research/controller_composition_v1/protocol.v1.json",
+  "preregistrationSha256": "976d098bf5a9e91e95d62dd70c4370dd50324fa65e88da7b677cee44870b5397",
+  "nativeCommit": "ee8988c13b1c0bfbd063da58785ff1c82aa2b488",
+  "localRawSummarySha256": "710afecafba49867a3ca3a90b4c9dbe816af9a16ca4f9d6ead3f48eac881f561",
+  "localRawRoot": ".hswm-local/controller-composition-20261203 (not committed)",
+  "providerCalls": 0,
+  "acceptance": {
+    "A8": "PASSED"
+  },
+  "note": "No provider call was needed: the rule-search tool found one candidate in every round, so learning, composition and prediction all ran in code. The two seeds are replications of the same deterministic computation.",
+  "seeds": [
+    {
+      "seed": 67,
+      "contrasts": {
+        "cumulative": 17,
+        "rounds": [
+          {
+            "round": 1,
+            "effect": 14,
+            "controlInheritsEarlierRounds": false
+          },
+          {
+            "round": 2,
+            "effect": 3,
+            "controlInheritsEarlierRounds": true
+          }
+        ],
+        "retentionC15": 0
+      },
+      "auditCorrect": {
+        "GATED": 64,
+        "CONTROL": 61,
+        "UNGATED": 64
+      },
+      "rules": {
+        "GATED": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"},{\"controller\":\"controller-D15\",\"expression\":\"(pressed AND (blueLamp OR power))\"}]}",
+        "CONTROL": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"}]}",
+        "UNGATED": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"},{\"controller\":\"controller-D15\",\"expression\":\"(pressed AND (blueLamp OR power))\"}]}"
+      },
+      "gates": [
+        {
+          "round": 1,
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE"
+        },
+        {
+          "round": 2,
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE"
+        }
+      ],
+      "calls": {
+        "provider": 0,
+        "deterministic": 72,
+        "delegated": []
+      }
+    },
+    {
+      "seed": 79,
+      "contrasts": {
+        "cumulative": 17,
+        "rounds": [
+          {
+            "round": 1,
+            "effect": 14,
+            "controlInheritsEarlierRounds": false
+          },
+          {
+            "round": 2,
+            "effect": 3,
+            "controlInheritsEarlierRounds": true
+          }
+        ],
+        "retentionC15": 0
+      },
+      "auditCorrect": {
+        "GATED": 64,
+        "CONTROL": 61,
+        "UNGATED": 64
+      },
+      "rules": {
+        "GATED": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"},{\"controller\":\"controller-D15\",\"expression\":\"(pressed AND (blueLamp OR power))\"}]}",
+        "CONTROL": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"}]}",
+        "UNGATED": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"},{\"controller\":\"controller-D15\",\"expression\":\"(pressed AND (blueLamp OR power))\"}]}"
+      },
+      "gates": [
+        {
+          "round": 1,
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE"
+        },
+        {
+          "round": 2,
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE"
+        }
+      ],
+      "calls": {
+        "provider": 0,
+        "deterministic": 72,
+        "delegated": []
+      }
+    }
+  ]
+}

@@ -182,3 +182,16 @@ code changed. Consumer E15 (preregistered `2f6e5b1`, 480 native calls, `0bf9b7e`
   - Cue generalisation: cues fired on 24/40 paraphrased count questions.
   - An in-runtime guard that hands an unanswered query to the next arm in the same activation (it needs a forced-arm decision in the shared
     activation runtime).
+
+## Addendum 9 (2026-12-03): second-document replication (E16) and type-directed decoding (E17)
+
+- **E16** (preregistered `b4ee2db`, 262 native calls) replicated E15 on the HSWM atlas topic `causal_composition_experiment_spine`
+  (HSWM `58f1d4f`). There the native path was weak on negation (12/30 in TRAIN).
+  - The v3 policy learned `SELECT`: 16/16 in TRAIN, selected on 24/30 in AUDIT.
+  - Guarded negation scored 27/30 vs 14/30 (13/0, p=2.4e-4), and counts 18/32 vs 2/32.
+  - Selection therefore follows which operator is better on the document. On the seminar it rightly stayed with `explain`.
+- **E17** (preregistered `d2d77d2`, HSWM `89c4a1c`) added `workspaceQueryPattern`. The declared answer structure types the grammar:
+  numeric codes admit only COUNT, term codes only SELECT.
+  - Counts compiled as SELECT went from 12 to 0.
+  - Guarded counts scored 27/32 vs 4/32 (23/0, p=2.4e-7), and negation 27/30 vs 16/30.
+  - The remaining failures are segment labels. These are a finite, caller-known set and can be typed the same way.

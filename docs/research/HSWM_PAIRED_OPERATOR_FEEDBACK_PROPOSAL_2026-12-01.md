@@ -213,3 +213,14 @@ p=4.9e-4). The earlier out-of-language items, now expressible, stayed undecided 
 wrong counting unit (OCCURRENCE vs DISTINCT) and every query with the right unit was correct. Five wrong-unit or forced queries produced
 a count that happened to be an option, so the option check passed a wrong answer. `UNSUPPORTED` was still never returned (0 of 600 rows).
 The results-log entry for E19 is deferred: `F1_R8_RESULTS_LOG.md` carries another session's uncommitted lines.
+
+## Addendum 12 (2026-12-03): count unit repair, held-out second document (E20)
+
+HSWM `3f5d7f0` adds an opt-in interpreter option `hswm-count-unit-repair/v1`: with declared numeric options, if the count under the
+stated OCCURRENCE/DISTINCT unit is not a listed option and the other unit's count is exactly one listed option, the interpreter answers
+with that unit and records the repair. The rule was chosen by replaying the E19 seminar queries (no calls), so consumer E20
+(preregistered `d71309c`, 382 native calls, `0d91c3a`) tested it on the second document with new items: new-predicate items guarded
+29/30 vs 8/30 (21/0, p=9.5e-7), in-language counts 30/32 vs 3/32, NOT_STATED 27/30 vs 16/30, inexpressible conditions 5/30 vs 5/30.
+On the same queries without repair the first two are 25 and 29: the repair added 5 items (unit errors were 5 of 30 here, 20 of 41 on the
+seminar). Cost: of 5 answered queries for inexpressible conditions 3 were wrong, one of them created by the repair. `UNSUPPORTED` was
+never returned. The results-log entry is deferred as in Addendum 11.

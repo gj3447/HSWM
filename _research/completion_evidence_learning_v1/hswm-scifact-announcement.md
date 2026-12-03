@@ -20,4 +20,10 @@ AI가 반박이라고 고른 46건, 무엇부터 읽어야 할까? SciFact 243�
 
 가장 궁금한 반례는 **관련 문장을 제대로 인용했는데도 지지와 반박을 반대로 판정한 사례**입니다. 문헌의 공개 식별자, 주장, 근거 문장 번호와 이견을 알려주시면 같은 조건에서 다시 살펴볼 수 있습니다. 집계를 검토한 경우에는 사용한 Git 커밋과 영수증 해시, 차이가 난 최초 지표를 함께 적어주세요. 원 모델 출력을 다시 생성하는 실험과 공개 집계의 분모·출처를 확인하는 작업은 따로 기록합니다.
 
-[공개 검증 기록과 검산 명령](foundation-research-brief-20261203.md) · [논문 인용 정보](hswm-scifact-paper.bib)
+[VeriSci 61쌍을 포함한 검증 영수증](receipts/bebc8036181ef69d6d5e1da2923655cac28f24e83c11d53fa196bb7c96cf204e.json) · [이전 집계 기록](receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json) · [논문 인용 정보](hswm-scifact-paper.bib)
+
+Git 이력이 있는 연구 저장소 루트에서 다음 명령으로 새 영수증을 확인할 수 있습니다.
+
+```sh
+python3 _research/completion_evidence_learning_v1/publication_snapshot.py check _research/completion_evidence_learning_v1/receipts/bebc8036181ef69d6d5e1da2923655cac28f24e83c11d53fa196bb7c96cf204e.json
+```

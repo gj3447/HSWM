@@ -58,7 +58,11 @@ def html_body(markdown: Path, figure: Path | None, base: str) -> tuple[str, str,
     blocks.extend(
         [
             f"<h1>{inline(title, base)}</h1>",
-            '<div class="byline">' + "<br/>".join(inline(row, base) for row in metadata) + "</div>",
+            '<div class="byline"><div class="authors">'
+            + inline(metadata[0], base)
+            + "</div>"
+            + "<br/>".join(inline(row, base) for row in metadata[1:])
+            + "</div>",
         ]
     )
     while i < len(lines):
@@ -98,7 +102,8 @@ def html_body(markdown: Path, figure: Path | None, base: str) -> tuple[str, str,
             )
             continue
         else:
-            blocks.append(f"<p>{inline(line, base)}</p>")
+            cls = ' class="reference"' if re.match(r"^\[\d+\] ", line) else ""
+            blocks.append(f"<p{cls}>{inline(line, base)}</p>")
         i += 1
     return "".join(blocks), title, author
 
@@ -123,7 +128,7 @@ def main() -> None:
         base = directory / "paper-base.pdf"
         html_path.write_text(
             f"""<!doctype html><html lang="ko"><meta charset="utf-8"><style>
-    @page{{size:A4;margin:18mm 17mm 28mm}}body{{font-family:'Noto Sans CJK KR','Noto Sans KR',sans-serif;color:#17212b;font-size:10pt;line-height:1.62}}h1{{font-size:21pt;word-break:keep-all;text-wrap:balance;line-height:1.3;margin:0 0 4mm}}h2,h3{{break-after:avoid}}h2{{color:#005b8f;border-left:3px solid #0072b2;padding-left:3mm;margin-top:8mm;font-size:14pt}}h3{{color:#1f4c6e;font-size:11.5pt;margin-top:6mm}}p{{text-align:justify;margin:0 0 3mm}}a{{color:#006daa;text-decoration:none}}.byline{{background:#eaf2f8;padding:3mm;border-radius:3mm;font-size:8.8pt;margin-bottom:6mm}}figure{{break-inside:avoid;margin:4mm 0}}figure img{{width:100%;border:.4pt solid #d8dee6}}figcaption{{text-align:center;color:#52606d;font-size:8pt}}table{{width:100%;border-collapse:collapse;font-size:8.3pt;break-inside:avoid}}th{{background:#005b8f;color:white;text-align:left}}td,th{{border:.35pt solid #c8d2dc;padding:2mm;vertical-align:top}}td{{background:#f8fafc}}</style><body>{body}</body></html>""",
+    @page{{size:A4;margin:18mm 17mm 28mm}}body{{font-family:'Noto Sans CJK KR','Noto Sans KR',sans-serif;color:#17212b;font-size:10pt;line-height:1.62}}h1{{font-size:21pt;word-break:keep-all;text-wrap:balance;line-height:1.3;margin:0 0 4mm}}h2,h3{{break-after:avoid}}h2{{color:#005b8f;border-left:3px solid #0072b2;padding-left:3mm;margin-top:8mm;font-size:14pt}}h3{{color:#1f4c6e;font-size:11.5pt;margin-top:6mm}}p{{text-align:justify;margin:0 0 3mm}}a{{color:#006daa;text-decoration:none}}.byline{{background:#eaf2f8;padding:3mm;border-radius:3mm;font-size:8.8pt;margin-bottom:6mm}}.byline .authors{{font-size:12pt;margin-bottom:1.2mm}}.byline .authors strong{{font-size:8.8pt;color:#52606d}}p.reference{{text-align:left}}figure{{break-inside:avoid;margin:4mm 0}}figure img{{width:100%;border:.4pt solid #d8dee6}}figcaption{{text-align:center;color:#52606d;font-size:8pt}}table{{width:100%;border-collapse:collapse;font-size:8.3pt;break-inside:avoid}}th{{background:#005b8f;color:white;text-align:left}}td,th{{border:.35pt solid #c8d2dc;padding:2mm;vertical-align:top}}td{{background:#f8fafc}}</style><body>{body}</body></html>""",
             encoding="utf-8",
         )
         subprocess.run(

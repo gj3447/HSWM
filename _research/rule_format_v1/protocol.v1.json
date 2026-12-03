@@ -1,0 +1,30 @@
+{
+  "contract": "hswm-rule-format/v1",
+  "recorded_on": "2026-12-03",
+  "authority": "SECONDARY_AI",
+  "acceptance": "A6",
+  "remedy": "R6",
+  "step": "K7",
+  "question": "With the same stored rule on the same cases, does the LLM execute it more correctly when the rule is written as an hswm-controller-program/v1 object than as an English sentence?",
+  "approval_purpose": "hswm-weak-link-acceptance/v1",
+  "endpoint": "http://127.0.0.1:18801/v1",
+  "model": "qwen3-4b-real",
+  "rule": {
+    "source": "GATED rule of the 2026-10-15 assisted study and of A1 (both seeds)",
+    "SENTENCE": "The door opens when manualRelease is true or (power is true and locked is false).",
+    "PROGRAM": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"manualRelease OR (power AND NOT locked)\",\"rules\":[]}",
+    "equivalence": "checked before any call with boolean-rule-domain sameBooleanFunction; the run refuses otherwise"
+  },
+  "cases": "the 64 audit cases of the recorded continual protocol (cf9d2335...), controllers C15 and D15, in protocol order, chunks of 8",
+  "prompt": "the recorded assisted prediction view (renderAssistedTask) of a recorded prediction payload with only storedRule.semanticText and the cases replaced",
+  "decoding": "temperature 0.7, top_p 0.8, top_k 20, provider seed = run seed, no thinking, 256 tokens, 30 s, structured output with an exact-length bit pattern, no retry",
+  "seeds": [41, 53],
+  "order": "seed 41: SENTENCE then PROGRAM; seed 53: PROGRAM then SENTENCE",
+  "criterion": {
+    "minimum_program_minus_sentence": 2,
+    "statement": "A6 passes when, in both seeds, PROGRAM is correct against the labels on at least 2 more of the 64 audit cases than SENTENCE. An invalid chunk counts all its cases as incorrect. Otherwise it fails; no rerun under this registration."
+  },
+  "secondary": ["fidelity: agreement with the rule's own value per case", "invalid chunks per format"],
+  "provider_call_cap_total": 32,
+  "nonclaims": ["one rule, one model, two seeds; no claim about other rules or formats"]
+}

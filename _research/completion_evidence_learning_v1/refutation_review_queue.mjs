@@ -1,5 +1,5 @@
 /** Route two source-bound decisions without consulting reference labels. */
-function citedRefutation(signal) {
+export function citedRefutation(signal) {
   const indices = signal?.indices
   return signal?.category === 'REFUTED' && signal.certificateValid === true &&
     Array.isArray(indices) && indices.length > 0 && indices.length <= 5 &&

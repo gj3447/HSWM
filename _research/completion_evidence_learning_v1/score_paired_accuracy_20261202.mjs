@@ -8,7 +8,9 @@ import { pathToFileURL } from 'node:url'
 const [prepared, data, ...flags] = process.argv.slice(2)
 const reviewCase = flags.length === 2 && flags[0] === '--review-case' ? flags[1] : null
 const refutationReview = flags.length === 1 && flags[0] === '--refutation-review'
-if (!prepared || !data || !(flags.length === 0 || refutationReview || reviewCase)) throw Error('Usage: node score_paired_accuracy_20261202.mjs PREPARED_ROOT HYDRATED_SCIFACT_ROOT [--refutation-review | --review-case CASE_ID]')
+const operatorDecisions = flags.length === 1 && flags[0] === '--operator-decisions'
+const operatorDecisionAnalysis = flags.length === 1 && flags[0] === '--operator-decision-analysis'
+if (!prepared || !data || !(flags.length === 0 || refutationReview || reviewCase || operatorDecisions || operatorDecisionAnalysis)) throw Error('Usage: node score_paired_accuracy_20261202.mjs PREPARED_ROOT HYDRATED_SCIFACT_ROOT [--refutation-review | --review-case CASE_ID | --operator-decisions | --operator-decision-analysis]')
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 function pinned(path, digest) {
   const bytes = readFileSync(path)
@@ -132,16 +134,42 @@ assert(Object.values(metrics).every(row => row.total === cases.size))
 const jointlyGrounded = Object.fromEntries(['independent', 'shared'].map(arm => [arm,
   [...byCase.values()].filter(r => r[arm + '/direct']?.grounded && r[arm + '/reasoned']?.grounded).length]))
 const baseOutput = {study: seal.studyPlanSha256, cases: cases.size, responses, skips, metrics, jointlyGrounded, independentReasonedConfusion: confusion}
-if (!refutationReview && !reviewCase) {
+function publicSignal(outcome) {
+  return {category: outcome.category, certificateValid: outcome.certificateValid === true, indices: outcome.indices ?? []}
+}
+function decisionsForOperators() {
+  const result = {}
+  for (const [caseId, outcomes] of byCase) {
+    const item = cases.get(caseId)
+    result[caseId] = {
+      sourceSha256: hash(sourceFor(item)),
+      questionSha256: hash(item.question),
+      independent: {direct: publicSignal(outcomes['independent/direct']), reasoned: publicSignal(outcomes['independent/reasoned'])},
+      shared: {direct: publicSignal(outcomes['shared/direct']), reasoned: publicSignal(outcomes['shared/reasoned'])},
+    }
+  }
+  return result
+}
+if (operatorDecisions) {
+  // Deliberately label-blind: no question, sentence, reference, or gold field is emitted.
+  console.log(JSON.stringify({study: seal.studyPlanSha256, cases: cases.size, responses, skips,
+    operatorDecisions: decisionsForOperators()}, null, 2))
+} else if (operatorDecisionAnalysis) {
+  const {analyzeOperatorDecisions} = await import('./operator_decision_analysis.mjs')
+  const decisions = decisionsForOperators()
+  const goldById = Object.fromEntries([...cases].map(([id, item]) => [id, item.expected.relation]))
+  // Aggregate only: decision JSON and gold are never co-emitted at per-case granularity.
+  console.log(JSON.stringify({study: seal.studyPlanSha256, cases: cases.size, responses, skips,
+    operatorDecisionAnalysis: analyzeOperatorDecisions(decisions, goldById)}, null, 2))
+} else if (!refutationReview && !reviewCase) {
   console.log(JSON.stringify(baseOutput, null, 2))
 } else {
   const {routeRefutation} = await import('./refutation_review_queue.mjs')
   const {reviewRefutation} = await import('./refutation_scope_check.mjs')
   const queue = {}, reviewed = {}, routeCounts = {}, holdCauses = {}
-  const signal = item => ({category: item.category, indices: item.indices ?? [], certificateValid: item.certificateValid === true})
   for (const [id, outcomes] of byCase) {
-    const direct = signal(outcomes['independent/direct'])
-    const reasoned = signal(outcomes['independent/reasoned'])
+    const direct = publicSignal(outcomes['independent/direct'])
+    const reasoned = publicSignal(outcomes['independent/reasoned'])
     const route = routeRefutation(direct, reasoned)
     routeCounts[route.status] = (routeCounts[route.status] ?? 0) + 1
     if (route.status === 'NOT_ROUTED') continue

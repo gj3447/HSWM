@@ -17,7 +17,8 @@ export const HSWM_COUNT_QUERY_RULE = [
   "COUNT <OCCURRENCE|DISTINCT> <PREFIX x|SUFFIX x|CONTAINS x|ALL_CAPS|MIN_LENGTH n> [IN <segment label>].",
   "A word is a maximal run of two or more ASCII letters. OCCURRENCE counts every appearance; DISTINCT counts each word once, ignoring case.",
   "PREFIX/SUFFIX/CONTAINS compare letters ignoring case; ALL_CAPS means every letter is uppercase; MIN_LENGTH n means at least n letters.",
-  "Add IN <label> only when the question names one labelled segment of the evidence (a line [label] or a heading label).",
+  "Add IN <label> only when the question names one labelled segment of the evidence (a line [label] or a heading label);",
+  "copy that label exactly as written in the evidence, for example IN p08 for a segment that starts with the line [p08].",
   "If the condition cannot be written exactly in this language, return UNSUPPORTED. The interpreter evaluates the query on the evidence."
 ].join(" ")
 

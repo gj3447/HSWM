@@ -153,3 +153,16 @@ deterministically against the evidence store". It should fall back to direct ans
   - Out-of-language items scored 10/30 vs 6/30 (4/0).
 
 Open: the query language covers only English-word counts. Partitions learn separately, and mixed question types were not tested.
+
+## Addendum 7 (2026-12-03): query language v2 and mixed native partitions (E14)
+
+HSWM `72a27ae` adds `SELECT ABSENT|PRESENT` over caller-declared option terms and the opt-in `workspace-intent/v2` profile. The profile adds
+two features for the declared answer structure. Consumer E14 (preregistered `1963830`, 480 native calls, `1fddfd7`) mixed hand-written,
+generated-negation and count items in one partition per part.
+
+- Guarded counts scored 19/40 vs 8/40 (12/1, p=0.0034). Other kinds did not get worse: 17 vs 18, 26 vs 26 and 4 vs 4.
+- The learned policy never selected `SELECT` for generated negation items in AUDIT, although it was 9/9 in TRAIN. Hand-written items share
+  the "declared terms" feature (38/40), and `SELECT` failed on 13 of 14 of them. Count-based exploration is not context-conditioned, so
+  `query` was tried only twice on count items.
+- This makes proposal 1 concrete: same-item paired TRAIN, or context-conditioned exploration (LinUCB, arXiv:1003.0146). Features should
+  separate question intent, not only answer format. The operators were accurate where selected; the gap is selection credit assignment.

@@ -1,0 +1,138 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { Effect, Either } from "effect"
+import { expect, it } from "vitest"
+import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
+import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
+import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
+import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS,
+  type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
+import { answerWorkspaceCountQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
+  parseWorkspaceCountQuery } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
+import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
+import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
+import { unwrap } from "./semantic-context-fixture.js"
+
+const evidence = "# Part\n[p01]\nLLM llm LLMs agent-LLM HKG\n[p02]\nAgent agents AGENT x\n"
+const options = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4 }
+
+it("parses only the closed grammar and keeps UNSUPPORTED distinct from malformed output", () => {
+  expect(unwrap(parseWorkspaceCountQuery("COUNT OCCURRENCE PREFIX llm IN p01"))).toEqual({ unit: "OCCURRENCE", kind: "PREFIX", value: "llm", minLength: 0, segment: "p01" })
+  expect(unwrap(parseWorkspaceCountQuery("COUNT DISTINCT MIN_LENGTH 5"))).toEqual({ unit: "DISTINCT", kind: "MIN_LENGTH", value: "", minLength: 5, segment: null })
+  expect(unwrap(parseWorkspaceCountQuery(" UNSUPPORTED "))).toBeNull()
+  for (const bad of ["TWO", "COUNT OCCURRENCE PREFIX A|E|I", "COUNT ALL OCCURRENCE", "COUNT DISTINCT MIN_LENGTH 0", "COUNT DISTINCT ALL_CAPS IN"])
+    expect(Either.isLeft(parseWorkspaceCountQuery(bad))).toBe(true)
+  expect(new RegExp(HSWM_COUNT_QUERY_PATTERN).test("COUNT DISTINCT CONTAINS gen IN part-2")).toBe(true)
+  expect(HSWM_COUNT_QUERY_RULE).toContain("UNSUPPORTED")
+})
+
+it("evaluates extension in code: multiset vs set, case, segments and word boundaries", () => {
+  const q = (line: string) => unwrap(evaluateWorkspaceCountQuery(evidence, unwrap(parseWorkspaceCountQuery(line))!)).count
+  expect(q("COUNT OCCURRENCE PREFIX llm IN p01")).toBe(4) // LLM, llm, LLMs, LLM after the hyphen
+  expect(q("COUNT DISTINCT PREFIX llm IN p01")).toBe(2)
+  expect(q("COUNT OCCURRENCE ALL_CAPS IN p01")).toBe(3)
+  expect(q("COUNT DISTINCT CONTAINS gen")).toBe(2) // agent, agents; one-letter x is not a word
+  expect(q("COUNT OCCURRENCE MIN_LENGTH 6 IN p02")).toBe(1)
+  expect(Either.isLeft(evaluateWorkspaceCountQuery(evidence, unwrap(parseWorkspaceCountQuery("COUNT DISTINCT ALL_CAPS IN p09"))!))).toBe(true)
+})
+
+it("answers only when the interpreted count is one of the closed options", () => {
+  expect(answerWorkspaceCountQuery(evidence, "COUNT DISTINCT PREFIX llm IN p01", options)).toMatchObject({ status: "ANSWERED", count: 2, answer: "TWO" })
+  expect(answerWorkspaceCountQuery(evidence, "COUNT OCCURRENCE MIN_LENGTH 2", options)).toMatchObject({ status: "NO_OPTION", count: 10, answer: null })
+  expect(answerWorkspaceCountQuery(evidence, "UNSUPPORTED", options)).toMatchObject({ status: "UNSUPPORTED", answer: null })
+  expect(answerWorkspaceCountQuery(evidence, "THREE", options)).toMatchObject({ status: "INVALID_QUERY", answer: null })
+  expect(answerWorkspaceCountQuery(evidence, null, options).status).toBe("NOT_EXECUTED")
+  expect(answerWorkspaceCountQuery(evidence, "COUNT OCCURRENCE ALL_CAPS IN p02").answer).toBe("1")
+  expect(answerWorkspaceCountQuery(evidence, "COUNT OCCURRENCE ALL_CAPS IN p02", { A: 1, B: 1 }).status).toBe("NO_OPTION")
+})
+
+const source = (sourceText = evidence): WorkspaceActivationSource => {
+  const bytes = new TextEncoder().encode(sourceText).byteLength
+  const binding = { contract: "hswm-workspace-source-consumer/v1", entryId: "query", title: "query", document: "docs/query.md",
+    activationSha256: kgSha256(sourceText), activationBytes: bytes, selection: { kind: "COMPLETE_DOCUMENT" as const, unitId: null, startByte: 0, endByte: bytes },
+    documentSha256: kgSha256(sourceText), documentBytes: bytes, bundle: "ontology/test.json", bundleSha256: "0".repeat(64),
+    historicalSourceOnly: false, route: [], authority: "SECONDARY_AI_CURRENT_CHECKOUT_OBSERVATION_NOT_HISTORICAL_REPIN" }
+  return { binding, sourceText, documentText: sourceText, units: workspaceSourceUnits(sourceText), observations: [], sourceId: contextHash(binding) }
+}
+const schemaBytes = unwrap(canonicalAtomV2SchemaContentBytes(workspaceActivationSchema))
+const schemaHash = unwrap(decodeCanonicalAtomV2SchemaContent(schemaBytes)).binding.content.sha256
+const layer = (root: string) => makeCanonicalAtomV2DurableRuntimeFileLayer(root, "workspace-source", schemaBytes, [{
+  authorizationRef: "workspace-source-operator", schemaVersion: workspaceActivationSchema.schemaVersion, schemaContentSha256: schemaHash, scopes: ["read-reason-source"] }])
+const reply = (prediction: string) => Effect.succeed(new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ prediction, uncertainty: "fixture" }) } }] })))
+
+it("learns across extract/explain/query from interpreted outcomes and exploits the learned query operator", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-"))
+  try {
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS })
+      const seen: Array<{ operator: string; shown: string | null }> = []
+      const ports = {
+        // Scripted model: the query rule yields a query line; other operators guess a wrong code.
+        http: { postJson: (r: { body: Uint8Array }) => reply(new TextDecoder().decode(r.body).includes("hswm-count-query/v1") ? "COUNT DISTINCT PREFIX llm IN p01" : "FOUR") },
+        admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+        evaluate: (execution: { selection: { candidateId: string }; trace: { prediction: string } | null }) => {
+          seen.push({ operator: execution.selection.candidateId, shown: execution.trace?.prediction ?? null })
+          return Effect.succeed({ reward: Number(execution.trace?.prediction === "TWO"), observed: "TWO", source: "FIXTURE_ORACLE", continue: true })
+        }
+      }
+      const request = { question: "p01: how many distinct words start with llm? ONE, TWO, THREE or FOUR", intent: "EXPLAIN" as const,
+        cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 }, numericOptions: options }
+      const train = []
+      for (let i = 0; i < 6; i++) train.push(yield* executeWorkspaceActivation(runtime, source(), { ...request, mode: "TRAIN" }, ports))
+      expect(train.some(r => r.operator === "query") && train.some(r => r.operator !== "query")).toBe(true) // explored, then exploited
+      const q = train.find(r => r.operator === "query")!
+      expect(q.status).toBe("UPDATED")
+      expect(q.execution.trace?.prediction).toBe("COUNT DISTINCT PREFIX llm IN p01") // raw intension is preserved
+      expect(q.queryAnswer).toMatchObject({ status: "ANSWERED", count: 2, answer: "TWO" })
+      expect(q.answer).toBe("TWO")
+      expect(q.assessment.reward).toBe(1)
+      expect(q.assessment.source).toMatch(/^WORKSPACE_COUNT_QUERY_INTERPRETER:/)
+      expect(seen.filter(s => s.operator === "query").every(s => s.shown === "TWO")).toBe(true) // caller judged the extension
+      expect(train.filter(r => r.operator !== "query").every(r => r.assessment.reward === 0 && r.queryAnswer === null)).toBe(true)
+      const audit = yield* executeWorkspaceActivation(runtime, source(), { ...request, mode: "AUDIT" }, ports)
+      expect(audit.status).toBe("AUDITED")
+      expect(audit.operator).toBe("query")
+      expect(audit.answer).toBe("TWO")
+      expect(audit.execution.selection.policyKey.revisionId).toBe(6)
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}, 120000)
+
+it("withholds positive reward from an unanswerable query and keeps legacy partitions on two operators", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-"))
+  const legacy = mkdtempSync(join(tmpdir(), "workspace-query-legacy-"))
+  try {
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS })
+      const ports = {
+        http: { postJson: () => reply("COUNT OCCURRENCE MIN_LENGTH 2") }, // count 10 (heading word included) is not an option
+        admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+        evaluate: () => Effect.succeed({ reward: 1, observed: "caller says yes", source: "FIXTURE_ORACLE", continue: true })
+      }
+      const request = { question: "count", intent: "EXPLAIN" as const, mode: "TRAIN" as const, numericOptions: options,
+        cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 } }
+      let result = yield* executeWorkspaceActivation(runtime, source(), request, ports)
+      while (result.operator !== "query") result = yield* executeWorkspaceActivation(runtime, source(), request, ports)
+      expect(result.queryAnswer?.status).toBe("NO_OPTION")
+      expect(result.answer).toBeNull()
+      expect(result.assessment.reward).toBe(0)
+      expect(JSON.parse(result.assessment.observed).queryAnswer.count).toBe(10)
+      expect(Either.isLeft(yield* Effect.either(seedWorkspaceActivation(runtime, source(), { operators: ["query"] as never })))).toBe(true)
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source())
+      expect((yield* runtime.snapshot).canonical.atoms.some(a => a.key.atomUid === "rule:query")).toBe(false)
+      const result = yield* executeWorkspaceActivation(runtime, source(), { question: "q", intent: "EXPLAIN", mode: "TRAIN",
+        cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 } }, {
+        http: { postJson: () => reply("x") }, admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+        evaluate: () => Effect.succeed({ reward: 0, observed: "x", source: "FIXTURE_ORACLE", continue: true }) })
+      expect(["extract", "explain"]).toContain(result.operator)
+      expect(result.queryAnswer).toBeNull()
+    }).pipe(Effect.provide(layer(legacy)), Effect.provide(NodePosixServicesLive)))
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(legacy, { recursive: true, force: true }) }
+}, 120000)

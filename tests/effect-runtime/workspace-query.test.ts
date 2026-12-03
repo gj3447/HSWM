@@ -9,7 +9,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  HSWM_WORKSPACE_QUERY_PATTERN, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -252,3 +252,59 @@ it("types segment names by the labels that actually carry text in the evidence",
   expect(any.test("SELECT ABSENT IN p02") && any.test("COUNT OCCURRENCE ALL_CAPS IN p01") && !any.test("SELECT ABSENT IN section-4")).toBe(true)
   expect(workspaceQueryPattern({ numericOptions: options }, ["bad label"])).toBe(workspaceQueryPattern({ numericOptions: options }))
 })
+
+it("query language v3 adds EXACT_LENGTH, VOWEL_START and MIN_OCCURRENCE and keeps v2 closed", () => {
+  const v3 = (line: string) => answerWorkspaceQuery(evidence, line, { numericOptions: options }, "v3")
+  expect([v3("COUNT OCCURRENCE EXACT_LENGTH 3 IN p01").answer, v3("COUNT DISTINCT EXACT_LENGTH 3 IN p01").answer]).toEqual(["FOUR", "TWO"])
+  expect([v3("COUNT DISTINCT MIN_OCCURRENCE 2 IN p01").answer, v3("COUNT OCCURRENCE MIN_OCCURRENCE 2 IN p01").answer]).toEqual(["ONE", "THREE"])
+  expect([v3("COUNT OCCURRENCE VOWEL_START IN p02").answer, v3("COUNT DISTINCT VOWEL_START IN p02").answer, v3("COUNT OCCURRENCE VOWEL_START").answer]).toEqual(["THREE", "TWO", "FOUR"])
+  expect(v3("COUNT DISTINCT PREFIX llm IN p01")).toMatchObject({ contract: HSWM_WORKSPACE_QUERY_V3_CONTRACT, status: "ANSWERED", answer: "TWO" })
+  expect(v3("COUNT OCCURRENCE MIN_OCCURRENCE 9 IN p01")).toMatchObject({ status: "NO_OPTION", count: 0 })
+  expect(v3("COUNT OCCURRENCE MAX_LENGTH 3 IN p01").status).toBe("INVALID_QUERY")
+  expect(v3("UNSUPPORTED").status).toBe("UNSUPPORTED")
+  // A v2 partition does not silently accept the wider grammar; v2 lines are v3 lines.
+  expect(answerWorkspaceQuery(evidence, "COUNT OCCURRENCE EXACT_LENGTH 3 IN p01", { numericOptions: options }).status).toBe("INVALID_QUERY")
+  expect(Either.isLeft(parseWorkspaceQuery("COUNT DISTINCT VOWEL_START"))).toBe(true)
+  for (const line of ["COUNT DISTINCT MIN_LENGTH 5", "SELECT ABSENT IN p01", "UNSUPPORTED"]) expect(new RegExp(HSWM_WORKSPACE_QUERY_V3_PATTERN).test(line) && new RegExp(HSWM_WORKSPACE_QUERY_PATTERN).test(line)).toBe(true)
+  const typed = new RegExp(workspaceQueryPattern({ numericOptions: options }, workspaceQuerySegmentLabels(evidence), "v3"))
+  expect([typed.test("COUNT DISTINCT MIN_OCCURRENCE 2 IN p01"), typed.test("COUNT DISTINCT MIN_OCCURRENCE 2 IN p09"), typed.test("SELECT ABSENT IN p01")]).toEqual([true, false, false])
+  expect(new RegExp(workspaceQueryPattern({ numericOptions: options }, workspaceQuerySegmentLabels(evidence))).test("COUNT DISTINCT MIN_OCCURRENCE 2 IN p01")).toBe(false)
+  expect(HSWM_WORKSPACE_QUERY_V3_RULE).toContain(HSWM_WORKSPACE_QUERY_V3_CONTRACT)
+})
+
+it("a partition seeded with query language v3 interprets v3 lines; a v2 partition rejects them", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-l3-")), older = mkdtempSync(join(tmpdir(), "workspace-query-l2-"))
+  const cell = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 }
+  const program = (queryLanguage: "v2" | "v3") => Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v3", queryLanguage })
+    const seen: string[] = []
+    const run = (mode: "TRAIN" | "AUDIT") => executeWorkspaceActivation(runtime, source(), { question: "p01에서 두 번 이상 나오는 영어 단어는 몇 종류인가?", intent: "EXPLAIN", mode, cell, numericOptions: options }, {
+      http: { postJson: (r: { body: Uint8Array }) => { const body = new TextDecoder().decode(r.body); seen.push(body.includes("hswm-workspace-query/v3") ? "v3" : body.includes("hswm-workspace-query/v2") ? "v2" : "other")
+        return reply(body.includes("hswm-workspace-query/") ? "COUNT DISTINCT MIN_OCCURRENCE 2 IN p01" : "FOUR") } },
+      admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+      evaluate: (execution: { trace: { prediction: string } | null }) => Effect.succeed({ reward: Number(execution.trace?.prediction === "ONE"), observed: "ONE", source: "FIXTURE_ORACLE", continue: true })
+    })
+    const rows = []
+    for (let i = 0; i < 6; i++) rows.push(yield* run("TRAIN"))
+    return { rows, seen, audit: yield* run("AUDIT") }
+  })
+  try {
+    const wide = await Effect.runPromise(program("v3").pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+    expect(wide.seen).toContain("v3")
+    expect(wide.seen).not.toContain("v2")
+    expect(wide.rows.filter(r => r.operator === "query").every(r => r.queryAnswer?.status === "ANSWERED" && r.answer === "ONE")).toBe(true)
+    expect([wide.audit.operator, wide.audit.answer]).toEqual(["query", "ONE"])
+    const narrow = await Effect.runPromise(program("v2").pipe(Effect.provide(layer(older)), Effect.provide(NodePosixServicesLive)))
+    expect(narrow.seen).not.toContain("v3")
+    const asked = narrow.rows.filter(r => r.operator === "query")
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every(r => r.queryAnswer?.status === "INVALID_QUERY" && r.answer === null)).toBe(true)
+    expect(narrow.audit.operator).not.toBe("query")
+    const bad = await Effect.runPromiseExit(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v1", queryLanguage: "v3" })
+    }).pipe(Effect.provide(layer(mkdtempSync(join(older, "x-")))), Effect.provide(NodePosixServicesLive)))
+    expect(bad._tag).toBe("Failure")
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(older, { recursive: true, force: true }) }
+}, 300000)

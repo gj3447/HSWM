@@ -180,6 +180,42 @@
       "model_calls": 4,
       "result_path": "_research/deterministic_continual_v1/result.v1.json",
       "anchor": null
+    },
+    {
+      "id": "EV15",
+      "name": "A1 사전 기준 점검",
+      "metric": "CONTROL 규칙과 1라운드 채택 규칙의 동일성, 학습 전 대비 최종 audit",
+      "value": "두 seed 모두 CONTROL(control-2) 규칙이 1라운드 채택 규칙과 같다. 최종 − 학습 전 = +2/64(두 seed)",
+      "model_calls": 0,
+      "result_path": "_research/hswm_failure_causes_v1/analysis.result.v1.json",
+      "anchor": null
+    },
+    {
+      "id": "EV16",
+      "name": "규칙 합성을 코드로 바꾼 개입 재생",
+      "metric": "기록된 도구 후보를 컨트롤러별 program으로 합성해 gate와 audit을 결정적으로 재실행",
+      "value": "두 seed 모두 2라운드 gate가 ACCEPT(C15 8→8, D15 6→8)로 바뀌고 audit 64/64(기록 49/64). LLM이 쓴 2라운드 규칙은 컨트롤러 이름이 없고, seed 41은 도구 후보를 전역 규칙으로, seed 53은 C15 규칙과 섞어 썼다",
+      "model_calls": 0,
+      "result_path": "_research/hswm_failure_causes_v1/analysis.result.v1.json",
+      "anchor": null
+    },
+    {
+      "id": "EV17",
+      "name": "A6 오답 분석",
+      "metric": "LLM 예측을 가장 잘 설명하는 3리터럴 이하 함수, 오답의 입력 분포",
+      "value": "오답 대부분이 locked=true에서 잘못 열림이다(program 17/24·15/21, 문장 9/17·12/19). program 예측을 가장 잘 설명하는 함수는 NOT이 빠진 'manualRelease OR locked OR …' 형태(50/64)다",
+      "model_calls": 0,
+      "result_path": "_research/hswm_failure_causes_v1/analysis.result.v1.json",
+      "anchor": null
+    },
+    {
+      "id": "EV18",
+      "name": "A5 보호 규칙과 능동 질의 (탐색 seed)",
+      "metric": "같은 A5 과제 흐름에서 정답·오답·보류",
+      "value": "4리터럴 여백 보호: 오답 3, 정답 26/1200(거의 전부 보류). 능동 질의 최대 8개(평균 2.7개): 4리터럴 이하 목표 897/900 정답·오답 0, 5리터럴 목표 오답 108/300(검증 질의 8개 추가 시 73)",
+      "model_calls": 0,
+      "result_path": "_research/hswm_failure_causes_v1/a5-margin-guard.result.v1.json",
+      "anchor": null
     }
   ],
   "causes": [
@@ -191,6 +227,9 @@
         "EV1",
         "EV2",
         "EV12"
+      ],
+      "remedies": [
+        "R1"
       ]
     },
     {
@@ -200,6 +239,9 @@
       "evidence": [
         "EV3",
         "EV13"
+      ],
+      "remedies": [
+        "R6"
       ]
     },
     {
@@ -208,6 +250,10 @@
       "status": "SUPPORTED",
       "evidence": [
         "EV4"
+      ],
+      "remedies": [
+        "R2",
+        "R3"
       ]
     },
     {
@@ -217,6 +263,9 @@
       "evidence": [
         "EV5",
         "EV6"
+      ],
+      "remedies": [
+        "R4"
       ]
     },
     {
@@ -225,6 +274,9 @@
       "status": "HYPOTHESIS",
       "evidence": [
         "EV7"
+      ],
+      "remedies": [
+        "R5"
       ]
     },
     {
@@ -233,6 +285,9 @@
       "status": "SUPPORTED",
       "evidence": [
         "EV9"
+      ],
+      "remedies": [
+        "R7"
       ]
     },
     {
@@ -241,6 +296,56 @@
       "status": "SUPPORTED",
       "evidence": [
         "EV14"
+      ],
+      "remedies": [
+        "R8"
+      ]
+    },
+    {
+      "id": "C8",
+      "statement": "A1 사전 기준의 CONTROL이 1라운드 학습을 물려받아, GATED − CONTROL이 2라운드 기여만 잰다",
+      "status": "SUPPORTED",
+      "evidence": [
+        "EV15"
+      ],
+      "remedies": [
+        "R9"
+      ]
+    },
+    {
+      "id": "C9",
+      "statement": "문장 규칙에 컨트롤러 범위를 쓰는 형식이 없어, 학습기가 컨트롤러별 규칙을 하나의 문장으로 합칠 수 없다",
+      "status": "HYPOTHESIS",
+      "evidence": [
+        "EV14",
+        "EV16"
+      ],
+      "remedies": [
+        "R8"
+      ]
+    },
+    {
+      "id": "C10",
+      "statement": "LLM 실행기가 부정(NOT locked, locked is false)을 자주 놓치고, program 형식에서 더 놓친다",
+      "status": "SUPPORTED",
+      "evidence": [
+        "EV13",
+        "EV17"
+      ],
+      "remedies": [
+        "R1"
+      ]
+    },
+    {
+      "id": "C11",
+      "statement": "학습 24개와 gate 8개로는 넓은 규칙 공간에서 함수를 식별할 수 없고, 선언한 공간 밖에서는 표본 검증으로 오답 0을 보장할 수 없다",
+      "status": "SUPPORTED",
+      "evidence": [
+        "EV11",
+        "EV18"
+      ],
+      "remedies": [
+        "R10"
       ]
     }
   ],
@@ -332,7 +437,7 @@
       "action": "LLM 제안과 함께 작은 규칙 공간을 결정적으로 열거해 학습 구간과 맞는 후보를 낸다. 가설 공간 밖의 과제에서는 LLM 제안이 남는다.",
       "implementation_state": "NOT_STARTED",
       "implementation_path": null,
-      "blocker": "채택 기준 A5 실패: 가설 공간 밖에서 10.7% 틀린 규칙을 제안했다. 후보 생성기로만 쓰고 채택은 별도의 새 평가로 해야 한다."
+      "blocker": "A5는 실패했다. 원인 분석(C11): 선언한 공간 밖에서 오답 0을 요구한 기준 자체가 유한 관측으로는 달성할 수 없다. 대안은 R10(선언 공간 안의 식별 주장과 능동 질의)이다."
     },
     {
       "id": "R6",
@@ -370,19 +475,54 @@
       "id": "R8",
       "name": "컨트롤러별 규칙 학습 출력",
       "order": 8,
-      "status": "PROPOSED",
+      "status": "MEASURED_OFFLINE",
       "owner": "HSWM_LIKENESS",
       "evidence": [
-        "EV14"
+        "EV14",
+        "EV16"
       ],
       "depends_on": [
         "R1"
       ],
       "use_anchor": null,
-      "action": "학습 응답을 hswm-controller-program/v1처럼 컨트롤러별 규칙과 기본 규칙으로 받고, 실행은 결정적 실행기가 맡는다. A6에서 LLM이 program 형식을 더 못 실행했으므로 형식은 실행이 아니라 저장·학습 단위로만 쓴다.",
+      "action": "규칙 합성은 코드가 한다. 탐색 도구가 한 컨트롤러에서 유일 후보를 찾으면 hswm-controller-program/v1에서 그 컨트롤러 항목만 바꾸고 나머지는 그대로 둔다. LLM은 도구가 후보를 못 찾을 때만 제안하고, 실행은 결정적 실행기가 맡는다.",
       "implementation_state": "NOT_STARTED",
       "implementation_path": null,
       "blocker": "학습 화면(continuous-learning-induction)이 다른 세션의 미커밋 파일이다. 채택 실험 A8은 모델 호출 승인이 필요하다."
+    },
+    {
+      "id": "R9",
+      "name": "채택 기준을 누적 효과와 라운드 효과로 나눠 등록",
+      "order": 9,
+      "status": "PROPOSED",
+      "owner": "HSWM",
+      "evidence": [
+        "EV15"
+      ],
+      "depends_on": [],
+      "use_anchor": null,
+      "action": "지속학습 채택 기준은 학습 전 상태 대비 최종 상태(누적 효과)와 라운드별 통제 대비 후보(라운드 효과)를 따로 등록한다. 통제는 비교 대상 라운드 이전 학습을 물려받는지 명시한다.",
+      "implementation_state": "NOT_STARTED",
+      "implementation_path": null,
+      "blocker": "다음 지속학습 사전 등록(A8)에 적용한다."
+    },
+    {
+      "id": "R10",
+      "name": "선언 공간 안의 식별 주장과 능동 질의",
+      "order": 10,
+      "status": "MEASURED_OFFLINE",
+      "owner": "HSWM",
+      "evidence": [
+        "EV18"
+      ],
+      "depends_on": [
+        "R5"
+      ],
+      "use_anchor": null,
+      "action": "규칙 탐색은 선언한 공간(읽기 한 번 규칙, 4리터럴 이하)에서 학습 구간과 맞는 후보가 여럿이면 후보를 가장 고르게 나누는 입력의 라벨을 최대 8개 묻는다. 하나만 남으면 제안하고, 하나도 없으면 '없음'으로 보고한다. 주장 범위는 선언한 공간으로 한정한다.",
+      "implementation_state": "NOT_STARTED",
+      "implementation_path": null,
+      "blocker": "실제 환경에서 추가 라벨을 묻는 경로(관측 요청)가 하네스에 없다."
     }
   ],
   "acceptance": [
@@ -449,6 +589,22 @@
       "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
       "criterion": "새 seed 두 개에서 결정적 실행과 컨트롤러별 학습 출력으로 두 과제를 학습하고, 최종 audit이 학습 전 상태보다 두 seed 모두 4/64 이상 높고 C15 retention 손실이 없을 때 채택한다. 실행 전 사전 등록한다.",
       "result_path": null
+    },
+    {
+      "id": "A9",
+      "remedy": "R9",
+      "status": "NOT_RUN",
+      "authority": "NONE",
+      "criterion": "A8 사전 등록이 누적 효과와 라운드 효과를 따로 적고, 같은 계산을 기록된 A1에 적용하면 누적 +2/64, 2라운드 효과 0으로 나올 때 채택한다.",
+      "result_path": null
+    },
+    {
+      "id": "A10",
+      "remedy": "R10",
+      "status": "NOT_RUN",
+      "authority": "NONE",
+      "criterion": "새 생성 seed 20261204의 A5 과제 흐름에서 능동 질의(최대 8개) 학습기가 4리터럴 이하 목표에 오답 0, 정답 95% 이상일 때 채택한다. 5리터럴 목표는 선언 공간 밖으로 따로 보고한다. 이 기준은 실행 전에 커밋한다.",
+      "result_path": null
     }
   ],
   "weaknesses": [
@@ -462,11 +618,13 @@
         "EV2",
         "EV3",
         "EV12",
-        "EV13"
+        "EV13",
+        "EV17"
       ],
       "causes": [
         "C1",
-        "C2"
+        "C2",
+        "C10"
       ],
       "remedies": [
         "R1",
@@ -515,15 +673,20 @@
         "EV7",
         "EV8",
         "EV11",
-        "EV14"
+        "EV14",
+        "EV16",
+        "EV18"
       ],
       "causes": [
         "C5",
-        "C7"
+        "C7",
+        "C9",
+        "C11"
       ],
       "remedies": [
         "R5",
-        "R8"
+        "R8",
+        "R10"
       ]
     },
     {
@@ -539,6 +702,21 @@
       ],
       "remedies": [
         "R7"
+      ]
+    },
+    {
+      "id": "W6",
+      "name": "채택 기준이 비교하려는 효과를 재지 못한다",
+      "severity": "MEDIUM",
+      "stage": "ST3",
+      "evidence": [
+        "EV15"
+      ],
+      "causes": [
+        "C8"
+      ],
+      "remedies": [
+        "R9"
       ]
     }
   ],
@@ -814,6 +992,90 @@
       "done_when": "학습 화면 소유 세션과 조율하고 새 승인을 받아 사전 등록해 실행한다.",
       "result_path": null,
       "approval": ""
+    }
+  ],
+  "causal_links": [
+    {
+      "id": "L1",
+      "cause": "C8",
+      "effect": {
+        "acceptance": "A1"
+      },
+      "status": "SUPPORTED",
+      "test": "DESIGN_INSPECTION",
+      "evidence": [
+        "EV15"
+      ],
+      "mechanism": "CONTROL이 1라운드 규칙을 가지므로 GATED와 CONTROL은 2라운드가 보류되면 같은 규칙이 되고, 차이가 0이 된다."
+    },
+    {
+      "id": "L2",
+      "cause": "C7",
+      "effect": {
+        "acceptance": "A1"
+      },
+      "status": "SUPPORTED",
+      "test": "INTERVENTION_REPLAY",
+      "evidence": [
+        "EV14",
+        "EV16"
+      ],
+      "mechanism": "2라운드 후보가 C15 규칙을 덮어써 gate가 RETENTION_REGRESSION으로 보류했다. 합성을 코드로 바꾸면 같은 기록에서 채택되고 audit이 64/64가 된다."
+    },
+    {
+      "id": "L3",
+      "cause": "C9",
+      "effect": {
+        "cause": "C7"
+      },
+      "status": "HYPOTHESIS",
+      "test": "OBSERVATIONAL",
+      "evidence": [
+        "EV14"
+      ],
+      "mechanism": "지시문이 컨트롤러별 규칙을 요구했지만 저장 형식이 한 문장이라, 학습기가 컨트롤러 이름 없는 일반 규칙을 썼다. 형식만 바꾼 학습 실험은 아직 없다."
+    },
+    {
+      "id": "L4",
+      "cause": "C10",
+      "effect": {
+        "acceptance": "A6"
+      },
+      "status": "SUPPORTED",
+      "test": "OBSERVATIONAL",
+      "evidence": [
+        "EV13",
+        "EV17"
+      ],
+      "mechanism": "program 형식에서 부정을 더 자주 놓쳐 locked=true 사례를 열림으로 예측했고, 문장보다 6–7/64 더 틀렸다."
+    },
+    {
+      "id": "L5",
+      "cause": "C10",
+      "effect": {
+        "cause": "C1"
+      },
+      "status": "SUPPORTED",
+      "test": "OBSERVATIONAL",
+      "evidence": [
+        "EV12",
+        "EV17"
+      ],
+      "mechanism": "LLM이 같은 규칙을 다른 함수로 실행하는 구체적 방식 중 하나가 부정 누락이다. 코드 실행은 같은 규칙에서 49/64다."
+    },
+    {
+      "id": "L6",
+      "cause": "C11",
+      "effect": {
+        "acceptance": "A5"
+      },
+      "status": "SUPPORTED",
+      "test": "INTERVENTION_REPLAY",
+      "evidence": [
+        "EV11",
+        "EV18"
+      ],
+      "mechanism": "공간 밖 목표가 학습·gate 구간에서 더 단순한 규칙과 같아 보인다. 보호 규칙을 넓히면 거의 모두 보류하고, 능동 질의는 경계를 한 단계 밀 뿐 경계 밖 오답은 남는다."
     }
   ]
 }

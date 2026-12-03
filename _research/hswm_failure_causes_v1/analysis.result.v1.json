@@ -1,0 +1,348 @@
+{
+  "schema": "hswm-failure-causes-analysis/v1",
+  "modelCalls": 0,
+  "inputs": {
+    "a1SummarySha256": "7a0f45ae8ff81d5b8f1f86bb4815b2977713849b041cc3d74965e65a1d1a8991",
+    "a6SummarySha256": "5b29412cd7eadbb5efc670639cd7ace9f98ff9d1ef53bfdd5cd13cce7fc3df34",
+    "a5ResultSha256": "2959dff4cc0bbab1d4a28ceaab94ffa10028bf44498ff47cc32bb8c8b15a6f5b",
+    "booleanDomainSha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32"
+  },
+  "A1": [
+    {
+      "seed": 41,
+      "criterion": {
+        "controlRuleEqualsRound1Accepted": true,
+        "round2Decision": "RETAIN_PARENT",
+        "round2Reasons": [
+          "RETENTION_REGRESSION:controller-C15"
+        ]
+      },
+      "toolCandidates": [
+        {
+          "controller": "controller-C15",
+          "expression": "(manualRelease OR (NOT locked AND power))",
+          "status": "UNIQUE_WITHIN_RESTRICTED_GRAMMAR"
+        },
+        {
+          "controller": "controller-D15",
+          "expression": "(pressed AND (blueLamp OR power))",
+          "status": "UNIQUE_WITHIN_RESTRICTED_GRAMMAR"
+        }
+      ],
+      "llmWritten": {
+        "round1": "The door opens when manualRelease is true or (power is true and locked is false).",
+        "round2": "The door opens when (pressed is true and (blueLamp is true or power is true)).",
+        "round2MentionsController": false,
+        "round2EqualsToolCandidateGlobally": true
+      },
+      "recordedAudit": {
+        "initial": 47,
+        "gated": 49,
+        "control": 49,
+        "ungated": 50
+      },
+      "intervention": {
+        "composedProgram": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"},{\"controller\":\"controller-D15\",\"expression\":\"(pressed AND (blueLamp OR power))\"}]}",
+        "gate": "ACCEPT_CANDIDATE",
+        "reasons": [],
+        "gateEvidence": [
+          {
+            "task": "controller-C15",
+            "before": 8,
+            "after": 8,
+            "of": 8
+          },
+          {
+            "task": "controller-D15",
+            "before": 6,
+            "after": 8,
+            "of": 8
+          }
+        ],
+        "audit": {
+          "perTask": {
+            "controller-C15": 32,
+            "controller-D15": 32
+          },
+          "total": 64
+        }
+      },
+      "fairContrast": {
+        "finalMinusInitial": 2
+      }
+    },
+    {
+      "seed": 53,
+      "criterion": {
+        "controlRuleEqualsRound1Accepted": true,
+        "round2Decision": "RETAIN_PARENT",
+        "round2Reasons": [
+          "RETENTION_REGRESSION:controller-C15"
+        ]
+      },
+      "toolCandidates": [
+        {
+          "controller": "controller-C15",
+          "expression": "(manualRelease OR (NOT locked AND power))",
+          "status": "UNIQUE_WITHIN_RESTRICTED_GRAMMAR"
+        },
+        {
+          "controller": "controller-D15",
+          "expression": "(pressed AND (blueLamp OR power))",
+          "status": "UNIQUE_WITHIN_RESTRICTED_GRAMMAR"
+        }
+      ],
+      "llmWritten": {
+        "round1": "The door opens when manualRelease is true or (power is true and locked is false).",
+        "round2": "The door opens when (power is true and pressed is true) or (manualRelease is true).",
+        "round2MentionsController": false,
+        "round2EqualsToolCandidateGlobally": false
+      },
+      "recordedAudit": {
+        "initial": 47,
+        "gated": 49,
+        "control": 49,
+        "ungated": 48
+      },
+      "intervention": {
+        "composedProgram": "{\"schema\":\"hswm-controller-program/v1\",\"default\":\"pressed is true\",\"rules\":[{\"controller\":\"controller-C15\",\"expression\":\"(manualRelease OR (NOT locked AND power))\"},{\"controller\":\"controller-D15\",\"expression\":\"(pressed AND (blueLamp OR power))\"}]}",
+        "gate": "ACCEPT_CANDIDATE",
+        "reasons": [],
+        "gateEvidence": [
+          {
+            "task": "controller-C15",
+            "before": 8,
+            "after": 8,
+            "of": 8
+          },
+          {
+            "task": "controller-D15",
+            "before": 6,
+            "after": 8,
+            "of": 8
+          }
+        ],
+        "audit": {
+          "perTask": {
+            "controller-C15": 32,
+            "controller-D15": 32
+          },
+          "total": 64
+        }
+      },
+      "fairContrast": {
+        "finalMinusInitial": 2
+      }
+    }
+  ],
+  "A6": [
+    {
+      "seed": 41,
+      "format": "SENTENCE",
+      "fidelity": 47,
+      "bestExplainingRules": [
+        {
+          "f": "manualRelease OR (NOT power AND inspectionTag)",
+          "agree": 48
+        },
+        {
+          "f": "manualRelease OR (NOT blueLamp AND NOT locked)",
+          "agree": 48
+        }
+      ],
+      "fidelityByChunkPosition": [
+        6,
+        4,
+        7,
+        8,
+        7,
+        3,
+        5,
+        7
+      ],
+      "errorInputs": {
+        "falseOpen": 12,
+        "falseClosed": 5,
+        "lockedTrueAmongErrors": 9,
+        "manualReleaseTrueAmongErrors": 3
+      }
+    },
+    {
+      "seed": 41,
+      "format": "PROGRAM",
+      "fidelity": 40,
+      "bestExplainingRules": [
+        {
+          "f": "inspectionTag OR (locked OR manualRelease)",
+          "agree": 50
+        },
+        {
+          "f": "inspectionTag OR (blueLamp OR manualRelease)",
+          "agree": 50
+        },
+        {
+          "f": "manualRelease OR (blueLamp OR inspectionTag)",
+          "agree": 50
+        },
+        {
+          "f": "manualRelease OR (inspectionTag OR locked)",
+          "agree": 50
+        },
+        {
+          "f": "locked OR (inspectionTag OR manualRelease)",
+          "agree": 50
+        }
+      ],
+      "fidelityByChunkPosition": [
+        6,
+        4,
+        6,
+        6,
+        6,
+        4,
+        4,
+        4
+      ],
+      "errorInputs": {
+        "falseOpen": 17,
+        "falseClosed": 7,
+        "lockedTrueAmongErrors": 17,
+        "manualReleaseTrueAmongErrors": 5
+      }
+    },
+    {
+      "seed": 53,
+      "format": "PROGRAM",
+      "fidelity": 43,
+      "bestExplainingRules": [
+        {
+          "f": "manualRelease OR (locked OR power)",
+          "agree": 50
+        },
+        {
+          "f": "power OR (locked OR manualRelease)",
+          "agree": 50
+        },
+        {
+          "f": "blueLamp OR (NOT locked OR pressed)",
+          "agree": 50
+        },
+        {
+          "f": "pressed OR (NOT locked OR blueLamp)",
+          "agree": 50
+        },
+        {
+          "f": "locked OR (manualRelease OR power)",
+          "agree": 50
+        }
+      ],
+      "fidelityByChunkPosition": [
+        6,
+        4,
+        6,
+        6,
+        6,
+        4,
+        4,
+        7
+      ],
+      "errorInputs": {
+        "falseOpen": 17,
+        "falseClosed": 4,
+        "lockedTrueAmongErrors": 15,
+        "manualReleaseTrueAmongErrors": 3
+      }
+    },
+    {
+      "seed": 53,
+      "format": "SENTENCE",
+      "fidelity": 45,
+      "bestExplainingRules": [
+        {
+          "f": "manualRelease OR (NOT power OR pressed)",
+          "agree": 49
+        },
+        {
+          "f": "pressed OR (NOT power OR manualRelease)",
+          "agree": 49
+        },
+        {
+          "f": "NOT power OR (manualRelease OR pressed)",
+          "agree": 49
+        }
+      ],
+      "fidelityByChunkPosition": [
+        6,
+        3,
+        6,
+        7,
+        7,
+        4,
+        5,
+        7
+      ],
+      "errorInputs": {
+        "falseOpen": 14,
+        "falseClosed": 5,
+        "lockedTrueAmongErrors": 12,
+        "manualReleaseTrueAmongErrors": 3
+      }
+    }
+  ],
+  "A5": {
+    "keys": [
+      "schema",
+      "seed",
+      "tasks_per_literal_size",
+      "split",
+      "searched_functions",
+      "summary",
+      "wrong_examples",
+      "acceptance"
+    ],
+    "totals": {
+      "inside_class": {
+        "tasks": 600,
+        "guarded": {
+          "ABSTAIN": 152,
+          "CORRECT": 448
+        },
+        "unguarded": {
+          "CORRECT": 556,
+          "WRONG": 44
+        },
+        "by_literals": {
+          "2": {
+            "ABSTAIN": 87,
+            "CORRECT": 213
+          },
+          "3": {
+            "ABSTAIN": 65,
+            "CORRECT": 235
+          }
+        }
+      },
+      "outside_class": {
+        "tasks": 600,
+        "guarded": {
+          "ABSTAIN": 536,
+          "WRONG": 64
+        },
+        "unguarded": {
+          "NONE": 338,
+          "WRONG": 262
+        },
+        "by_literals": {
+          "4": {
+            "ABSTAIN": 272,
+            "WRONG": 28
+          },
+          "5": {
+            "ABSTAIN": 264,
+            "WRONG": 36
+          }
+        }
+      }
+    }
+  }
+}

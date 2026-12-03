@@ -2,8 +2,8 @@ PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
 PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
 PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
 PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
-# queryKgBundle sorts rows by canonical JSON and ignores ORDER BY (W5), so the leading ?a_* variable is the sort key.
-SELECT ?a_key ?remedy ?name ?status ?implementation ?implementationPath ?blocker ?owner ?action ?acceptance ?criterion ?acceptanceStatus ?authority ?acceptanceResult
+# Ordered by the remedy order (numeric ORDER BY is honoured since remedy R7).
+SELECT ?a_key ?order ?remedy ?name ?status ?implementation ?implementationPath ?blocker ?owner ?action ?acceptance ?criterion ?acceptanceStatus ?authority ?acceptanceResult
        (GROUP_CONCAT(DISTINCT ?depId; separator=" ") AS ?dependsOn) WHERE {
  ?rm a role:WL_REMEDY ; p:remedy_id ?remedy ; p:remedy_order ?order ; p:name ?name ; p:remedy_status ?status ;
      p:owner_repository ?owner ; p:action ?action ; p:implementation_state ?implementation ;
@@ -11,4 +11,5 @@ SELECT ?a_key ?remedy ?name ?status ?implementation ?implementationPath ?blocker
  ?a a role:WL_ACCEPTANCE ; p:acceptance_id ?acceptance ; p:name ?criterion ; p:execution_status ?acceptanceStatus ; p:required_authority ?authority ; p:result_path ?acceptanceResult .
  OPTIONAL { ?rm r:REFERENCES ?dep . ?dep a role:WL_REMEDY ; p:remedy_id ?depId . }
  BIND(CONCAT(STR(?order), "-", ?remedy) AS ?a_key)
-} GROUP BY ?a_key ?remedy ?name ?status ?implementation ?implementationPath ?blocker ?owner ?action ?acceptance ?criterion ?acceptanceStatus ?authority ?acceptanceResult
+} GROUP BY ?a_key ?order ?remedy ?name ?status ?implementation ?implementationPath ?blocker ?owner ?action ?acceptance ?criterion ?acceptanceStatus ?authority ?acceptanceResult
+ORDER BY ?order

@@ -1,0 +1,18 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+# Why did each acceptance fail? Causal links into the failed acceptance (depth 1) and into those causes (depth 2),
+# with the link's status, test and measurements, and the remedies addressing each cause with their acceptance state.
+SELECT ?acceptance ?depth ?link ?linkStatus ?test ?cause ?causeStatus ?effect ?mechanism
+       (GROUP_CONCAT(DISTINCT ?evidenceId; separator=" ") AS ?evidence)
+       (GROUP_CONCAT(DISTINCT CONCAT(?remedyId, ":", ?remedyAcceptance); separator=" ") AS ?remedies) WHERE {
+ ?a a role:WL_ACCEPTANCE ; p:acceptance_id ?acceptance ; p:execution_status "FAILED" .
+ { ?l r:HAS_EFFECT ?a . BIND(1 AS ?depth) BIND(?acceptance AS ?effect) }
+ UNION
+ { ?l1 r:HAS_EFFECT ?a ; r:HAS_CAUSE ?mid . ?l r:HAS_EFFECT ?mid . ?mid p:cause_id ?effect . BIND(2 AS ?depth) }
+ ?l a role:WL_CAUSAL_LINK ; p:link_id ?link ; p:link_status ?linkStatus ; p:test_kind ?test ; p:name ?mechanism ; r:HAS_CAUSE ?c .
+ ?c p:cause_id ?cause ; p:cause_status ?causeStatus .
+ OPTIONAL { ?l r:DERIVED_FROM ?e . ?e p:evidence_id ?evidenceId . }
+ OPTIONAL { ?c r:ADDRESSED_BY ?rm . ?rm p:remedy_id ?remedyId ; r:REFERENCES ?ra . ?ra a role:WL_ACCEPTANCE ; p:execution_status ?remedyAcceptance . }
+} GROUP BY ?acceptance ?depth ?link ?linkStatus ?test ?cause ?causeStatus ?effect ?mechanism
+ORDER BY ?acceptance ?depth ?link

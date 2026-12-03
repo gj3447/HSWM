@@ -10,6 +10,7 @@ Competency questions (queries in the same folder):
   evidence.rq    Each measurement with its value and the digest of the result bytes it came from.
   plan.rq        Remedies in order with dependencies, owner, acceptance criterion and required authority.
   flow.rq        Pipeline stages, what feeds what, and their anchors into the existing graphs.
+  causal.rq      Each failed acceptance: the causal links into it and one step upstream, with status, test, evidence and the remedies of each cause.
   unblock.rq     Each blocker with what it blocks, and the ordered steps that resolve it: who runs them, state and result bytes.
   identity.rq    The user's words.
 
@@ -33,9 +34,10 @@ BUNDLE = Path('ontology/development/HSWM_WEAK_LINK_2026-12-03.v1.json')
 PREFIX = 'sym:Concept:hswm-weak-link-20261203-'
 ROOT_UID = 'sym:AbstractNode:hswm-weak-link-20261203'
 ROLES = ('WL_ROOT', 'WL_USER_SOURCE', 'WL_STAGE', 'WL_WEAKNESS', 'WL_EVIDENCE', 'WL_CAUSE', 'WL_REMEDY', 'WL_ACCEPTANCE',
-         'WL_BLOCKER', 'WL_STEP')
+         'WL_BLOCKER', 'WL_STEP', 'WL_CAUSAL_LINK')
 MEMBERS = {'WL_STAGE': 'stages', 'WL_WEAKNESS': 'weaknesses', 'WL_EVIDENCE': 'evidence', 'WL_CAUSE': 'causes',
-           'WL_REMEDY': 'remedies', 'WL_ACCEPTANCE': 'acceptance', 'WL_BLOCKER': 'blockers', 'WL_STEP': 'steps'}
+           'WL_REMEDY': 'remedies', 'WL_ACCEPTANCE': 'acceptance', 'WL_BLOCKER': 'blockers', 'WL_STEP': 'steps',
+           'WL_CAUSAL_LINK': 'causal_links'}
 EDGES = [
     ('HAS_SOURCE', 'USER_REQUEST', 'WL_ROOT', 'WL_USER_SOURCE'),
     *[('HAS_CONCEPT', role + '_MEMBERSHIP', 'WL_ROOT', role) for role in MEMBERS],
@@ -55,6 +57,12 @@ EDGES = [
     ('REFERENCES', 'RESOLVED_BY', 'WL_BLOCKER', 'WL_STEP'),
     ('REFERENCES', 'STEP_DEPENDS_ON', 'WL_STEP', 'WL_STEP'),
     ('REFERENCES', 'STEP_ADVANCES', 'WL_STEP', 'WL_REMEDY'),
+    # A causal claim is a node (n-ary relation pattern) so that its status, test and evidence are first-class.
+    ('HAS_CAUSE', 'LINK_CAUSE', 'WL_CAUSAL_LINK', 'WL_CAUSE'),
+    ('HAS_EFFECT', 'LINK_EFFECT_CAUSE', 'WL_CAUSAL_LINK', 'WL_CAUSE'),
+    ('HAS_EFFECT', 'LINK_EFFECT_ACCEPTANCE', 'WL_CAUSAL_LINK', 'WL_ACCEPTANCE'),
+    ('DERIVED_FROM', 'LINK_EVIDENCE', 'WL_CAUSAL_LINK', 'WL_EVIDENCE'),
+    ('ADDRESSED_BY', 'CAUSE_REMEDY', 'WL_CAUSE', 'WL_REMEDY'),
 ]
 
 
@@ -156,6 +164,9 @@ def make_bundle() -> dict:
             edge(n, r['use_anchor'], 'REMEDY_USE_ANCHOR')
             anchor(r['use_anchor'], 'abstract-algebra')
         edge(n, uid('acceptance-' + acceptance[r['id']]['id']), 'ACCEPTED_BY')
+    for c in d['causes']:
+        for r in c['remedies']:
+            edge(uid('cause-' + c['id']), uid('remedy-' + r), 'CAUSE_REMEDY', 'ADDRESSED_BY')
     for w in d['weaknesses']:
         n = node('weakness-' + w['id'], 'WL_WEAKNESS', w['name'], weakness_id=w['id'], severity=w['severity'])
         edge(root, n, 'WL_WEAKNESS_MEMBERSHIP', 'HAS_CONCEPT')
@@ -166,6 +177,15 @@ def make_bundle() -> dict:
             edge(n, uid('cause-' + c), 'CAUSED_BY')
         for r in w['remedies']:
             edge(n, uid('remedy-' + r), 'REMEDIED_BY')
+    for l in d['causal_links']:
+        (kind, target), = l['effect'].items()
+        n = node('link-' + l['id'], 'WL_CAUSAL_LINK', l['mechanism'], link_id=l['id'], link_status=l['status'], test_kind=l['test'],
+                 cause_id=l['cause'], effect_id=target)
+        edge(root, n, 'WL_CAUSAL_LINK_MEMBERSHIP', 'HAS_CONCEPT')
+        edge(n, uid('cause-' + l['cause']), 'LINK_CAUSE', 'HAS_CAUSE')
+        edge(n, uid(kind + '-' + target), 'LINK_EFFECT_' + kind.upper(), 'HAS_EFFECT')
+        for e in l['evidence']:
+            edge(n, uid('evidence-' + e), 'LINK_EVIDENCE', 'DERIVED_FROM')
     for b in d['blockers']:
         n = node('blocker-' + b['id'], 'WL_BLOCKER', b['name'], blocker_id=b['id'], blocker_kind=b['kind'], blocker_state=b['state'],
                  detail=b['detail'], resolution=b['resolution'], impact=b.get('impact', ' '.join(b['blocks'])))
@@ -268,6 +288,19 @@ def make_shapes() -> bytes:
         ' sh:property [ sh:path p:required_authority ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NONE" "OWNER_APPROVAL_FOR_MODEL_CALLS") ] ;',
         ' sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:class role:WL_REMEDY ; sh:minCount 1 ; sh:maxCount 1 ] .',
         # A blocker says what it blocks and has a resolving step; the state is pinned below to the authored data.
+        # Causal claims: one cause, one effect, at least one measurement; every cause names a remedy, and a failed
+        # acceptance is explained by at least one SUPPORTED causal link.
+        'h:CausalLink a sh:NodeShape ; sh:targetClass role:WL_CAUSAL_LINK ;',
+        ' sh:property [ sh:path p:link_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("SUPPORTED" "HYPOTHESIS" "REFUTED") ] ;',
+        ' sh:property [ sh:path p:test_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("INTERVENTION_REPLAY" "OBSERVATIONAL" "DESIGN_INSPECTION") ] ;',
+        ' sh:property [ sh:path r:HAS_CAUSE ; sh:class role:WL_CAUSE ; sh:minCount 1 ; sh:maxCount 1 ] ;',
+        ' sh:property [ sh:path r:HAS_EFFECT ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class role:WL_CAUSE ] [ sh:class role:WL_ACCEPTANCE ] ) ] ;',
+        ' sh:property [ sh:path r:DERIVED_FROM ; sh:class role:WL_EVIDENCE ; sh:minCount 1 ] .',
+        'h:CauseRemedy a sh:NodeShape ; sh:targetClass role:WL_CAUSE ; sh:property [ sh:path r:ADDRESSED_BY ; sh:class role:WL_REMEDY ; sh:minCount 1 ] .',
+        'h:FailureExplained a sh:NodeShape ; sh:targetClass role:WL_ACCEPTANCE ;',
+        ' sh:or ( [ sh:property [ sh:path p:execution_status ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY" "PASSED") ] ]',
+        '  [ sh:property [ sh:path [ sh:inversePath r:HAS_EFFECT ] ; sh:qualifiedValueShape [ sh:class role:WL_CAUSAL_LINK ;',
+        '     sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] ] ; sh:qualifiedMinCount 1 ] ] ) .',
         'h:Blocker a sh:NodeShape ; sh:targetClass role:WL_BLOCKER ;',
         ' sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL") ] ;',
         ' sh:property [ sh:path p:blocker_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OPEN" "PARTIAL" "RESOLVED") ] ;',
@@ -321,6 +354,8 @@ def make_shapes() -> bytes:
         L.append(f'h:{r["id"]}Impl a sh:NodeShape ; sh:targetNode {iri(uid("remedy-" + r["id"]))} ; sh:property [ sh:path p:implementation_state ; sh:hasValue {lit(r["implementation_state"])} ] .')
     for a in d['acceptance']:
         L.append(f'h:{a["id"]}Run a sh:NodeShape ; sh:targetNode {iri(uid("acceptance-" + a["id"]))} ; sh:property [ sh:path p:execution_status ; sh:hasValue {lit(a["status"])} ] .')
+    for l in d['causal_links']:
+        L.append(f'h:{l["id"]}Status a sh:NodeShape ; sh:targetNode {iri(uid("link-" + l["id"]))} ; sh:property [ sh:path p:link_status ; sh:hasValue {lit(l["status"])} ] .')
     for b in d['blockers']:
         L.append(f'h:{b["id"]}State a sh:NodeShape ; sh:targetNode {iri(uid("blocker-" + b["id"]))} ; sh:property [ sh:path p:blocker_state ; sh:hasValue {lit(b["state"])} ] .')
     for k in d['steps']:

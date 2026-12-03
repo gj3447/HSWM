@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { resolve } from "node:path"
 import { Effect, Either } from "effect"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
+
+// SHACL validation of the full shape graph takes several seconds per mutated bundle.
+vi.setConfig({ testTimeout: 60000 })
 import { compileKgBundle, kgSha256, type KgBundle } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
 import { queryKgBundle, validateKgShacl } from "../../src/hswm/effect-runtime/src/native-kg-standards.js"
 
@@ -47,7 +50,7 @@ it("conforms, regenerates exactly and binds current result bytes", async () => {
 it("lists weaknesses by severity with their stage and remedies", async () => {
   const rows = await query("weaknesses")
   expect(rows.map(r => [r["weakness"], r["severity"], r["stage"]])).toEqual([
-    ["W1", "HIGH", "ST4"], ["W4", "HIGH", "ST1"], ["W2", "MEDIUM", "ST2"], ["W3", "MEDIUM", "ST5"], ["W5", "LOW", "ST6"]])
+    ["W1", "HIGH", "ST4"], ["W4", "HIGH", "ST1"], ["W2", "MEDIUM", "ST2"], ["W3", "MEDIUM", "ST5"], ["W6", "MEDIUM", "ST3"], ["W5", "LOW", "ST6"]])
   for (const w of data.weaknesses) {
     const row = rows.find(r => r["weakness"] === w.id)!
     expect(Number(row["evidence"])).toBe(w.evidence.length)
@@ -57,7 +60,7 @@ it("lists weaknesses by severity with their stage and remedies", async () => {
 
 it("orders the plan with dependencies, owners and the authority each acceptance needs", async () => {
   const rows = await query("plan")
-  expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"])
+  expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"])
   expect(rows.find(r => r["remedy"] === "R3")?.["dependsOn"]).toBe("R1 R2")
   expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6", "R8"])
   expect(rows.filter(r => r["acceptanceStatus"] === "PASSED").map(r => r["remedy"])).toEqual(data.acceptance.filter((a: { status: string }) => a.status === "PASSED").map((a: { remedy: string }) => a.remedy))
@@ -69,7 +72,7 @@ it("orders the plan with dependencies, owners and the authority each acceptance 
 it("keeps supported causes apart from hypotheses and binds every measurement to its bytes", async () => {
   const chain = await query("chain")
   const status = Object.fromEntries(chain.map(r => [r["cause"], r["causeStatus"]]))
-  expect(status).toEqual({ C1: "SUPPORTED", C2: "HYPOTHESIS", C3: "SUPPORTED", C4: "SUPPORTED", C5: "HYPOTHESIS", C6: "SUPPORTED", C7: "SUPPORTED" })
+  expect(status).toEqual({ C1: "SUPPORTED", C2: "HYPOTHESIS", C3: "SUPPORTED", C4: "SUPPORTED", C5: "HYPOTHESIS", C6: "SUPPORTED", C7: "SUPPORTED", C8: "SUPPORTED", C9: "HYPOTHESIS", C10: "SUPPORTED", C11: "SUPPORTED" })
   const evidence = await query("evidence")
   expect(evidence).toHaveLength(data.evidence.length)
   for (const e of evidence) expect(e["sha"]).toBe(kgSha256(read(String(e["path"]))))
@@ -137,4 +140,31 @@ it("rejects an approval-gated step done without the user's words, a done step wi
   node(unbound, "step-K1").properties["result_sha256"] = ""
   expect(await conforms(unbound)).toBe(false)
   expect(await conforms(drop("blocker-B4", "step-K8"))).toBe(false)
+})
+
+it("explains every failed acceptance with supported causal links, their measurements and the remedies of each cause", async () => {
+  const rows = await query("causal")
+  const failed = data.acceptance.filter((a: { status: string }) => a.status === "FAILED").map((a: { id: string }) => a.id).sort()
+  expect([...new Set(rows.map(r => r["acceptance"]))].sort()).toEqual(failed)
+  for (const id of failed) expect(rows.some(r => r["acceptance"] === id && r["depth"] === "1" && r["linkStatus"] === "SUPPORTED")).toBe(true)
+  for (const l of data.causal_links) {
+    const row = rows.find(r => r["link"] === l.id)
+    if (!row) continue
+    expect([row["cause"], row["linkStatus"], row["test"]]).toEqual([l.cause, l.status, l.test])
+    expect(String(row["evidence"]).split(" ").sort()).toEqual([...l.evidence].sort())
+  }
+  expect(rows.find(r => r["acceptance"] === "A1" && r["link"] === "L3")).toMatchObject({ depth: "2", effect: "C7", linkStatus: "HYPOTHESIS" })
+  expect(rows.find(r => r["link"] === "L2")?.["remedies"]).toBe("R8:NOT_RUN")
+})
+
+it("rejects an unexplained failure, a cause without remedy, an unmeasured link and a promoted causal hypothesis", async () => {
+  expect(await conforms(drop("link-L4", "acceptance-A6"))).toBe(false)
+  expect(await conforms(drop("cause-C11", "remedy-R10"))).toBe(false)
+  const unmeasured = load()
+  unmeasured.relations = unmeasured.relations.filter(r => !(r.from_uid === prefix + "link-L1" && r.type === "DERIVED_FROM"))
+  unmeasured.expected_counts["relations"] = unmeasured.relations.length
+  expect(await conforms(unmeasured)).toBe(false)
+  const promoted = load()
+  node(promoted, "link-L3").properties["link_status"] = "SUPPORTED"
+  expect(await conforms(promoted)).toBe(false)
 })

@@ -11,7 +11,7 @@ h:Owned a sh:NodeShape ; sh:targetClass kb:Node ;
  sh:property [ sh:path p:authority_class ; sh:in ("SECONDARY_AI" "USER_PRIMARY") ; sh:minCount 1 ; sh:maxCount 1 ] ;
  sh:property [ sh:path p:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
  sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ;
- sh:property [ sh:path p:standard_graph_role ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("WL_ROOT" "WL_USER_SOURCE" "WL_STAGE" "WL_WEAKNESS" "WL_EVIDENCE" "WL_CAUSE" "WL_REMEDY" "WL_ACCEPTANCE" "WL_BLOCKER" "WL_STEP") ] .
+ sh:property [ sh:path p:standard_graph_role ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("WL_ROOT" "WL_USER_SOURCE" "WL_STAGE" "WL_WEAKNESS" "WL_EVIDENCE" "WL_CAUSE" "WL_REMEDY" "WL_ACCEPTANCE" "WL_BLOCKER" "WL_STEP" "WL_CAUSAL_LINK") ] .
 h:AiOwned a sh:NodeShape ; sh:targetClass kb:Node ;
  sh:or (
   [ sh:property [ sh:path p:standard_graph_role ; sh:hasValue "WL_USER_SOURCE" ] ; sh:property [ sh:path p:authority_class ; sh:hasValue "USER_PRIMARY" ] ]
@@ -20,15 +20,16 @@ h:AiOwned a sh:NodeShape ; sh:targetClass kb:Node ;
 h:Root a sh:NodeShape ; sh:targetClass role:WL_ROOT ;
  sh:property [ sh:path p:efficacy_status ; sh:hasValue "NOT_ASSESSED_BY_THIS_GRAPH" ; sh:maxCount 1 ] ;
  sh:property [ sh:path r:HAS_SOURCE ; sh:class role:WL_USER_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] ;
- sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 62 ; sh:maxCount 62 ]
+ sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 81 ; sh:maxCount 81 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_STAGE ] ; sh:qualifiedMinCount 6 ; sh:qualifiedMaxCount 6 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_WEAKNESS ] ; sh:qualifiedMinCount 5 ; sh:qualifiedMaxCount 5 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_EVIDENCE ] ; sh:qualifiedMinCount 14 ; sh:qualifiedMaxCount 14 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_CAUSE ] ; sh:qualifiedMinCount 7 ; sh:qualifiedMaxCount 7 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_REMEDY ] ; sh:qualifiedMinCount 8 ; sh:qualifiedMaxCount 8 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_ACCEPTANCE ] ; sh:qualifiedMinCount 8 ; sh:qualifiedMaxCount 8 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_WEAKNESS ] ; sh:qualifiedMinCount 6 ; sh:qualifiedMaxCount 6 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_EVIDENCE ] ; sh:qualifiedMinCount 18 ; sh:qualifiedMaxCount 18 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_CAUSE ] ; sh:qualifiedMinCount 11 ; sh:qualifiedMaxCount 11 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_REMEDY ] ; sh:qualifiedMinCount 10 ; sh:qualifiedMaxCount 10 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_ACCEPTANCE ] ; sh:qualifiedMinCount 10 ; sh:qualifiedMaxCount 10 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 4 ; sh:qualifiedMaxCount 4 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_STEP ] ; sh:qualifiedMinCount 10 ; sh:qualifiedMaxCount 10 ] .
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_STEP ] ; sh:qualifiedMinCount 10 ; sh:qualifiedMaxCount 10 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_CAUSAL_LINK ] ; sh:qualifiedMinCount 6 ; sh:qualifiedMaxCount 6 ] .
 h:User a sh:NodeShape ; sh:targetClass role:WL_USER_SOURCE ; sh:property [ sh:path p:exact_user_text ; sh:minCount 1 ; sh:maxCount 1 ] .
 h:Stage a sh:NodeShape ; sh:targetClass role:WL_STAGE ;
  sh:property [ sh:path r:REFERENCES ; sh:qualifiedValueShape [ sh:class kb:Anchor ] ; sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] .
@@ -67,6 +68,17 @@ h:Acceptance a sh:NodeShape ; sh:targetClass role:WL_ACCEPTANCE ;
  ) ;
  sh:property [ sh:path p:required_authority ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NONE" "OWNER_APPROVAL_FOR_MODEL_CALLS") ] ;
  sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:class role:WL_REMEDY ; sh:minCount 1 ; sh:maxCount 1 ] .
+h:CausalLink a sh:NodeShape ; sh:targetClass role:WL_CAUSAL_LINK ;
+ sh:property [ sh:path p:link_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("SUPPORTED" "HYPOTHESIS" "REFUTED") ] ;
+ sh:property [ sh:path p:test_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("INTERVENTION_REPLAY" "OBSERVATIONAL" "DESIGN_INSPECTION") ] ;
+ sh:property [ sh:path r:HAS_CAUSE ; sh:class role:WL_CAUSE ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path r:HAS_EFFECT ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class role:WL_CAUSE ] [ sh:class role:WL_ACCEPTANCE ] ) ] ;
+ sh:property [ sh:path r:DERIVED_FROM ; sh:class role:WL_EVIDENCE ; sh:minCount 1 ] .
+h:CauseRemedy a sh:NodeShape ; sh:targetClass role:WL_CAUSE ; sh:property [ sh:path r:ADDRESSED_BY ; sh:class role:WL_REMEDY ; sh:minCount 1 ] .
+h:FailureExplained a sh:NodeShape ; sh:targetClass role:WL_ACCEPTANCE ;
+ sh:or ( [ sh:property [ sh:path p:execution_status ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY" "PASSED") ] ]
+  [ sh:property [ sh:path [ sh:inversePath r:HAS_EFFECT ] ; sh:qualifiedValueShape [ sh:class role:WL_CAUSAL_LINK ;
+     sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] ] ; sh:qualifiedMinCount 1 ] ] ) .
 h:Blocker a sh:NodeShape ; sh:targetClass role:WL_BLOCKER ;
  sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL") ] ;
  sh:property [ sh:path p:blocker_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OPEN" "PARTIAL" "RESOLVED") ] ;
@@ -101,6 +113,7 @@ h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "WL_ACCEPTANCE_MEMBERSHIP" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_ROOT ] ; sh:property [ sh:path kb:to ; sh:class role:WL_ACCEPTANCE ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "WL_BLOCKER_MEMBERSHIP" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_ROOT ] ; sh:property [ sh:path kb:to ; sh:class role:WL_BLOCKER ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "WL_STEP_MEMBERSHIP" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_ROOT ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STEP ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CONCEPT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "WL_CAUSAL_LINK_MEMBERSHIP" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_ROOT ] ; sh:property [ sh:path kb:to ; sh:class role:WL_CAUSAL_LINK ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "FEEDS_INTO" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STAGE ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STAGE ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "STAGE_SITE_ANCHOR" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STAGE ] ; sh:property [ sh:path kb:to ; sh:class kb:Anchor ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "WEAKNESS_AT" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_WEAKNESS ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STAGE ] ]
@@ -117,18 +130,25 @@ h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "RESOLVED_BY" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_BLOCKER ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STEP ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "STEP_DEPENDS_ON" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STEP ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STEP ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "STEP_ADVANCES" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STEP ] ; sh:property [ sh:path kb:to ; sh:class role:WL_REMEDY ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CAUSE" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_CAUSE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_CAUSE ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_EFFECT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_EFFECT_CAUSE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_CAUSE ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_EFFECT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_EFFECT_ACCEPTANCE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_ACCEPTANCE ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "DERIVED_FROM" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_EVIDENCE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_EVIDENCE ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "ADDRESSED_BY" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "CAUSE_REMEDY" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSE ] ; sh:property [ sh:path kb:to ; sh:class role:WL_REMEDY ] ]
  ) .
 
 # Exact bindings from the authored data.
-h:W1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W1> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 10 ; sh:maxCount 10 ] ;
+h:W1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W1> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 12 ; sh:maxCount 12 ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-stage-ST4> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV1> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV2> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV3> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV12> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV13> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV17> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C1> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C2> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C10> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R1> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R6> ] .
 h:W2 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W2> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 6 ; sh:maxCount 6 ] ;
@@ -144,25 +164,36 @@ h:W3 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV6> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C4> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R4> ] .
-h:W4 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W4> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 9 ; sh:maxCount 9 ] ;
+h:W4 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W4> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 14 ; sh:maxCount 14 ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-stage-ST1> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV7> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV8> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV11> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV14> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV16> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV18> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C5> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C7> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C9> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C11> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R5> ] ;
- sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R8> ] .
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R8> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R10> ] .
 h:W5 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W5> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 4 ; sh:maxCount 4 ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-stage-ST6> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV9> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C6> ] ;
  sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R7> ] .
+h:W6 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W6> ; sh:property [ sh:path r:REFERENCES ; sh:minCount 4 ; sh:maxCount 4 ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-stage-ST3> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV15> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C8> ] ;
+ sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R9> ] .
 h:R3_R1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R3> ; sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R1> ] .
 h:R3_R2 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R3> ; sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R2> ] .
 h:R5_R1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R5> ; sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R1> ] .
 h:R8_R1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R8> ; sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R1> ] .
+h:R10_R5 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R10> ; sh:property [ sh:path r:REFERENCES ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R5> ] .
 h:EV1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV1> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "3ee97d46b02eb7650adeab193b56eb0322c9449c1ee7cea61513fb0383563dc7" ] .
 h:EV2 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV2> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "b454ce872b281ed350357095f82decaa6d5c473d61b8fc4021ad1ea1795dbcba" ] .
 h:EV3 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV3> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "875368a1a0ecc3f338eb16a7ef239d3b9237029238748686f2c3c0dc13774cf4" ] .
@@ -177,6 +208,10 @@ h:EV11 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-li
 h:EV12 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV12> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "90c3f658b2766967d1544a8f3437792c6095b8c4bb20af420d4c30aa1b476f60" ] .
 h:EV13 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV13> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "e851ff0958f10834a53b7d5a0b2d7b96c4445011a70bbf3954cd2a751b25d00d" ] .
 h:EV14 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV14> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "90c3f658b2766967d1544a8f3437792c6095b8c4bb20af420d4c30aa1b476f60" ] .
+h:EV15 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV15> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "a2dc3b672d16123f308a6a26bc4bf84aff38feb3bbc08e6637ab49754270c8cd" ] .
+h:EV16 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV16> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "a2dc3b672d16123f308a6a26bc4bf84aff38feb3bbc08e6637ab49754270c8cd" ] .
+h:EV17 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV17> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "a2dc3b672d16123f308a6a26bc4bf84aff38feb3bbc08e6637ab49754270c8cd" ] .
+h:EV18 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-evidence-EV18> ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "e462bff61169472c903408d2f9735761280685dc23dc20f28afa4675ec86e2a9" ] .
 h:C1 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C1> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
 h:C2 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C2> ; sh:property [ sh:path p:cause_status ; sh:hasValue "HYPOTHESIS" ] .
 h:C3 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C3> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
@@ -184,6 +219,10 @@ h:C4 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link
 h:C5 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C5> ; sh:property [ sh:path p:cause_status ; sh:hasValue "HYPOTHESIS" ] .
 h:C6 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C6> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
 h:C7 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C7> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
+h:C8 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C8> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
+h:C9 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C9> ; sh:property [ sh:path p:cause_status ; sh:hasValue "HYPOTHESIS" ] .
+h:C10 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C10> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
+h:C11 a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-cause-C11> ; sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] .
 h:R1Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R1> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "MEASURED_OFFLINE" ] .
 h:R2Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R2> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "MEASURED_OFFLINE" ] .
 h:R3Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R3> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "MEASURED_OFFLINE" ] .
@@ -191,7 +230,9 @@ h:R4Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-wea
 h:R5Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R5> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "MEASURED_OFFLINE" ] .
 h:R6Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R6> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "PROPOSED" ] .
 h:R7Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R7> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "PROPOSED" ] .
-h:R8Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R8> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "PROPOSED" ] .
+h:R8Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R8> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "MEASURED_OFFLINE" ] .
+h:R9Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R9> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "PROPOSED" ] .
+h:R10Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R10> ; sh:property [ sh:path p:remedy_status ; sh:hasValue "MEASURED_OFFLINE" ] .
 h:R1Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R1> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "LIBRARY_ADDED" ] .
 h:R2Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R2> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "LIBRARY_ADDED" ] .
 h:R3Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R3> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "LIBRARY_ADDED" ] .
@@ -200,6 +241,8 @@ h:R5Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-
 h:R6Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R6> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "NOT_STARTED" ] .
 h:R7Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R7> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "APPLIED" ] .
 h:R8Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R8> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "NOT_STARTED" ] .
+h:R9Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R9> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "NOT_STARTED" ] .
+h:R10Impl a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-remedy-R10> ; sh:property [ sh:path p:implementation_state ; sh:hasValue "NOT_STARTED" ] .
 h:A1Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A1> ; sh:property [ sh:path p:execution_status ; sh:hasValue "FAILED" ] .
 h:A2Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A2> ; sh:property [ sh:path p:execution_status ; sh:hasValue "PASSED" ] .
 h:A3Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A3> ; sh:property [ sh:path p:execution_status ; sh:hasValue "PASSED" ] .
@@ -208,6 +251,14 @@ h:A5Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-l
 h:A6Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A6> ; sh:property [ sh:path p:execution_status ; sh:hasValue "FAILED" ] .
 h:A7Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A7> ; sh:property [ sh:path p:execution_status ; sh:hasValue "PASSED" ] .
 h:A8Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A8> ; sh:property [ sh:path p:execution_status ; sh:hasValue "NOT_RUN" ] .
+h:A9Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A9> ; sh:property [ sh:path p:execution_status ; sh:hasValue "NOT_RUN" ] .
+h:A10Run a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-acceptance-A10> ; sh:property [ sh:path p:execution_status ; sh:hasValue "NOT_RUN" ] .
+h:L1Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-link-L1> ; sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] .
+h:L2Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-link-L2> ; sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] .
+h:L3Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-link-L3> ; sh:property [ sh:path p:link_status ; sh:hasValue "HYPOTHESIS" ] .
+h:L4Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-link-L4> ; sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] .
+h:L5Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-link-L5> ; sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] .
+h:L6Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-link-L6> ; sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] .
 h:B1State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B1> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B2State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B2> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B3State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B3> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
@@ -227,3 +278,4 @@ h:W2Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-w
 h:W3Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W3> ; sh:property [ sh:path p:severity ; sh:hasValue "MEDIUM" ] .
 h:W4Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W4> ; sh:property [ sh:path p:severity ; sh:hasValue "HIGH" ] .
 h:W5Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W5> ; sh:property [ sh:path p:severity ; sh:hasValue "LOW" ] .
+h:W6Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W6> ; sh:property [ sh:path p:severity ; sh:hasValue "MEDIUM" ] .

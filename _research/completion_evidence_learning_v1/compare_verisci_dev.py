@@ -11,6 +11,7 @@ import argparse
 import gc
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -95,9 +96,15 @@ def safe_model(
     model_dir: Path, num_labels: int, torch: Any, transformers: Any
 ) -> tuple[Any, Any, dict[str, Any]]:
     tree = secure_model_tree(model_dir)
+    expected_tree = {
+        2: "cd269da14492d12e1d47d1806207e9c0f6897399f887563084a65ab447f30e16",
+        3: "3ff648b189ac905c3142b77508945ebda469c8b250ed34547098e60c97dcc377",
+    }
+    if tree["treeSha256"] != expected_tree[num_labels]:
+        raise ValueError("Files differ from the registered public checkpoint")
     tokenizer = transformers.AutoTokenizer.from_pretrained(model_dir, local_files_only=True, use_fast=False)
     config = transformers.AutoConfig.from_pretrained(model_dir, local_files_only=True, num_labels=num_labels)
-    model = transformers.AutoModelForSequenceClassification.from_config(config)
+    model = transformers.AutoModelForSequenceClassification.from_config(config, attn_implementation="eager")
     weights_path = model_dir / "pytorch_model.bin"
     state = torch.load(weights_path, map_location="cpu", weights_only=True)
     if (
@@ -120,6 +127,8 @@ def relation(label: str) -> str:
 def run(
     items: list[dict[str, Any]], rationale_dir: Path, label_dir: Path
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    # Model loading is local; dependency and checkpoint acquisition is a separate step.
+    os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     try:
         import torch
         import transformers
@@ -202,6 +211,7 @@ def run(
         "rationaleTokensBefore": {"max": max(rationale_before), "sum": sum(rationale_before)},
         "rationaleTokensAfter": {"max": max(rationale_before), "sum": sum(rationale_before)},
         "modelResidency": "SEQUENTIAL_SELECTOR_THEN_GC_THEN_LABEL",
+        "attentionImplementation": "eager",
         "runtime": {
             "torch": torch.__version__,
             "transformers": transformers.__version__,
@@ -234,7 +244,15 @@ def main() -> None:
     if sha256(protocol) != "7c50d957aad6f3ba2fca0d18b07b79cf94fad4c6ae5d57ff5b662a595e303fc8":
         raise ValueError("comparison protocol does not match the frozen specialist contract")
     revision = subprocess.run(
-        ["git", "-C", str(args.official_code), "rev-parse", "HEAD"],
+        [
+            "git",
+            "-c",
+            "safe.directory=" + str(args.official_code.resolve()),
+            "-C",
+            str(args.official_code),
+            "rev-parse",
+            "HEAD",
+        ],
         check=True,
         capture_output=True,
         text=True,

@@ -271,6 +271,11 @@ def compare_specialist(cases, operators, artifact):
         specialist[uid] = category
         h_grounded[uid] = h["certificateValid"] and grounded(uid, hswm[uid], h["indices"], cases)
         s_grounded[uid] = grounded(uid, category, selected, cases)
+        require(
+            row["correct"] == (category == case["gold"])
+            and s_grounded[uid] == (row["correct"] and row["rationaleComplete"]),
+            "Independent specialist re-score differs from runner",
+        )
 
     def summary(group):
         consensus = [
@@ -303,6 +308,15 @@ def compare_specialist(cases, operators, artifact):
             "pairedHswmVsVerisci": paired(group, hswm, specialist, cases),
             "groundedHswm": sum(h_grounded[i] for i in group),
             "groundedVerisci": sum(s_grounded[i] for i in group),
+            # Fixed-output recombinations locate scoring losses; neither model is rerun.
+            "hswmLabelWithVerisciCitations": sum(
+                grounded(i, hswm[i], records[i]["selectedIndices"], cases) for i in group
+            ),
+            "verisciLabelWithHswmCitations": sum(
+                operators[i]["independent"]["reasoned"]["certificateValid"]
+                and grounded(i, specialist[i], operators[i]["independent"]["reasoned"]["indices"], cases)
+                for i in group
+            ),
         }
 
     return {

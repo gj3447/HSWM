@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-12-03 — 세 공동저자의 공개 논문과 VeriSci 61쌍 실측
+
+초공동의 용사 · 라경준 · 메타휴모토닉 공동 연구. 공식 dev의 동일 61쌍에서 라벨 정답은 HSWM 42 대 VeriSci–SciBERT 35, 인용까지 맞힌 경우는 38 대 28이었다. HSWM만 라벨 정답 20, VeriSci만 13으로 양측 정확 검정 p=0.296이다. 실제 근거 부족은 VeriSci가 19/25, HSWM이 14/25를 맞혔다. 관리 실행 `56ce29dc76f24880849a51b21772a068`은 종료 코드 0이었다. [논문](_research/completion_evidence_learning_v1/hswm-scifact-paper.md) · [새 영수증](_research/completion_evidence_learning_v1/receipts/bebc8036181ef69d6d5e1da2923655cac28f24e83c11d53fa196bb7c96cf204e.json).
+
 ## 2026-12-03 — 같은 인용 예산에서의 SciFact 근거 회수와 공개 연구노트
 
 정답 근거가 주석된 공개 SciFact 149쌍에서 사례별 문장 예산을 같게 두고 두 방법 모두 총 206문장을 골랐다. 참조 근거 집합을 완전히 회수한 경우는 HSWM 115쌍, 단어 TF–IDF 79쌍이었다. 양쪽 성공 76, HSWM만 39, TF–IDF만 3, 양쪽 실패 31이다. 최종 라벨까지 유효해야 문장을 인정한 보수적 대조는 114 대 79였다. 기존 243쌍의 세 범주 판정과 반박 후보 선택을 별도로 보고했다. [연구노트](_research/completion_evidence_learning_v1/scifact-review-paper-20261203.md) · [출처와 검산 영수증](_research/completion_evidence_learning_v1/receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json).

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" role="img" aria-labelledby="title desc">
+  <title id="title">SciFact 공개 243쌍에서 반박 검토 후보 구성의 사후 분석</title>
+  <desc id="desc">검토할 반박 후보는 46에서 37로, 그 중 SciFact 참조 반박은 28에서 27로, 오탐은 18에서 10으로 변했다. 후보 정밀도는 60.9퍼센트에서 73.0퍼센트로 변했고, 전체 참조 반박 39건 기준 재현율은 71.8퍼센트에서 69.2퍼센트로 변했다. 일반 효능은 측정하지 않았다.</desc>
+  <style>
+    .bg{fill:#fffdf9}.ink{fill:#15202b}.muted{fill:#52606d}.hair{stroke:#9aa5b1;stroke-width:1}.axis{stroke:#334e68;stroke-width:2}
+    .heading{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;font-weight:750}.body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+    .blue{fill:#0072b2}.orange{fill:#d55e00}.pale{fill:#eef3f7}.note{fill:#f7f0e6}
+  </style>
+  <rect class="bg" width="1440" height="960"/>
+  <rect x="72" y="54" width="9" height="108" class="blue"/>
+  <text x="106" y="91" class="heading ink" font-size="32">어떤 반박 후보가 검토 대기열에 남았나</text>
+  <text x="106" y="128" class="body muted" font-size="19">HSWM · SciFact 공개 주장–초록 243쌍 · 기존 실행 사후 분석</text>
+
+  <text x="312" y="218" class="body muted" font-size="16">검토할 후보 수(건)</text>
+  <line x1="312" y1="250" x2="1250" y2="250" class="axis"/>
+  <g class="body muted" font-size="15" text-anchor="middle">
+    <text x="312" y="278">0</text><text x="516" y="278">10</text><text x="720" y="278">20</text>
+    <text x="924" y="278">30</text><text x="1128" y="278">40</text><text x="1250" y="278">46</text>
+  </g>
+  <g class="hair">
+    <line x1="516" y1="244" x2="516" y2="632"/><line x1="720" y1="244" x2="720" y2="632"/>
+    <line x1="924" y1="244" x2="924" y2="632"/><line x1="1128" y1="244" x2="1128" y2="632"/>
+  </g>
+
+  <text x="72" y="365" class="heading ink" font-size="23">추론 판정 단독</text>
+  <text x="72" y="396" class="body muted" font-size="17">후보 46</text>
+  <rect x="312" y="330" width="571" height="82" class="blue"/>
+  <rect x="883" y="330" width="367" height="82" class="orange"/>
+  <text x="597" y="379" text-anchor="middle" class="heading" fill="#fff" font-size="25">참조 반박 28</text>
+  <text x="1066" y="379" text-anchor="middle" class="heading" fill="#fff" font-size="25">오탐 18</text>
+  <text x="1278" y="361" class="heading ink" font-size="26">60.9%</text>
+  <text x="1278" y="390" class="body muted" font-size="15">후보 정밀도</text>
+
+  <text x="72" y="526" class="heading ink" font-size="23">두 판정 모두 반박</text>
+  <text x="72" y="557" class="body muted" font-size="17">후보 37</text>
+  <rect x="312" y="491" width="551" height="82" class="blue"/>
+  <rect x="863" y="491" width="204" height="82" class="orange"/>
+  <text x="587" y="540" text-anchor="middle" class="heading" fill="#fff" font-size="25">참조 반박 27</text>
+  <text x="965" y="540" text-anchor="middle" class="heading" fill="#fff" font-size="25">오탐 10</text>
+  <text x="1097" y="522" class="heading ink" font-size="26">73.0%</text>
+  <text x="1097" y="551" class="body muted" font-size="15">후보 정밀도</text>
+
+  <path d="M1067 452 v7 H1250 v-7" fill="none" stroke="#334e68" stroke-width="2"/>
+  <text x="1158" y="444" text-anchor="middle" class="body ink" font-size="16">검토 대상 9건 감소</text>
+
+  <rect x="72" y="664" width="1296" height="194" rx="14" class="note"/>
+  <text x="104" y="710" class="heading ink" font-size="20">9건을 보류한 결과</text>
+  <g class="body ink" font-size="18">
+    <text x="104" y="748">‘참조 반박’은 전문가 주석과 일치한 반박 후보다. 두 판정 모두 반박했고 양쪽 인용도 유효하면 먼저 검토한다.</text>
+    <text x="104" y="784">보류한 9건에는 오탐 8건과 옳은 반박 1건이 들어 있었다.</text>
+    <text x="104" y="820">전체 참조 반박 39건 중 찾아낸 비율은 28/39(71.8%)에서 27/39(69.2%)로 바뀌었다.</text>
+  </g>
+  <a href="https://github.com/gj3447/HSWM/blob/45fc9642a320adbf4461398673c90e6762d2250c/_research/completion_evidence_learning_v1/open-comparison-results-20261203.md">
+    <text x="72" y="910" class="body muted" font-size="15">HSWM 연구 기록 · 45fc964 · open-comparison-results-20261203.md</text>
+  </a>
+</svg>

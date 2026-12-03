@@ -522,7 +522,7 @@
       "action": "규칙 탐색은 선언한 공간(읽기 한 번 규칙, 4리터럴 이하)에서 학습 구간과 맞는 후보가 여럿이면 후보를 가장 고르게 나누는 입력의 라벨을 최대 8개 묻는다. 하나만 남으면 제안하고, 하나도 없으면 '없음'으로 보고한다. 주장 범위는 선언한 공간으로 한정한다.",
       "implementation_state": "NOT_STARTED",
       "implementation_path": null,
-      "blocker": "실제 환경에서 추가 라벨을 묻는 경로(관측 요청)가 하네스에 없다."
+      "blocker": "A10 통과(새 seed: 4리터럴 이하 900개 중 정답 895, 오답 0; 5리터럴은 선언 공간 밖으로 오답 108 보고). 실제 환경에서 추가 라벨을 묻는 관측 요청 경로가 하네스에 없어 아직 연결하지 않았다."
     }
   ],
   "acceptance": [
@@ -601,10 +601,10 @@
     {
       "id": "A10",
       "remedy": "R10",
-      "status": "NOT_RUN",
+      "status": "PASSED",
       "authority": "NONE",
       "criterion": "새 생성 seed 20261204의 A5 과제 흐름에서 능동 질의(최대 8개) 학습기가 4리터럴 이하 목표에 오답 0, 정답 95% 이상일 때 채택한다. 5리터럴 목표는 선언 공간 밖으로 따로 보고한다. 이 기준은 실행 전에 커밋한다.",
-      "result_path": null
+      "result_path": "_research/hswm_failure_causes_v1/a10.result.v1.json"
     }
   ],
   "weaknesses": [

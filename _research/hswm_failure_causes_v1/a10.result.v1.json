@@ -1,0 +1,148 @@
+{
+  "schema": "hswm-a5-margin-guard/v1",
+  "modelCalls": 0,
+  "seed": 20261204,
+  "acceptanceA10": {
+    "tasks": 900,
+    "wrong": 0,
+    "correct": 895,
+    "status": "PASSED",
+    "outsideDeclaredClass": {
+      "ABSTAIN": 125,
+      "WRONG": 108,
+      "NONE": 67
+    }
+  },
+  "tasksPerSize": 300,
+  "widerClassSizes": {
+    "4": 13892,
+    "5": 104516
+  },
+  "innerClassSize": 1412,
+  "summaryByTargetLiterals": {
+    "recorded": {
+      "2": {
+        "CORRECT": 213,
+        "ABSTAIN": 87
+      },
+      "3": {
+        "CORRECT": 238,
+        "ABSTAIN": 62
+      },
+      "4": {
+        "ABSTAIN": 270,
+        "WRONG": 30
+      },
+      "5": {
+        "ABSTAIN": 249,
+        "WRONG": 51
+      }
+    },
+    "margin4": {
+      "2": {
+        "ABSTAIN": 300
+      },
+      "3": {
+        "ABSTAIN": 270,
+        "CORRECT": 30
+      },
+      "4": {
+        "ABSTAIN": 300
+      },
+      "5": {
+        "ABSTAIN": 300
+      }
+    },
+    "margin5": {
+      "2": {
+        "ABSTAIN": 300
+      },
+      "3": {
+        "ABSTAIN": 300
+      },
+      "4": {
+        "ABSTAIN": 300
+      },
+      "5": {
+        "ABSTAIN": 300
+      }
+    },
+    "active8": {
+      "2": {
+        "CORRECT": 297,
+        "ABSTAIN": 3
+      },
+      "3": {
+        "CORRECT": 300
+      },
+      "4": {
+        "CORRECT": 298,
+        "ABSTAIN": 2
+      },
+      "5": {
+        "ABSTAIN": 125,
+        "WRONG": 108,
+        "NONE": 67
+      }
+    },
+    "active16": {
+      "2": {
+        "CORRECT": 298,
+        "ABSTAIN": 2
+      },
+      "3": {
+        "CORRECT": 300
+      },
+      "4": {
+        "CORRECT": 299,
+        "ABSTAIN": 1
+      },
+      "5": {
+        "ABSTAIN": 124,
+        "WRONG": 109,
+        "NONE": 67
+      }
+    },
+    "active8verify4": {
+      "2": {
+        "CORRECT": 297,
+        "ABSTAIN": 3
+      },
+      "3": {
+        "CORRECT": 300
+      },
+      "4": {
+        "CORRECT": 298,
+        "ABSTAIN": 2
+      },
+      "5": {
+        "ABSTAIN": 151,
+        "WRONG": 82,
+        "NONE": 67
+      }
+    },
+    "active8verify8": {
+      "2": {
+        "CORRECT": 297,
+        "ABSTAIN": 3
+      },
+      "3": {
+        "CORRECT": 300
+      },
+      "4": {
+        "CORRECT": 298,
+        "ABSTAIN": 2
+      },
+      "5": {
+        "ABSTAIN": 184,
+        "NONE": 67,
+        "WRONG": 49
+      }
+    }
+  },
+  "meanQueries": {
+    "8": 2.72,
+    "16": 2.73
+  },
+  "reading": "margin-m removes WRONG proposals for targets of up to m literals and keeps them possible beyond m"
+}

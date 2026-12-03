@@ -9,7 +9,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  HSWM_WORKSPACE_QUERY_PATTERN, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+  HSWM_WORKSPACE_QUERY_PATTERN, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -240,4 +240,15 @@ it("type-directed decoding admits only the query sort that fits the declared ans
   expect(workspaceQueryPattern({ numericOptions: options, optionTerms: { A: "x" } })).toBe(HSWM_WORKSPACE_QUERY_PATTERN)
   for (const line of ["COUNT DISTINCT PREFIX llm IN p01", "SELECT ABSENT IN s22", "UNSUPPORTED"]) // every typed line is a valid v2 line
     if (num.test(line) || terms.test(line)) expect(new RegExp(HSWM_WORKSPACE_QUERY_PATTERN).test(line)).toBe(true)
+})
+
+it("types segment names by the labels that actually carry text in the evidence", () => {
+  const labels = workspaceQuerySegmentLabels(evidence)
+  expect(labels).toEqual(["p01", "p02"]) // the heading "Part" is followed directly by [p01], so its own segment is empty
+  const num = new RegExp(workspaceQueryPattern({ numericOptions: options }, labels))
+  expect(num.test("COUNT DISTINCT PREFIX llm IN p01") && num.test("COUNT DISTINCT PREFIX llm") && num.test("UNSUPPORTED")).toBe(true)
+  expect(num.test("COUNT DISTINCT PREFIX llm IN part-4") || num.test("COUNT DISTINCT PREFIX llm IN Part") || num.test("SELECT ABSENT IN p01")).toBe(false)
+  const any = new RegExp(workspaceQueryPattern({}, labels))
+  expect(any.test("SELECT ABSENT IN p02") && any.test("COUNT OCCURRENCE ALL_CAPS IN p01") && !any.test("SELECT ABSENT IN section-4")).toBe(true)
+  expect(workspaceQueryPattern({ numericOptions: options }, ["bad label"])).toBe(workspaceQueryPattern({ numericOptions: options }))
 })

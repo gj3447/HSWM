@@ -154,8 +154,20 @@ export const answerWorkspaceQuery = (evidence: string, prediction: string | null
 }
 
 const SEGMENT = "( IN [A-Za-z0-9_-]{1,32})?"
+/** Labels a query may name: markers of the active evidence whose segment has text, in document order. A finite caller-known set. */
+export const workspaceQuerySegmentLabels = (evidence: string): ReadonlyArray<string> => {
+  const found = [...evidence.matchAll(/^(?:\s*\[([^\]\n]+)\]\s*| {0,3}#{1,6}[\t ]+([^\r\n]*))$/gm)].map(m => (m[1] ?? m[2] ?? "").trim())
+  return [...new Set(found)].filter(label => /^[A-Za-z0-9_-]{1,32}$/.test(label) &&
+    Either.match(workspaceQuerySegment(evidence, label), { onLeft: () => false, onRight: text => text.trim().length > 0 }))
+}
 /** Type-directed decoding: the caller-declared answer structure restricts the grammar a transport may decode.
- * Numeric codes admit only COUNT, term codes only SELECT; both or neither admit the whole v2 language. UNSUPPORTED stays available. */
-export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}) =>
-  closed.numericOptions && !closed.optionTerms ? `^(UNSUPPORTED|COUNT (OCCURRENCE|DISTINCT) ((PREFIX|SUFFIX|CONTAINS) [A-Za-z]{1,24}|ALL_CAPS|MIN_LENGTH [1-9][0-9]?)${SEGMENT})$` :
-    closed.optionTerms && !closed.numericOptions ? `^(UNSUPPORTED|SELECT (ABSENT|PRESENT)${SEGMENT})$` : HSWM_WORKSPACE_QUERY_PATTERN
+ * Numeric codes admit only COUNT, term codes only SELECT; both or neither admit the whole v2 language. UNSUPPORTED stays available.
+ * With 1..64 known segment labels, `IN` may name only those labels (omitting `IN` stays legal: the whole evidence). */
+export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}, labels: ReadonlyArray<string> = []) => {
+  const typed = labels.length >= 1 && labels.length <= 64 && labels.every(l => /^[A-Za-z0-9_-]{1,32}$/.test(l))
+  const segment = typed ? `( IN (${labels.join("|")}))?` : SEGMENT
+  const count = `COUNT (OCCURRENCE|DISTINCT) ((PREFIX|SUFFIX|CONTAINS) [A-Za-z]{1,24}|ALL_CAPS|MIN_LENGTH [1-9][0-9]?)`
+  return closed.numericOptions && !closed.optionTerms ? `^(UNSUPPORTED|${count}${segment})$` :
+    closed.optionTerms && !closed.numericOptions ? `^(UNSUPPORTED|SELECT (ABSENT|PRESENT)${segment})$` :
+      typed ? `^(UNSUPPORTED|(${count}|SELECT (ABSENT|PRESENT))${segment})$` : HSWM_WORKSPACE_QUERY_PATTERN
+}

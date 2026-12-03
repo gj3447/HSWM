@@ -3,6 +3,10 @@
 **Hypergraph Semantic Weight Map**<br>
 관계를 실행하고, 결과로 관계를 바꾸는 토큰 기반 하이퍼그래프 신경망을 연구합니다.
 
+**공개 논문** · [과학 문헌에서 어떤 반박 후보를 먼저 읽을 것인가?](_research/completion_evidence_learning_v1/hswm-scifact-paper.md)
+
+초공동의 용사 · 라경준 · 메타휴모토닉 공동 연구. SciFact에서 검토할 반박 후보를 46건에서 37건으로 줄였을 때, 옳은 반박 28건 중 27건이 남았습니다. [그림과 공유 문안](_research/completion_evidence_learning_v1/hswm-scifact-announcement.md)
+
 개발 시작: [연구 작업환경](docs/operations/HSWM_RESEARCH_WORKFLOW.md) — 관련 자료 확인,
 변경, 필요한 검사, Git 기록. 표준 그래프 도구를 사용하며 개발 episode·feedback은 선택 사항입니다.
 

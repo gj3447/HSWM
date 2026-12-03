@@ -88,6 +88,13 @@ def create(args):
         "refutation-reach-cohort-20261202.json",
         "publication_snapshot.py",
     )
+    if args.verisci_dev:
+        public_files += (
+            "hswm-scifact-paper.md",
+            "hswm-scifact-paper.bib",
+            "compare_verisci_dev.py",
+            "verisci-cpu-cp311-requirements.txt",
+        )
     for name in public_files:
         path = HERE / name
         relative = path.relative_to(ROOT).as_posix()
@@ -134,9 +141,8 @@ def create(args):
         "hswmVsVeriSci": None,
     }
     if args.verisci_dev:
-        dedicated = compare_specialist(
-            cases, operators, input_json(args.verisci_dev, "verisci-dev-predictions")
-        )
+        specialist = input_json(args.verisci_dev, "verisci-dev-predictions")
+        dedicated = compare_specialist(cases, operators, specialist)
         metrics["hswmVsVeriSci"] = {
             group: {
                 **label_block(value, "verisci", "pairedHswmVsVerisci"),
@@ -168,6 +174,19 @@ def create(args):
         "scope": "FIXED_EXPOSED_COHORT;POSTHOC_REVIEW_POLICY",
         "prov:used": used,
     }
+    if args.verisci_dev:
+        old = HERE / "receipts" / "ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json"
+        require(sha(old.read_bytes()) == old.stem, "Predecessor receipt digest mismatch")
+        basis["prov:wasRevisionOf"] = {"@id": json.loads(old.read_bytes())["@id"]}
+        basis["predecessorSha256"] = old.stem
+        basis["verisci"] = {
+            "officialCodeCommit": specialist["officialCodeCommit"],
+            "rationaleModelTree": specialist["summary"]["models"]["rationale"]["treeSha256"],
+            "labelModelTree": specialist["summary"]["models"]["label"]["treeSha256"],
+            "rationaleInputsTruncated": specialist["summary"]["rationaleTruncated"],
+            "labelInputsTruncated": specialist["summary"]["labelTruncated"],
+            "publishedProcedure": "SciBERT rationale selector then FEVER+SciFact label predictor; supplied abstract",
+        }
     identity = sha(encoded(basis))
     output = dict(basis)
     del output["prov:used"]

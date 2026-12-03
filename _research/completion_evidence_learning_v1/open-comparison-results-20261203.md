@@ -62,3 +62,9 @@ python3 "$d/grade_open_comparison.py" .hswm-local/judgment-scifact-v1 "$p/operat
 ```sh
 proxmox-scratch run hswm-verisci-dev --timeout 3600 --wait-seconds 300 --max-bytes 8589934592 --ram-bytes 4294967296 -- bash "$d/prepare_verisci_dev.sh"
 ```
+
+## 후속 연구노트와 전문 모델 재시도
+
+2026-12-03 UTC 04:54까지 보존된 가중치·런타임으로 VeriSci 추론만 세 차례 다시 요청했다. 첫 900초와 마지막 900초 대기는 만료됐고 중간 대기 요청은 실행 전에 취소됐다. 호스트 상태에는 CPU 부하 제한과 앞선 대기 요청이 기록됐다. 이번 시도에서 모델 실행은 시작되지 않았으며 61건 결과 파일도 없었다.
+
+별도로 완료한 동일 인용 예산 비교에서는 근거가 주석된 149쌍에서 HSWM이 115쌍, TF–IDF가 79쌍의 근거를 완전히 회수했다. 이 수치는 원문을 제공한 상태의 근거 선택에 관한 것이다. [공개 연구노트](scifact-review-paper-20261203.md) · [그림과 재현 참여 안내](foundation-research-brief-20261203.md) · [집계·출처 영수증](receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json)

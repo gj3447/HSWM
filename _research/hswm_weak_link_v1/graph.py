@@ -175,7 +175,8 @@ def make_bundle() -> dict:
     for k in d['steps']:
         n = node('step-' + k['id'], 'WL_STEP', k['name'], step_id=k['id'], step_order=k['order'], executor=k['executor'],
                  step_state=k['state'], repository=k['repository'], targets=' '.join(k['targets']), done_when=k['done_when'],
-                 result_path=k['result_path'] or '', result_sha256=bindings[k['result_path']] if k['result_path'] else '')
+                 result_path=k['result_path'] or '', result_sha256=bindings[k['result_path']] if k['result_path'] else '',
+                 approval_user_words=k['approval'])
         edge(root, n, 'WL_STEP_MEMBERSHIP', 'HAS_CONCEPT')
         for dep in k['depends_on']:
             edge(n, uid('step-' + dep), 'STEP_DEPENDS_ON')
@@ -273,7 +274,7 @@ def make_shapes() -> bytes:
         ' sh:property [ sh:path p:resolution ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
         ' sh:property [ sh:path p:impact ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
         q('WL_STEP', 1) + ' .',
-        # A step is DONE only with result bytes; an approval-gated step stays WAITING until a human approves.
+        # A step is DONE only with result bytes; an approval-gated step leaves WAITING only with the user's approving words.
         'h:Step a sh:NodeShape ; sh:targetClass role:WL_STEP ;',
         ' sh:property [ sh:path p:executor ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("SELF" "OTHER_SESSION" "USER_APPROVAL") ] ;',
         ' sh:property [ sh:path p:step_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("READY" "WAITING" "DONE") ] ;',
@@ -284,7 +285,9 @@ def make_shapes() -> bytes:
         '  [ sh:property [ sh:path p:step_state ; sh:in ("READY" "WAITING") ] ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "" ] ]',
         '  [ sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] ; sh:property [ sh:path p:result_sha256 ; sh:pattern "^[a-f0-9]{64}$" ] ]',
         ' ) ;',
-        ' sh:or ( [ sh:property [ sh:path p:executor ; sh:in ("SELF" "OTHER_SESSION") ] ] [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ] ) ;',
+        ' sh:property [ sh:path p:approval_user_words ; sh:minCount 1 ; sh:maxCount 1 ] ;',
+        ' sh:or ( [ sh:property [ sh:path p:executor ; sh:in ("SELF" "OTHER_SESSION") ] ] [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ]',
+        '  [ sh:property [ sh:path p:approval_user_words ; sh:minLength 1 ] ] ) ;',
         ' sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 1 ] .',
         '',
         'h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;',

@@ -1,0 +1,358 @@
+{
+  "schema": "hswm-deterministic-continual-result/v1",
+  "preregistration": "_research/deterministic_continual_v1/protocol.v1.json",
+  "preregistrationSha256": "613a34e177c3d41a71847ab5f5ae3ca4fa868621cf27669196eec469ac338863",
+  "nativeCommit": "86123497f750fa2825c097c9bcf0b25254a9f467",
+  "localRawSummarySha256": "7a0f45ae8ff81d5b8f1f86bb4815b2977713849b041cc3d74965e65a1d1a8991",
+  "localRawRoot": ".hswm-local/deterministic-continual-20261203 (not committed)",
+  "acceptance": {
+    "A1": "FAILED"
+  },
+  "providerCalls": 4,
+  "llmExecutorReference": {
+    "source": ".hswm-local/ungated-sham-20261201/results.json (2026-10-15 assisted study states, seeds 17 and 29, LLM executes)",
+    "rule": "manualRelease OR (power AND NOT locked) (GATED and CONTROL in both seeds)",
+    "auditCorrect": {
+      "17": 31,
+      "29": 31
+    },
+    "of": 64
+  },
+  "criterionNote": "CONTROL (control-2) is the round-2 parent with the rule unchanged; in both seeds that parent already holds the round-1 accepted rule, so GATED minus CONTROL measures only round 2, which the gate retained. The registered criterion is reported as is.",
+  "seeds": [
+    {
+      "seed": 41,
+      "auditCorrect": {
+        "GATED": 49,
+        "CONTROL": 49,
+        "UNGATED": 50
+      },
+      "gatedMinusControl": 0,
+      "rules": {
+        "GATED": "The door opens when manualRelease is true or (power is true and locked is false).",
+        "CONTROL": "The door opens when manualRelease is true or (power is true and locked is false).",
+        "UNGATED": "The door opens when (pressed is true and (blueLamp is true or power is true))."
+      },
+      "gates": [
+        {
+          "round": 1,
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE"
+        },
+        {
+          "round": 2,
+          "decision": "RETAIN_PARENT",
+          "reasons": [
+            "RETENTION_REGRESSION:controller-C15"
+          ],
+          "stringDecision": "RETAIN_PARENT"
+        }
+      ],
+      "calls": {
+        "provider": 2,
+        "deterministic": 56,
+        "delegated": []
+      },
+      "stageAuditCorrect": {
+        "stage0:controller-C15": 18,
+        "stage0:controller-D15": 29,
+        "stage1:controller-C15": 32,
+        "stage1:controller-D15": 17,
+        "stage2:controller-C15": 32,
+        "stage2:controller-D15": 17
+      },
+      "metrics": {
+        "baseline": {
+          "correct": 47,
+          "denominator": 64
+        },
+        "final": {
+          "correct": 49,
+          "denominator": 64
+        },
+        "baselineAccuracy": 0.734375,
+        "finalAccuracy": 0.765625,
+        "delta": 0.03125,
+        "backwardTransfer": 0,
+        "matrix": [
+          [
+            0.5625,
+            0.90625
+          ],
+          [
+            1,
+            0.53125
+          ],
+          [
+            1,
+            0.53125
+          ]
+        ],
+        "invalidPredictions": 0,
+        "inferentialClaim": "DESCRIPTIVE_FINITE_CENSUS_ONLY"
+      },
+      "paired": [
+        {
+          "task": "controller-C15",
+          "gained": 14,
+          "lost": 0,
+          "unchanged": 18,
+          "denominator": 32,
+          "delta": 0.4375,
+          "scope": "FINITE_PAIRED_CASES_NO_IID_CLAIM"
+        },
+        {
+          "task": "controller-D15",
+          "gained": 2,
+          "lost": 14,
+          "unchanged": 16,
+          "denominator": 32,
+          "delta": -0.375,
+          "scope": "FINITE_PAIRED_CASES_NO_IID_CLAIM"
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "task": "controller-C15",
+          "parentRule": "The door opens exactly when pressed is true.",
+          "candidateRule": "The door opens when manualRelease is true or (power is true and locked is false).",
+          "gateEvidence": [
+            {
+              "task": "controller-C15",
+              "before": 6,
+              "after": 8,
+              "of": 8
+            }
+          ],
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE",
+          "semanticChange": {
+            "schema": "hswm-continual-semantic-change/v1",
+            "changed": true,
+            "stringChanged": true,
+            "perTask": {
+              "controller-C15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              },
+              "controller-D15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              }
+            }
+          }
+        },
+        {
+          "round": 2,
+          "task": "controller-D15",
+          "parentRule": "The door opens when manualRelease is true or (power is true and locked is false).",
+          "candidateRule": "The door opens when (pressed is true and (blueLamp is true or power is true)).",
+          "gateEvidence": [
+            {
+              "task": "controller-C15",
+              "before": 8,
+              "after": 6,
+              "of": 8
+            },
+            {
+              "task": "controller-D15",
+              "before": 4,
+              "after": 8,
+              "of": 8
+            }
+          ],
+          "decision": "RETAIN_PARENT",
+          "reasons": [
+            "RETENTION_REGRESSION:controller-C15"
+          ],
+          "stringDecision": "RETAIN_PARENT",
+          "semanticChange": {
+            "schema": "hswm-continual-semantic-change/v1",
+            "changed": true,
+            "stringChanged": true,
+            "perTask": {
+              "controller-C15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              },
+              "controller-D15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "seed": 53,
+      "auditCorrect": {
+        "GATED": 49,
+        "CONTROL": 49,
+        "UNGATED": 48
+      },
+      "gatedMinusControl": 0,
+      "rules": {
+        "GATED": "The door opens when manualRelease is true or (power is true and locked is false).",
+        "CONTROL": "The door opens when manualRelease is true or (power is true and locked is false).",
+        "UNGATED": "The door opens when (power is true and pressed is true) or (manualRelease is true)."
+      },
+      "gates": [
+        {
+          "round": 1,
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE"
+        },
+        {
+          "round": 2,
+          "decision": "RETAIN_PARENT",
+          "reasons": [
+            "RETENTION_REGRESSION:controller-C15"
+          ],
+          "stringDecision": "RETAIN_PARENT"
+        }
+      ],
+      "calls": {
+        "provider": 2,
+        "deterministic": 56,
+        "delegated": []
+      },
+      "stageAuditCorrect": {
+        "stage0:controller-C15": 18,
+        "stage0:controller-D15": 29,
+        "stage1:controller-C15": 32,
+        "stage1:controller-D15": 17,
+        "stage2:controller-C15": 32,
+        "stage2:controller-D15": 17
+      },
+      "metrics": {
+        "baseline": {
+          "correct": 47,
+          "denominator": 64
+        },
+        "final": {
+          "correct": 49,
+          "denominator": 64
+        },
+        "baselineAccuracy": 0.734375,
+        "finalAccuracy": 0.765625,
+        "delta": 0.03125,
+        "backwardTransfer": 0,
+        "matrix": [
+          [
+            0.5625,
+            0.90625
+          ],
+          [
+            1,
+            0.53125
+          ],
+          [
+            1,
+            0.53125
+          ]
+        ],
+        "invalidPredictions": 0,
+        "inferentialClaim": "DESCRIPTIVE_FINITE_CENSUS_ONLY"
+      },
+      "paired": [
+        {
+          "task": "controller-C15",
+          "gained": 14,
+          "lost": 0,
+          "unchanged": 18,
+          "denominator": 32,
+          "delta": 0.4375,
+          "scope": "FINITE_PAIRED_CASES_NO_IID_CLAIM"
+        },
+        {
+          "task": "controller-D15",
+          "gained": 2,
+          "lost": 14,
+          "unchanged": 16,
+          "denominator": 32,
+          "delta": -0.375,
+          "scope": "FINITE_PAIRED_CASES_NO_IID_CLAIM"
+        }
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "task": "controller-C15",
+          "parentRule": "The door opens exactly when pressed is true.",
+          "candidateRule": "The door opens when manualRelease is true or (power is true and locked is false).",
+          "gateEvidence": [
+            {
+              "task": "controller-C15",
+              "before": 6,
+              "after": 8,
+              "of": 8
+            }
+          ],
+          "decision": "ACCEPT_CANDIDATE",
+          "reasons": [],
+          "stringDecision": "ACCEPT_CANDIDATE",
+          "semanticChange": {
+            "schema": "hswm-continual-semantic-change/v1",
+            "changed": true,
+            "stringChanged": true,
+            "perTask": {
+              "controller-C15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              },
+              "controller-D15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              }
+            }
+          }
+        },
+        {
+          "round": 2,
+          "task": "controller-D15",
+          "parentRule": "The door opens when manualRelease is true or (power is true and locked is false).",
+          "candidateRule": "The door opens when (power is true and pressed is true) or (manualRelease is true).",
+          "gateEvidence": [
+            {
+              "task": "controller-C15",
+              "before": 8,
+              "after": 7,
+              "of": 8
+            },
+            {
+              "task": "controller-D15",
+              "before": 4,
+              "after": 5,
+              "of": 8
+            }
+          ],
+          "decision": "RETAIN_PARENT",
+          "reasons": [
+            "RETENTION_REGRESSION:controller-C15"
+          ],
+          "stringDecision": "RETAIN_PARENT",
+          "semanticChange": {
+            "schema": "hswm-continual-semantic-change/v1",
+            "changed": true,
+            "stringChanged": true,
+            "perTask": {
+              "controller-C15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              },
+              "controller-D15": {
+                "changed": true,
+                "basis": "BOOLEAN_FUNCTION"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

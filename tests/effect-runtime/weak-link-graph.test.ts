@@ -57,11 +57,11 @@ it("lists weaknesses by severity with their stage and remedies", async () => {
 
 it("orders the plan with dependencies, owners and the authority each acceptance needs", async () => {
   const rows = await query("plan")
-  expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7"])
+  expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"])
   expect(rows.find(r => r["remedy"] === "R3")?.["dependsOn"]).toBe("R1 R2")
-  expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6"])
+  expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6", "R8"])
   expect(rows.filter(r => r["acceptanceStatus"] === "PASSED").map(r => r["remedy"])).toEqual(data.acceptance.filter((a: { status: string }) => a.status === "PASSED").map((a: { remedy: string }) => a.remedy))
-  expect(rows.filter(r => r["acceptanceStatus"] === "FAILED").map(r => r["remedy"])).toEqual(["R5"])
+  expect(rows.filter(r => r["acceptanceStatus"] === "FAILED").map(r => r["remedy"])).toEqual(["R1", "R5", "R6"])
   expect(rows.find(r => r["remedy"] === "R7")?.["implementation"]).toBe("APPLIED")
   for (const r of rows.filter(r => r["implementation"] !== "NOT_STARTED")) expect(String(r["implementationPath"])).toMatch(/^src\/hswm\/effect-runtime\/src\//)
 })
@@ -69,7 +69,7 @@ it("orders the plan with dependencies, owners and the authority each acceptance 
 it("keeps supported causes apart from hypotheses and binds every measurement to its bytes", async () => {
   const chain = await query("chain")
   const status = Object.fromEntries(chain.map(r => [r["cause"], r["causeStatus"]]))
-  expect(status).toEqual({ C1: "SUPPORTED", C2: "HYPOTHESIS", C3: "SUPPORTED", C4: "SUPPORTED", C5: "HYPOTHESIS", C6: "SUPPORTED" })
+  expect(status).toEqual({ C1: "SUPPORTED", C2: "HYPOTHESIS", C3: "SUPPORTED", C4: "SUPPORTED", C5: "HYPOTHESIS", C6: "SUPPORTED", C7: "SUPPORTED" })
   const evidence = await query("evidence")
   expect(evidence).toHaveLength(data.evidence.length)
   for (const e of evidence) expect(e["sha"]).toBe(kgSha256(read(String(e["path"]))))
@@ -113,7 +113,7 @@ it("rejects an acceptance claimed as passed and a hypothesis promoted to support
 
 it("orders the unblock plan with executor, state and result bytes per blocker", async () => {
   const rows = await query("unblock")
-  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"])
+  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"])
   for (const k of data.steps) {
     const row = rows.find(r => r["step"] === k.id)!
     expect([row["executor"], row["state"]]).toEqual([k.executor, k.state])
@@ -121,15 +121,18 @@ it("orders the unblock plan with executor, state and result bytes per blocker", 
     if (k.state === "DONE") expect(row["resultSha"]).toBe(kgSha256(read(String(row["result"]))))
     else expect(row["resultSha"]).toBe("")
   }
-  expect(rows.filter(r => r["executor"] === "USER_APPROVAL").every(r => r["state"] === "WAITING")).toBe(true)
+  expect(rows.filter(r => r["executor"] === "USER_APPROVAL" && r["state"] === "DONE").map(r => r["step"]).sort()).toEqual(["K6", "K7"])
   expect(rows.find(r => r["step"] === "K6")?.["dependsOn"]).toBe("K1 K3")
 })
 
-it("rejects an approval-gated step marked done, a done step without bytes and a blocker without a step", async () => {
-  const approved = load()
-  node(approved, "step-K6").properties["step_state"] = "DONE"
-  node(approved, "step-K6").properties["result_sha256"] = "a".repeat(64)
-  expect(await conforms(approved)).toBe(false)
+it("rejects an approval-gated step done without the user's words, a done step without bytes and a blocker without a step", async () => {
+  const unapproved = load()
+  node(unapproved, "step-K6").properties["approval_user_words"] = ""
+  expect(await conforms(unapproved)).toBe(false)
+  const early = load()
+  node(early, "step-K10").properties["step_state"] = "DONE"
+  node(early, "step-K10").properties["result_sha256"] = "a".repeat(64)
+  expect(await conforms(early)).toBe(false)
   const unbound = load()
   node(unbound, "step-K1").properties["result_sha256"] = ""
   expect(await conforms(unbound)).toBe(false)

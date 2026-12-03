@@ -153,6 +153,33 @@
       "model_calls": 0,
       "result_path": "_research/hswm_weak_link_v1/rule-search-generalization.result.v1.json",
       "anchor": null
+    },
+    {
+      "id": "EV12",
+      "name": "결정적 실행 지속학습 (A1)",
+      "metric": "64개 audit 정답, 같은 규칙의 LLM 실행 기록과 비교",
+      "value": "두 seed 모두 GATED 49/64 = CONTROL 49/64. 학습 전 47/64. C15 18/32→32/32, D15 29/32→17/32. 같은 GATED 규칙을 LLM이 실행한 10-15 기록은 31/64",
+      "model_calls": 4,
+      "result_path": "_research/deterministic_continual_v1/result.v1.json",
+      "anchor": null
+    },
+    {
+      "id": "EV13",
+      "name": "같은 규칙의 형식별 LLM 실행 (A6)",
+      "metric": "64개 audit 정답과 규칙 자체 값과의 일치(충실도)",
+      "value": "규칙 자체 49/64. 문장 40·42/64(충실도 47·45), program 33·36/64(충실도 40·43). 두 seed 모두 문장이 높음",
+      "model_calls": 32,
+      "result_path": "_research/rule_format_v1/result.v1.json",
+      "anchor": null
+    },
+    {
+      "id": "EV14",
+      "name": "두 번째 과제 학습 후보가 컨트롤러 구분 없는 일반 규칙",
+      "metric": "round 2 후보 규칙과 gate 증거",
+      "value": "두 seed 모두 D15 후보가 컨트롤러 이름 없는 일반 규칙이었다. gate에서 D15는 4→8·4→5로 올랐지만 C15가 8→6·8→7로 떨어져 RETENTION_REGRESSION으로 보류됐다",
+      "model_calls": 4,
+      "result_path": "_research/deterministic_continual_v1/result.v1.json",
+      "anchor": null
     }
   ],
   "causes": [
@@ -162,7 +189,8 @@
       "status": "SUPPORTED",
       "evidence": [
         "EV1",
-        "EV2"
+        "EV2",
+        "EV12"
       ]
     },
     {
@@ -170,7 +198,8 @@
       "statement": "규칙 표현 형식(자연어 문장 대 구조화 프로그램)이 실행 충실도를 좌우한다",
       "status": "HYPOTHESIS",
       "evidence": [
-        "EV3"
+        "EV3",
+        "EV13"
       ]
     },
     {
@@ -205,6 +234,14 @@
       "evidence": [
         "EV9"
       ]
+    },
+    {
+      "id": "C7",
+      "statement": "학습기가 컨트롤러별 규칙을 따로 두지 않고 하나의 일반 규칙으로 이전 규칙을 덮어쓴다",
+      "status": "SUPPORTED",
+      "evidence": [
+        "EV14"
+      ]
     }
   ],
   "remedies": [
@@ -222,7 +259,7 @@
       "action": "닫힌 문법으로 파싱되는 관계 규칙은 코드가 계산하고 LLM은 규칙 제안과 파싱되지 않는 관계에만 쓴다. 파싱 실패는 명시적으로 LLM 경로로 보낸다.",
       "implementation_state": "LIBRARY_ADDED",
       "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
-      "blocker": "결정적 실행 우선 라우터(deterministic-semantic-prediction.ts, K3)로 런타임 파일을 건드리지 않고 우회했다. LLM 의미 런타임 기본 경로 연결(K5)은 다른 세션의 미커밋 수정이 커밋된 뒤 하고, 채택 실험 A1(K6)은 모델 호출 owner 승인이 필요하다."
+      "blocker": "채택 실험 A1은 사전 기준으로 실패했다(GATED = CONTROL 49/64). CONTROL이 1라운드 학습을 물려받아 기준이 2라운드 기여만 쟀다. 같은 규칙을 코드로 실행하면 49/64, LLM 실행 기록은 31/64다. LLM 의미 런타임 기본 경로 연결(K5)은 다른 세션의 커밋 뒤에 한다."
     },
     {
       "id": "R2",
@@ -311,7 +348,7 @@
       "action": "LLM이 규칙을 실행해야 하는 경우에는 자연어 문장 대신 hswm-controller-program/v1 같은 구조화 형식으로 전달한다. 같은 과제에서 형식만 바꾼 통제 비교가 먼저 필요하다.",
       "implementation_state": "NOT_STARTED",
       "implementation_path": null,
-      "blocker": "채택 실험 A6은 모델 호출 owner 승인이 필요하다."
+      "blocker": "채택 실험 A6은 실패했다. 같은 규칙에서 program 형식이 문장보다 두 seed 모두 6–7/64 낮았다. LLM 실행에 구조화 형식을 쓰는 처방은 채택하지 않는다."
     },
     {
       "id": "R7",
@@ -328,16 +365,34 @@
       "implementation_state": "APPLIED",
       "implementation_path": "src/hswm/effect-runtime/src/native-kg-standards.ts",
       "blocker": "없음"
+    },
+    {
+      "id": "R8",
+      "name": "컨트롤러별 규칙 학습 출력",
+      "order": 8,
+      "status": "PROPOSED",
+      "owner": "HSWM_LIKENESS",
+      "evidence": [
+        "EV14"
+      ],
+      "depends_on": [
+        "R1"
+      ],
+      "use_anchor": null,
+      "action": "학습 응답을 hswm-controller-program/v1처럼 컨트롤러별 규칙과 기본 규칙으로 받고, 실행은 결정적 실행기가 맡는다. A6에서 LLM이 program 형식을 더 못 실행했으므로 형식은 실행이 아니라 저장·학습 단위로만 쓴다.",
+      "implementation_state": "NOT_STARTED",
+      "implementation_path": null,
+      "blocker": "학습 화면(continuous-learning-induction)이 다른 세션의 미커밋 파일이다. 채택 실험 A8은 모델 호출 승인이 필요하다."
     }
   ],
   "acceptance": [
     {
       "id": "A1",
       "remedy": "R1",
-      "status": "NOT_RUN",
+      "status": "FAILED",
       "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
       "criterion": "새 seed 두 개로 지속학습 실험을 결정적 실행기와 함께 다시 돌려, 최종 audit에서 GATED가 CONTROL보다 두 seed 모두 2/64 이상 높을 때 채택한다. 실행 전 사전 등록한다.",
-      "result_path": null
+      "result_path": "_research/deterministic_continual_v1/result.v1.json"
     },
     {
       "id": "A2",
@@ -374,10 +429,10 @@
     {
       "id": "A6",
       "remedy": "R6",
-      "status": "NOT_RUN",
+      "status": "FAILED",
       "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
       "criterion": "같은 과제·같은 규칙에서 형식만 바꿔 LLM 실행 정답을 비교하고, 두 seed 모두 구조화 형식이 2/64 이상 높을 때 채택한다.",
-      "result_path": null
+      "result_path": "_research/rule_format_v1/result.v1.json"
     },
     {
       "id": "A7",
@@ -386,6 +441,14 @@
       "authority": "NONE",
       "criterion": "ORDER BY가 있는 질의의 순서를 확인하는 테스트를 추가하고, 기존 KG·workspace 테스트가 모두 통과할 때 채택한다.",
       "result_path": "_research/hswm_weak_link_v1/order-by.result.v1.json"
+    },
+    {
+      "id": "A8",
+      "remedy": "R8",
+      "status": "NOT_RUN",
+      "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+      "criterion": "새 seed 두 개에서 결정적 실행과 컨트롤러별 학습 출력으로 두 과제를 학습하고, 최종 audit이 학습 전 상태보다 두 seed 모두 4/64 이상 높고 C15 retention 손실이 없을 때 채택한다. 실행 전 사전 등록한다.",
+      "result_path": null
     }
   ],
   "weaknesses": [
@@ -397,7 +460,9 @@
       "evidence": [
         "EV1",
         "EV2",
-        "EV3"
+        "EV3",
+        "EV12",
+        "EV13"
       ],
       "causes": [
         "C1",
@@ -449,13 +514,16 @@
       "evidence": [
         "EV7",
         "EV8",
-        "EV11"
+        "EV11",
+        "EV14"
       ],
       "causes": [
-        "C5"
+        "C5",
+        "C7"
       ],
       "remedies": [
-        "R5"
+        "R5",
+        "R8"
       ]
     },
     {
@@ -503,13 +571,13 @@
       "id": "B3",
       "name": "모델 호출 owner 승인 없음",
       "kind": "OWNER_APPROVAL",
-      "state": "OPEN",
+      "state": "PARTIAL",
       "blocks": [
         "R1",
         "R4",
         "R6"
       ],
-      "detail": "A1, A4, A6 은 모델 호출이 필요하고 HSWM 규칙상 목적·endpoint·호출 상한·만료·철회 방법을 담은 owner 승인이 있어야 한다.",
+      "detail": "A1, A4, A6 은 모델 호출이 필요하고 HSWM 규칙상 목적·endpoint·호출 상한·만료·철회 방법을 담은 owner 승인이 있어야 한다. 2026-12-03 사용자가 승인하고 목적을 위임했다(A1, A6 실행). A4는 런타임 연결(K5)이 먼저라 범위에서 제외했다.",
       "resolution": "사용자가 다섯 항목을 정해 승인하면 A1 부터 사전 등록 후 실행한다."
     },
     {
@@ -544,7 +612,8 @@
         "tools/continuous-learning/graph.mjs"
       ],
       "done_when": "새 라운드는 과제별 대수 판정과 근거를 기록하고, 검증기는 기록된 방식(대수 또는 기존 문자열)으로 다시 계산해 일치를 요구한다.",
-      "result_path": "_research/hswm_weak_link_v1/harness-patch.result.v1.json"
+      "result_path": "_research/hswm_weak_link_v1/harness-patch.result.v1.json",
+      "approval": ""
     },
     {
       "id": "K2",
@@ -566,7 +635,8 @@
         "_research/hswm_weak_link_v1/harness_parity.mjs"
       ],
       "done_when": "기록된 모든 라운드의 부모·후보 규칙 쌍과 과제에서 두 구현의 판정이 같고, 하네스 모듈로 재생한 gate 결정 변화가 A2 와 같다.",
-      "result_path": "_research/hswm_weak_link_v1/harness-parity.result.v1.json"
+      "result_path": "_research/hswm_weak_link_v1/harness-parity.result.v1.json",
+      "approval": ""
     },
     {
       "id": "K3",
@@ -586,7 +656,8 @@
         "src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts"
       ],
       "done_when": "모든 사례의 규칙이 파싱되고 입력이 완전하면 비트열 예측을 코드로 내고, 아니면 이유와 함께 기존 LLM 경로로 넘긴다. 기존 런타임 파일은 바꾸지 않는다.",
-      "result_path": "src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts"
+      "result_path": "src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts",
+      "approval": ""
     },
     {
       "id": "K4",
@@ -609,7 +680,8 @@
         "tools/continuous-learning-v2/run-assisted.mjs"
       ],
       "done_when": "그 세션이 2차 하네스를 커밋한 뒤 K1 과 같은 판정·검증을 넣는다.",
-      "result_path": null
+      "result_path": null,
+      "approval": ""
     },
     {
       "id": "K5",
@@ -632,14 +704,15 @@
         "src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.ts"
       ],
       "done_when": "그 세션이 런타임 파일을 커밋한 뒤 결정적 예측도 같은 trace 계약으로 기록되게 한다.",
-      "result_path": null
+      "result_path": null,
+      "approval": ""
     },
     {
       "id": "K6",
       "order": 6,
       "name": "A1: 결정적 실행기로 지속학습 재실행",
       "executor": "USER_APPROVAL",
-      "state": "WAITING",
+      "state": "DONE",
       "resolves": [
         "B3"
       ],
@@ -650,31 +723,36 @@
         "K1",
         "K3"
       ],
-      "repository": "HSWM_LIKENESS",
-      "targets": [],
+      "repository": "HSWM",
+      "targets": [
+        "_research/deterministic_continual_v1/run.mjs"
+      ],
       "done_when": "owner 승인 후 새 seed 두 개로 사전 등록해 실행하고 A1 기준으로 판정한다.",
-      "result_path": null
+      "result_path": "_research/deterministic_continual_v1/result.v1.json",
+      "approval": "승인할게 일단 승인할게 목적을 너가 정해서 작업 쭉 진행해줘봐봐 ㄱㄱ"
     },
     {
       "id": "K7",
       "order": 7,
-      "name": "A4, A6: 토큰 확률과 규칙 형식 비교",
+      "name": "A6: 같은 규칙의 문장 대 구조화 형식 실행 비교",
       "executor": "USER_APPROVAL",
-      "state": "WAITING",
+      "state": "DONE",
       "resolves": [
         "B3"
       ],
       "advances": [
-        "R4",
         "R6"
       ],
       "depends_on": [
         "K6"
       ],
       "repository": "HSWM",
-      "targets": [],
-      "done_when": "owner 승인 후 사전 등록해 실행한다.",
-      "result_path": null
+      "targets": [
+        "_research/rule_format_v1/run.mjs"
+      ],
+      "done_when": "owner 승인 후 사전 등록해 실행하고 A6 기준으로 판정한다.",
+      "result_path": "_research/rule_format_v1/result.v1.json",
+      "approval": "승인할게 일단 승인할게 목적을 너가 정해서 작업 쭉 진행해줘봐봐 ㄱㄱ"
     },
     {
       "id": "K8",
@@ -692,7 +770,50 @@
         "ontology/workspace/constitution/"
       ],
       "done_when": "v5 이전이 커밋된 뒤 라우팅을 추가하고 workspace-navigation 도달성 검사를 통과시킨다.",
-      "result_path": null
+      "result_path": null,
+      "approval": ""
+    },
+    {
+      "id": "K9",
+      "order": 9,
+      "name": "A4: 네이티브 예측 경로의 토큰 확률 기록과 AUROC 비교",
+      "executor": "USER_APPROVAL",
+      "state": "WAITING",
+      "resolves": [
+        "B3"
+      ],
+      "advances": [
+        "R4"
+      ],
+      "depends_on": [
+        "K5"
+      ],
+      "repository": "HSWM",
+      "targets": [],
+      "done_when": "K5 뒤 별도 승인을 받아 사전 등록해 실행한다. 2026-12-03 승인 범위에서 제외했다.",
+      "result_path": null,
+      "approval": ""
+    },
+    {
+      "id": "K10",
+      "order": 10,
+      "name": "A8: 컨트롤러별 학습 출력과 결정적 실행으로 두 과제 학습",
+      "executor": "USER_APPROVAL",
+      "state": "WAITING",
+      "resolves": [
+        "B3"
+      ],
+      "advances": [
+        "R8"
+      ],
+      "depends_on": [
+        "K6"
+      ],
+      "repository": "HSWM",
+      "targets": [],
+      "done_when": "학습 화면 소유 세션과 조율하고 새 승인을 받아 사전 등록해 실행한다.",
+      "result_path": null,
+      "approval": ""
     }
   ]
 }

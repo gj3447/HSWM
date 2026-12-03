@@ -166,3 +166,19 @@ generated-negation and count items in one partition per part.
   `query` was tried only twice on count items.
 - This makes proposal 1 concrete: same-item paired TRAIN, or context-conditioned exploration (LinUCB, arXiv:1003.0146). Features should
   separate question intent, not only answer format. The operators were accurate where selected; the gap is selection credit assignment.
+
+## Addendum 8 (2026-12-03): context-conditioned exploration fixes count selection (E15)
+
+HSWM `6537afa` adds the opt-in v3 workspace profile. It uses the existing `DISJOINT_LINUCB_RIDGE_1` policy, whose exploration radius
+depends on the feature vector, over the v2 features plus fixed count/negation cues taken from training templates only. No shared activation
+code changed. Consumer E15 (preregistered `2f6e5b1`, 480 native calls, `0bf9b7e`) repeated E14 with this profile:
+
+- `query` was explored 28 times on count items in TRAIN (twice in E14) and selected on 29/40 in AUDIT. Guarded counts scored 23/40 vs 7/40
+  (16/0, p=3.1e-5).
+- On generated negation items, native `explain` was already 18/19 in TRAIN and `query` 2/4, so the policy kept `explain` (26 vs 26).
+  This is correct under the reward. The preregistered selection target was not met because its premise (a weak native path, as in E5)
+  did not hold.
+- Open items:
+  - Cue generalisation: cues fired on 24/40 paraphrased count questions.
+  - An in-runtime guard that hands an unanswered query to the next arm in the same activation (it needs a forced-arm decision in the shared
+    activation runtime).

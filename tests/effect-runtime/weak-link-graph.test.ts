@@ -116,7 +116,7 @@ it("rejects an acceptance claimed as passed and a hypothesis promoted to support
 
 it("orders the unblock plan with executor, state and result bytes per blocker", async () => {
   const rows = await query("unblock")
-  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "K12"])
+  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "K12", "K13", "K14"])
   for (const k of data.steps) {
     const row = rows.find(r => r["step"] === k.id)!
     expect([row["executor"], row["state"]]).toEqual([k.executor, k.state])
@@ -167,4 +167,44 @@ it("rejects an unexplained failure, a cause without remedy, an unmeasured link a
   const promoted = load()
   node(promoted, "link-L3").properties["link_status"] = "SUPPORTED"
   expect(await conforms(promoted)).toBe(false)
+})
+
+const probe = JSON.parse(read("_research/hswm_weak_link_v1/remaining.result.v1.json").toString())
+
+it("lists every unfinished step with its wait, decider, observed probe state and what it would settle", async () => {
+  const rows = await query("remaining")
+  expect(rows.map(r => r["step"])).toEqual(data.steps.filter((k: { state: string }) => k.state !== "DONE").map((k: { id: string }) => k.id))
+  for (const row of rows) {
+    const k = data.steps.find((s: { id: string }) => s.id === row["step"])
+    const seen = probe.steps.find((s: { step: string }) => s.step === row["step"])
+    expect([row["waitKind"], row["decider"], row["probeState"], row["ready"]]).toEqual([k.wait.kind, k.wait.decider, seen.state, String(seen.ready)])
+    expect(String(row["blockers"]).split(" ").sort()).toEqual([...k.resolves].sort())
+  }
+  const by = Object.fromEntries(rows.map(r => [r["step"], r]))
+  expect(by["K9"]).toMatchObject({ dependsOn: "K5", advances: "R4:NOT_RUN", waitKind: "OWNER_APPROVAL" })
+  expect(by["K12"]).toMatchObject({ tests: "C9:HYPOTHESIS", waitKind: "OWNER_APPROVAL" })
+  expect(by["K13"]).toMatchObject({ blockers: "B5", advances: "R10:PASSED", waitKind: "USER_DECISION" })
+  expect(by["K14"]).toMatchObject({ blockers: "B6", waitKind: "OTHER_SESSION_COMMIT" })
+})
+
+it("gives every causal hypothesis a planned test or the recorded reason it has none", async () => {
+  const rows = await query("hypotheses")
+  expect(rows.map(r => [r["cause"], r["testedBy"]])).toEqual([["C2", ""], ["C5", ""], ["C9", "K12:WAITING:OWNER_APPROVAL"]])
+  for (const r of rows.filter(r => r["testedBy"] === "")) expect(String(r["untestedReason"]).length).toBeGreaterThan(0)
+})
+
+it("rejects a step left waiting when its condition holds, a wait without decider and an untested hypothesis without reason", async () => {
+  const stale = load()
+  node(stale, "step-K14").properties["ready"] = "true"
+  expect(await conforms(stale)).toBe(false)
+  const undecided = load()
+  node(undecided, "step-K13").properties["decider"] = ""
+  expect(await conforms(undecided)).toBe(false)
+  const unexplained = load()
+  node(unexplained, "cause-C5").properties["untested_reason"] = ""
+  expect(await conforms(unexplained)).toBe(false)
+  expect(await conforms(drop("step-K12", "cause-C9"))).toBe(false)
+  const doneWaiting = load()
+  node(doneWaiting, "step-K1").properties["wait_kind"] = "OWNER_APPROVAL"
+  expect(await conforms(doneWaiting)).toBe(false)
 })

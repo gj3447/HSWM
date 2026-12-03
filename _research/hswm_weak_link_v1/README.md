@@ -267,6 +267,39 @@ src/hswm/effect-runtime/bin/hswm-workspace query weak-link plan
 | `flow` | 단계의 흐름과 기존 그래프로의 anchor |
 | `causal` | 실패한 채택 기준별 인과 링크(두 단계), 상태·검사 방식·측정, 원인별 처방과 그 채택 상태 |
 | `unblock` | 막힌 것별로 막는 처방, 푸는 단계의 순서·실행 주체·상태·완료 조건·결과 해시 |
+| `remaining` | 끝나지 않은 단계별 기다리는 조건, 결정 주체, 스냅숏 시점의 충족 여부, 풀리면 할 일, 풀 막힘, 정할 처방·채택 기준·가설 |
+| `hypotheses` | 인과 가설별 검증 단계, 또는 검증하지 않는 이유 |
 | `identity` | 사용자 원문 |
 
 질의 실행기가 `ORDER BY`를 무시하는 문제(W5)가 있어서, 각 질의는 맨 앞의 `?a_key` 변수로 정렬되도록 썼다.
+
+## 남은 부분 (2026-12-03)
+
+끝나지 않은 단계(K4, K5, K8, K9, K12, K13, K14)마다 다음을 적는다.
+
+- **기다리는 것(`wait_kind`):** 다른 세션의 커밋(`OTHER_SESSION_COMMIT`), 모델 호출 승인(`OWNER_APPROVAL`), 사용자 설계 결정(`USER_DECISION`)
+- **결정 주체, 조건 문장, 풀리면 할 일**
+- **탐지기:** 조건을 실제 상태에서 확인한다.
+  - 다른 세션 파일: git 추적 여부와 미커밋 수정 수
+  - 승인: `.hswm-local/approvals/`에 그 단계 키를 담은 만료 전 승인 파일
+  - 사용자 결정: 기록된 사용자 원문
+
+`graph.py probe`가 결과를 `remaining.result.v1.json`에 스냅숏으로 쓰고, 그래프가 그 해시를 묶는다.
+`probe --check`는 스냅숏 뒤 상태가 바뀐 단계를 보고한다(바뀌면 종료 코드 1).
+
+모양 규칙이 강제하는 것:
+
+- 끝나지 않은 단계는 기다리는 것, 결정 주체, 할 일, 탐지 상태를 가진다. 끝난 단계는 기다리는 것을 갖지 않는다.
+- 조건이 충족되고 선행 단계가 끝났다고 탐지된 단계를 `WAITING`으로 둘 수 없다. 데이터의 상태를 고쳐야 그래프가 통과한다.
+- 인과 가설은 검증 단계가 있거나, 검증하지 않는 이유가 기록돼 있어야 한다. C9는 K12가 검증하고, C2·C5는 이유가 적혀 있다.
+
+새로 추가한 막힘:
+
+- **B5:** 하네스에 관측 요청 경로가 없다. R10 실제 연결은 사용자가 질의 허용과 라벨 예산을 정해야 한다(K13).
+- **B6:** workspace 목록 파일이 다른 세션의 미커밋 수정 중이다. 질의 등록(K14)을 기다린다.
+
+```sh
+python3 _research/hswm_weak_link_v1/graph.py probe          # 지금 상태 관측, 스냅숏 갱신
+python3 _research/hswm_weak_link_v1/graph.py probe --check  # 스냅숏 뒤 바뀐 단계 보고
+python3 _research/hswm_weak_link_v1/graph.py build
+```

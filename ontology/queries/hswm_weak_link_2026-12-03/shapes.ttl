@@ -20,15 +20,15 @@ h:AiOwned a sh:NodeShape ; sh:targetClass kb:Node ;
 h:Root a sh:NodeShape ; sh:targetClass role:WL_ROOT ;
  sh:property [ sh:path p:efficacy_status ; sh:hasValue "NOT_ASSESSED_BY_THIS_GRAPH" ; sh:maxCount 1 ] ;
  sh:property [ sh:path r:HAS_SOURCE ; sh:class role:WL_USER_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] ;
- sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 85 ; sh:maxCount 85 ]
+ sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 89 ; sh:maxCount 89 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_STAGE ] ; sh:qualifiedMinCount 6 ; sh:qualifiedMaxCount 6 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_WEAKNESS ] ; sh:qualifiedMinCount 6 ; sh:qualifiedMaxCount 6 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_EVIDENCE ] ; sh:qualifiedMinCount 19 ; sh:qualifiedMaxCount 19 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_CAUSE ] ; sh:qualifiedMinCount 11 ; sh:qualifiedMaxCount 11 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_REMEDY ] ; sh:qualifiedMinCount 10 ; sh:qualifiedMaxCount 10 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_ACCEPTANCE ] ; sh:qualifiedMinCount 10 ; sh:qualifiedMaxCount 10 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 4 ; sh:qualifiedMaxCount 4 ]
- ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_STEP ] ; sh:qualifiedMinCount 12 ; sh:qualifiedMaxCount 12 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 6 ; sh:qualifiedMaxCount 6 ]
+ ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_STEP ] ; sh:qualifiedMinCount 14 ; sh:qualifiedMaxCount 14 ]
  ; sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:WL_CAUSAL_LINK ] ; sh:qualifiedMinCount 7 ; sh:qualifiedMaxCount 7 ] .
 h:User a sh:NodeShape ; sh:targetClass role:WL_USER_SOURCE ; sh:property [ sh:path p:exact_user_text ; sh:minCount 1 ; sh:maxCount 1 ] .
 h:Stage a sh:NodeShape ; sh:targetClass role:WL_STAGE ;
@@ -74,13 +74,18 @@ h:CausalLink a sh:NodeShape ; sh:targetClass role:WL_CAUSAL_LINK ;
  sh:property [ sh:path r:HAS_CAUSE ; sh:class role:WL_CAUSE ; sh:minCount 1 ; sh:maxCount 1 ] ;
  sh:property [ sh:path r:HAS_EFFECT ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class role:WL_CAUSE ] [ sh:class role:WL_ACCEPTANCE ] ) ] ;
  sh:property [ sh:path r:DERIVED_FROM ; sh:class role:WL_EVIDENCE ; sh:minCount 1 ] .
+h:HypothesisTested a sh:NodeShape ; sh:targetClass role:WL_CAUSE ;
+ sh:property [ sh:path p:untested_reason ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:or ( [ sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] ]
+  [ sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:qualifiedValueShape [ sh:class role:WL_STEP ] ; sh:qualifiedMinCount 1 ] ]
+  [ sh:property [ sh:path p:untested_reason ; sh:minLength 1 ] ] ) .
 h:CauseRemedy a sh:NodeShape ; sh:targetClass role:WL_CAUSE ; sh:property [ sh:path r:ADDRESSED_BY ; sh:class role:WL_REMEDY ; sh:minCount 1 ] .
 h:FailureExplained a sh:NodeShape ; sh:targetClass role:WL_ACCEPTANCE ;
  sh:or ( [ sh:property [ sh:path p:execution_status ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY" "PASSED") ] ]
   [ sh:property [ sh:path [ sh:inversePath r:HAS_EFFECT ] ; sh:qualifiedValueShape [ sh:class role:WL_CAUSAL_LINK ;
      sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] ] ; sh:qualifiedMinCount 1 ] ] ) .
 h:Blocker a sh:NodeShape ; sh:targetClass role:WL_BLOCKER ;
- sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL") ] ;
+ sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL" "DESIGN_DECISION") ] ;
  sh:property [ sh:path p:blocker_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OPEN" "PARTIAL" "RESOLVED") ] ;
  sh:property [ sh:path p:resolution ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
  sh:property [ sh:path p:impact ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
@@ -99,6 +104,19 @@ h:Step a sh:NodeShape ; sh:targetClass role:WL_STEP ;
  sh:or ( [ sh:property [ sh:path p:executor ; sh:in ("SELF" "OTHER_SESSION") ] ] [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ]
   [ sh:property [ sh:path p:approval_user_words ; sh:minLength 1 ] ] ) ;
  sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 1 ] .
+h:Wait a sh:NodeShape ; sh:targetClass role:WL_STEP ;
+ sh:property [ sh:path p:wait_kind ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:wait_condition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:decider ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:next_action ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:probe_state ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:ready ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:observed_at ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:or (
+  [ sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] ; sh:property [ sh:path p:wait_kind ; sh:hasValue "" ] ; sh:property [ sh:path p:probe_state ; sh:hasValue "" ] ]
+  [ sh:property [ sh:path p:step_state ; sh:in ("READY" "WAITING") ] ; sh:property [ sh:path p:wait_kind ; sh:in ("OTHER_SESSION_COMMIT" "OWNER_APPROVAL" "USER_DECISION") ] ; sh:property [ sh:path p:wait_condition ; sh:minLength 1 ] ; sh:property [ sh:path p:decider ; sh:minLength 1 ] ; sh:property [ sh:path p:next_action ; sh:minLength 1 ] ; sh:property [ sh:path p:probe_state ; sh:in ("MET" "UNMET") ] ; sh:property [ sh:path p:observed_at ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$" ] ]
+ ) ;
+ sh:not [ sh:and ( [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ] [ sh:property [ sh:path p:ready ; sh:hasValue "true" ] ] ) ] .
 
 h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;
  sh:property [ sh:path kb:authorityClass ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;
@@ -130,6 +148,7 @@ h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "RESOLVED_BY" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_BLOCKER ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STEP ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "STEP_DEPENDS_ON" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STEP ] ; sh:property [ sh:path kb:to ; sh:class role:WL_STEP ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "STEP_ADVANCES" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STEP ] ; sh:property [ sh:path kb:to ; sh:class role:WL_REMEDY ] ]
+  [ sh:property [ sh:path kb:relationType ; sh:hasValue "REFERENCES" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "STEP_TESTS" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_STEP ] ; sh:property [ sh:path kb:to ; sh:class role:WL_CAUSE ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_CAUSE" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_CAUSE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_CAUSE ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_EFFECT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_EFFECT_CAUSE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_CAUSE ] ]
   [ sh:property [ sh:path kb:relationType ; sh:hasValue "HAS_EFFECT" ] ; sh:property [ sh:path kb:scope ; sh:hasValue "LINK_EFFECT_ACCEPTANCE" ] ; sh:property [ sh:path kb:from ; sh:class role:WL_CAUSAL_LINK ] ; sh:property [ sh:path kb:to ; sh:class role:WL_ACCEPTANCE ] ]
@@ -265,6 +284,8 @@ h:B1State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak
 h:B2State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B2> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B3State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B3> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B4State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B4> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "OPEN" ] .
+h:B5State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B5> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "OPEN" ] .
+h:B6State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B6> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "OPEN" ] .
 h:K1State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K1> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K2State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K2> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K3State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K3> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
@@ -277,6 +298,8 @@ h:K9State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak
 h:K10State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K10> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K11State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K11> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K12State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K12> ; sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] .
+h:K13State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K13> ; sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] .
+h:K14State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K14> ; sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] .
 h:W1Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W1> ; sh:property [ sh:path p:severity ; sh:hasValue "HIGH" ] .
 h:W2Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W2> ; sh:property [ sh:path p:severity ; sh:hasValue "MEDIUM" ] .
 h:W3Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W3> ; sh:property [ sh:path p:severity ; sh:hasValue "MEDIUM" ] .

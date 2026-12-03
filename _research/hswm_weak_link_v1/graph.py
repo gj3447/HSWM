@@ -3,6 +3,9 @@
 
   shapes [--check]   ontology/queries/hswm_weak_link_2026-12-03/shapes.ttl
   build  [--check]   ontology/development/HSWM_WEAK_LINK_2026-12-03.v1.json
+  probe  [--check]   _research/hswm_weak_link_v1/remaining.result.v1.json: observes now, for every unfinished step, whether
+                     its wait condition holds (git state of the files another session holds, a live approval naming the
+                     step, recorded user words). --check reports a step whose observed state changed since the snapshot.
 
 Competency questions (queries in the same folder):
   weaknesses.rq  Which weakness sits at which stage, how severe, with how much evidence and which remedies?
@@ -12,6 +15,9 @@ Competency questions (queries in the same folder):
   flow.rq        Pipeline stages, what feeds what, and their anchors into the existing graphs.
   causal.rq      Each failed acceptance: the causal links into it and one step upstream, with status, test, evidence and the remedies of each cause.
   unblock.rq     Each blocker with what it blocks, and the ordered steps that resolve it: who runs them, state and result bytes.
+  remaining.rq   Each unfinished step: what it waits for, who decides, whether the condition held at the snapshot,
+                 what it does next, and which remedy, acceptance and hypothesis it would settle.
+  hypotheses.rq  Each causal hypothesis with the step that would test it, or the recorded reason it is untested.
   identity.rq    The user's words.
 
 Input is the authored weak-link.v1.json plus the result files it cites. No network, no model call.
@@ -22,6 +28,8 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +39,9 @@ USER = Path('docs/canon/sources/USER_PRIMARY_HSWM_WEAK_LINK_2026-12-03.txt')
 QUERY = Path('ontology/queries/hswm_weak_link_2026-12-03')
 SHAPES = QUERY / 'shapes.ttl'
 BUNDLE = Path('ontology/development/HSWM_WEAK_LINK_2026-12-03.v1.json')
+PROBE = FOLDER / 'remaining.result.v1.json'
+APPROVALS = Path('.hswm-local/approvals')
+WAIT_KINDS = ('OTHER_SESSION_COMMIT', 'OWNER_APPROVAL', 'USER_DECISION')
 PREFIX = 'sym:Concept:hswm-weak-link-20261203-'
 ROOT_UID = 'sym:AbstractNode:hswm-weak-link-20261203'
 ROLES = ('WL_ROOT', 'WL_USER_SOURCE', 'WL_STAGE', 'WL_WEAKNESS', 'WL_EVIDENCE', 'WL_CAUSE', 'WL_REMEDY', 'WL_ACCEPTANCE',
@@ -57,6 +68,7 @@ EDGES = [
     ('REFERENCES', 'RESOLVED_BY', 'WL_BLOCKER', 'WL_STEP'),
     ('REFERENCES', 'STEP_DEPENDS_ON', 'WL_STEP', 'WL_STEP'),
     ('REFERENCES', 'STEP_ADVANCES', 'WL_STEP', 'WL_REMEDY'),
+    ('REFERENCES', 'STEP_TESTS', 'WL_STEP', 'WL_CAUSE'),
     # A causal claim is a node (n-ary relation pattern) so that its status, test and evidence are first-class.
     ('HAS_CAUSE', 'LINK_CAUSE', 'WL_CAUSAL_LINK', 'WL_CAUSE'),
     ('HAS_EFFECT', 'LINK_EFFECT_CAUSE', 'WL_CAUSAL_LINK', 'WL_CAUSE'),
@@ -93,14 +105,62 @@ def data() -> dict:
     return json.loads((ROOT / DATA).read_bytes())
 
 
+def wait_properties(step: dict, seen: dict | None) -> dict:
+    w = step['wait']
+    if w is None:
+        return {'wait_kind': '', 'wait_condition': '', 'decider': '', 'next_action': '', 'probe_state': '', 'ready': '',
+                'observed_at': ''}
+    if seen is None:
+        raise SystemExit(f'{step["id"]} waits but has no probe observation; run graph.py probe')
+    return {'wait_kind': w['kind'], 'wait_condition': w['condition'], 'decider': w['decider'], 'next_action': w['next_action'],
+            'probe_state': seen['state'], 'ready': 'true' if seen['ready'] else 'false', 'observed_at': seen['observed_at']}
+
+
+def git_clean(repository: str, paths: list[str]) -> tuple[bool, str]:
+    repo = ROOT.parent / repository
+    run = lambda *a: subprocess.run(['git', '-C', str(repo), *a, '--', *paths], capture_output=True, text=True, check=True).stdout
+    tracked, dirty = len(run('ls-files').splitlines()), len(run('status', '--porcelain', '--untracked-files=all').splitlines())
+    return tracked > 0 and dirty == 0, f'{repository}: tracked {tracked}, uncommitted or untracked {dirty}'
+
+
+def live_approval(key: str, now: datetime) -> tuple[bool, str]:
+    names = []
+    for f in sorted((ROOT / APPROVALS).glob('*.json')):
+        a = json.loads(f.read_bytes())
+        if key in a.get('perExperimentCaps', {}) and datetime.fromisoformat(a['expiresAt'].replace('Z', '+00:00')) > now:
+            names.append(f.name)
+    return bool(names), f'live approvals naming {key}: {", ".join(names) or "none"}'
+
+
+def observe() -> dict:
+    d, now = data(), datetime.now(timezone.utc).replace(microsecond=0)
+    state = {k['id']: k['state'] for k in d['steps']}
+    steps = []
+    for k in d['steps']:
+        if k['wait'] is None:
+            continue
+        probe = k['wait']['probe']
+        if probe['type'] == 'git_clean':
+            met, detail = git_clean(probe['repository'], probe['paths'])
+        elif probe['type'] == 'approval':
+            met, detail = live_approval(probe['key'], now)
+        else:
+            met, detail = bool(k['approval']), 'user words recorded' if k['approval'] else 'no user decision recorded'
+        deps = all(state[x] == 'DONE' for x in k['depends_on'])
+        steps.append({'step': k['id'], 'probe': probe['type'], 'state': 'MET' if met else 'UNMET', 'detail': detail,
+                      'dependencies_done': deps, 'ready': met and deps, 'observed_at': now.isoformat().replace('+00:00', 'Z')})
+    return {'schema': 'hswm-weak-link-remaining-probe/v1', 'nonclaim': 'SNAPSHOT_OF_LOCAL_STATE_NOT_A_GUARANTEE', 'steps': steps}
+
+
 def make_bundle() -> dict:
     d = data()
     results = sorted({e['result_path'] for e in d['evidence']} | {a['result_path'] for a in d['acceptance'] if a['result_path']}
                      | {r['implementation_path'] for r in d['remedies'] if r['implementation_path']}
                      | {k['result_path'] for k in d['steps'] if k['result_path']})
-    paths = [DATA, DOC, USER, FOLDER / 'graph.py', *map(Path, results), *sorted(QUERY.glob('*.rq')), *sorted(QUERY.glob('*.ttl'))]
+    paths = [DATA, DOC, USER, FOLDER / 'graph.py', PROBE, *map(Path, results), *sorted(QUERY.glob('*.rq')), *sorted(QUERY.glob('*.ttl'))]
     bindings = {str(p): digest((ROOT / p).read_bytes()) for p in paths}
     nodes, relations, anchors = [], [], {}
+    observed = {s['step']: s for s in json.loads((ROOT / PROBE).read_bytes())['steps']}
 
     def node(name, role, title, **props):
         base = {'name': title, 'description': props.pop('description', title), 'standard_graph_role': role,
@@ -141,7 +201,8 @@ def make_bundle() -> dict:
             edge(n, e['anchor'], 'EVIDENCE_EXPERIMENT_ANCHOR')
             anchor(e['anchor'], 'abstract-algebra')
     for c in d['causes']:
-        n = node('cause-' + c['id'], 'WL_CAUSE', c['statement'], cause_id=c['id'], cause_status=c['status'])
+        n = node('cause-' + c['id'], 'WL_CAUSE', c['statement'], cause_id=c['id'], cause_status=c['status'],
+                 untested_reason=c['untested_reason'])
         edge(root, n, 'WL_CAUSE_MEMBERSHIP', 'HAS_CONCEPT')
         for e in c['evidence']:
             edge(n, uid('evidence-' + e), 'CAUSE_EVIDENCE')
@@ -196,8 +257,10 @@ def make_bundle() -> dict:
         n = node('step-' + k['id'], 'WL_STEP', k['name'], step_id=k['id'], step_order=k['order'], executor=k['executor'],
                  step_state=k['state'], repository=k['repository'], targets=' '.join(k['targets']), done_when=k['done_when'],
                  result_path=k['result_path'] or '', result_sha256=bindings[k['result_path']] if k['result_path'] else '',
-                 approval_user_words=k['approval'])
+                 approval_user_words=k['approval'], **wait_properties(k, observed.get(k['id'])))
         edge(root, n, 'WL_STEP_MEMBERSHIP', 'HAS_CONCEPT')
+        for c in k['tests']:
+            edge(n, uid('cause-' + c), 'STEP_TESTS')
         for dep in k['depends_on']:
             edge(n, uid('step-' + dep), 'STEP_DEPENDS_ON')
         for r in k['advances']:
@@ -296,13 +359,19 @@ def make_shapes() -> bytes:
         ' sh:property [ sh:path r:HAS_CAUSE ; sh:class role:WL_CAUSE ; sh:minCount 1 ; sh:maxCount 1 ] ;',
         ' sh:property [ sh:path r:HAS_EFFECT ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class role:WL_CAUSE ] [ sh:class role:WL_ACCEPTANCE ] ) ] ;',
         ' sh:property [ sh:path r:DERIVED_FROM ; sh:class role:WL_EVIDENCE ; sh:minCount 1 ] .',
+        # A hypothesis is either tested by a planned step or carries the recorded reason it is not.
+        'h:HypothesisTested a sh:NodeShape ; sh:targetClass role:WL_CAUSE ;',
+        ' sh:property [ sh:path p:untested_reason ; sh:minCount 1 ; sh:maxCount 1 ] ;',
+        ' sh:or ( [ sh:property [ sh:path p:cause_status ; sh:hasValue "SUPPORTED" ] ]',
+        '  [ sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:qualifiedValueShape [ sh:class role:WL_STEP ] ; sh:qualifiedMinCount 1 ] ]',
+        '  [ sh:property [ sh:path p:untested_reason ; sh:minLength 1 ] ] ) .',
         'h:CauseRemedy a sh:NodeShape ; sh:targetClass role:WL_CAUSE ; sh:property [ sh:path r:ADDRESSED_BY ; sh:class role:WL_REMEDY ; sh:minCount 1 ] .',
         'h:FailureExplained a sh:NodeShape ; sh:targetClass role:WL_ACCEPTANCE ;',
         ' sh:or ( [ sh:property [ sh:path p:execution_status ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY" "PASSED") ] ]',
         '  [ sh:property [ sh:path [ sh:inversePath r:HAS_EFFECT ] ; sh:qualifiedValueShape [ sh:class role:WL_CAUSAL_LINK ;',
         '     sh:property [ sh:path p:link_status ; sh:hasValue "SUPPORTED" ] ] ; sh:qualifiedMinCount 1 ] ] ) .',
         'h:Blocker a sh:NodeShape ; sh:targetClass role:WL_BLOCKER ;',
-        ' sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL") ] ;',
+        ' sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL" "DESIGN_DECISION") ] ;',
         ' sh:property [ sh:path p:blocker_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OPEN" "PARTIAL" "RESOLVED") ] ;',
         ' sh:property [ sh:path p:resolution ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
         ' sh:property [ sh:path p:impact ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
@@ -322,6 +391,20 @@ def make_shapes() -> bytes:
         ' sh:or ( [ sh:property [ sh:path p:executor ; sh:in ("SELF" "OTHER_SESSION") ] ] [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ]',
         '  [ sh:property [ sh:path p:approval_user_words ; sh:minLength 1 ] ] ) ;',
         ' sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 1 ] .',
+        # An unfinished step names what it waits for, who decides and what it does next, with an observed probe state;
+        # it cannot stay WAITING when the snapshot says its condition holds and its dependencies are done.
+        'h:Wait a sh:NodeShape ; sh:targetClass role:WL_STEP ;',
+        *[f' sh:property [ sh:path p:{f} ; sh:minCount 1 ; sh:maxCount 1 ] ;' for f in
+          ('wait_kind', 'wait_condition', 'decider', 'next_action', 'probe_state', 'ready', 'observed_at')],
+        ' sh:or (',
+        '  [ sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] ; sh:property [ sh:path p:wait_kind ; sh:hasValue "" ] ;'
+        ' sh:property [ sh:path p:probe_state ; sh:hasValue "" ] ]',
+        f'  [ sh:property [ sh:path p:step_state ; sh:in ("READY" "WAITING") ] ; sh:property [ sh:path p:wait_kind ; sh:in ({" ".join(lit(k) for k in WAIT_KINDS)}) ] ;'
+        ' sh:property [ sh:path p:wait_condition ; sh:minLength 1 ] ; sh:property [ sh:path p:decider ; sh:minLength 1 ] ;'
+        ' sh:property [ sh:path p:next_action ; sh:minLength 1 ] ; sh:property [ sh:path p:probe_state ; sh:in ("MET" "UNMET") ] ;'
+        ' sh:property [ sh:path p:observed_at ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$" ] ]',
+        ' ) ;',
+        ' sh:not [ sh:and ( [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ] [ sh:property [ sh:path p:ready ; sh:hasValue "true" ] ] ) ] .',
         '',
         'h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;',
         ' sh:property [ sh:path kb:authorityClass ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;',
@@ -367,9 +450,20 @@ def make_shapes() -> bytes:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('action', choices=['shapes', 'build'])
+    ap.add_argument('action', choices=['shapes', 'build', 'probe'])
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
+    if a.action == 'probe':
+        now = observe()
+        if a.check:
+            old = {s['step']: (s['state'], s['ready']) for s in json.loads((ROOT / PROBE).read_bytes())['steps']}
+            changed = [s['step'] for s in now['steps'] if old.get(s['step']) != (s['state'], s['ready'])]
+            print(json.dumps({'status': 'PROBE_CHANGED' if changed else 'PROBE_UNCHANGED', 'changed': changed}))
+            raise SystemExit(1 if changed else 0)
+        write_bytes(ROOT / PROBE, (json.dumps(now, ensure_ascii=False, indent=2) + '\n').encode())
+        print(json.dumps({'status': 'PROBED', 'ready': [s['step'] for s in now['steps'] if s['ready']],
+                          'waiting': [s['step'] for s in now['steps'] if not s['ready']]}))
+        return
     if a.action == 'shapes':
         out = make_shapes()
         if a.check and (ROOT / SHAPES).read_bytes() != out:

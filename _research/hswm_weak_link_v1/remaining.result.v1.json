@@ -1,0 +1,69 @@
+{
+  "schema": "hswm-weak-link-remaining-probe/v1",
+  "nonclaim": "SNAPSHOT_OF_LOCAL_STATE_NOT_A_GUARANTEE",
+  "steps": [
+    {
+      "step": "K4",
+      "probe": "git_clean",
+      "state": "UNMET",
+      "detail": "HSWM_LIKENESS: tracked 0, uncommitted or untracked 7",
+      "dependencies_done": true,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    },
+    {
+      "step": "K5",
+      "probe": "git_clean",
+      "state": "UNMET",
+      "detail": "HSWM: tracked 1, uncommitted or untracked 1",
+      "dependencies_done": true,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    },
+    {
+      "step": "K8",
+      "probe": "git_clean",
+      "state": "UNMET",
+      "detail": "HSWM: tracked 18, uncommitted or untracked 9",
+      "dependencies_done": true,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    },
+    {
+      "step": "K9",
+      "probe": "approval",
+      "state": "UNMET",
+      "detail": "live approvals naming A4: none",
+      "dependencies_done": false,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    },
+    {
+      "step": "K12",
+      "probe": "approval",
+      "state": "UNMET",
+      "detail": "live approvals naming K12: none",
+      "dependencies_done": true,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    },
+    {
+      "step": "K13",
+      "probe": "recorded_user_words",
+      "state": "UNMET",
+      "detail": "no user decision recorded",
+      "dependencies_done": true,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    },
+    {
+      "step": "K14",
+      "probe": "git_clean",
+      "state": "UNMET",
+      "detail": "HSWM: tracked 1, uncommitted or untracked 1",
+      "dependencies_done": true,
+      "ready": false,
+      "observed_at": "2026-12-03T12:31:26Z"
+    }
+  ]
+}

@@ -239,7 +239,8 @@
       ],
       "remedies": [
         "R1"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C2",
@@ -251,7 +252,8 @@
       ],
       "remedies": [
         "R6"
-      ]
+      ],
+      "untested_reason": "A6에서 두 형식 모두 기준에 못 미쳐(C10 부정 누락) 형식 효과를 따로 떼어 볼 설계가 아직 없다. 부정 처리를 고정한 뒤 재설계가 필요하다."
     },
     {
       "id": "C3",
@@ -263,7 +265,8 @@
       "remedies": [
         "R2",
         "R3"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C4",
@@ -275,7 +278,8 @@
       ],
       "remedies": [
         "R4"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C5",
@@ -286,7 +290,8 @@
       ],
       "remedies": [
         "R5"
-      ]
+      ],
+      "untested_reason": "R5·R10 탐색 도구가 후보 생성을 대신해 이 가설이 현재 경로의 성패를 좌우하지 않는다. 검증하려면 도구 없이 LLM 수정 이력을 보는 모델 호출 실험이 필요하다."
     },
     {
       "id": "C6",
@@ -297,7 +302,8 @@
       ],
       "remedies": [
         "R7"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C7",
@@ -308,7 +314,8 @@
       ],
       "remedies": [
         "R8"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C8",
@@ -319,7 +326,8 @@
       ],
       "remedies": [
         "R9"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C9",
@@ -331,7 +339,8 @@
       ],
       "remedies": [
         "R8"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C10",
@@ -343,7 +352,8 @@
       ],
       "remedies": [
         "R1"
-      ]
+      ],
+      "untested_reason": ""
     },
     {
       "id": "C11",
@@ -355,7 +365,8 @@
       ],
       "remedies": [
         "R10"
-      ]
+      ],
+      "untested_reason": ""
     }
   ],
   "remedies": [
@@ -777,6 +788,28 @@
       "detail": "ontology/workspace/constitution/*.v1.json 6개 수정과 v5 파일 2개가 다른 세션의 미커밋 작업이다. workspace-navigation 테스트의 도달성 검사가 실패한다.",
       "resolution": "그 세션의 v5 이전이 커밋된 뒤 새 항목(category-theory, abstract-algebra, weak-link 등)의 라우팅을 추가한다.",
       "impact": "workspace-navigation 테스트의 constitution 도달성"
+    },
+    {
+      "id": "B5",
+      "name": "하네스에 관측 요청 경로가 없음",
+      "kind": "DESIGN_DECISION",
+      "state": "OPEN",
+      "blocks": [
+        "R10"
+      ],
+      "detail": "R10 능동 질의는 학습 중에 환경에 '이 입력의 정답 라벨'을 묻는다. 현재 하네스는 정해진 학습 사례만 주고, 학습기가 라벨을 요청하는 경로가 없다. 질의를 허용하면 실험 계약(학습기가 볼 수 있는 정보)이 바뀐다.",
+      "resolution": "사용자가 질의 허용 여부와 예산(라운드당 최대 질의 수, 질의한 라벨을 학습 사례로 셀지)을 정하면, 하네스에 관측 요청 인터페이스를 넣고 대조군에도 같은 라벨 예산을 준다.",
+      "impact": "R10을 실제 지속학습 경로에 연결"
+    },
+    {
+      "id": "B6",
+      "name": "workspace 목록 파일이 다른 세션의 미커밋 수정 중",
+      "kind": "OTHER_SESSION_UNCOMMITTED",
+      "state": "OPEN",
+      "blocks": [],
+      "detail": "ontology/workspace/HSWM_WORKSPACE.v1.json 에 다른 세션의 staged·unstaged 수정이 있어, 약한 고리 그래프의 unblock·causal·remaining 질의를 workspace CLI에 등록하면 그 작업이 섞인다.",
+      "resolution": "그 세션이 목록 파일을 커밋한 뒤 세 질의를 등록하고 workspace 질의 테스트를 돌린다.",
+      "impact": "workspace CLI에서 unblock·causal·remaining 질의 실행"
     }
   ],
   "steps": [
@@ -801,7 +834,9 @@
       ],
       "done_when": "새 라운드는 과제별 대수 판정과 근거를 기록하고, 검증기는 기록된 방식(대수 또는 기존 문자열)으로 다시 계산해 일치를 요구한다.",
       "result_path": "_research/hswm_weak_link_v1/harness-patch.result.v1.json",
-      "approval": ""
+      "approval": "",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K2",
@@ -824,7 +859,9 @@
       ],
       "done_when": "기록된 모든 라운드의 부모·후보 규칙 쌍과 과제에서 두 구현의 판정이 같고, 하네스 모듈로 재생한 gate 결정 변화가 A2 와 같다.",
       "result_path": "_research/hswm_weak_link_v1/harness-parity.result.v1.json",
-      "approval": ""
+      "approval": "",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K3",
@@ -845,7 +882,9 @@
       ],
       "done_when": "모든 사례의 규칙이 파싱되고 입력이 완전하면 비트열 예측을 코드로 내고, 아니면 이유와 함께 기존 LLM 경로로 넘긴다. 기존 런타임 파일은 바꾸지 않는다.",
       "result_path": "src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts",
-      "approval": ""
+      "approval": "",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K4",
@@ -869,7 +908,21 @@
       ],
       "done_when": "그 세션이 2차 하네스를 커밋한 뒤 K1 과 같은 판정·검증을 넣는다.",
       "result_path": null,
-      "approval": ""
+      "approval": "",
+      "wait": {
+        "kind": "OTHER_SESSION_COMMIT",
+        "decider": "2차 하네스를 수정 중인 세션",
+        "condition": "HSWM_LIKENESS tools/continuous-learning-v2/ 가 추적되고 미커밋 수정이 없다",
+        "probe": {
+          "type": "git_clean",
+          "repository": "HSWM_LIKENESS",
+          "paths": [
+            "tools/continuous-learning-v2"
+          ]
+        },
+        "next_action": "K1의 semantic-change.mjs 판정과 검증기 패치를 2차 하네스에 넣고 harness_parity 재생을 다시 돌린다"
+      },
+      "tests": []
     },
     {
       "id": "K5",
@@ -893,7 +946,21 @@
       ],
       "done_when": "그 세션이 런타임 파일을 커밋한 뒤 결정적 예측도 같은 trace 계약으로 기록되게 한다.",
       "result_path": null,
-      "approval": ""
+      "approval": "",
+      "wait": {
+        "kind": "OTHER_SESSION_COMMIT",
+        "decider": "런타임 파일을 수정 중인 세션",
+        "condition": "canonical-atom-v2-llm-semantic-runtime.ts 에 미커밋 수정이 없다",
+        "probe": {
+          "type": "git_clean",
+          "repository": "HSWM",
+          "paths": [
+            "src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.ts"
+          ]
+        },
+        "next_action": "predictDeterministicFirst 를 런타임 기본 예측 경로에 넣고 결정적 예측도 같은 trace 계약으로 기록한다"
+      },
+      "tests": []
     },
     {
       "id": "K6",
@@ -917,7 +984,9 @@
       ],
       "done_when": "owner 승인 후 새 seed 두 개로 사전 등록해 실행하고 A1 기준으로 판정한다.",
       "result_path": "_research/deterministic_continual_v1/result.v1.json",
-      "approval": "승인할게 일단 승인할게 목적을 너가 정해서 작업 쭉 진행해줘봐봐 ㄱㄱ"
+      "approval": "승인할게 일단 승인할게 목적을 너가 정해서 작업 쭉 진행해줘봐봐 ㄱㄱ",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K7",
@@ -940,7 +1009,9 @@
       ],
       "done_when": "owner 승인 후 사전 등록해 실행하고 A6 기준으로 판정한다.",
       "result_path": "_research/rule_format_v1/result.v1.json",
-      "approval": "승인할게 일단 승인할게 목적을 너가 정해서 작업 쭉 진행해줘봐봐 ㄱㄱ"
+      "approval": "승인할게 일단 승인할게 목적을 너가 정해서 작업 쭉 진행해줘봐봐 ㄱㄱ",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K8",
@@ -959,7 +1030,21 @@
       ],
       "done_when": "v5 이전이 커밋된 뒤 라우팅을 추가하고 workspace-navigation 도달성 검사를 통과시킨다.",
       "result_path": null,
-      "approval": ""
+      "approval": "",
+      "wait": {
+        "kind": "OTHER_SESSION_COMMIT",
+        "decider": "constitution v5 이전 세션",
+        "condition": "ontology/workspace/constitution/ 이 추적되고 미커밋 수정이 없다",
+        "probe": {
+          "type": "git_clean",
+          "repository": "HSWM",
+          "paths": [
+            "ontology/workspace/constitution"
+          ]
+        },
+        "next_action": "새 workspace 항목의 constitution 라우팅을 추가하고 workspace-navigation 도달성 검사를 통과시킨다"
+      },
+      "tests": []
     },
     {
       "id": "K9",
@@ -980,7 +1065,18 @@
       "targets": [],
       "done_when": "K5 뒤 별도 승인을 받아 사전 등록해 실행한다. 2026-12-03 승인 범위에서 제외했다.",
       "result_path": null,
-      "approval": ""
+      "approval": "",
+      "wait": {
+        "kind": "OWNER_APPROVAL",
+        "decider": "사용자",
+        "condition": "K5 완료 뒤, A4를 범위에 넣고 만료되지 않은 모델 호출 승인이 있다",
+        "probe": {
+          "type": "approval",
+          "key": "A4"
+        },
+        "next_action": "A4 기준을 사전 등록하고 커밋한 뒤 라벨 토큰 확률을 기록해 AUROC를 비교한다"
+      },
+      "tests": []
     },
     {
       "id": "K10",
@@ -1003,7 +1099,9 @@
       ],
       "done_when": "사전 등록을 커밋한 뒤 승인 없이 실행한다. 모델 호출이 필요해지면 NOT_READY로 멈추고 승인을 요청한다.",
       "result_path": "_research/controller_composition_v1/result.v1.json",
-      "approval": ""
+      "approval": "",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K11",
@@ -1026,7 +1124,9 @@
       ],
       "done_when": "A8 사전 등록이 두 대조를 적고, A1 기록에서 누적 +2, 2라운드 0이 나오면 완료한다.",
       "result_path": "_research/controller_composition_v1/a9.result.v1.json",
-      "approval": ""
+      "approval": "",
+      "wait": null,
+      "tests": []
     },
     {
       "id": "K12",
@@ -1047,7 +1147,84 @@
       "targets": [],
       "done_when": "새 승인을 받아, 도구 후보를 LLM이 문장 형식과 program 형식에 쓰게 해 덮어쓰기 비율을 비교한다.",
       "result_path": null,
-      "approval": ""
+      "approval": "",
+      "wait": {
+        "kind": "OWNER_APPROVAL",
+        "decider": "사용자",
+        "condition": "K12를 범위에 넣고 만료되지 않은 모델 호출 승인이 있다",
+        "probe": {
+          "type": "approval",
+          "key": "K12"
+        },
+        "next_action": "도구 후보를 LLM이 문장 형식과 program 형식에 각각 쓰게 해 덮어쓰기 비율을 사전 등록 기준으로 비교하고, C9를 SUPPORTED 또는 REFUTED로 바꾼다"
+      },
+      "tests": [
+        "C9"
+      ]
+    },
+    {
+      "id": "K13",
+      "order": 13,
+      "name": "R10 관측 요청 경로 결정과 연결",
+      "executor": "USER_APPROVAL",
+      "state": "WAITING",
+      "resolves": [
+        "B5"
+      ],
+      "advances": [
+        "R10"
+      ],
+      "depends_on": [],
+      "repository": "HSWM_LIKENESS",
+      "targets": [
+        "tools/continuous-learning/run.mjs"
+      ],
+      "done_when": "사용자가 질의 허용과 라벨 예산을 정한 뒤, 하네스가 라벨 요청을 기록하고 대조군에 같은 예산을 주는 사전 등록 실험을 통과한다.",
+      "result_path": null,
+      "approval": "",
+      "tests": [],
+      "wait": {
+        "kind": "USER_DECISION",
+        "decider": "사용자",
+        "condition": "질의 허용 여부와 라운드당 라벨 예산에 대한 사용자 결정이 기록돼 있다",
+        "probe": {
+          "type": "recorded_user_words"
+        },
+        "next_action": "1차 하네스에 관측 요청 인터페이스를 넣고, 같은 예산의 무작위 질의 대조군과 비교하는 기준을 사전 등록한다"
+      }
+    },
+    {
+      "id": "K14",
+      "order": 14,
+      "name": "workspace CLI에 unblock·causal·remaining 질의 등록",
+      "executor": "OTHER_SESSION",
+      "state": "WAITING",
+      "resolves": [
+        "B6"
+      ],
+      "advances": [],
+      "depends_on": [],
+      "repository": "HSWM",
+      "targets": [
+        "ontology/workspace/HSWM_WORKSPACE.v1.json"
+      ],
+      "done_when": "목록 파일에 세 질의를 등록하고 workspace 질의 테스트가 통과한다.",
+      "result_path": null,
+      "approval": "",
+      "tests": [],
+      "wait": {
+        "kind": "OTHER_SESSION_COMMIT",
+        "decider": "workspace 목록을 수정 중인 세션",
+        "condition": "ontology/workspace/HSWM_WORKSPACE.v1.json 에 미커밋 수정이 없다",
+        "probe": {
+          "type": "git_clean",
+          "repository": "HSWM",
+          "paths": [
+            "ontology/workspace/HSWM_WORKSPACE.v1.json"
+          ]
+        },
+        "next_action": "세 질의를 목록에 등록하고 workspace 질의 테스트를 돌린다"
+      }
     }
   ],
   "causal_links": [

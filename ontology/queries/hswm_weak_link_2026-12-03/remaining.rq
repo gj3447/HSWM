@@ -1,0 +1,21 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+# Each unfinished step: what it waits for, who decides, whether the condition held at the snapshot, what it does next,
+# which blocker it clears, and which remedy (with its acceptance state) and hypothesis it would settle.
+SELECT ?order ?step ?name ?state ?waitKind ?condition ?decider ?probeState ?ready ?observedAt ?nextAction
+       (GROUP_CONCAT(DISTINCT ?blockerId; separator=" ") AS ?blockers)
+       (GROUP_CONCAT(DISTINCT ?depId; separator=" ") AS ?dependsOn)
+       (GROUP_CONCAT(DISTINCT CONCAT(?remedyId, ":", ?acceptanceStatus); separator=" ") AS ?advances)
+       (GROUP_CONCAT(DISTINCT CONCAT(?causeId, ":", ?causeStatus); separator=" ") AS ?tests) WHERE {
+ ?k a role:WL_STEP ; p:step_id ?step ; p:step_order ?order ; p:name ?name ; p:step_state ?state ; p:wait_kind ?waitKind ;
+    p:wait_condition ?condition ; p:decider ?decider ; p:probe_state ?probeState ; p:ready ?ready ; p:observed_at ?observedAt ;
+    p:next_action ?nextAction .
+ FILTER(?state != "DONE")
+ ?b a role:WL_BLOCKER ; p:blocker_id ?blockerId ; r:REFERENCES ?k .
+ OPTIONAL { ?k r:REFERENCES ?dep . ?dep a role:WL_STEP ; p:step_id ?depId . }
+ OPTIONAL { ?k r:REFERENCES ?rm . ?rm a role:WL_REMEDY ; p:remedy_id ?remedyId ; r:REFERENCES ?a .
+            ?a a role:WL_ACCEPTANCE ; p:execution_status ?acceptanceStatus . }
+ OPTIONAL { ?k r:REFERENCES ?c . ?c a role:WL_CAUSE ; p:cause_id ?causeId ; p:cause_status ?causeStatus . }
+} GROUP BY ?order ?step ?name ?state ?waitKind ?condition ?decider ?probeState ?ready ?observedAt ?nextAction
+ORDER BY ?order

@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+# Each causal hypothesis with the step that would test it and that step's wait, or the recorded reason it is untested.
+SELECT ?cause ?statement ?untestedReason (GROUP_CONCAT(DISTINCT CONCAT(?stepId, ":", ?stepState, ":", ?waitKind); separator=" ") AS ?testedBy) WHERE {
+ ?c a role:WL_CAUSE ; p:cause_id ?cause ; p:cause_status "HYPOTHESIS" ; p:name ?statement ; p:untested_reason ?untestedReason .
+ OPTIONAL { ?k a role:WL_STEP ; r:REFERENCES ?c ; p:step_id ?stepId ; p:step_state ?stepState ; p:wait_kind ?waitKind . }
+} GROUP BY ?cause ?statement ?untestedReason
+ORDER BY ?cause

@@ -1,0 +1,92 @@
+{
+  "contract": "hswm-deterministic-continual/v1",
+  "recorded_on": "2026-12-03",
+  "authority": "SECONDARY_AI",
+  "acceptance": "A1",
+  "remedy": "R1",
+  "step": "K6",
+  "question": "When every stored-rule prediction is executed in code and the LLM only proposes rule revisions, does the gated continual learner end above the evidence-only control on unseen audit cases?",
+  "approval_purpose": "hswm-weak-link-acceptance/v1",
+  "endpoint": "http://127.0.0.1:18801/v1",
+  "model": "qwen3-4b-real",
+  "native": {
+    "commit": "8612349",
+    "build": "clean git worktree at that commit, npm run build"
+  },
+  "continual_protocol_sha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+  "seeds": [
+    41,
+    53
+  ],
+  "baseline_study": ".hswm-local is not used; recorded comparison is HSWM_LIKENESS .local/continuous-learning-2026-10-15/assisted-experiment (seeds 17, 29, LLM executes predictions)",
+  "design": {
+    "rounds": "2 (controller-C15 then controller-D15); training 24, gate 8, audit 32 cases per controller",
+    "prediction": "deterministic-semantic-prediction answers every prediction request whose rule parses and whose inputs are present; otherwise the request goes to the provider and the reason is recorded",
+    "learning": "provider call with the recorded assisted view (train-only Boolean search assistance), temperature 0.7, top_p 0.8, top_k 20, provider seed = run seed, no thinking, 512 tokens, 30 s, no retry",
+    "gate": "decideContinualGate with semanticChanged from the per-controller Boolean decision; the decision under string inequality is recorded beside it",
+    "arms": {
+      "GATED": "final effective state after round 2",
+      "CONTROL": "control-2: round-2 parent with the observation added and the rule unchanged",
+      "UNGATED": "candidate-2: round-2 proposal used without the gate (secondary, descriptive)"
+    }
+  },
+  "criterion": {
+    "minimum_gated_minus_control": 2,
+    "statement": "A1 passes when, on the 64 audit cases of each seed, GATED is correct on at least 2 more cases than CONTROL, in both seeds. Otherwise it fails; no rerun with other seeds under this registration."
+  },
+  "secondary": [
+    "UNGATED audit correct per seed",
+    "provider calls, deterministic answers and delegations with reasons",
+    "gate decisions under Boolean versus string semantic change",
+    "retention metrics (continualMetrics) and paired counts"
+  ],
+  "provider_call_cap_per_seed": 64,
+  "provider_call_cap_total": 128,
+  "expected_provider_calls": "2 learning calls per seed plus one call per delegated prediction chunk",
+  "nonclaims": [
+    "authored finite environment; no IID, unseen-family or general learning claim",
+    "temperature-0.7 learning on two seeds; a pass is not an effect-size estimate"
+  ],
+  "pins": [
+    {
+      "path": "tools/continuous-learning/native.mjs",
+      "sha256": "da8ea9d2c2d359ff10c6ba7f88c5e229025092420e145e9f0b44f3540853b553"
+    },
+    {
+      "path": "tools/continuous-learning/io.mjs",
+      "sha256": "977f4e5cba02750fac4dfe486a473dda1ef075b65784663800f4658123fa3797"
+    },
+    {
+      "path": "tools/continuous-learning/semantic-change.mjs",
+      "sha256": "e988af7fedbef2dd8150cfec638ab77b4fdda71405a03226d4445103ed6ce637"
+    },
+    {
+      "path": "dist/continuous-learning.js",
+      "sha256": "7269f44fac0eb9496069807d3344476db0e65120f51609e9d2fdc38e5ac5e7ef"
+    },
+    {
+      "path": "dist/continuous-learning-v2.js",
+      "sha256": "dceb91d66f5ce16da3a812a1ab639b3ecdb29514ae1a2356a0444e56371587d6"
+    },
+    {
+      "path": "dist/continuous-learning-induction.js",
+      "sha256": "112ee0c6e67e1300e4e0f603d2b31b8b912e6491d7ab20d9f2b29ad7b94aa33b"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/deterministic-semantic-prediction.js",
+      "sha256": "45c113ce37302fee7f033b643dbe320010d5b97f3867ed3fc2fd51b882ed3dcb"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/boolean-rule-domain.js",
+      "sha256": "32a219c9e915eaafdf92f5d071f37b269b1f2142cfa5d6180bc841a789549cbf"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js",
+      "sha256": "0519a1c730f92e3c7ebe0eb008b90160cb61488254bc998a701c0d6b979370f3"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/semantic-lifecycle-runtime.js",
+      "sha256": "3d691dc43716722e4ca178b2df2203dc4c45d88a61812687cc1b83ce0d236543"
+    }
+  ]
+}

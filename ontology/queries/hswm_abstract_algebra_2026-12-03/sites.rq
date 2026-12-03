@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Per HSWM site: its anchor in the category-theory findings graph and the usable items that apply to it.
+SELECT ?site ?name ?path ?symbol ?commitStatus ?anchor (COUNT(DISTINCT ?u) AS ?uses)
+       (SUM(IF(?status = "MEASURED", 1, 0)) AS ?measured) WHERE {
+ ?s a role:AA_SITE ; p:site_id ?site ; p:name ?name ; p:target_path ?path ; p:symbol ?symbol ;
+    p:target_commit_status ?commitStatus ; r:REFERENCES ?a .
+ ?a a kg:Anchor ; kg:uid ?anchor .
+ OPTIONAL { ?u a role:AA_USE ; r:REFERENCES ?s ; p:use_status ?status . }
+} GROUP BY ?site ?name ?path ?symbol ?commitStatus ?anchor ORDER BY ?site

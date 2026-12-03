@@ -1,0 +1,506 @@
+{
+  "schema": "hswm-journal-merge-classes/v1",
+  "stores": 171,
+  "unique_lineages": 81,
+  "adjacent_update_pairs": 142,
+  "classes": {
+    "INDEPENDENT": 36,
+    "READ_WRITE": 15,
+    "WRITE_WRITE": 91
+  },
+  "write_write_payload_media_type": {
+    "same": 91
+  },
+  "lineages": [
+    {
+      "store": ".hswm-local/agent-working-context-2026-10-24/native/journal-objects",
+      "lineage": "agent-working-context",
+      "commits": 10,
+      "INDEPENDENT": 3,
+      "READ_WRITE": 4,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/cross-layer-map/branch-final-20261122T153547Z/base/state/journal-objects",
+      "lineage": "journal:cross-layer-map:rehearsal",
+      "commits": 4,
+      "INDEPENDENT": 1,
+      "READ_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/cross-layer-map/branch-final-20261122T153547Z/pulse/state/journal-objects",
+      "lineage": "journal:cross-layer-map:rehearsal",
+      "commits": 6,
+      "INDEPENDENT": 2,
+      "READ_WRITE": 2
+    },
+    {
+      "store": ".hswm-local/cross-layer-map/branch-final-20261122T153547Z/wait/state/journal-objects",
+      "lineage": "journal:cross-layer-map:rehearsal",
+      "commits": 6,
+      "INDEPENDENT": 2,
+      "READ_WRITE": 2
+    },
+    {
+      "store": ".hswm-local/finite-guard-live-2026-10-20/experiment/native/journal-objects",
+      "lineage": "finite-study",
+      "commits": 2
+    },
+    {
+      "store": ".hswm-local/local-activation-2026-10-18/experiment/native/journal-objects",
+      "lineage": "activation-study-journal",
+      "commits": 2
+    },
+    {
+      "store": ".hswm-local/local-activation-2026-10-18/experiment-v3/native/journal-objects",
+      "lineage": "activation-study-journal",
+      "commits": 10,
+      "WRITE_WRITE": 8
+    },
+    {
+      "store": ".hswm-local/local-activation-diagnostics-2026-10-18/learning/native/journal-objects",
+      "lineage": "activation-study-journal",
+      "commits": 10,
+      "WRITE_WRITE": 8
+    },
+    {
+      "store": ".hswm-local/multihop-activation-2026-10-24/native/journal-objects",
+      "lineage": "traversal-example",
+      "commits": 30,
+      "INDEPENDENT": 28
+    },
+    {
+      "store": ".hswm-local/omc-source-registry-v1/durable/journal-objects",
+      "lineage": "journal:omc-source-registry:v1",
+      "commits": 1
+    },
+    {
+      "store": ".hswm-local/program-assurance-20261122/checks/workspace-native/isolation/adapted/state/journal-objects",
+      "lineage": "journal:workspace-forecast:fixture",
+      "commits": 7,
+      "READ_WRITE": 1,
+      "WRITE_WRITE": 4
+    },
+    {
+      "store": ".hswm-local/program-assurance-20261122/checks/workspace-native/isolation/isolation-observation-only/state/journal-objects",
+      "lineage": "journal:workspace-forecast:fixture",
+      "commits": 6,
+      "READ_WRITE": 1,
+      "WRITE_WRITE": 3
+    },
+    {
+      "store": ".hswm-local/program-assurance-20261122/checks/workspace-native/learned/state/journal-objects",
+      "lineage": "journal:workspace-forecast:fixture",
+      "commits": 5,
+      "READ_WRITE": 1,
+      "WRITE_WRITE": 2
+    },
+    {
+      "store": ".hswm-local/program-assurance-20261122/checks/workspace-native/observation-only/state/journal-objects",
+      "lineage": "journal:workspace-forecast:fixture",
+      "commits": 4,
+      "READ_WRITE": 1,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/refutation-transfer-20261203/native-prep/stores/frozen/journal-objects",
+      "lineage": "completion-evidence-study",
+      "commits": 3,
+      "READ_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/semantic-lifecycle-20260927-attempt-01/states/base/journal-objects",
+      "lineage": "journal:semantic-lifecycle:v1",
+      "commits": 1
+    },
+    {
+      "store": ".hswm-local/semantic-lifecycle-20260927-attempt-03/states/evidence_only/journal-objects",
+      "lineage": "journal:semantic-lifecycle:v1",
+      "commits": 2
+    },
+    {
+      "store": ".hswm-local/semantic-w-loop-2026-10-19/likeness-bridge/native-store/journal-objects",
+      "lineage": "policy-witness-journal",
+      "commits": 4,
+      "WRITE_WRITE": 2
+    },
+    {
+      "store": ".hswm-local/workspace-activation-2026-10-24/native/progress/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-2026-10-24/native/progress-2026-10-07-runtime-conformance/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 2
+    },
+    {
+      "store": ".hswm-local/workspace-activation-2026-10-24/native/w1-reference/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/chu-being/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/chu-os-ai/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constitution/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constitution-activation/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constitution-assurance/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constitution-composition/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constitution-learning/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constitution-state/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/constructive-proof/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/core-learning/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/deep-research/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/engineering-0913/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/fractal/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 4,
+      "READ_WRITE": 1,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/frontier-proof/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/graph-contracts/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/identity/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/jev-context/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/jev-graph/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/jev-observations/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/jev-plan/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/knowledge-map-0913/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/likeness-transfer/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/local-semantic-instrument/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/metahumotonic/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/operational-quotient/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/optimization-contract/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/optimization-rules/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/performance-proof/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/progress/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/progress-2026-10-07-consolidation/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/progress-2026-10-07-preflight/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/progress-2026-10-07-runtime-conformance/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/proof-frontier/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/proof-plan/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/research-atlas-1002/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/research-integration/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/research-map-0930/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/semantic-definition/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/semantic-engine/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/semantic-runtime/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/semantic-theory/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/semantic-topology/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/semantic-w-plan/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/state-operator/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/strategy/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/tool-harness/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/validation-contracts/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/w1-reference/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-finish-2026-10-24/native/whole-map-1001/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/chu-being/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/chu-os-ai/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/identity/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/metahumotonic/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/operational-quotient/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/progress/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/progress-2026-10-07-consolidation/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/progress-2026-10-07-preflight/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/progress-2026-10-07-runtime-conformance/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/state-operator/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    },
+    {
+      "store": ".hswm-local/workspace-activation-sections-2026-10-24/native/w1-reference/journal-objects",
+      "lineage": "workspace-source",
+      "commits": 3,
+      "WRITE_WRITE": 1
+    }
+  ]
+}

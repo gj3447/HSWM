@@ -1,0 +1,17 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Which usable item applies to which HSWM site, through which pinned code and papers, with what status? Rows are sorted by canonical JSON (native-kg-standards.ts), so ?a_rank leads.
+SELECT ?a_rank ?use ?priority ?name ?status ?axis ?site ?path ?api ?action ?effect
+       (GROUP_CONCAT(DISTINCT ?codeId; separator=" ") AS ?code)
+       (GROUP_CONCAT(DISTINCT ?paperId; separator=" ") AS ?papers)
+       (GROUP_CONCAT(DISTINCT ?expId; separator=" ") AS ?experiments) WHERE {
+ ?u a role:AA_USE ; p:use_id ?use ; p:priority ?priority ; p:name ?name ; p:use_status ?status ; p:axis_id ?axis ;
+    p:api ?api ; p:action ?action ; p:effect ?effect ; r:REFERENCES ?s .
+ BIND(CONCAT(STR(?priority), "-", SUBSTR(CONCAT("00", SUBSTR(?use, 2)), STRLEN(SUBSTR(?use, 2)) + 1)) AS ?a_rank)
+ ?s a role:AA_SITE ; p:site_id ?site ; p:target_path ?path .
+ OPTIONAL { ?u r:REFERENCES ?k . ?k a role:AA_SOURCE ; p:resource_kind "CODE_ARCHIVE" ; p:source_id ?codeId . }
+ OPTIONAL { ?u r:REFERENCES ?q . ?q a role:AA_SOURCE ; p:resource_kind "PAPER" ; p:source_id ?paperId . }
+ OPTIONAL { ?u r:REFERENCES ?x . ?x a role:AA_EXPERIMENT ; p:experiment_id ?expId . }
+} GROUP BY ?a_rank ?use ?priority ?name ?status ?axis ?site ?path ?api ?action ?effect ORDER BY ?a_rank

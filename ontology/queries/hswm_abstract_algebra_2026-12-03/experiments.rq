@@ -1,0 +1,10 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Which experiments ran, on which result bytes, with what outcome, and which are blocked?
+SELECT ?experiment ?name ?status ?calls ?result ?path ?sha (GROUP_CONCAT(DISTINCT ?useId; separator=" ") AS ?uses) WHERE {
+ ?x a role:AA_EXPERIMENT ; p:experiment_id ?experiment ; p:name ?name ; p:execution_status ?status ;
+    p:model_calls ?calls ; p:result ?result ; p:result_path ?path ; p:result_sha256 ?sha .
+ OPTIONAL { ?u a role:AA_USE ; r:REFERENCES ?x ; p:use_id ?useId . }
+} GROUP BY ?experiment ?name ?status ?calls ?result ?path ?sha ORDER BY ?experiment

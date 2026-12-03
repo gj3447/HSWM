@@ -50,6 +50,86 @@ python3 _research/abstract_algebra_v1/build.py catalog    # 아래 목록 재생
 검색 6건(`sources.v1.json`의 `searches`)으로 최근 논문 P9, P11, P13, P22를 찾았다. 나머지는 알려진 1차 문헌을 같은 방식으로 대조했다.
 망라적 메타분석이 아니다.
 
+## 다음 작업 결과 (2026-12-03, 모델 호출 0회)
+
+### 실험 1: 의미 변경 판정 — 문자열 대 불 대수 정규형
+
+[semantic_change.py](semantic_change.py)는 지속학습 기록 3건(12회차)을 읽고, 저장된 규칙을 하나의 닫힌 문법으로 파싱한다.
+결과는 [semantic-change.result.v1.json](semantic-change.result.v1.json)이다.
+- **파싱하는 두 형식:** 자연어 문장(`The door opens when …`)과 JSON 제어 프로그램(`hswm-controller-program/v1`)이다.
+- **정규형:** 6변수 진리표 64행이다. 두 식이 불 대수에서 같은 원소일 때만 진리표가 같으므로 정확한 판정이다.
+
+| 항목 | 값 |
+| --- | --- |
+| 후보가 있는 회차 | 8 (나머지 4회차는 revision 실패) |
+| 문자열로 "변경됨" | 8/8 |
+| 불 대수로 변경됨 | 7/8 (seed 17 round 2는 OR 교환만 한 같은 원소) |
+| gate 비교 중 진리표가 같아 결과가 정해진 비교 | 4/12 |
+| 그 비교에 쓴 모델 호출 | 12/36 (33%) |
+| 그 4건에서 before·after 예측이 달라진 문항 | 0 |
+
+- **하네스의 판정 방식:** 세 하네스(`continuous-learning`, `-v2/run.mjs`, `-v2/run-assisted.mjs`) 모두 `semanticText !==`로 판정한다.
+- **정규형 비교를 쓰면:**
+  - 같은 원소인 후보는 모델 호출 없이 `NO_SEMANTIC_CHANGE`로 거절된다.
+  - 진리표가 바뀌지 않은 과제(대부분 retention 검사)는 gate 비교를 생략할 수 있다.
+- **형식별 실행 결과:** 2026-10-18 실험은 JSON 제어 프로그램 형식이었고, LLM이 gate 구간 16/16을 맞혔다.
+  자연어 문장 형식인 2026-10-15 실험에서는 정답 규칙(결정적 실행 64/64)을 받고도 3/8이었다.
+  구조화된 규칙 형식이 실행 충실도를 높인다는 관찰과 맞는다. 다만 과제가 달라 통제된 비교는 아니다.
+
+### 실험 2: 저널 병합 — revision 벡터 join으로 충분한가
+
+[merge_conflicts.py](merge_conflicts.py)는 로컬 저널(저장소 171개, 고유 계보 81개)을 분류한다. 인접 갱신 쌍 142개가
+동시에 쓰였다고 가정하고 어떤 병합이 필요한지 본다. 결과는 [merge-classes.result.v1.json](merge-classes.result.v1.json)이다.
+
+| 분류 | 쌍 | 필요한 병합 |
+| --- | --- | --- |
+| 독립 | 36 | 원자별 revision 최댓값(join)으로 충분하다. Lean `swap`과 같은 조건이다 |
+| 읽기-쓰기 | 15 | 벡터는 join되지만 읽은 쪽 guard가 오래된 판본을 봤으므로 재검증이 필요하다 |
+| 쓰기-쓰기 | 91 (64%) | 같은 원자에 둘 다 r+1을 만들어 join이 정의되지 않는다. 원자 내용 병합(CRDT)이 필요하다 |
+
+쓰기-쓰기 91쌍은 모두 같은 payload media type이다. 따라서 병렬 작성을 도입하려면 반격자 하나로는 부족하고,
+원자 payload마다 병합 법칙을 정해야 한다. 그 전까지는 현재의 전역 잠금이 맞다.
+
+### 실행하지 않은 실험
+
+- **E5 provenance semiring 재평가는 막혀 있다.** 현재 예측은 원자 하나의 문자열 출력이다. 여러 원자의 곱·합으로
+  지지되는 예측 기록이 먼저 필요하다.
+- **E6 e-graph 검증은 아직 필요하지 않다.** 닫힌 문법 규칙에서는 실험 1의 진리표가 이미 정확한 동치 판정이다.
+  e-graph는 변수가 많아 진리표를 만들 수 없는 규칙에서 쓴다.
+
+## HSWM에 바로 쓸 것: 표준 그래프
+
+[uses.v1.json](uses.v1.json)은 다음 세 가지를 저작 데이터로 둔다.
+- **HSWM 적용 지점 8곳:** 파일, 심볼, 관찰 시점의 해시가 있다.
+- **바로 쓸 항목 12개:** 각 항목에 적용 지점, 고정 커밋 코드·API, 논문 근거, 실험, 상태, 측정 효과가 붙는다.
+- **실험 7개:** 각 실험에 결과 파일과 해시가 붙는다.
+
+[graph.py](graph.py)는 이 데이터를 목록과 잠금과 함께 네이티브 KG 번들 v2
+`ontology/development/HSWM_ABSTRACT_ALGEBRA_2026-12-03.v1.json`으로 만든다. SHACL 모양은
+`ontology/queries/hswm_abstract_algebra_2026-12-03/shapes.ttl`이다. 각 적용 지점은 범주론 원문 그래프의 같은 HSWM 대상
+(`category-theory-findings`의 `target-*`)에 anchor로 이어진다.
+
+```sh
+python3 _research/abstract_algebra_v1/graph.py shapes && python3 _research/abstract_algebra_v1/graph.py build
+python3 _research/abstract_algebra_v1/graph.py build --check     # 입력이 바뀌면 실패
+src/hswm/effect-runtime/bin/hswm-workspace validate abstract-algebra
+src/hswm/effect-runtime/bin/hswm-workspace query abstract-algebra uses
+```
+
+| 질의 | 답하는 질문 |
+| --- | --- |
+| `uses` | 어떤 항목을 HSWM의 어디에, 어떤 코드·논문으로 쓰는가? 상태와 효과는? (우선순위 순) |
+| `sites` | HSWM 지점별 anchor와 적용 항목 수, 측정된 항목 수 |
+| `experiments` | 실행한 실험의 결과 해시와 결과, 막힌 실험의 이유 |
+| `claims` | 축별 논문 주장, HSWM 적용 조건, 한계 |
+| `sources` · `identity` | 고정 판본·해시와 사용자 원문 |
+
+모양 규칙은 다음을 강제한다.
+- "측정됨" 상태인 항목은 실제로 실행된 실험(`RUN`)에 연결돼야 한다.
+- 실행된 실험은 결과 파일 해시를 가져야 한다.
+- 모든 항목은 논문 근거와 적용 지점을 각각 하나 이상 가져야 한다.
+- 모든 항목은 `HSWM_CHANGE_PROPOSED_NOT_APPLIED`로 표시한다. 이 그래프는 HSWM 런타임을 바꾸지 않는다.
+
 ## 목록 (sources.v1.json과 잠금에서 생성)
 
 <!-- catalog:begin -->

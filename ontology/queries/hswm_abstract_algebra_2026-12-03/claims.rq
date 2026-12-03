@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# Per axis: the source claim, the HSWM condition and the limitation of every paper.
+SELECT ?a_key ?axis ?id ?kind ?claim ?condition ?limitation ?title ?version ?url ?sha WHERE {
+ ?c a role:AA_CLAIM ; p:source_id ?id ; p:axis_id ?axis ; p:evidence_kind ?kind ; p:name ?claim ;
+    p:condition ?condition ; p:limitation ?limitation ; r:REFERENCES ?s .
+ BIND(CONCAT(?axis, "-", SUBSTR(CONCAT("00", SUBSTR(?id, 2)), STRLEN(SUBSTR(?id, 2)) + 1)) AS ?a_key)
+ ?s a role:AA_SOURCE ; p:name ?title ; p:version ?version ; p:canonical_url ?url ; p:external_sha256 ?sha .
+} ORDER BY ?a_key

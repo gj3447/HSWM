@@ -9,7 +9,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, HSWM_COUNT_UNIT_REPAIR_CONTRACT, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -307,4 +307,37 @@ it("a partition seeded with query language v3 interprets v3 lines; a v2 partitio
     }).pipe(Effect.provide(layer(mkdtempSync(join(older, "x-")))), Effect.provide(NodePosixServicesLive)))
     expect(bad._tag).toBe("Failure")
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(older, { recursive: true, force: true }) }
+}, 300000)
+
+it("count unit repair answers with the other unit only when the stated unit misses the options", async () => {
+  // p01: llm-prefixed words occur 4 times (LLM llm LLMs LLM) and are 2 distinct words.
+  const ask = (line: string, opts: Record<string, number>, unitRepair = true) => answerWorkspaceQuery(evidence, line, { numericOptions: opts }, "v3", { unitRepair })
+  expect(ask("COUNT DISTINCT PREFIX llm IN p01", { THREE: 3, FOUR: 4 })).toMatchObject({ status: "ANSWERED", answer: "FOUR", count: 4,
+    repair: { contract: HSWM_COUNT_UNIT_REPAIR_CONTRACT, unit: "OCCURRENCE", statedCount: 2 } })
+  expect(ask("COUNT OCCURRENCE PREFIX llm IN p01", { ONE: 1, TWO: 2 })).toMatchObject({ status: "ANSWERED", answer: "TWO", repair: { unit: "DISTINCT", statedCount: 4 } })
+  // The stated unit wins whenever its count is a listed option, even if the other unit also is.
+  const kept = ask("COUNT DISTINCT PREFIX llm IN p01", { TWO: 2, FOUR: 4 })
+  expect([kept.answer, kept.repair]).toEqual(["TWO", undefined])
+  expect(ask("COUNT DISTINCT PREFIX llm IN p01", { SEVEN: 7, EIGHT: 8 }).status).toBe("NO_OPTION")
+  expect(ask("COUNT DISTINCT PREFIX llm IN p01", { THREE: 3, FOUR: 4 }, false)).toMatchObject({ status: "NO_OPTION", count: 2 })
+  expect(answerWorkspaceQuery(evidence, "COUNT DISTINCT PREFIX llm IN p01", {}, "v3", { unitRepair: true })).toMatchObject({ status: "ANSWERED", answer: "2" })
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-unit-"))
+  try {
+    const out = await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v3", queryLanguage: "v3", unitRepair: true })
+      const prompts: string[] = []
+      const run = (mode: "TRAIN" | "AUDIT") => executeWorkspaceActivation(runtime, source(), { question: "p01에서 llm으로 시작하는 영어 단어는 모두 몇 번 나오나?", intent: "EXPLAIN", mode,
+        cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 }, numericOptions: { THREE: 3, FOUR: 4 } }, {
+        http: { postJson: (r: { body: Uint8Array }) => { const body = new TextDecoder().decode(r.body); prompts.push(body)
+          return reply(body.includes("hswm-workspace-query/") ? "COUNT DISTINCT PREFIX llm IN p01" : "THREE") } },
+        admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+        evaluate: (execution: { trace: { prediction: string } | null }) => Effect.succeed({ reward: Number(execution.trace?.prediction === "FOUR"), observed: "FOUR", source: "FIXTURE_ORACLE", continue: true })
+      })
+      for (let i = 0; i < 6; i++) yield* run("TRAIN")
+      return { audit: yield* run("AUDIT"), prompts }
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+    expect(out.prompts.some(p => p.includes(HSWM_COUNT_UNIT_REPAIR_CONTRACT))).toBe(true)
+    expect([out.audit.operator, out.audit.answer, out.audit.queryAnswer?.repair?.unit]).toEqual(["query", "FOUR", "OCCURRENCE"])
+  } finally { rmSync(root, { recursive: true, force: true }) }
 }, 300000)

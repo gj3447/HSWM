@@ -59,6 +59,12 @@ export const HSWM_WORKSPACE_QUERY_V3_RULE = [
   "If the question cannot be written exactly in this language, return UNSUPPORTED. The interpreter evaluates the query on the evidence."
 ].join(" ")
 export type WorkspaceQueryLanguage = "v2" | "v3"
+/** Opt-in interpreter option, stated in the seeded rule. Consumer evidence (E19): the model compiled the predicate, argument and
+ * segment correctly in 41/41 queries and chose the wrong counting unit in 20. With declared numeric options the unit is checkable:
+ * if the stated unit's count is not a listed option and the other unit's count is exactly one listed option, answer with that unit
+ * and record the repair. A count that is a listed option under the stated unit is never changed. */
+export const HSWM_COUNT_UNIT_REPAIR_CONTRACT = "hswm-count-unit-repair/v1" as const
+export const HSWM_COUNT_UNIT_REPAIR_RULE = `Interpreter option ${HSWM_COUNT_UNIT_REPAIR_CONTRACT}: when the caller declared numeric answer options and the count under your OCCURRENCE/DISTINCT choice is not a listed option, the interpreter also evaluates the other choice and answers only if exactly one listed option matches; the change is recorded.`
 
 export type WorkspaceSelectQuery = { readonly kind: "SELECT"; readonly polarity: "ABSENT" | "PRESENT"; readonly segment: string | null }
 export type WorkspaceCountQuery = {
@@ -138,6 +144,8 @@ export type WorkspaceQueryAnswer = {
   readonly count: number | null
   readonly answer: string | null
   readonly detail: string | null
+  /** Present only when hswm-count-unit-repair/v1 changed the counting unit: the unit used and the count under the stated unit. */
+  readonly repair?: { readonly contract: typeof HSWM_COUNT_UNIT_REPAIR_CONTRACT; readonly unit: WorkspaceCountQuery["unit"]; readonly statedCount: number }
 }
 /** Guarded answer. `numericOptions` maps the caller's closed answer codes to numbers; without it the answer is the decimal count. */
 export const answerWorkspaceCountQuery = (evidence: string, prediction: string | null,
@@ -150,14 +158,21 @@ export const answerWorkspaceCountQuery = (evidence: string, prediction: string |
   return answerCount(evidence, parsed.right, numericOptions, base)
 }
 const answerCount = <B extends Pick<WorkspaceQueryAnswer, "contract" | "query" | "count" | "answer" | "detail">>(evidence: string, query: WorkspaceCountQuery,
-  numericOptions: Readonly<Record<string, number>> | undefined, base: B): WorkspaceQueryAnswer => {
+  numericOptions: Readonly<Record<string, number>> | undefined, base: B, unitRepair = false): WorkspaceQueryAnswer => {
   const evaluated = evaluateWorkspaceCountQuery(evidence, query)
   if (Either.isLeft(evaluated)) return { ...base, status: "INVALID_QUERY", query, detail: evaluated.left.detail }
   const count = evaluated.right.count
   if (!numericOptions) return { ...base, status: "ANSWERED", query, count, answer: String(count) }
   const codes = Object.entries(numericOptions).filter(([, n]) => n === count).map(([code]) => code)
-  return codes.length === 1 ? { ...base, status: "ANSWERED", query, count, answer: codes[0] ?? null } :
-    { ...base, status: "NO_OPTION", query, count, detail: codes.length === 0 ? "Count is not among the options" : "Count maps to several options" }
+  if (codes.length === 1) return { ...base, status: "ANSWERED", query, count, answer: codes[0] ?? null }
+  if (unitRepair && codes.length === 0) {
+    const unit = query.unit === "OCCURRENCE" ? "DISTINCT" : "OCCURRENCE"
+    const other = evaluateWorkspaceCountQuery(evidence, { ...query, unit })
+    const repaired = Either.isRight(other) ? Object.entries(numericOptions).filter(([, n]) => n === other.right.count).map(([code]) => code) : []
+    if (Either.isRight(other) && repaired.length === 1) return { ...base, status: "ANSWERED", query, count: other.right.count, answer: repaired[0] ?? null,
+      detail: "Counting unit repaired by the declared options", repair: { contract: HSWM_COUNT_UNIT_REPAIR_CONTRACT, unit, statedCount: count } }
+  }
+  return { ...base, status: "NO_OPTION", query, count, detail: codes.length === 0 ? "Count is not among the options" : "Count maps to several options" }
 }
 
 /** Caller-declared closed answer structure. Codes come from the caller, never from the model. */
@@ -171,7 +186,7 @@ export const workspaceTermWritten = (segment: string, term: string) => term.leng
 
 /** v2 guarded answer. With any closed option set declared, an answer must be one declared code; otherwise nothing is answered. */
 export const answerWorkspaceQuery = (evidence: string, prediction: string | null, closed: WorkspaceClosedOptions = {},
-  language: WorkspaceQueryLanguage = "v2"): WorkspaceQueryAnswer => {
+  language: WorkspaceQueryLanguage = "v2", options: { readonly unitRepair?: boolean } = {}): WorkspaceQueryAnswer => {
   const base = { contract: language === "v3" ? HSWM_WORKSPACE_QUERY_V3_CONTRACT : HSWM_WORKSPACE_QUERY_CONTRACT, query: null, count: null, answer: null, detail: null }
   if (prediction === null) return { ...base, status: "NOT_EXECUTED" }
   const parsed = parseWorkspaceQuery(prediction, language)
@@ -180,7 +195,7 @@ export const answerWorkspaceQuery = (evidence: string, prediction: string | null
   if (query === null) return { ...base, status: "UNSUPPORTED" }
   if ("unit" in query) {
     if (!closed.numericOptions && closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "Count asked but the declared options are terms" }
-    return answerCount(evidence, query, closed.numericOptions, base)
+    return answerCount(evidence, query, closed.numericOptions, base, options.unitRepair === true)
   }
   if (!closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "SELECT needs declared option terms" }
   const segment = workspaceQuerySegment(evidence, query.segment)

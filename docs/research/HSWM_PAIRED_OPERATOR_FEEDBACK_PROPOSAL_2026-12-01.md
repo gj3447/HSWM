@@ -224,3 +224,16 @@ with that unit and records the repair. The rule was chosen by replaying the E19 
 On the same queries without repair the first two are 25 and 29: the repair added 5 items (unit errors were 5 of 30 here, 20 of 41 on the
 seminar). Cost: of 5 answered queries for inexpressible conditions 3 were wrong, one of them created by the repair. `UNSUPPORTED` was
 never returned. The results-log entry is deferred as in Addendum 11.
+
+## Addendum 13 (2026-12-03): query grounding guard, open numeric answers (E21)
+
+HSWM `14616ab` adds an opt-in interpreter option `hswm-query-grounding/v1`: a count query is not answered (`UNGROUNDED`, reward 0) when
+its letters are not an ASCII run of the question (answer codes excluded), its number is not written in the question as digits, or its
+condition is a tautology of the word definition (`MIN_LENGTH 1..2`, `MIN_OCCURRENCE 1`). Model re-verification was tried first on the E19
+rows and rejected: yes/no accepted every query (0 of 30 wrong ones refused), forced choice refused 17-18 of 30 and discarded 5-8 of 69
+correct ones. Consumer E21 (preregistered `73d6767`, 496 native calls, second document, answers without options): expressible open counts
+guarded 26/27 vs 0/27 (p=3.0e-8). The guard blocked 42 wrong query answers and no right one (p=4.5e-13) outside a designed cost: all 10
+correct queries for questions that write the number as a word were blocked. On families written before any model output existed it
+blocked 28 of 30 forced queries. Remaining hole: substitution by an argument-free predicate (`VOWEL_START` gave 17 wrong answers).
+The guard does not raise accuracy (the fallback scores 0 on open counts); it reduces wrong answers issued as interpreter results from
+59 to 17. `UNSUPPORTED` stayed at 0 on count items. The results-log entry is deferred as in Addendum 11.

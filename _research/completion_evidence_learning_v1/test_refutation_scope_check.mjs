@@ -12,7 +12,7 @@ test('cited opposition and reversed comparisons are equivalent', () => {
     assert.equal(result.status, 'CONFIRMED_IN_SCOPE')
     assert.deepEqual(result.indices, [0])
     assert.equal(result.claimSha256.length, 64)
-    assert.deepEqual(result.checks, {groups:true,metric:true,time:true,axis:true})
+    assert.deepEqual(result.checks, {groups:true,metric:true,observationScope:true,unit:true,axis:true})
   }
   assert.equal(review(claim, ['At day 30, line B had a lower error rate than line A.']).reason,
     'EVIDENCE_SUPPORTS_CLAIM')
@@ -54,4 +54,27 @@ test('event year must concern the same named subject and the same unique event',
     assert.equal(review(q,[alt]).status,'HOLD')
   }
   assert.equal(review(q,[s, q]).reason,'CONFLICTING_SOURCE')
+})
+
+test('scope notation preserves observation window and units', () => {
+  const q = 'At day-10, route A had higher average wait than route B in minutes.'
+  const s = 'On day 10, route A had lower average wait than route B in minutes.'
+  assert.equal(review(q,[s]).status, 'CONFIRMED_IN_SCOPE')
+  for (const alternative of [s.replace('minutes', 'hours'), s.replace('On', 'By'), s.replace('day 10','day 1')]) {
+    assert.equal(review(q,[alternative]).status, 'HOLD')
+  }
+  const year = 'In 2020, route A had a higher average wait than route B.'
+  assert.equal(review(year,[year.replace('higher','lower')]).status,'CONFIRMED_IN_SCOPE')
+  const condition = 'Under condition Z, route A had a higher average wait than route B.'
+  assert.equal(review(condition,[condition.replace('higher','lower')]).scopeKind,'CONDITION')
+})
+
+test('both dated readings must be cited with consistent units and groups', () => {
+  const question = 'In 2021, depot X had higher mean wait than depot Y in minutes.'
+  const readings = ['In 2021, mean wait at depot X was 2 minutes.', 'In 2021, mean wait at depot Y was 4 minutes.']
+  assert.deepEqual(review(question, readings, [0,1]).indices, [0,1])
+  assert.equal(review(question,readings,[0,1]).status, 'CONFIRMED_IN_SCOPE')
+  assert.equal(review(question,readings,[0]).status, 'HOLD')
+  assert.equal(review(question,[readings[0], readings[1].replace('minutes','seconds')],[0,1]).status,'HOLD')
+  assert.equal(review(question,[...readings,readings[0].replace('2 minutes','7 minutes')],[0,1]).status,'HOLD')
 })

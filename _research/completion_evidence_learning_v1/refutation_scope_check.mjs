@@ -13,20 +13,31 @@ const normalize = s => s.toLowerCase().replace(/\s+/g, ' ').trim()
 const name = s => normalize(s).replace(/^the /, '')
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 
-// Keep the observation window distinct from its endpoint: "by day 30" is not "on day 30".
-const timeExpr = /\b(?:(at|on|by|before|after|during|from)\s+)?(day|week|month|year|hour)s?\s+(\d+)\b|\b(at|after|before|within|for|over)\s+(\d+)\s+(day|week|month|year|hour)s?\b/g
+// Bind a whole-clause observation time or an explicitly named test condition.
+const period = /\b(?:(at|on|by|before|after|during|within|over|for)\s+)?(day|week|month|year|hour)s?[ -]+(\d+)\b|\b(at|after|before|within|for|over)\s+(\d+)\s+(day|week|month|year|hour)s?\b/g
+const calendar = /\b(in|on|during|by|before|after) (\d{4}(?:-\d{2}-\d{2})?)\b/g
+const namedTest = /\b(in|during|under) (?:the )?((?:term|semester|trial|round|run|cycle|phase|load|condition)[ -]+[a-z0-9]+)\b/g
 function extractTime(s) {
-  const matches = [...s.matchAll(timeExpr)]
+  const matches = []
+  for (const m of s.matchAll(period)) {
+    const mode = m[1] ?? m[4] ?? 'at'
+    matches.push({m, scope: [mode === 'on' ? 'at' : mode, m[2] ?? m[6], m[3] ?? m[5]].join(' '), kind: 'TIME'})
+  }
+  for (const m of s.matchAll(calendar)) {
+    if (m[2].length === 10) {
+      const date = new Date(m[2] + 'T00:00:00Z')
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== m[2]) return null
+    }
+    matches.push({m, scope: m[1] + ' ' + m[2], kind:'TIME'})
+  }
+  for (const m of s.matchAll(namedTest)) {
+    matches.push({m, scope: m[1] + ' ' + m[2].replace('-', ' '), kind: m[1] === 'under' ? 'CONDITION' : 'PERIOD'})
+  }
   if (matches.length !== 1) return null
-  const m = matches[0]
-  const mode = m[1] ?? m[4] ?? 'at'
-  const time = [mode === 'on' ? 'at' : mode, m[2] ?? m[6], m[3] ?? m[5]].join(' ')
-  // Accept a sentence-level time only. An embedded modifier can belong to just one comparison group.
-  const before = s.slice(0, m.index).trim()
-  const after = s.slice(m.index + m[0].length).trim()
+  const {m, scope, kind} = matches[0]
+  const before = s.slice(0, m.index).trim(), after = s.slice(m.index + m[0].length).trim()
   if (before && after) return null
-  const body = (before || after).replace(/^,\s*|,\s*$/g, '').trim()
-  return {time, body}
+  return {time: scope, kind, body: (before || after).replace(/^,\s*|,\s*$/g, '').trim()}
 }
 const forms = [
   [`^${noun} (?:had|has|showed|recorded) (?:a |an )?${side} ${noun} than ${noun}$`,
@@ -41,22 +52,35 @@ const forms = [
     m => [m[1], m[2], m[3], 'equal']],
   [`^${noun} ${verb} (?:the same|equal|identical) (?:in|for|between) ${noun} and ${noun}$`,
     m => [m[2], m[3], m[1], 'equal']],
+  [`^${noun} (?:had|has|showed) no difference in ${noun} (?:from|compared with) ${noun}$`,
+    m => [m[1], m[3], m[2], 'equal']],
   [`^there (?:was|is) no difference in ${noun} between ${noun} and ${noun}$`,
     m => [m[2], m[3], m[1], 'equal']],
 ].map(([pattern, values]) => [new RegExp(pattern), values])
 
 // A pair of explicit readings can contradict a claim about a reported measurement.
 // Values must share units; never infer population equality from rounded point estimates.
-const number = '(\\d{1,9}(?:\\.\\d{1,6})?)'
-const unit = '(%|percent|milliseconds?|seconds?|minutes?|hours?|days?|points?|meters?|metres?|km|kg|mm|cm|ms)'
+const number = '(-?\\d{1,12}(?:\\.\\d{1,6})?)'
+const unit = '(%|percent|milliseconds?|seconds?|minutes?|hours?|days?|points?|millimeters?|millimetres?|centimeters?|centimetres?|meters?|metres?|degrees? celsius|degrees? fahrenheit|people|persons?|residents?|passengers?|tickets?|units?|km|kg|mm|cm|ms)'
 const numeric = new RegExp(`^${noun} ${verb} ${number} ?${unit} (?:in|for) ${noun} and ${number} ?${unit} (?:in|for) ${noun}$`)
-const descriptive = /\b(?:mean|average|median|recorded|observed|measured|count|score)\b/
+const unitSuffix = new RegExp(` (?:measured |expressed |reported )?in ${unit}$`)
+const unitEquivalents = new Map(Object.entries({'%':'percent', 'metre':'meter','millimetre':'millimeter','centimetre':'centimeter',
+  'mm':'millimeter','cm':'centimeter','ms':'millisecond'}))
+function namedUnit(u) {
+  if (!u) return null
+  const name = u.length <= 2 ? u : u.replace(/s$/, '')
+  return unitEquivalents.get(name) ?? name
+}
+const descriptive = /\b(?:mean|average|median|recorded|observed|measured|count|score|total|population)\b/
 function frame(text) {
   const original = normalize(text).replace(/[.!]$/, '')
   if (risk.test(original) || /[;:"“”!?()]/.test(original)) return null
   const scoped = extractTime(original)
   if (!scoped) return null
-  const {body, time} = scoped
+  const {time} = scoped
+  const suffix = unitSuffix.exec(scoped.body)
+  const body = suffix ? scoped.body.slice(0, suffix.index) : scoped.body
+  let measurementUnit = namedUnit(suffix?.[1])
   let parts, observation = 'DIRECTION'
   for (const [pattern, values] of forms) {
     const m = pattern.exec(body)
@@ -64,7 +88,9 @@ function frame(text) {
   }
   if (!parts) {
     const m = numeric.exec(body)
-    if (!m || m[3] !== m[6] || !descriptive.test(m[1])) return null
+    if (!m || namedUnit(m[3]) !== namedUnit(m[6]) || !descriptive.test(m[1])) return null
+    if (measurementUnit && measurementUnit !== namedUnit(m[3])) return null
+    measurementUnit = namedUnit(m[3])
     const direction = compare(Number(m[2]), Number(m[5]))
     if (direction === 0) return null
     parts = [m[4], m[7], m[1], direction > 0 ? 'higher' : 'lower']
@@ -77,15 +103,52 @@ function frame(text) {
   const axis = ['faster', 'slower'].includes(parts[3]) ? 'speed'
     : ['shorter','longer'].includes(parts[3]) ? 'length' : 'magnitude'
   const ordered = left < right
-  return {groups: ordered ? [left, right] : [right, left], metric, time, axis,
+  return {groups: ordered ? [left, right] : [right, left], metric, time, scopeKind: scoped.kind, unit: measurementUnit, axis,
     sign: ordered ? direction : -direction, observation}
 }
 
+// Two separately cited rows are usable only when each independently names its
+// context, measure, group and unit. Multiple distinct readings per group require review.
+const singleReading = [
+  [new RegExp(`^${noun} (?:in|at|for) ${noun} ${verb} ${number} ?${unit}$`), m => [m[1],m[2],m[3],m[4]]],
+  [new RegExp(`^${noun} (?:recorded|reported|had) (?:a |an )?${noun} of ${number} ?${unit}$`), m => [m[2],m[1],m[3],m[4]]],
+]
+function compareReadings(claim, sentences, stated) {
+  if (!descriptive.test(claim.metric) || claim.sign === 0 || claim.axis !== 'magnitude') return []
+  const rows = []
+  for (const [i, text] of sentences.entries()) {
+    const s = normalize(text).replace(/\.$/, '')
+    if (risk.test(s)) continue
+    const scoped = extractTime(s)
+    if (!scoped || scoped.time !== claim.time || scoped.kind !== claim.scopeKind) continue
+    for (const [pattern, fields] of singleReading) {
+      const m = pattern.exec(scoped.body)
+      if (!m) continue
+      const [metric, group, value, unit] = fields(m)
+      if (name(metric) === claim.metric && claim.groups.includes(name(group))) {
+        rows.push({i, group: name(group), value: Number(value), unit: namedUnit(unit)})
+      }
+    }
+  }
+  const result = []
+  for (const a of rows.filter(row => row.group === claim.groups[0])) {
+    for (const b of rows.filter(row => row.group === claim.groups[1])) {
+      if (a.unit !== b.unit || claim.unit && a.unit !== claim.unit) continue
+      const evidence = {...claim, unit: a.unit, sign: compare(a.value, b.value), observation: 'PAIRED_READINGS'}
+      const ambiguous = rows.some(row => row.unit === a.unit &&
+        (row.group === a.group && row.value !== a.value || row.group === b.group && row.value !== b.value))
+      result.push({i: a.i, pair: [a.i,b.i], evidence, checks: align(claim, evidence),
+        cited: stated.has(a.i) && stated.has(b.i), ambiguous})
+    }
+  }
+  return result
+}
 function align(claim, evidence) {
   return {
     groups: claim.groups.every((group, i) => group === evidence.groups[i]),
     metric: claim.metric === evidence.metric,
-    time: claim.time === evidence.time,
+    observationScope: claim.scopeKind === evidence.scopeKind && claim.time === evidence.time,
+    unit: !claim.unit || claim.unit === evidence.unit,
     axis: claim.axis === evidence.axis || (claim.sign === 0 && evidence.axis === 'magnitude'),
   }
 }
@@ -175,15 +238,18 @@ export function reviewRefutation({question, sentences, cited}) {
     const evidence = frame(s)
     return evidence && {i, evidence, checks: align(claim, evidence)}
   }).filter(Boolean)
-  const sameScope = readings.filter(r => all(r.checks))
-  const opposite = sameScope.filter(r => r.evidence.sign !== claim.sign && stated.has(r.i)
+  const sameScope = [...readings.filter(r => all(r.checks)), ...compareReadings(claim, sentences, stated)]
+  const isCited = r => r.pair ? r.cited : stated.has(r.i)
+  const positions = rows => [...new Set(rows.flatMap(r => r.pair ?? [r.i]))].sort((a, b) => a - b)
+  if (sameScope.some(r => r.ambiguous)) return held('AMBIGUOUS_GROUP_READINGS', positions(sameScope))
+  const opposite = sameScope.filter(r => r.evidence.sign !== claim.sign && isCited(r) && !(r.evidence.observation === 'PAIRED_READINGS' && r.evidence.sign === 0)
     && !(r.evidence.observation === 'REPORTED_READINGS' && (!descriptive.test(claim.metric) || claim.sign === 0)))
   const aligned = sameScope.filter(r => r.evidence.sign === claim.sign)
   if (opposite.length && (aligned.length || new Set(sameScope.map(r => r.evidence.sign)).size > 1)) {
-    return held('CONFLICTING_SOURCE', sameScope.map(r => r.i), sameScope[0].checks)
+    return held('CONFLICTING_SOURCE', positions(sameScope), sameScope[0].checks)
   }
   if (!opposite.length) {
-    if (aligned.some(r => stated.has(r.i))) return held('EVIDENCE_SUPPORTS_CLAIM', aligned.filter(r => stated.has(r.i)).map(r => r.i), aligned[0].checks)
+    if (aligned.some(isCited)) return held('EVIDENCE_SUPPORTS_CLAIM', positions(aligned.filter(isCited)), aligned[0].checks)
     const candidates = readings.filter(r => stated.has(r.i))
     if (!candidates.length) return held('CITED_OBSERVATION_UNRESOLVED')
     const best = candidates.reduce((a, b) =>
@@ -192,10 +258,10 @@ export function reviewRefutation({question, sentences, cited}) {
   }
   // Explicit corrections or qualifications about the same metric need a wider reading.
   const qualified = sentences.some(text => risk.test(normalize(text)) && normalize(text).includes(claim.metric))
-  if (qualified) return held('QUALIFIED_SOURCE', opposite.map(r => r.i), opposite[0].checks)
-  const indices = opposite.map(r => r.i)
+  if (qualified) return held('QUALIFIED_SOURCE', positions(opposite), opposite[0].checks)
+  const indices = positions(opposite)
   return {status: 'CONFIRMED_IN_SCOPE', reason: 'OPPOSING_OBSERVATION_AT_SAME_SCOPE', indices,
     checks: opposite[0].checks, claimSha256: hash(question), evidenceSha256: indices.map(i => hash(sentences[i])),
     roleSha256: {groups: claim.groups.map(hash), metric: hash(claim.metric), time: hash(claim.time)},
-    claimDirection: claim.sign, observedDirection: opposite[0].evidence.sign}
+    scopeKind: claim.scopeKind, measurementUnit: opposite[0].evidence.unit, claimDirection: claim.sign, observedDirection: opposite[0].evidence.sign}
 }

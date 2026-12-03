@@ -65,6 +65,14 @@ export type WorkspaceQueryLanguage = "v2" | "v3"
  * and record the repair. A count that is a listed option under the stated unit is never changed. */
 export const HSWM_COUNT_UNIT_REPAIR_CONTRACT = "hswm-count-unit-repair/v1" as const
 export const HSWM_COUNT_UNIT_REPAIR_RULE = `Interpreter option ${HSWM_COUNT_UNIT_REPAIR_CONTRACT}: when the caller declared numeric answer options and the count under your OCCURRENCE/DISTINCT choice is not a listed option, the interpreter also evaluates the other choice and answers only if exactly one listed option matches; the change is recorded.`
+/** Opt-in interpreter option, stated in the seeded rule. Consumer evidence (E19, E20): for a condition the language cannot express the
+ * model never returned UNSUPPORTED; it forced a query whose argument was not in the question (`SUFFIX VOWEL`, `PREFIX ONE` from an answer
+ * code) or whose condition holds for every word (`MIN_LENGTH 2`). Asking the same model whether query and question agree rejected 0 of 30
+ * such queries (yes/no) or discarded 5-8 of 69 correct ones (forced choice), so the check is code: every literal of a count query must be
+ * copied from the question, and a tautology of the word definition is not a condition. It does not detect a swapped direction
+ * (at most/at least, ends/starts) whose literal is in the question. */
+export const HSWM_QUERY_GROUNDING_CONTRACT = "hswm-query-grounding/v1" as const
+export const HSWM_QUERY_GROUNDING_RULE = `Interpreter option ${HSWM_QUERY_GROUNDING_CONTRACT}: the letters after PREFIX/SUFFIX/CONTAINS must be a run of ASCII letters written in the question that is not an answer code, and the number after MIN_LENGTH/EXACT_LENGTH/MIN_OCCURRENCE must be written in the question as digits. A query with an argument that is not written in the question, or whose condition holds for every word (MIN_LENGTH 1 or 2, MIN_OCCURRENCE 1), is not answered.`
 
 export type WorkspaceSelectQuery = { readonly kind: "SELECT"; readonly polarity: "ABSENT" | "PRESENT"; readonly segment: string | null }
 export type WorkspaceCountQuery = {
@@ -139,7 +147,7 @@ export const evaluateWorkspaceCountQuery = (evidence: string, q: WorkspaceCountQ
 
 export type WorkspaceQueryAnswer = {
   readonly contract: typeof HSWM_COUNT_QUERY_CONTRACT | typeof HSWM_WORKSPACE_QUERY_CONTRACT | typeof HSWM_WORKSPACE_QUERY_V3_CONTRACT
-  readonly status: "ANSWERED" | "UNSUPPORTED" | "INVALID_QUERY" | "NO_OPTION" | "NOT_EXECUTED"
+  readonly status: "ANSWERED" | "UNSUPPORTED" | "INVALID_QUERY" | "NO_OPTION" | "NOT_EXECUTED" | "UNGROUNDED"
   readonly query: WorkspaceCountQuery | WorkspaceSelectQuery | null
   readonly count: number | null
   readonly answer: string | null
@@ -184,9 +192,22 @@ const collapse = (text: string) => text.replace(/\s+/g, " ")
 /** Literal presence: the exact term, or the term with whitespace runs collapsed, occurs in the segment. */
 export const workspaceTermWritten = (segment: string, term: string) => term.length > 0 && (segment.includes(term) || collapse(segment).includes(collapse(term).trim()))
 
+/** hswm-query-grounding/v1: null when the count query is grounded in the question, else the reason. Declared answer codes are not question text. */
+export const workspaceCountQueryUngrounded = (query: WorkspaceCountQuery, question: string, closed: WorkspaceClosedOptions = {}): string | null => {
+  const codes = new Set([...Object.keys(closed.numericOptions ?? {}), ...Object.keys(closed.optionTerms ?? {})])
+  if (query.kind === "PREFIX" || query.kind === "SUFFIX" || query.kind === "CONTAINS") {
+    const runs = new Set((question.match(/[A-Za-z]+/g) ?? []).filter(run => !codes.has(run)).map(run => run.toLowerCase()))
+    return runs.has(query.value.toLowerCase()) ? null : "Query letters are not written in the question"
+  }
+  if (query.kind === "ALL_CAPS" || query.kind === "VOWEL_START") return null
+  const n = query.kind === "MIN_LENGTH" ? query.minLength : query.n ?? NaN
+  if (query.kind === "MIN_LENGTH" ? n <= 2 : query.kind === "MIN_OCCURRENCE" && n <= 1) return "Query condition holds for every word"
+  return (question.match(/[0-9]+/g) ?? []).some(run => Number(run) === n) ? null : "Query number is not written in the question"
+}
+
 /** v2 guarded answer. With any closed option set declared, an answer must be one declared code; otherwise nothing is answered. */
 export const answerWorkspaceQuery = (evidence: string, prediction: string | null, closed: WorkspaceClosedOptions = {},
-  language: WorkspaceQueryLanguage = "v2", options: { readonly unitRepair?: boolean } = {}): WorkspaceQueryAnswer => {
+  language: WorkspaceQueryLanguage = "v2", options: { readonly unitRepair?: boolean; readonly groundingQuestion?: string } = {}): WorkspaceQueryAnswer => {
   const base = { contract: language === "v3" ? HSWM_WORKSPACE_QUERY_V3_CONTRACT : HSWM_WORKSPACE_QUERY_CONTRACT, query: null, count: null, answer: null, detail: null }
   if (prediction === null) return { ...base, status: "NOT_EXECUTED" }
   const parsed = parseWorkspaceQuery(prediction, language)
@@ -195,6 +216,8 @@ export const answerWorkspaceQuery = (evidence: string, prediction: string | null
   if (query === null) return { ...base, status: "UNSUPPORTED" }
   if ("unit" in query) {
     if (!closed.numericOptions && closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "Count asked but the declared options are terms" }
+    const ungrounded = options.groundingQuestion === undefined ? null : workspaceCountQueryUngrounded(query, options.groundingQuestion, closed)
+    if (ungrounded !== null) return { ...base, status: "UNGROUNDED", query, detail: ungrounded }
     return answerCount(evidence, query, closed.numericOptions, base, options.unitRepair === true)
   }
   if (!closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "SELECT needs declared option terms" }

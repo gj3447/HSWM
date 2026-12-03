@@ -9,7 +9,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, HSWM_COUNT_UNIT_REPAIR_CONTRACT, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, HSWM_COUNT_UNIT_REPAIR_CONTRACT, HSWM_QUERY_GROUNDING_CONTRACT, workspaceCountQueryUngrounded, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -340,4 +340,56 @@ it("count unit repair answers with the other unit only when the stated unit miss
     expect(out.prompts.some(p => p.includes(HSWM_COUNT_UNIT_REPAIR_CONTRACT))).toBe(true)
     expect([out.audit.operator, out.audit.answer, out.audit.queryAnswer?.repair?.unit]).toEqual(["query", "FOUR", "OCCURRENCE"])
   } finally { rmSync(root, { recursive: true, force: true }) }
+}, 300000)
+
+it("query grounding refuses a count query whose argument is not written in the question or whose condition is a tautology", async () => {
+  const q = "p01에서 'llm'으로 시작하는 5글자 영어 단어는 몇 번 나오나? ONE, TWO 중 하나."
+  const ask = (line: string, question = q, opts: Record<string, number> | null = { ONE: 1, TWO: 2 }) =>
+    answerWorkspaceQuery(evidence, line, opts ? { numericOptions: opts } : {}, "v3", { groundingQuestion: question })
+  // Letters must be a whole ASCII run of the question, compared without case; an answer code is not question text.
+  expect(ask("COUNT DISTINCT PREFIX LLM IN p01").status).toBe("ANSWERED")
+  expect(ask("COUNT DISTINCT PREFIX ll IN p01")).toMatchObject({ status: "UNGROUNDED", answer: null, count: null, detail: "Query letters are not written in the question" })
+  expect(ask("COUNT OCCURRENCE PREFIX ONE IN p01").status).toBe("UNGROUNDED")
+  expect(ask("COUNT OCCURRENCE SUFFIX VOWEL IN p01", "p01에서 모음(a, e, i, o, u)으로 끝나는 영어 단어는 몇 번 나오나?", null).status).toBe("UNGROUNDED")
+  // Numbers must be written as digits; the word definition makes MIN_LENGTH 1..2 and MIN_OCCURRENCE 1 true of every word.
+  expect(ask("COUNT OCCURRENCE EXACT_LENGTH 5 IN p01", q, null).status).toBe("ANSWERED")
+  expect(ask("COUNT OCCURRENCE EXACT_LENGTH 4 IN p01", q, null)).toMatchObject({ status: "UNGROUNDED", detail: "Query number is not written in the question" })
+  expect(ask("COUNT OCCURRENCE MIN_LENGTH 5 IN p01", "p01에서 다섯 글자 이상인 영어 단어는 몇 번 나오나?", null).status).toBe("UNGROUNDED")
+  expect(ask("COUNT OCCURRENCE MIN_LENGTH 2 IN p01", "p01에서 2글자 이하인 영어 단어는 몇 번 나오나?", null)).toMatchObject({ status: "UNGROUNDED", detail: "Query condition holds for every word" })
+  expect(ask("COUNT DISTINCT MIN_OCCURRENCE 1 IN p01", "p01에서 1번만 나오는 영어 단어는 몇 가지인가?", null).status).toBe("UNGROUNDED")
+  expect(ask("COUNT DISTINCT MIN_OCCURRENCE 2 IN p01", "p01에서 2번 이상 나오는 영어 단어는 몇 가지인가?", null).status).toBe("ANSWERED")
+  // Predicates without an argument and SELECT are not checked; a swapped direction with a grounded literal is not detected.
+  expect(ask("COUNT OCCURRENCE VOWEL_START IN p01", "p01에서 모음으로 끝나는 영어 단어는 몇 번 나오나?", null).status).toBe("ANSWERED")
+  expect(ask("COUNT OCCURRENCE MIN_LENGTH 3 IN p01", "p01에서 3글자 이하인 영어 단어는 몇 번 나오나?", null).status).toBe("ANSWERED")
+  expect(workspaceCountQueryUngrounded({ unit: "DISTINCT", kind: "ALL_CAPS", value: "", minLength: 0, segment: null }, "")).toBeNull()
+  // Without the option nothing changes.
+  expect(answerWorkspaceQuery(evidence, "COUNT OCCURRENCE MIN_LENGTH 2 IN p01", {}, "v3").status).toBe("ANSWERED")
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-ground-")), older = mkdtempSync(join(tmpdir(), "workspace-query-ground-v1-"))
+  try {
+    const out = await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v3", queryLanguage: "v3", queryGrounding: true })
+      const prompts: string[] = [], seen: Array<{ operator: string; status: string | null; answer: string | null }> = []
+      for (let i = 0; i < 6; i++) {
+        const r = yield* executeWorkspaceActivation(runtime, source(), { question: "p01에서 첫 글자만 대문자인 영어 단어는 모두 몇 번 나오나?", intent: "EXPLAIN", mode: "TRAIN",
+          cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 } }, {
+          http: { postJson: (r: { body: Uint8Array }) => { const body = new TextDecoder().decode(r.body); prompts.push(body)
+            return reply(body.includes("hswm-workspace-query/") ? "COUNT OCCURRENCE MIN_LENGTH 2 IN p01" : "3") } },
+          admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+          evaluate: (execution: { trace: { prediction: string } | null }) => Effect.succeed({ reward: Number(execution.trace?.prediction === "9"), observed: "9", source: "FIXTURE_ORACLE", continue: true })
+        })
+        seen.push({ operator: r.operator, status: r.queryAnswer?.status ?? null, answer: r.answer })
+      }
+      return { prompts, seen }
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+    expect(out.prompts.some(p => p.includes(HSWM_QUERY_GROUNDING_CONTRACT))).toBe(true)
+    const queried = out.seen.filter(r => r.operator === "query")
+    expect(queried.length).toBeGreaterThan(0)
+    expect(queried.every(r => r.status === "UNGROUNDED" && r.answer === null)).toBe(true)
+    const bad = await Effect.runPromiseExit(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { queryGrounding: true })
+    }).pipe(Effect.provide(layer(older)), Effect.provide(NodePosixServicesLive)))
+    expect(bad._tag).toBe("Failure")
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(older, { recursive: true, force: true }) }
 }, 300000)

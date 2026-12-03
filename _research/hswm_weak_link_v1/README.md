@@ -65,6 +65,67 @@ LLM 학습기가 D15에서 내지 못한 `pressed AND (power OR blueLamp)`가 �
 - HSWM_LIKENESS 쪽 지속학습 하네스는 다른 작업의 미커밋 파일이다. R2, R3, R5를 실제로 적용하려면 그 소유자의 확인이 먼저 필요하다.
 - 모델 호출이 필요한 채택 실험(A1, A4, A6)은 HSWM 규칙에 따라 목적·호출 한도·만료·철회 방법이 명시된 승인이 있어야 실행한다.
 
+## 진행 결과 (같은 날, 처방 순서대로)
+
+| 처방 | 구현 상태 | 채택 기준 | 결과 | 막힌 이유 |
+| --- | --- | --- | --- | --- |
+| R1 결정적 실행기 | 라이브러리 추가: `src/hswm/effect-runtime/src/boolean-rule-domain.ts` | A1 | 미실행 | 연결 대상 `canonical-atom-v2-llm-semantic-runtime.ts`가 다른 세션의 미커밋 수정 중이고, A1은 모델 호출 승인이 필요하다 |
+| R2 정규형 판정 | 같은 모듈의 `semanticChange()` | A2 | **통과** | 하네스 `run*.mjs`가 다른 세션의 미추적 파일이라 교체는 소유자 확인 뒤 한다 |
+| R3 결과가 정해진 비교 생략 | 같은 모듈 | A3 | **통과** | R2와 같고, R1 연결이 먼저 필요하다 |
+| R4 토큰 확률 불확실성 | 시작 안 함 | A4 | 미실행 | 같은 런타임 파일이 수정 중이고 모델 호출 승인이 필요하다 |
+| R5 열거 탐색 후보 | 시작 안 함 | A5 | **실패** | 가설 공간 밖에서 틀린 규칙을 10.7% 제안했다 |
+| R6 구조화 형식 | 시작 안 함 | A6 | 미실행 | 모델 호출 승인이 필요하다 |
+| R7 ORDER BY 보존 | **적용**: `native-kg-standards.ts` | A7 | **통과** ([order-by.result.v1.json](order-by.result.v1.json)) | 없음 |
+
+### R1·R2: `boolean-rule-domain.ts`
+
+- **하는 일:** 저장된 규칙을 닫힌 문법으로 파싱한다. 결정적으로 평가하고(`evaluateBooleanRule`), 진리표로 불 대수 동치를 판정한다(`sameBooleanFunction`).
+- **파싱하는 형식:** 기록에 나온 두 형식, 즉 자연어 문장과 `hswm-controller-program/v1`을 모두 읽는다.
+- **파싱되지 않을 때:** `semanticChange()`는 추측하지 않고 문자열 비교로 돌아가며, 그 사실(`STRING_FALLBACK`)을 함께 돌려준다.
+- **제약:** effect 경계 lint 규칙(전역 `let` 없음, `throw` 없음, `async` 없음)을 지킨다.
+- **테스트:** `tests/effect-runtime/boolean-rule-domain.test.ts`. 기록된 실제 규칙, 드모르간·이중부정·흡수 법칙, 연산자 우선순위, 문법 밖 입력 거부, 진리표 크기 제한을 검사한다.
+
+### A2·A3: 기록 gate 재생
+
+[replay_gate.mjs](replay_gate.mjs)는 위 모듈과 원 실험의 `decideContinualGate`(HSWM_LIKENESS dist, 읽기 전용)로 기록된 12회차를 다시 판정한다.
+결과는 [gate-replay.result.v1.json](gate-replay.result.v1.json)이다.
+
+- **A2 통과:** 후보가 있는 8회차 중 seed 17 round 2만 사유에 `NO_SEMANTIC_CHANGE`가 더해졌다. 결정(보류)은 그대로다. 나머지 7회차는 결정과 사유가 모두 같다.
+- **A3 통과:** 결과가 정해진 비교 4건은 기록상 모두 예측 차이가 0이었다. 이 비교에 쓴 모델 호출 12/36은 생략할 수 있다.
+- **곁에서 확인된 것:** 반대 방향의 사례도 있었다. 규칙이 실제로 바뀌었는데 예측 차이가 0인 비교가 2건(seed 29 round 2)이다. 이것은 W1, 즉 LLM이 바뀐 규칙을 실행하지 않는다는 문제를 다시 보여준다.
+
+### A5: 열거 탐색의 일반화 — 실패
+
+[rule_search_generalization.py](rule_search_generalization.py)는 연구와 같은 모양의 합성 과제를 만든다. 입력 6개, 64개 경우를 학습 24, gate 8, audit 32로 나누고, seed는 고정이다.
+보호 규칙은 "학습 구간과 맞는 함수가 하나뿐이고 gate에서 만점"일 때만 제안하는 것이다.
+결과는 [rule-search-generalization.result.v1.json](rule-search-generalization.result.v1.json)이다.
+
+| 목표 규칙 | 과제 | 보호 규칙 있음 | 보호 규칙 없음 |
+| --- | --- | --- | --- |
+| 공간 안 (리터럴 2–3개) | 600 | 정답 448, **오답 0**, 보류 152 | 정답 556, 오답 44 |
+| 공간 밖 (리터럴 4–5개) | 600 | 보류 536, **오답 64 (10.7%)** | 오답 262, 없음 338 |
+
+- 보호 규칙은 공간 밖 오답을 262개에서 64개로 줄였다. 그러나 0은 아니므로 사전 기준에 따라 **실패**다.
+- 원인: 관측한 32개 경우로는 더 단순한 규칙을 배제할 수 없다.
+  - 예: 목표 `pressed AND (blueLamp AND (locked OR inspectionTag))`를 `pressed AND blueLamp`로 제안했다.
+- 같은 데이터에서 보호 규칙을 고쳐 다시 통과시키는 것은 채택 기준에 맞추는 일이라 하지 않았다.
+- **결론:** 열거 탐색은 후보 생성기로만 쓴다. 채택은 노출되지 않은 새 평가로 한다.
+
+### R7: ORDER BY 보존 — 적용
+
+- **첫 수정은 테스트에서 틀렸다.** 처음에는 "ORDER BY가 있으면 엔진 순서를 그대로 둔다"로 고쳤다. 그러자 기존 테스트 `cross-layer-map-rdf`가 실패했다.
+  - 원인: 엔진(Comunica)이 `xsd:nonNegativeInteger` 값을 비교할 수 없는 값으로 다룬다. 그래서 `ORDER BY ?relation ?ordinal`이 삽입 순서 그대로 남았다.
+  - 이전에 이 테스트가 통과한 것은 canonical JSON 재정렬이 우연히 `ordinal` 문자열 순서와 같았기 때문이다.
+- **최종 수정:** 쿼리 끝의 단순 키 목록을 코드가 직접 적용한다.
+  - 대상 형식은 `?v`, `ASC(?v)`, `DESC(?v)`이다. 저장소 쿼리 224개가 모두 이 형식이다.
+  - 비교 규칙은 SPARQL 1.1 §15.1을 따른다. 바인딩 없음 < blank < IRI < literal 순이고, XSD 수치형과 그 하위형은 값으로 비교한다.
+  - 동률은 canonical JSON으로 정하므로 결과가 바이트 단위로 결정적이다.
+- **기존 테스트 수정 1건:** `optimization-contract-graph` 테스트는 자기 쿼리의 `ORDER BY ?id`와 다른 순서를 기대하고 있었다. 이전의 잘못된 정렬을 그대로 기록한 기대값이었다. 쿼리가 선언한 알파벳 순서로 기대값을 고쳤다.
+- **테스트 추가:** `tests/effect-runtime/native-kg-query-order.test.ts`
+  - 명시 정렬, 내림차순, 하위 수치형 정렬을 검사한다.
+  - 주석이나 문자열 안의 `ORDER BY`는 무시하는지 검사한다.
+  - ORDER BY가 없으면 canonical 순서가 유지되는지 검사한다.
+
 ## 표준 그래프
 
 [weak-link.v1.json](weak-link.v1.json)이 저작 데이터다. [graph.py](graph.py)는 이 데이터로 네이티브 KG 번들 v2

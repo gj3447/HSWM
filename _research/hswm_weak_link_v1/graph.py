@@ -81,7 +81,8 @@ def data() -> dict:
 
 def make_bundle() -> dict:
     d = data()
-    results = sorted({e['result_path'] for e in d['evidence']})
+    results = sorted({e['result_path'] for e in d['evidence']} | {a['result_path'] for a in d['acceptance'] if a['result_path']}
+                     | {r['implementation_path'] for r in d['remedies'] if r['implementation_path']})
     paths = [DATA, DOC, USER, FOLDER / 'graph.py', *map(Path, results), *sorted(QUERY.glob('*.rq')), *sorted(QUERY.glob('*.ttl'))]
     bindings = {str(p): digest((ROOT / p).read_bytes()) for p in paths}
     nodes, relations, anchors = [], [], {}
@@ -132,10 +133,13 @@ def make_bundle() -> dict:
     acceptance = {a['remedy']: a for a in d['acceptance']}
     for a in d['acceptance']:
         edge(root, node('acceptance-' + a['id'], 'WL_ACCEPTANCE', a['criterion'], acceptance_id=a['id'], remedy_id=a['remedy'],
-                        execution_status=a['status'], required_authority=a['authority']), 'WL_ACCEPTANCE_MEMBERSHIP', 'HAS_CONCEPT')
+                        execution_status=a['status'], required_authority=a['authority'], result_path=a['result_path'] or '',
+                        result_sha256=bindings[a['result_path']] if a['result_path'] else ''), 'WL_ACCEPTANCE_MEMBERSHIP', 'HAS_CONCEPT')
     for r in d['remedies']:
         n = node('remedy-' + r['id'], 'WL_REMEDY', r['name'], remedy_id=r['id'], remedy_order=r['order'], remedy_status=r['status'],
-                 owner_repository=r['owner'], action=r['action'], applied='NOT_APPLIED')
+                 owner_repository=r['owner'], action=r['action'], implementation_state=r['implementation_state'],
+                 implementation_path=r['implementation_path'] or '',
+                 implementation_sha256=bindings[r['implementation_path']] if r['implementation_path'] else '', blocker=r['blocker'])
         edge(root, n, 'WL_REMEDY_MEMBERSHIP', 'HAS_CONCEPT')
         for e in r['evidence']:
             edge(n, uid('evidence-' + e), 'REMEDY_EVIDENCE')
@@ -219,13 +223,22 @@ def make_shapes() -> bytes:
         q('WL_EVIDENCE', 1) + ' .',
         # A remedy is never marked applied; a measured remedy needs evidence; every remedy has exactly one acceptance test.
         'h:Remedy a sh:NodeShape ; sh:targetClass role:WL_REMEDY ;',
-        ' sh:property [ sh:path p:applied ; sh:hasValue "NOT_APPLIED" ; sh:minCount 1 ; sh:maxCount 1 ] ;',
+        ' sh:property [ sh:path p:implementation_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NOT_STARTED" "LIBRARY_ADDED" "APPLIED") ] ;',
+        ' sh:property [ sh:path p:blocker ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
+        ' sh:or (',
+        '  [ sh:property [ sh:path p:implementation_state ; sh:hasValue "NOT_STARTED" ] ; sh:property [ sh:path p:implementation_sha256 ; sh:hasValue "" ] ]',
+        '  [ sh:property [ sh:path p:implementation_state ; sh:in ("LIBRARY_ADDED" "APPLIED") ] ; sh:property [ sh:path p:implementation_sha256 ; sh:pattern "^[a-f0-9]{64}$" ] ]',
+        ' ) ;',
         ' sh:property [ sh:path p:remedy_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("MEASURED_OFFLINE" "PROPOSED") ] ;',
         ' sh:property [ sh:path p:remedy_order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;',
         ' sh:property [ sh:path p:owner_repository ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("HSWM" "HSWM_LIKENESS") ] ;',
         q('WL_ACCEPTANCE', 1, 1) + ' ;', q('WL_EVIDENCE', 1) + ' .',
         'h:Acceptance a sh:NodeShape ; sh:targetClass role:WL_ACCEPTANCE ;',
-        ' sh:property [ sh:path p:execution_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY") ] ;',
+        ' sh:property [ sh:path p:execution_status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY" "PASSED" "FAILED") ] ;',
+        ' sh:or (',
+        '  [ sh:property [ sh:path p:execution_status ; sh:in ("NOT_RUN" "OFFLINE_REPLAY_READY") ] ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "" ] ]',
+        '  [ sh:property [ sh:path p:execution_status ; sh:in ("PASSED" "FAILED") ] ; sh:property [ sh:path p:result_sha256 ; sh:pattern "^[a-f0-9]{64}$" ] ]',
+        ' ) ;',
         ' sh:property [ sh:path p:required_authority ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NONE" "OWNER_APPROVAL_FOR_MODEL_CALLS") ] ;',
         ' sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:class role:WL_REMEDY ; sh:minCount 1 ; sh:maxCount 1 ] .',
         '',
@@ -256,6 +269,10 @@ def make_shapes() -> bytes:
         L.append(f'h:{c["id"]} a sh:NodeShape ; sh:targetNode {iri(uid("cause-" + c["id"]))} ; sh:property [ sh:path p:cause_status ; sh:hasValue {lit(c["status"])} ] .')
     for r in d['remedies']:
         L.append(f'h:{r["id"]}Status a sh:NodeShape ; sh:targetNode {iri(uid("remedy-" + r["id"]))} ; sh:property [ sh:path p:remedy_status ; sh:hasValue {lit(r["status"])} ] .')
+    for r in d['remedies']:
+        L.append(f'h:{r["id"]}Impl a sh:NodeShape ; sh:targetNode {iri(uid("remedy-" + r["id"]))} ; sh:property [ sh:path p:implementation_state ; sh:hasValue {lit(r["implementation_state"])} ] .')
+    for a in d['acceptance']:
+        L.append(f'h:{a["id"]}Run a sh:NodeShape ; sh:targetNode {iri(uid("acceptance-" + a["id"]))} ; sh:property [ sh:path p:execution_status ; sh:hasValue {lit(a["status"])} ] .')
     for w in d['weaknesses']:
         L.append(f'h:{w["id"]}Severity a sh:NodeShape ; sh:targetNode {iri(uid("weakness-" + w["id"]))} ; sh:property [ sh:path p:severity ; sh:hasValue {lit(w["severity"])} ] .')
     return ('\n'.join(L) + '\n').encode()

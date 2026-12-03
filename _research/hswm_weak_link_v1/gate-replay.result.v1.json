@@ -1,0 +1,301 @@
+{
+  "schema": "hswm-weak-link-gate-replay/v1",
+  "inputs": {
+    "booleanRuleModuleSha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32",
+    "gateModuleSha256": "7269f44fac0eb9496069807d3344476db0e65120f51609e9d2fdc38e5ac5e7ef"
+  },
+  "totals": {
+    "rounds": 12,
+    "replayed": 8,
+    "decisionsChanged": 1,
+    "comparisons": 12,
+    "determinedComparisons": 4,
+    "determinedWithRecordedDiff": 0,
+    "undeterminedWithZeroDiff": 2,
+    "gateModelCalls": 36,
+    "skippableModelCalls": 12
+  },
+  "acceptance": {
+    "A2": "PASSED",
+    "A3": "PASSED"
+  },
+  "rounds": [
+    {
+      "study": "continuous-learning-2026-10-15/experiment",
+      "round": "seed-17/round-1",
+      "recordSha256": "53d86736ce9b813259a301d204107427cccd9bb4257bb218bc5931945212175d",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "RETAIN_PARENT",
+      "recordedReasons": [
+        "REVISION_FAILED"
+      ],
+      "status": "NO_CANDIDATE"
+    },
+    {
+      "study": "continuous-learning-2026-10-15/experiment",
+      "round": "seed-17/round-2",
+      "recordSha256": "54a0878f3c8d034b6830069d0d497d6b9fc24204736c5b3035aa64a85f8df6db",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "RETAIN_PARENT",
+      "recordedReasons": [
+        "REVISION_FAILED"
+      ],
+      "status": "NO_CANDIDATE"
+    },
+    {
+      "study": "continuous-learning-2026-10-15/experiment",
+      "round": "seed-29/round-1",
+      "recordSha256": "c5d92339a2094c29062307fd5e1f74ceee796e34560bdb3228522181a3d50a2f",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "RETAIN_PARENT",
+      "recordedReasons": [
+        "REVISION_FAILED"
+      ],
+      "status": "NO_CANDIDATE"
+    },
+    {
+      "study": "continuous-learning-2026-10-15/experiment",
+      "round": "seed-29/round-2",
+      "recordSha256": "79716f329e60b3d241d16797891b8f420b4d2f9061eaa1b6b219e4ee147ec643",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "RETAIN_PARENT",
+      "recordedReasons": [
+        "REVISION_FAILED"
+      ],
+      "status": "NO_CANDIDATE"
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-1",
+      "recordSha256": "9a4c9131ab5e26079ae455584c8af42f81d1890747dd3ea29418e7fd68cceace",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "ACCEPT_CANDIDATE",
+      "recordedReasons": [],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "ACCEPT_CANDIDATE",
+      "replayedReasons": [],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-C15",
+          "determined": false,
+          "recordedPredictionDiff": 5,
+          "modelCalls": 2
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-2",
+      "recordSha256": "a0be37222dc7b30405b5b9d1d3aa7271ab7d410e016a8a397bd9e0c806e98517",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "RETAIN_PARENT",
+      "recordedReasons": [
+        "INSUFFICIENT_FRESH_GAIN"
+      ],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": false,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "RETAIN_PARENT",
+      "replayedReasons": [
+        "NO_SEMANTIC_CHANGE",
+        "INSUFFICIENT_FRESH_GAIN"
+      ],
+      "decisionChanged": true,
+      "comparisons": [
+        {
+          "task": "controller-C15",
+          "determined": true,
+          "recordedPredictionDiff": 0,
+          "modelCalls": 2
+        },
+        {
+          "task": "controller-D15",
+          "determined": true,
+          "recordedPredictionDiff": 0,
+          "modelCalls": 2
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-1",
+      "recordSha256": "cc17b535a872521b05734fd97841d0df5a595d88466b94477020751faf42c09b",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "ACCEPT_CANDIDATE",
+      "recordedReasons": [],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "ACCEPT_CANDIDATE",
+      "replayedReasons": [],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-C15",
+          "determined": false,
+          "recordedPredictionDiff": 5,
+          "modelCalls": 2
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-2",
+      "recordSha256": "4bff1458921279367bfaca7e9f9294cdfa7cf5478d12237bc8c418fc5b9c4eda",
+      "protocolSha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "recordedDecision": "RETAIN_PARENT",
+      "recordedReasons": [
+        "INSUFFICIENT_FRESH_GAIN"
+      ],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "RETAIN_PARENT",
+      "replayedReasons": [
+        "INSUFFICIENT_FRESH_GAIN"
+      ],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-C15",
+          "determined": false,
+          "recordedPredictionDiff": 0,
+          "modelCalls": 2
+        },
+        {
+          "task": "controller-D15",
+          "determined": false,
+          "recordedPredictionDiff": 0,
+          "modelCalls": 2
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-1",
+      "recordSha256": "75e82dc7606ee03a1ce966a45a6f225b821c3b0a9c769c43be1f1c69afe4036d",
+      "protocolSha256": "76a35dcb9981f325d4abaa206de0c5ed62990145d65b5307b7de84224a7f7d0b",
+      "recordedDecision": "ACCEPT_CANDIDATE",
+      "recordedReasons": [],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "ACCEPT_CANDIDATE",
+      "replayedReasons": [],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-E18",
+          "determined": false,
+          "recordedPredictionDiff": 10,
+          "modelCalls": 4
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-2",
+      "recordSha256": "49e329cc3c74ee41703439aabfa77c5d8c369220383fa4921a4256ec58c96576",
+      "protocolSha256": "76a35dcb9981f325d4abaa206de0c5ed62990145d65b5307b7de84224a7f7d0b",
+      "recordedDecision": "ACCEPT_CANDIDATE",
+      "recordedReasons": [],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "ACCEPT_CANDIDATE",
+      "replayedReasons": [],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-E18",
+          "determined": true,
+          "recordedPredictionDiff": 0,
+          "modelCalls": 4
+        },
+        {
+          "task": "controller-F18",
+          "determined": false,
+          "recordedPredictionDiff": 12,
+          "modelCalls": 4
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-1",
+      "recordSha256": "be501292f014c46e86d80e6197ddf5ae1e466d21bb7cdbbe73d4e6f7ece4e854",
+      "protocolSha256": "76a35dcb9981f325d4abaa206de0c5ed62990145d65b5307b7de84224a7f7d0b",
+      "recordedDecision": "ACCEPT_CANDIDATE",
+      "recordedReasons": [],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "ACCEPT_CANDIDATE",
+      "replayedReasons": [],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-E18",
+          "determined": false,
+          "recordedPredictionDiff": 10,
+          "modelCalls": 4
+        }
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-2",
+      "recordSha256": "f8f8f8a557aaa7c66f35237aa9655e40fa9159740ccfe502a279250842b60922",
+      "protocolSha256": "76a35dcb9981f325d4abaa206de0c5ed62990145d65b5307b7de84224a7f7d0b",
+      "recordedDecision": "ACCEPT_CANDIDATE",
+      "recordedReasons": [],
+      "status": "REPLAYED",
+      "stringChanged": true,
+      "algebraChanged": true,
+      "bases": [
+        "BOOLEAN_FUNCTION"
+      ],
+      "replayedDecision": "ACCEPT_CANDIDATE",
+      "replayedReasons": [],
+      "decisionChanged": false,
+      "comparisons": [
+        {
+          "task": "controller-E18",
+          "determined": true,
+          "recordedPredictionDiff": 0,
+          "modelCalls": 4
+        },
+        {
+          "task": "controller-F18",
+          "determined": false,
+          "recordedPredictionDiff": 12,
+          "modelCalls": 4
+        }
+      ]
+    }
+  ]
+}

@@ -98,7 +98,7 @@ it("rejects a use detached from its site or its paper evidence", async () => {
   const drop = (from: string, to: string) => {
     const b = load()
     b.relations = b.relations.filter(r => !(r.from_uid === prefix + from && r.to_uid === prefix + to))
-    b.expected_counts.relations = b.relations.length
+    b.expected_counts["relations"] = b.relations.length
     return b
   }
   expect(await conforms(drop("use-U1", "site-S1"))).toBe(false)

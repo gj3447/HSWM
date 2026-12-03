@@ -34,7 +34,7 @@ it("models the six augmentations, independent evaluation contracts, and unknown 
   expect(values(rules, "id")).toEqual(["R1", "R2", "R3", "R4", "R5", "R6"])
   expect(values(rules, "baseRuleUid")).toEqual([1, 2, 3, 4, 5, 6].map(id => `sym:Concept:hswm-optimization-r${id}-2026-10-07`))
   expect(values(await query("contracts"), "id")).toEqual([
-    "LEARNING_EFFICACY_OUTCOME", "RESOURCE_TASK_BUDGET", "END_TO_END_BOTTLENECK_TRADEOFF", "REPRESENTATION_OBSERVATION_ADMISSION"
+    "END_TO_END_BOTTLENECK_TRADEOFF", "LEARNING_EFFICACY_OUTCOME", "REPRESENTATION_OBSERVATION_ADMISSION", "RESOURCE_TASK_BUDGET"
   ])
   const bottlenecks = await query("bottlenecks")
   expect(bottlenecks).toHaveLength(6)
@@ -62,6 +62,6 @@ it("keeps formal references source-bound and leaves goal and efficacy unpromoted
   expect(leanSource).toContain("theorem output_equivalence_does_not_imply_operational_equivalence")
   expect(leanSource).toContain("theorem visible_bit_has_no_exact_learning_abstraction")
   expect(values(await query("boundaries"), "id")).toEqual([
-    "SCOPED_IMPROVEMENT_NOT_GLOBAL_OPTIMALITY", "USER_GOAL_NOT_MEASUREMENT", "LOCAL_DOCUMENT_GRAPH_NOT_RUNTIME_W"
+    "LOCAL_DOCUMENT_GRAPH_NOT_RUNTIME_W", "SCOPED_IMPROVEMENT_NOT_GLOBAL_OPTIMALITY", "USER_GOAL_NOT_MEASUREMENT"
   ])
 })

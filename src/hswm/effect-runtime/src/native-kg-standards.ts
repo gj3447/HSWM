@@ -87,8 +87,57 @@ export const queryKgBundle = (projection: KgBundleProjection, query: string): Ef
     const metadata = yield* promised(() => result.metadata(), "SELECT metadata failed");
     const bindings = yield* promised(() => result.execute().then(stream => stream.toArray()), "SELECT execution failed");
     const rows = bindings.map(binding => Object.fromEntries(metadata.variables.map(v => { const value = binding.get(v); return [v.value, value === undefined ? null : term(value)]; })));
-    return rows.sort((a, b) => Buffer.compare(Buffer.from(kgCanonicalJson(a)), Buffer.from(kgCanonicalJson(b))));
+    const keys = orderKeys(sparqlCode(query));
+    // A key that is not projected cannot be re-applied here; keep the engine's ORDER BY result as is.
+    if (keys === null || keys.some(key => !metadata.variables.some(v => v.value === key.name)))
+        return rows;
+    const canonical = (a: KgQueryRow, b: KgQueryRow) => Buffer.compare(Buffer.from(kgCanonicalJson(a)), Buffer.from(kgCanonicalJson(b)));
+    return rows.sort((a, b) => {
+        for (const key of keys) {
+            const order = compareOrderTerm(a[key.name] ?? null, b[key.name] ?? null);
+            if (order !== 0)
+                return key.descending ? -order : order;
+        }
+        return canonical(a, b);
+    });
 });
+type KgQueryRow = Readonly<Record<string, KgTerm | null>>;
+/**
+ * Keys of a trailing `ORDER BY` made of `?v`, `ASC(?v)` and `DESC(?v)` (all 224 repository queries use
+ * this form). The engine's own ORDER BY treats derived XSD numeric types such as nonNegativeInteger as
+ * incomparable, and the rows were previously re-sorted by canonical JSON, which discarded ORDER BY.
+ * Rows are therefore ordered here: by the declared keys, then by canonical JSON so ties stay byte-stable.
+ * `[]` = no ORDER BY (canonical order only); `null` = an ORDER BY expression outside this form (engine order kept).
+ */
+const orderKeys = (code: string): ReadonlyArray<{ readonly name: string; readonly descending: boolean }> | null => {
+    const clause = /\bORDER\s+BY\s+([\s\S]*?)\s*(?:\bLIMIT\s+\d+\s*|\bOFFSET\s+\d+\s*)*$/i.exec(code.trimEnd());
+    if (clause === null)
+        return /\bORDER\s+BY\b/i.test(code) ? null : [];
+    const parts = (clause[1] ?? "").trim().split(/\s+(?![^(]*\))/);
+    const keys = parts.map(part => /^(?:(ASC|DESC)\s*\(\s*\?([A-Za-z_][A-Za-z0-9_]*)\s*\)|\?([A-Za-z_][A-Za-z0-9_]*))$/i.exec(part));
+    return keys.every(k => k !== null)
+        ? keys.map(k => ({ name: (k?.[2] ?? k?.[3]) as string, descending: (k?.[1] ?? "").toUpperCase() === "DESC" }))
+        : null;
+};
+const XSD_NUMERIC: ReadonlySet<string> = new Set(["integer", "decimal", "float", "double", "nonNegativeInteger", "positiveInteger",
+    "nonPositiveInteger", "negativeInteger", "long", "int", "short", "byte", "unsignedLong", "unsignedInt", "unsignedShort", "unsignedByte"]
+    .map(t => `http://www.w3.org/2001/XMLSchema#${t}`));
+const TERM_RANK: Readonly<Record<string, number>> = { blank_node: 1, iri: 2, literal: 3, unsupported: 4 };
+/** SPARQL 1.1 §15.1 order: unbound < blank node < IRI < literal; numeric literals compare by value. */
+const compareOrderTerm = (a: KgTerm | null, b: KgTerm | null): number => {
+    if (a === null || b === null)
+        return a === null ? (b === null ? 0 : -1) : 1;
+    const ka = a["kind"] ?? "", kb = b["kind"] ?? "";
+    if (ka !== kb)
+        return (TERM_RANK[ka] ?? 5) - (TERM_RANK[kb] ?? 5);
+    const da = a["datatype"], db = b["datatype"], va = a["value"] ?? "", vb = b["value"] ?? "";
+    if (da !== undefined && db !== undefined && XSD_NUMERIC.has(da) && XSD_NUMERIC.has(db)) {
+        const x = Number(va), y = Number(vb);
+        if (!Number.isNaN(x) && !Number.isNaN(y) && x !== y)
+            return x < y ? -1 : 1;
+    }
+    return va < vb ? -1 : va > vb ? 1 : 0;
+};
 export const validateKgShacl = (projection: KgBundleProjection, shapes: Uint8Array): Effect.Effect<KgShaclResult, KgBundleError> => Effect.gen(function* () {
     if (shapes.byteLength === 0 || shapes.byteLength > 16 * 1024 * 1024)
         return yield* Effect.fail(failure("SHACL shape bytes exceed the nonempty bounded contract"));

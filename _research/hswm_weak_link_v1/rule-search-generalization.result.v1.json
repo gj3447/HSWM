@@ -1,0 +1,77 @@
+{
+  "schema": "hswm-rule-search-generalization/v1",
+  "seed": 20261203,
+  "tasks_per_literal_size": 300,
+  "split": "train 24 / gate 8 / audit 32 of all 64 inputs",
+  "searched_functions": 1412,
+  "summary": {
+    "inside_class": {
+      "tasks": 600,
+      "guarded": {
+        "ABSTAIN": 152,
+        "CORRECT": 448
+      },
+      "unguarded": {
+        "CORRECT": 556,
+        "WRONG": 44
+      },
+      "by_literals": {
+        "2": {
+          "ABSTAIN": 87,
+          "CORRECT": 213
+        },
+        "3": {
+          "ABSTAIN": 65,
+          "CORRECT": 235
+        }
+      }
+    },
+    "outside_class": {
+      "tasks": 600,
+      "guarded": {
+        "ABSTAIN": 536,
+        "WRONG": 64
+      },
+      "unguarded": {
+        "NONE": 338,
+        "WRONG": 262
+      },
+      "by_literals": {
+        "4": {
+          "ABSTAIN": 272,
+          "WRONG": 28
+        },
+        "5": {
+          "ABSTAIN": 264,
+          "WRONG": 36
+        }
+      }
+    }
+  },
+  "wrong_examples": [
+    {
+      "target": "(pressed AND (blueLamp AND (locked OR inspectionTag)))",
+      "proposed": "pressed AND blueLamp"
+    },
+    {
+      "target": "(pressed AND ((NOT locked AND manualRelease) OR blueLamp))",
+      "proposed": "pressed AND blueLamp"
+    },
+    {
+      "target": "(((pressed AND locked) OR NOT inspectionTag) OR manualRelease)",
+      "proposed": "locked OR (manualRelease OR NOT inspectionTag)"
+    },
+    {
+      "target": "((NOT manualRelease AND locked) AND (blueLamp AND power))",
+      "proposed": "power AND (locked AND NOT manualRelease)"
+    },
+    {
+      "target": "((NOT blueLamp AND manualRelease) AND (locked OR pressed))",
+      "proposed": "pressed AND (manualRelease AND NOT blueLamp)"
+    }
+  ],
+  "acceptance": {
+    "A5": "FAILED",
+    "criterion": "no WRONG proposal on targets outside the searched class"
+  }
+}

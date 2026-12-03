@@ -31,7 +31,7 @@ const query = async (name: string) => {
 const drop = (from: string, to: string) => {
   const b = load()
   b.relations = b.relations.filter(r => !(r.from_uid === prefix + from && r.to_uid === prefix + to))
-  b.expected_counts.relations = b.relations.length
+  b.expected_counts["relations"] = b.relations.length
   return b
 }
 const data = JSON.parse(read("_research/hswm_weak_link_v1/weak-link.v1.json").toString())
@@ -60,7 +60,10 @@ it("orders the plan with dependencies, owners and the authority each acceptance 
   expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7"])
   expect(rows.find(r => r["remedy"] === "R3")?.["dependsOn"]).toBe("R1 R2")
   expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6"])
-  expect(rows.filter(r => r["acceptanceStatus"] === "OFFLINE_REPLAY_READY").map(r => r["remedy"])).toEqual(["R2", "R3"])
+  expect(rows.filter(r => r["acceptanceStatus"] === "PASSED").map(r => r["remedy"])).toEqual(data.acceptance.filter((a: { status: string }) => a.status === "PASSED").map((a: { remedy: string }) => a.remedy))
+  expect(rows.filter(r => r["acceptanceStatus"] === "FAILED").map(r => r["remedy"])).toEqual(["R5"])
+  expect(rows.find(r => r["remedy"] === "R7")?.["implementation"]).toBe("APPLIED")
+  for (const r of rows.filter(r => r["implementation"] !== "NOT_STARTED")) expect(String(r["implementationPath"])).toMatch(/^src\/hswm\/effect-runtime\/src\//)
 })
 
 it("keeps supported causes apart from hypotheses and binds every measurement to its bytes", async () => {
@@ -68,7 +71,7 @@ it("keeps supported causes apart from hypotheses and binds every measurement to 
   const status = Object.fromEntries(chain.map(r => [r["cause"], r["causeStatus"]]))
   expect(status).toEqual({ C1: "SUPPORTED", C2: "HYPOTHESIS", C3: "SUPPORTED", C4: "SUPPORTED", C5: "HYPOTHESIS", C6: "SUPPORTED" })
   const evidence = await query("evidence")
-  expect(evidence).toHaveLength(9)
+  expect(evidence).toHaveLength(data.evidence.length)
   for (const e of evidence) expect(e["sha"]).toBe(kgSha256(read(String(e["path"]))))
 })
 
@@ -78,10 +81,13 @@ it("anchors every stage into the existing graphs", async () => {
   for (const s of data.stages) expect(flow.find(r => r["stage"] === s.id)?.["anchor"]).toBe(s.anchor)
 })
 
-it("rejects a remedy marked applied and a tampered measurement digest", async () => {
+it("rejects an implementation state that drifts from the data or loses its digest, and a tampered measurement", async () => {
   const applied = load()
-  node(applied, "remedy-R1").properties["applied"] = "APPLIED"
+  node(applied, "remedy-R4").properties["implementation_state"] = "APPLIED"
   expect(await conforms(applied)).toBe(false)
+  const undigested = load()
+  node(undigested, "remedy-R7").properties["implementation_sha256"] = ""
+  expect(await conforms(undigested)).toBe(false)
   const tampered = load()
   node(tampered, "evidence-EV8").properties["result_sha256"] = "0".repeat(64)
   expect(await conforms(tampered)).toBe(false)
@@ -97,6 +103,9 @@ it("rejects an acceptance claimed as passed and a hypothesis promoted to support
   const passed = load()
   node(passed, "acceptance-A1").properties["execution_status"] = "PASSED"
   expect(await conforms(passed)).toBe(false)
+  const unbound = load()
+  node(unbound, "acceptance-A5").properties["result_sha256"] = ""
+  expect(await conforms(unbound)).toBe(false)
   const promoted = load()
   node(promoted, "cause-C5").properties["cause_status"] = "SUPPORTED"
   expect(await conforms(promoted)).toBe(false)

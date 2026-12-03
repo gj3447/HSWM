@@ -12,11 +12,23 @@
     },
     {
       "path": "_research/hswm_weak_link_v1/README.md",
-      "sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e"
+      "sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9"
+    },
+    {
+      "path": "_research/hswm_weak_link_v1/gate-replay.result.v1.json",
+      "sha256": "75774e7a9db1b587f0b32da32e8073eef031346299ce3ddcf846d1cc312925e2"
     },
     {
       "path": "_research/hswm_weak_link_v1/graph.py",
-      "sha256": "596a02847a46522730f2447c747360d25d3375f387964cf42e06a3a731fc033e"
+      "sha256": "0dabf088f214af37180d8cc4ce2dfe09fd58558fe5017365f4b58e16f123f310"
+    },
+    {
+      "path": "_research/hswm_weak_link_v1/order-by.result.v1.json",
+      "sha256": "ee444d6d48408f3e16f205b97f4b0ae9d7eff5881da32ca12b5befdd661e9e38"
+    },
+    {
+      "path": "_research/hswm_weak_link_v1/rule-search-generalization.result.v1.json",
+      "sha256": "2959dff4cc0bbab1d4a28ceaab94ffa10028bf44498ff47cc32bb8c8b15a6f5b"
     },
     {
       "path": "_research/hswm_weak_link_v1/rule-search.result.v1.json",
@@ -24,7 +36,7 @@
     },
     {
       "path": "_research/hswm_weak_link_v1/weak-link.v1.json",
-      "sha256": "79d133ef4b36a33902e47c854f0ef344fa17a46c95ca31d944d282ef36055cd1"
+      "sha256": "7ccb80c19b7ca0c311f811aedef8941c49457a854e50682b78979e8e4354f0f8"
     },
     {
       "path": "_research/numeric_uncertainty_v1/README.md",
@@ -60,25 +72,29 @@
     },
     {
       "path": "ontology/queries/hswm_weak_link_2026-12-03/plan.rq",
-      "sha256": "347e8f80a4eacd9cd412a587482847682d461f7a2deec633b316ad18c4351724"
+      "sha256": "58fbf512efba9eac6acc020ea9469bd97d66824782a2ee18190cc079681449e7"
     },
     {
       "path": "ontology/queries/hswm_weak_link_2026-12-03/shapes.ttl",
-      "sha256": "8d746d46dbeae55c44b49ff47077383adf37f02a66ed71f75d624a93735feefb"
+      "sha256": "3172087d737178a1bd061be5432b41e22c2f07a4ffc5b2b75a67c5da0025a2c6"
     },
     {
       "path": "ontology/queries/hswm_weak_link_2026-12-03/weaknesses.rq",
       "sha256": "e76aaf5973f2116d271be7173a87bd1271d958cedbff4bb32c63e0440281b372"
     },
     {
+      "path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
+      "sha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32"
+    },
+    {
       "path": "src/hswm/effect-runtime/src/native-kg-standards.ts",
-      "sha256": "41ac98a6f487ac138d93bac6fc5f2ab96ddb82852bb90f9ad2675b94de9272ab"
+      "sha256": "db34d7234dc495f9e8a1852b444337b5db76f740dbd96df15e35ab2619cb93b5"
     }
   ],
   "expected_counts": {
-    "nodes": 42,
+    "nodes": 44,
     "anchors": 11,
-    "relations": 114
+    "relations": 121
   },
   "anchors": [
     {
@@ -174,7 +190,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "efficacy_status": "NOT_ASSESSED_BY_THIS_GRAPH",
         "publication_status": "REPOSITORY_LOCAL"
@@ -213,7 +229,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "stage_id": "ST1"
       }
@@ -232,7 +248,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "stage_id": "ST2"
       }
@@ -251,7 +267,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "stage_id": "ST3"
       }
@@ -270,7 +286,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "stage_id": "ST4"
       }
@@ -289,7 +305,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "stage_id": "ST5"
       }
@@ -308,7 +324,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "stage_id": "ST6"
       }
@@ -327,7 +343,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV1",
         "metric": "C15 audit 정답 (LLM 대 결정적 실행)",
@@ -352,7 +368,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV2",
         "metric": "GATED·CONTROL·UNGATED 문항별 예측 일치, 저장 규칙과의 일치",
@@ -377,7 +393,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV3",
         "metric": "정답 규칙에서 LLM gate 구간 정답",
@@ -402,7 +418,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV4",
         "metric": "후보 중 불 대수로 같은 것, 결과가 정해진 gate 호출",
@@ -427,7 +443,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV5",
         "metric": "오답 검출 AUROC (토큰 확률 대 문자열)",
@@ -452,7 +468,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV6",
         "metric": "규칙에 대응하지 않는 근거 문장 비율",
@@ -477,7 +493,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV7",
         "metric": "D15 후보 규칙의 결정적 audit 정답",
@@ -502,7 +518,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV8",
         "metric": "학습 구간만으로 정답 규칙이 유일하게 남는 과제",
@@ -527,14 +543,64 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "evidence_id": "EV9",
         "metric": "queryKgBundle의 ORDER BY 보존",
         "value": "native-kg-standards.ts 90행이 모든 행을 canonical JSON 순으로 재정렬해 ORDER BY가 사라짐. 범주론 claims 질의에서 관찰",
         "model_calls": 0,
         "result_path": "src/hswm/effect-runtime/src/native-kg-standards.ts",
-        "result_sha256": "41ac98a6f487ac138d93bac6fc5f2ab96ddb82852bb90f9ad2675b94de9272ab",
+        "result_sha256": "db34d7234dc495f9e8a1852b444337b5db76f740dbd96df15e35ab2619cb93b5",
+        "evidence_status": "MEASURED"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV10",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "기록 gate 재생 (불 대수 판정)",
+        "description": "기록 gate 재생 (불 대수 판정)",
+        "standard_graph_role": "WL_EVIDENCE",
+        "authority_class": "SECONDARY_AI",
+        "status": "SOURCE_BOUND_REVIEW",
+        "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
+        "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
+        "source_path": "_research/hswm_weak_link_v1/README.md",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
+        "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
+        "evidence_id": "EV10",
+        "metric": "재계산한 gate 결정과 결과가 정해진 비교",
+        "value": "8개 후보 중 seed 17 round 2만 사유에 NO_SEMANTIC_CHANGE 추가(결정은 보류 그대로), 나머지 7개 동일. 결과가 정해진 비교 4건 모두 기록상 예측 차이 0, 생략 가능 호출 12/36. seed 29 round 2는 규칙이 실제로 바뀌었는데 예측 차이 0(W1 재확인)",
+        "model_calls": 0,
+        "result_path": "_research/hswm_weak_link_v1/gate-replay.result.v1.json",
+        "result_sha256": "75774e7a9db1b587f0b32da32e8073eef031346299ce3ddcf846d1cc312925e2",
+        "evidence_status": "MEASURED"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV11",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "열거 탐색의 가설 공간 밖 일반화",
+        "description": "열거 탐색의 가설 공간 밖 일반화",
+        "standard_graph_role": "WL_EVIDENCE",
+        "authority_class": "SECONDARY_AI",
+        "status": "SOURCE_BOUND_REVIEW",
+        "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
+        "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
+        "source_path": "_research/hswm_weak_link_v1/README.md",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
+        "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
+        "evidence_id": "EV11",
+        "metric": "보호 규칙(학습 구간 유일 + gate 만점)을 둔 제안의 정오",
+        "value": "공간 안 600과제: 정답 448·오답 0·보류 152. 공간 밖 600과제: 보류 536·오답 64(10.7%). 보호 규칙 없이는 공간 밖 오답 262",
+        "model_calls": 0,
+        "result_path": "_research/hswm_weak_link_v1/rule-search-generalization.result.v1.json",
+        "result_sha256": "2959dff4cc0bbab1d4a28ceaab94ffa10028bf44498ff47cc32bb8c8b15a6f5b",
         "evidence_status": "MEASURED"
       }
     },
@@ -552,7 +618,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "cause_id": "C1",
         "cause_status": "SUPPORTED"
@@ -572,7 +638,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "cause_id": "C2",
         "cause_status": "HYPOTHESIS"
@@ -592,7 +658,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "cause_id": "C3",
         "cause_status": "SUPPORTED"
@@ -612,7 +678,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "cause_id": "C4",
         "cause_status": "SUPPORTED"
@@ -632,7 +698,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "cause_id": "C5",
         "cause_status": "HYPOTHESIS"
@@ -644,15 +710,15 @@
         "Concept"
       ],
       "properties": {
-        "name": "결정성을 위한 재정렬이 질의의 ORDER BY를 덮어쓴다",
-        "description": "결정성을 위한 재정렬이 질의의 ORDER BY를 덮어쓴다",
+        "name": "결정성을 위한 재정렬이 질의의 ORDER BY를 덮어쓰고, 엔진 자체도 XSD 수치 하위형을 정렬하지 못한다",
+        "description": "결정성을 위한 재정렬이 질의의 ORDER BY를 덮어쓰고, 엔진 자체도 XSD 수치 하위형을 정렬하지 못한다",
         "standard_graph_role": "WL_CAUSE",
         "authority_class": "SECONDARY_AI",
         "status": "SOURCE_BOUND_REVIEW",
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "cause_id": "C6",
         "cause_status": "SUPPORTED"
@@ -672,12 +738,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A1",
         "remedy_id": "R1",
         "execution_status": "NOT_RUN",
-        "required_authority": "OWNER_APPROVAL_FOR_MODEL_CALLS"
+        "required_authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+        "result_path": "",
+        "result_sha256": ""
       }
     },
     {
@@ -694,12 +762,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A2",
         "remedy_id": "R2",
-        "execution_status": "OFFLINE_REPLAY_READY",
-        "required_authority": "NONE"
+        "execution_status": "PASSED",
+        "required_authority": "NONE",
+        "result_path": "_research/hswm_weak_link_v1/gate-replay.result.v1.json",
+        "result_sha256": "75774e7a9db1b587f0b32da32e8073eef031346299ce3ddcf846d1cc312925e2"
       }
     },
     {
@@ -716,12 +786,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A3",
         "remedy_id": "R3",
-        "execution_status": "OFFLINE_REPLAY_READY",
-        "required_authority": "NONE"
+        "execution_status": "PASSED",
+        "required_authority": "NONE",
+        "result_path": "_research/hswm_weak_link_v1/gate-replay.result.v1.json",
+        "result_sha256": "75774e7a9db1b587f0b32da32e8073eef031346299ce3ddcf846d1cc312925e2"
       }
     },
     {
@@ -738,12 +810,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A4",
         "remedy_id": "R4",
         "execution_status": "NOT_RUN",
-        "required_authority": "OWNER_APPROVAL_FOR_MODEL_CALLS"
+        "required_authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+        "result_path": "",
+        "result_sha256": ""
       }
     },
     {
@@ -760,12 +834,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A5",
         "remedy_id": "R5",
-        "execution_status": "NOT_RUN",
-        "required_authority": "NONE"
+        "execution_status": "FAILED",
+        "required_authority": "NONE",
+        "result_path": "_research/hswm_weak_link_v1/rule-search-generalization.result.v1.json",
+        "result_sha256": "2959dff4cc0bbab1d4a28ceaab94ffa10028bf44498ff47cc32bb8c8b15a6f5b"
       }
     },
     {
@@ -782,12 +858,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A6",
         "remedy_id": "R6",
         "execution_status": "NOT_RUN",
-        "required_authority": "OWNER_APPROVAL_FOR_MODEL_CALLS"
+        "required_authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+        "result_path": "",
+        "result_sha256": ""
       }
     },
     {
@@ -804,12 +882,14 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "acceptance_id": "A7",
         "remedy_id": "R7",
-        "execution_status": "NOT_RUN",
-        "required_authority": "NONE"
+        "execution_status": "PASSED",
+        "required_authority": "NONE",
+        "result_path": "_research/hswm_weak_link_v1/order-by.result.v1.json",
+        "result_sha256": "ee444d6d48408f3e16f205b97f4b0ae9d7eff5881da32ca12b5befdd661e9e38"
       }
     },
     {
@@ -826,14 +906,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R1",
         "remedy_order": 1,
         "remedy_status": "MEASURED_OFFLINE",
         "owner_repository": "HSWM",
         "action": "닫힌 문법으로 파싱되는 관계 규칙은 코드가 계산하고 LLM은 규칙 제안과 파싱되지 않는 관계에만 쓴다. 파싱 실패는 명시적으로 LLM 경로로 보낸다.",
-        "applied": "NOT_APPLIED"
+        "implementation_state": "LIBRARY_ADDED",
+        "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
+        "implementation_sha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32",
+        "blocker": "실행 경로 연결 대상(canonical-atom-v2-llm-semantic-runtime.ts)이 다른 세션의 미커밋 수정 중이다. 채택 실험 A1은 모델 호출 owner 승인이 필요하다."
       }
     },
     {
@@ -850,14 +933,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R2",
         "remedy_order": 2,
         "remedy_status": "MEASURED_OFFLINE",
         "owner_repository": "HSWM_LIKENESS",
         "action": "semanticChanged를 진리표(또는 BDD) 비교로 계산한다. 파싱되지 않는 규칙은 지금처럼 문자열 비교로 둔다.",
-        "applied": "NOT_APPLIED"
+        "implementation_state": "LIBRARY_ADDED",
+        "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
+        "implementation_sha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32",
+        "blocker": "semanticChanged가 있는 HSWM_LIKENESS 하네스 run*.mjs가 다른 세션의 미추적 파일이다. 소유자 확인 뒤 semanticChange() 호출로 한 줄 교체한다."
       }
     },
     {
@@ -874,14 +960,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R3",
         "remedy_order": 3,
         "remedy_status": "MEASURED_OFFLINE",
         "owner_repository": "HSWM_LIKENESS",
         "action": "결정적 실행 아래에서 진리표가 같은 과제의 before·after 비교는 모델 호출 없이 동일로 기록한다.",
-        "applied": "NOT_APPLIED"
+        "implementation_state": "LIBRARY_ADDED",
+        "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
+        "implementation_sha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32",
+        "blocker": "R2와 같은 하네스 소유 문제, 그리고 R1의 실행 경로 연결이 먼저 필요하다."
       }
     },
     {
@@ -898,14 +987,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R4",
         "remedy_order": 4,
         "remedy_status": "MEASURED_OFFLINE",
         "owner_repository": "HSWM",
         "action": "예측 원자에 응답 라벨 토큰의 logprob 분포를 수치로 기록하고, 모델이 쓴 문장은 근거 설명 칸으로 분리한다.",
-        "applied": "NOT_APPLIED"
+        "implementation_state": "NOT_STARTED",
+        "implementation_path": "",
+        "implementation_sha256": "",
+        "blocker": "수정 대상 런타임 파일이 다른 세션의 미커밋 수정 중이고, 채택 실험 A4는 모델 호출 owner 승인이 필요하다."
       }
     },
     {
@@ -922,14 +1014,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R5",
         "remedy_order": 5,
         "remedy_status": "MEASURED_OFFLINE",
         "owner_repository": "HSWM_LIKENESS",
         "action": "LLM 제안과 함께 작은 규칙 공간을 결정적으로 열거해 학습 구간과 맞는 후보를 낸다. 가설 공간 밖의 과제에서는 LLM 제안이 남는다.",
-        "applied": "NOT_APPLIED"
+        "implementation_state": "NOT_STARTED",
+        "implementation_path": "",
+        "implementation_sha256": "",
+        "blocker": "채택 기준 A5 실패: 가설 공간 밖에서 10.7% 틀린 규칙을 제안했다. 후보 생성기로만 쓰고 채택은 별도의 새 평가로 해야 한다."
       }
     },
     {
@@ -946,14 +1041,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R6",
         "remedy_order": 6,
         "remedy_status": "PROPOSED",
         "owner_repository": "HSWM",
         "action": "LLM이 규칙을 실행해야 하는 경우에는 자연어 문장 대신 hswm-controller-program/v1 같은 구조화 형식으로 전달한다. 같은 과제에서 형식만 바꾼 통제 비교가 먼저 필요하다.",
-        "applied": "NOT_APPLIED"
+        "implementation_state": "NOT_STARTED",
+        "implementation_path": "",
+        "implementation_sha256": "",
+        "blocker": "채택 실험 A6은 모델 호출 owner 승인이 필요하다."
       }
     },
     {
@@ -970,14 +1068,17 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "remedy_id": "R7",
         "remedy_order": 7,
         "remedy_status": "PROPOSED",
         "owner_repository": "HSWM",
-        "action": "질의에 ORDER BY가 있으면 엔진 순서를 유지하고, 없을 때만 canonical JSON으로 정렬한다. ORDER BY에는 고유 키를 끝에 두도록 문서화한다.",
-        "applied": "NOT_APPLIED"
+        "action": "쿼리 끝의 ORDER BY 키(?v, ASC(?v), DESC(?v); 저장소 쿼리 224개가 모두 이 형식)를 직접 적용한다. XSD 수치 하위형(nonNegativeInteger 등)은 값으로 비교하고, 동률은 canonical JSON으로 정한다. ORDER BY가 없으면 기존처럼 canonical JSON 순서다. 키가 투영되지 않았거나 형식 밖이면 엔진 순서를 유지한다. 구현 중 엔진(Comunica)이 nonNegativeInteger를 비교 불가로 다룬다는 것을 확인했다.",
+        "implementation_state": "APPLIED",
+        "implementation_path": "src/hswm/effect-runtime/src/native-kg-standards.ts",
+        "implementation_sha256": "db34d7234dc495f9e8a1852b444337b5db76f740dbd96df15e35ab2619cb93b5",
+        "blocker": "없음"
       }
     },
     {
@@ -994,7 +1095,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "weakness_id": "W1",
         "severity": "HIGH"
@@ -1014,7 +1115,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "weakness_id": "W2",
         "severity": "MEDIUM"
@@ -1034,7 +1135,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "weakness_id": "W3",
         "severity": "MEDIUM"
@@ -1054,7 +1155,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "weakness_id": "W4",
         "severity": "HIGH"
@@ -1074,7 +1175,7 @@
         "claim_boundary": "MEASURED_DIAGNOSIS_AND_PROPOSED_REMEDY_NOT_HSWM_EFFICACY",
         "projection_nonclaim": "LOCAL_RESEARCH_GRAPH_NOT_CANONICAL_STATE_NOT_RUNTIME_CHANGE",
         "source_path": "_research/hswm_weak_link_v1/README.md",
-        "source_sha256": "28a4204d0321b39da5c652a74dbd33ec6d99ed048a89b957ceca9e222084a66e",
+        "source_sha256": "b9d6d2a1053a9d56122cec55a096722824d06787c08059e17a255a00be303bb9",
         "source_binding_role": "LOCAL_REVIEW_METADATA_NOT_EXTERNAL_FULLTEXT",
         "weakness_id": "W5",
         "severity": "LOW"
@@ -1340,6 +1441,22 @@
     },
     {
       "from_uid": "sym:AbstractNode:hswm-weak-link-20261203",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV10",
+      "type": "HAS_CONCEPT",
+      "scope": "WL_EVIDENCE_MEMBERSHIP",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-weak-link-20261203",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV11",
+      "type": "HAS_CONCEPT",
+      "scope": "WL_EVIDENCE_MEMBERSHIP",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-weak-link-20261203",
       "to_uid": "sym:Concept:hswm-weak-link-20261203-cause-C1",
       "type": "HAS_CONCEPT",
       "scope": "WL_CAUSE_MEMBERSHIP",
@@ -1548,6 +1665,14 @@
     },
     {
       "from_uid": "sym:Concept:hswm-weak-link-20261203-remedy-R2",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV10",
+      "type": "REFERENCES",
+      "scope": "REMEDY_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-weak-link-20261203-remedy-R2",
       "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV4",
       "type": "REFERENCES",
       "scope": "REMEDY_EVIDENCE",
@@ -1575,6 +1700,14 @@
       "to_uid": "sym:Concept:hswm-weak-link-20261203-remedy-R3",
       "type": "HAS_CONCEPT",
       "scope": "WL_REMEDY_MEMBERSHIP",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-weak-link-20261203-remedy-R3",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV10",
+      "type": "REFERENCES",
+      "scope": "REMEDY_EVIDENCE",
       "authority_class": "SECONDARY_AI",
       "status": "PROPOSED"
     },
@@ -1663,6 +1796,14 @@
       "to_uid": "sym:Concept:hswm-weak-link-20261203-remedy-R5",
       "type": "HAS_CONCEPT",
       "scope": "WL_REMEDY_MEMBERSHIP",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-weak-link-20261203-remedy-R5",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV11",
+      "type": "REFERENCES",
+      "scope": "REMEDY_EVIDENCE",
       "authority_class": "SECONDARY_AI",
       "status": "PROPOSED"
     },
@@ -1836,6 +1977,14 @@
     },
     {
       "from_uid": "sym:Concept:hswm-weak-link-20261203-weakness-W2",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV10",
+      "type": "REFERENCES",
+      "scope": "EVIDENCED_BY",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-weak-link-20261203-weakness-W2",
       "to_uid": "sym:Concept:hswm-weak-link-20261203-cause-C3",
       "type": "REFERENCES",
       "scope": "CAUSED_BY",
@@ -1933,6 +2082,14 @@
     {
       "from_uid": "sym:Concept:hswm-weak-link-20261203-weakness-W4",
       "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV8",
+      "type": "REFERENCES",
+      "scope": "EVIDENCED_BY",
+      "authority_class": "SECONDARY_AI",
+      "status": "PROPOSED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-weak-link-20261203-weakness-W4",
+      "to_uid": "sym:Concept:hswm-weak-link-20261203-evidence-EV11",
       "type": "REFERENCES",
       "scope": "EVIDENCED_BY",
       "authority_class": "SECONDARY_AI",

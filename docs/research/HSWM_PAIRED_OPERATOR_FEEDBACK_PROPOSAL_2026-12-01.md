@@ -134,3 +134,22 @@ occurrence and distinct counts differ.
 
 Suggestion: a workspace operator for counting and set questions should be "translate into a closed query language, then evaluate
 deterministically against the evidence store". It should fall back to direct answering when the query does not parse, as in the E10 guard.
+
+## Addendum 6 (2026-12-03): E12 and native E13. Implemented as the opt-in `query` operator
+
+- **E12** (non-native, preregistered `b083019`, consumer `d04c634`): with paraphrased questions, query compilation scored 36/40 vs direct
+  3/40. The model never chose `UNSUPPORTED` on 30 out-of-language items. Instead it forced the nearest query, for example "exactly n letters"
+  became `MIN_LENGTH n`. Self-reported guards therefore do not work. Wrong queries almost always produced a count outside the options (27/28).
+  A code-side domain check, which answers only when the count is one of the options, was never worse than direct answering.
+- **Implementation:** HSWM `ff53117`/`355cd75`, `workspace-query-domain.ts` plus the opt-in `WORKSPACE_QUERY_OPERATORS` seed.
+  - The model emits one `hswm-count-query/v1` line, and the pure interpreter evaluates it on the active evidence.
+  - Unsupported, malformed or out-of-option queries answer nothing and earn no reward.
+  - The caller judges the interpreted answer.
+  - Existing partitions are unchanged.
+- **Native E13** (preregistered `a91c349`, consumer `4be643d`, 220 calls):
+  - All 10 part partitions admitted outcome-bound revisions.
+  - A separate AUDIT process reused them with zero writes and selected `query` on 70/70 items.
+  - Guarded answers on new paraphrased items scored 34/40 vs 6/40 for the current extract/explain path (28/0, p=7.5e-9).
+  - Out-of-language items scored 10/30 vs 6/30 (4/0).
+
+Open: the query language covers only English-word counts. Partitions learn separately, and mixed question types were not tested.

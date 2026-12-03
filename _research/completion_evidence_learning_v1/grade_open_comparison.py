@@ -243,6 +243,10 @@ def compare(cases, operators, artifact, cited_artifact=None):
 
 
 def compare_specialist(cases, operators, artifact):
+    require(
+        artifact.get("officialCodeCommit") == "68b98a56d93e0f9da0d2aab4e6c3294699a0f72e",
+        "Unexpected specialist recipe",
+    )
     ids = sorted(i for i in cases if cases[i]["split"] == "dev")
     records = {row["uid"]: row for row in artifact["cases"]}
     require(
@@ -269,7 +273,31 @@ def compare_specialist(cases, operators, artifact):
         s_grounded[uid] = grounded(uid, category, selected, cases)
 
     def summary(group):
+        consensus = [
+            i
+            for i in group
+            if all(valid_refutation(operators[i]["independent"][op]) for op in ("direct", "reasoned"))
+        ]
+        rationale = {}
+        for operator in ("hswm", "verisci"):
+            cells = Counter()
+            for uid in group:
+                if not cases[uid]["rationales"]:
+                    continue
+                if operator == "hswm":
+                    signal = operators[uid]["independent"]["reasoned"]
+                    indices, label = signal["indices"], hswm[uid]
+                else:
+                    indices, label = records[uid]["selectedIndices"], specialist[uid]
+                has_rationale = any(set(r) <= set(indices) for r in cases[uid]["rationales"])
+                cells[
+                    ("complete" if has_rationale else "incomplete")
+                    + ("_label_right" if label == cases[uid]["gold"] else "_label_wrong")
+                ] += 1
+            rationale[operator] = dict(cells)
         return {
+            "refutationQueue": queue_counts(consensus, group, cases),
+            "positiveEvidenceAudit": rationale,
             "hswm": reference_score(group, hswm, cases),
             "verisci": reference_score(group, specialist, cases),
             "pairedHswmVsVerisci": paired(group, hswm, specialist, cases),

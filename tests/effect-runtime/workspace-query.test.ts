@@ -197,3 +197,37 @@ it("rejects declared option terms on a v1 partition", async () => {
     }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
   } finally { rmSync(root, { recursive: true, force: true }) }
 }, 60000)
+
+it("v3 (LinUCB + intent cues) separates term-declared items by the negation cue", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-v3-"))
+  try {
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v3" })
+      const cell = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 }
+      const terms = { OPT_A: "LLMs", OPT_B: "HKG", OPT_C: "Reluvator" }
+      // Same declared structure (terms) for both: only the negation cue differs. SELECT fits the negation item only.
+      const kinds = {
+        negation: { question: "p01에 적혀 있지 않은 것은?", optionTerms: terms, expected: "OPT_C", query: "SELECT ABSENT IN p01", guess: "OPT_A" },
+        hand: { question: "p01의 두 번째 항목 이름은?", optionTerms: terms, expected: "OPT_B", query: "SELECT PRESENT IN p01", guess: "OPT_B" },
+        count: { question: "p01에서 llm으로 시작하는 서로 다른 단어는 몇 개인가?", numericOptions: options, expected: "TWO", query: "COUNT DISTINCT PREFIX llm IN p01", guess: "FOUR" }
+      }
+      const run = (k: keyof typeof kinds, mode: "TRAIN" | "AUDIT") => {
+        const item = kinds[k]
+        return executeWorkspaceActivation(runtime, source(), { question: item.question, intent: "EXPLAIN", mode, cell,
+          ...("numericOptions" in item ? { numericOptions: item.numericOptions } : {}), ...("optionTerms" in item ? { optionTerms: item.optionTerms } : {}) }, {
+          http: { postJson: (r: { body: Uint8Array }) => reply(new TextDecoder().decode(r.body).includes("hswm-workspace-query/v2") ? item.query : item.guess) },
+          admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+          evaluate: (execution: { trace: { prediction: string } | null }) => Effect.succeed({ reward: Number(execution.trace?.prediction === item.expected), observed: item.expected, source: "FIXTURE_ORACLE", continue: true })
+        })
+      }
+      for (let i = 0; i < 5; i++) for (const k of ["negation", "hand", "count"] as const) yield* run(k, "TRAIN")
+      const audited = { negation: yield* run("negation", "AUDIT"), hand: yield* run("hand", "AUDIT"), count: yield* run("count", "AUDIT") }
+      expect(audited.negation.execution.selection.source).toBe("CONTEXTUAL_BANDIT_NOT_NEURAL_MOE")
+      expect([audited.negation.operator, audited.negation.answer]).toEqual(["query", "OPT_C"])
+      expect(audited.hand.operator).not.toBe("query")
+      expect(audited.hand.answer).toBe("OPT_B")
+      expect([audited.count.operator, audited.count.answer]).toEqual(["query", "TWO"])
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}, 300000)

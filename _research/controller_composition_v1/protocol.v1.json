@@ -1,0 +1,90 @@
+{
+  "contract": "hswm-controller-composition/v1",
+  "recorded_on": "2026-12-03",
+  "authority": "SECONDARY_AI",
+  "acceptance": "A8",
+  "remedy": "R8",
+  "step": "K10",
+  "question": "When rule composition is done in code (the tool's unique candidate is written into its controller's entry) and every prediction is executed in code, does the continual learner end above its state before learning without losing the first controller?",
+  "approval_purpose": "hswm-weak-link-acceptance/v1",
+  "endpoint": "http://127.0.0.1:18801/v1",
+  "model": "qwen3-4b-real",
+  "native": {
+    "commit": "ee8988c",
+    "build": "clean git worktree at that commit, npm run build"
+  },
+  "continual_protocol_sha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+  "seeds": [
+    67,
+    79
+  ],
+  "design": {
+    "prediction": "deterministic-semantic-prediction, as in A1",
+    "learning": "if the assisted view's rule-search tool reports UNIQUE_WITHIN_RESTRICTED_GRAMMAR with one candidate, controller-rule-composition writes it into that controller's entry of an hswm-controller-program/v1 object; the other controllers' functions are checked unchanged; the learning response is produced in code. Otherwise a provider call is needed.",
+    "provider": "this registration runs without a model-call approval; any needed provider call stops the run as NOT_READY and the acceptance is not assessed",
+    "gate": "decideContinualGate with the per-controller Boolean semantic change",
+    "seeds_note": "with no provider call the run is deterministic, so the two seeds are replications of the same computation, not independent samples"
+  },
+  "contrasts": {
+    "cumulative": "audit(final effective state) - audit(state before learning), 64 audit cases",
+    "round": "audit(effective state after round r) - audit(control-r); control-r inherits rounds before r and is reported as such",
+    "retention": "C15 audit(final) - C15 audit(after round 1)"
+  },
+  "criterion": {
+    "minimum_cumulative": 4,
+    "statement": "A8 passes when, in both seeds, cumulative >= 4/64 and C15 retention >= 0. Otherwise it fails; no rerun under this registration."
+  },
+  "expected_from_offline_replay": "EV16 replay of the recorded A1 rounds predicts cumulative +17 (47 -> 64); this run checks that the native learning, outcome and gate path reproduces it",
+  "provider_call_cap_per_seed": 64,
+  "provider_call_cap_total": 128,
+  "nonclaims": [
+    "authored finite environment; two controllers; restricted grammar of at most three literals",
+    "a pass does not show that an LLM learner is needed or useful"
+  ],
+  "pins": [
+    {
+      "path": "tools/continuous-learning/native.mjs",
+      "sha256": "da8ea9d2c2d359ff10c6ba7f88c5e229025092420e145e9f0b44f3540853b553"
+    },
+    {
+      "path": "tools/continuous-learning/io.mjs",
+      "sha256": "977f4e5cba02750fac4dfe486a473dda1ef075b65784663800f4658123fa3797"
+    },
+    {
+      "path": "tools/continuous-learning/semantic-change.mjs",
+      "sha256": "e988af7fedbef2dd8150cfec638ab77b4fdda71405a03226d4445103ed6ce637"
+    },
+    {
+      "path": "dist/continuous-learning.js",
+      "sha256": "7269f44fac0eb9496069807d3344476db0e65120f51609e9d2fdc38e5ac5e7ef"
+    },
+    {
+      "path": "dist/continuous-learning-v2.js",
+      "sha256": "dceb91d66f5ce16da3a812a1ab639b3ecdb29514ae1a2356a0444e56371587d6"
+    },
+    {
+      "path": "dist/continuous-learning-induction.js",
+      "sha256": "112ee0c6e67e1300e4e0f603d2b31b8b912e6491d7ab20d9f2b29ad7b94aa33b"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/deterministic-semantic-prediction.js",
+      "sha256": "45c113ce37302fee7f033b643dbe320010d5b97f3867ed3fc2fd51b882ed3dcb"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/controller-rule-composition.js",
+      "sha256": "80e1c7c5e21cdfc6b1a01ce283c6f11bf8b769f0efba392a1451307bae73f1cc"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/boolean-rule-domain.js",
+      "sha256": "32a219c9e915eaafdf92f5d071f37b269b1f2142cfa5d6180bc841a789549cbf"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/canonical-atom-v2-llm-semantic-runtime.js",
+      "sha256": "0519a1c730f92e3c7ebe0eb008b90160cb61488254bc998a701c0d6b979370f3"
+    },
+    {
+      "path": "native:src/hswm/effect-runtime/dist/semantic-lifecycle-runtime.js",
+      "sha256": "3d691dc43716722e4ca178b2df2203dc4c45d88a61812687cc1b83ce0d236543"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  HSWM_WORKSPACE_QUERY_PATTERN, parseWorkspaceCountQuery, parseWorkspaceQuery } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+  HSWM_WORKSPACE_QUERY_PATTERN, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -231,3 +231,13 @@ it("v3 (LinUCB + intent cues) separates term-declared items by the negation cue"
     }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
   } finally { rmSync(root, { recursive: true, force: true }) }
 }, 300000)
+
+it("type-directed decoding admits only the query sort that fits the declared answer structure", () => {
+  const num = new RegExp(workspaceQueryPattern({ numericOptions: options })), terms = new RegExp(workspaceQueryPattern({ optionTerms: { A: "x" } }))
+  expect(num.test("COUNT DISTINCT PREFIX llm IN p01") && num.test("UNSUPPORTED") && !num.test("SELECT PRESENT IN p01")).toBe(true)
+  expect(terms.test("SELECT ABSENT IN s22") && terms.test("UNSUPPORTED") && !terms.test("COUNT OCCURRENCE ALL_CAPS")).toBe(true)
+  expect(workspaceQueryPattern({})).toBe(HSWM_WORKSPACE_QUERY_PATTERN)
+  expect(workspaceQueryPattern({ numericOptions: options, optionTerms: { A: "x" } })).toBe(HSWM_WORKSPACE_QUERY_PATTERN)
+  for (const line of ["COUNT DISTINCT PREFIX llm IN p01", "SELECT ABSENT IN s22", "UNSUPPORTED"]) // every typed line is a valid v2 line
+    if (num.test(line) || terms.test(line)) expect(new RegExp(HSWM_WORKSPACE_QUERY_PATTERN).test(line)).toBe(true)
+})

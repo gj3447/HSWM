@@ -152,3 +152,10 @@ export const answerWorkspaceQuery = (evidence: string, prediction: string | null
   return hits.length === 1 ? { ...base, status: "ANSWERED", query, count: 1, answer: hits[0] ?? null } :
     { ...base, status: "NO_OPTION", query, count: hits.length, detail: hits.length === 0 ? "No option satisfies the selection" : "Several options satisfy the selection" }
 }
+
+const SEGMENT = "( IN [A-Za-z0-9_-]{1,32})?"
+/** Type-directed decoding: the caller-declared answer structure restricts the grammar a transport may decode.
+ * Numeric codes admit only COUNT, term codes only SELECT; both or neither admit the whole v2 language. UNSUPPORTED stays available. */
+export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}) =>
+  closed.numericOptions && !closed.optionTerms ? `^(UNSUPPORTED|COUNT (OCCURRENCE|DISTINCT) ((PREFIX|SUFFIX|CONTAINS) [A-Za-z]{1,24}|ALL_CAPS|MIN_LENGTH [1-9][0-9]?)${SEGMENT})$` :
+    closed.optionTerms && !closed.numericOptions ? `^(UNSUPPORTED|SELECT (ABSENT|PRESENT)${SEGMENT})$` : HSWM_WORKSPACE_QUERY_PATTERN

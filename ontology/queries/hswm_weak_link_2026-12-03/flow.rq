@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# queryKgBundle sorts rows by canonical JSON and ignores ORDER BY (W5), so the leading ?a_* variable is the sort key.
+SELECT ?a_key ?stage ?name ?anchor (GROUP_CONCAT(DISTINCT ?nextId; separator=" ") AS ?feeds) WHERE {
+ ?s a role:WL_STAGE ; p:stage_id ?stage ; p:name ?name ; r:REFERENCES ?an .
+ ?an a kg:Anchor ; kg:uid ?anchor .
+ OPTIONAL { ?s r:REFERENCES ?n . ?n a role:WL_STAGE ; p:stage_id ?nextId . }
+ BIND(?stage AS ?a_key)
+} GROUP BY ?a_key ?stage ?name ?anchor

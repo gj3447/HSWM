@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# queryKgBundle sorts rows by canonical JSON and ignores ORDER BY (W5), so the leading ?a_* variable is the sort key.
+SELECT ?subject ?authority ?userText ?source ?sha256 WHERE {
+ ?root a role:WL_ROOT ; kg:uid ?subject ; r:HAS_SOURCE ?user .
+ ?user a role:WL_USER_SOURCE ; p:authority_class ?authority ; p:exact_user_text ?userText ; p:source_path ?source ; p:source_sha256 ?sha256 .
+}

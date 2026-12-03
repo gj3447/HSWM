@@ -1,0 +1,90 @@
+{
+  "schema": "hswm-enumerative-rule-search/v1",
+  "distinct_functions_searched": 1412,
+  "tasks": [
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "protocol_sha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "task": "controller-C15",
+      "train_cases": 24,
+      "gate_cases": 8,
+      "audit_cases": 32,
+      "truth_in_search_space": true,
+      "truth_rule": "manualRelease OR (power AND NOT locked)",
+      "train_consistent_functions": 1,
+      "truth_among_train_consistent": true,
+      "best_gate_score": 8,
+      "functions_at_best_gate_score": 1,
+      "truth_among_best_gate": true,
+      "audit_scores_of_best_gate": [
+        32
+      ],
+      "best_gate_rules": [
+        "manualRelease OR (power AND NOT locked)"
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "protocol_sha256": "cf9d2335920828c5f669c7148f3919bb8d2b9543d230f6cae722f3cd2ed4c408",
+      "task": "controller-D15",
+      "train_cases": 24,
+      "gate_cases": 8,
+      "audit_cases": 32,
+      "truth_in_search_space": true,
+      "truth_rule": "pressed AND (power OR blueLamp)",
+      "train_consistent_functions": 1,
+      "truth_among_train_consistent": true,
+      "best_gate_score": 8,
+      "functions_at_best_gate_score": 1,
+      "truth_among_best_gate": true,
+      "audit_scores_of_best_gate": [
+        32
+      ],
+      "best_gate_rules": [
+        "pressed AND (power OR blueLamp)"
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "protocol_sha256": "76a35dcb9981f325d4abaa206de0c5ed62990145d65b5307b7de84224a7f7d0b",
+      "task": "controller-E18",
+      "train_cases": 32,
+      "gate_cases": 16,
+      "audit_cases": 16,
+      "truth_in_search_space": true,
+      "truth_rule": "power AND (NOT pressed OR manualRelease)",
+      "train_consistent_functions": 1,
+      "truth_among_train_consistent": true,
+      "best_gate_score": 16,
+      "functions_at_best_gate_score": 1,
+      "truth_among_best_gate": true,
+      "audit_scores_of_best_gate": [
+        16
+      ],
+      "best_gate_rules": [
+        "power AND (NOT pressed OR manualRelease)"
+      ]
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "protocol_sha256": "76a35dcb9981f325d4abaa206de0c5ed62990145d65b5307b7de84224a7f7d0b",
+      "task": "controller-F18",
+      "train_cases": 32,
+      "gate_cases": 16,
+      "audit_cases": 16,
+      "truth_in_search_space": true,
+      "truth_rule": "NOT blueLamp OR (locked AND NOT inspectionTag)",
+      "train_consistent_functions": 1,
+      "truth_among_train_consistent": true,
+      "best_gate_score": 16,
+      "functions_at_best_gate_score": 1,
+      "truth_among_best_gate": true,
+      "audit_scores_of_best_gate": [
+        16
+      ],
+      "best_gate_rules": [
+        "NOT blueLamp OR (locked AND NOT inspectionTag)"
+      ]
+    }
+  ]
+}

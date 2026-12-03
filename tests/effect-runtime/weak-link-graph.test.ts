@@ -1,0 +1,103 @@
+import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { resolve } from "node:path"
+import { Effect, Either } from "effect"
+import { expect, it } from "vitest"
+import { compileKgBundle, kgSha256, type KgBundle } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
+import { queryKgBundle, validateKgShacl } from "../../src/hswm/effect-runtime/src/native-kg-standards.js"
+
+const root = resolve(import.meta.dirname, "../..")
+const bundlePath = "ontology/development/HSWM_WEAK_LINK_2026-12-03.v1.json"
+const queryRoot = "ontology/queries/hswm_weak_link_2026-12-03"
+const prefix = "sym:Concept:hswm-weak-link-20261203-"
+type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> }
+type Bundle = Mutable<KgBundle>
+const read = (path: string) => readFileSync(resolve(root, path))
+const load = (): Bundle => JSON.parse(read(bundlePath).toString())
+const node = (b: Bundle, name: string) => {
+  const found = b.nodes.find(n => n.uid === prefix + name)
+  if (!found) throw new Error(`Missing fixture node ${name}`)
+  return found
+}
+const compile = (b: Bundle) => Either.getOrThrowWith(compileKgBundle([
+  { sourceId: "weak-link", rawBytes: Buffer.from(JSON.stringify(b)) }
+], "v2"), e => e)
+const conforms = async (b: Bundle) => (await Effect.runPromise(validateKgShacl(compile(b), read(`${queryRoot}/shapes.ttl`)))).conforms
+const query = async (name: string) => {
+  const result = await Effect.runPromise(queryKgBundle(compile(load()), read(`${queryRoot}/${name}.rq`).toString()))
+  if (typeof result === "boolean") throw new Error("Expected SELECT")
+  return result.map(row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v?.["value"] ?? null])))
+}
+const drop = (from: string, to: string) => {
+  const b = load()
+  b.relations = b.relations.filter(r => !(r.from_uid === prefix + from && r.to_uid === prefix + to))
+  b.expected_counts.relations = b.relations.length
+  return b
+}
+const data = JSON.parse(read("_research/hswm_weak_link_v1/weak-link.v1.json").toString())
+
+it("conforms, regenerates exactly and binds current result bytes", async () => {
+  expect(await conforms(load())).toBe(true)
+  expect((await Effect.runPromise(validateKgShacl(compile(load()), read("schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl")))).conforms).toBe(true)
+  for (const action of ["shapes", "build"])
+    expect(execFileSync("python3", ["_research/hswm_weak_link_v1/graph.py", action, "--check"], { cwd: root, encoding: "utf8", timeout: 30000 })).toContain("CHECKED")
+  for (const binding of load().artifact_bindings) expect(kgSha256(read(binding.path))).toBe(binding.sha256)
+})
+
+it("lists weaknesses by severity with their stage and remedies", async () => {
+  const rows = await query("weaknesses")
+  expect(rows.map(r => [r["weakness"], r["severity"], r["stage"]])).toEqual([
+    ["W1", "HIGH", "ST4"], ["W4", "HIGH", "ST1"], ["W2", "MEDIUM", "ST2"], ["W3", "MEDIUM", "ST5"], ["W5", "LOW", "ST6"]])
+  for (const w of data.weaknesses) {
+    const row = rows.find(r => r["weakness"] === w.id)!
+    expect(Number(row["evidence"])).toBe(w.evidence.length)
+    expect(String(row["remedies"]).split(" ").sort()).toEqual([...w.remedies].sort())
+  }
+})
+
+it("orders the plan with dependencies, owners and the authority each acceptance needs", async () => {
+  const rows = await query("plan")
+  expect(rows.map(r => r["remedy"])).toEqual(["R1", "R2", "R3", "R4", "R5", "R6", "R7"])
+  expect(rows.find(r => r["remedy"] === "R3")?.["dependsOn"]).toBe("R1 R2")
+  expect(rows.filter(r => r["authority"] === "OWNER_APPROVAL_FOR_MODEL_CALLS").map(r => r["remedy"])).toEqual(["R1", "R4", "R6"])
+  expect(rows.filter(r => r["acceptanceStatus"] === "OFFLINE_REPLAY_READY").map(r => r["remedy"])).toEqual(["R2", "R3"])
+})
+
+it("keeps supported causes apart from hypotheses and binds every measurement to its bytes", async () => {
+  const chain = await query("chain")
+  const status = Object.fromEntries(chain.map(r => [r["cause"], r["causeStatus"]]))
+  expect(status).toEqual({ C1: "SUPPORTED", C2: "HYPOTHESIS", C3: "SUPPORTED", C4: "SUPPORTED", C5: "HYPOTHESIS", C6: "SUPPORTED" })
+  const evidence = await query("evidence")
+  expect(evidence).toHaveLength(9)
+  for (const e of evidence) expect(e["sha"]).toBe(kgSha256(read(String(e["path"]))))
+})
+
+it("anchors every stage into the existing graphs", async () => {
+  const flow = await query("flow")
+  expect(flow.map(r => r["stage"])).toEqual(["ST1", "ST2", "ST3", "ST4", "ST5", "ST6"])
+  for (const s of data.stages) expect(flow.find(r => r["stage"] === s.id)?.["anchor"]).toBe(s.anchor)
+})
+
+it("rejects a remedy marked applied and a tampered measurement digest", async () => {
+  const applied = load()
+  node(applied, "remedy-R1").properties["applied"] = "APPLIED"
+  expect(await conforms(applied)).toBe(false)
+  const tampered = load()
+  node(tampered, "evidence-EV8").properties["result_sha256"] = "0".repeat(64)
+  expect(await conforms(tampered)).toBe(false)
+})
+
+it("rejects a weakness without remedy, a cause without evidence and a remedy without acceptance", async () => {
+  expect(await conforms(drop("weakness-W5", "remedy-R7"))).toBe(false)
+  expect(await conforms(drop("cause-C5", "evidence-EV7"))).toBe(false)
+  expect(await conforms(drop("remedy-R4", "acceptance-A4"))).toBe(false)
+})
+
+it("rejects an acceptance claimed as passed and a hypothesis promoted to supported", async () => {
+  const passed = load()
+  node(passed, "acceptance-A1").properties["execution_status"] = "PASSED"
+  expect(await conforms(passed)).toBe(false)
+  const promoted = load()
+  node(promoted, "cause-C5").properties["cause_status"] = "SUPPORTED"
+  expect(await conforms(promoted)).toBe(false)
+})

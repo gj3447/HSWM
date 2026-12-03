@@ -1,0 +1,81 @@
+{
+  "schema": "hswm-weak-link/v1",
+  "recorded_on": "2026-12-03",
+  "authority": "SECONDARY_AI",
+  "question": "Where does an LLM output fail to become a correct, learnable HSWM prediction, what measured evidence shows it, why, what fixes it, and how will each fix be accepted?",
+  "stages": [
+    {"id": "ST1", "name": "규칙 제안 (학습기 revision)", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-site-S3", "anchor_entry": "abstract-algebra", "feeds": ["ST2"]},
+    {"id": "ST2", "name": "의미 변경 판정", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-site-S1", "anchor_entry": "abstract-algebra", "feeds": ["ST3"]},
+    {"id": "ST3", "name": "gate 평가 (before·after 예측 비교)", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-site-S1", "anchor_entry": "abstract-algebra", "feeds": []},
+    {"id": "ST4", "name": "규칙 실행 (예측)", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-site-S3", "anchor_entry": "abstract-algebra", "feeds": ["ST3", "ST5"]},
+    {"id": "ST5", "name": "불확실성 기록", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-site-S4", "anchor_entry": "abstract-algebra", "feeds": []},
+    {"id": "ST6", "name": "근거 그래프 질의 (도구)", "anchor": "sym:Concept:hswm-category-theory-findings-20261201-target-T-KG-STANDARDS", "anchor_entry": "category-theory-findings", "feeds": []}
+  ],
+  "evidence": [
+    {"id": "EV1", "name": "정답 규칙을 받은 LLM 실행", "metric": "C15 audit 정답 (LLM 대 결정적 실행)", "value": "17/32 대 32/32, 결정적만 정답 15·LLM만 정답 0, 정확 McNemar p=6.1e-5", "model_calls": 0,
+     "result_path": "_research/rule_executor_v1/result.v1.json", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-experiment-E0"},
+    {"id": "EV2", "name": "세 상태의 예측이 같음 (ungated sham)", "metric": "GATED·CONTROL·UNGATED 문항별 예측 일치, 저장 규칙과의 일치", "value": "두 seed 모두 64/64 일치, 규칙과 17–19/32 일치", "model_calls": 48,
+     "result_path": "_research/ungated_sham_v1/README.md", "anchor": null},
+    {"id": "EV3", "name": "규칙 형식별 gate 구간 실행", "metric": "정답 규칙에서 LLM gate 구간 정답", "value": "JSON 제어 프로그램(10-18) 16/16, 자연어 문장(10-15) 3/8. 과제가 달라 통제 비교 아님", "model_calls": 0,
+     "result_path": "_research/abstract_algebra_v1/semantic-change.result.v1.json", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-experiment-E1"},
+    {"id": "EV4", "name": "문자열 대 불 대수 의미 변경", "metric": "후보 중 불 대수로 같은 것, 결과가 정해진 gate 호출", "value": "1/8 후보, 12/36 호출, 해당 비교의 예측 차이 0", "model_calls": 0,
+     "result_path": "_research/abstract_algebra_v1/semantic-change.result.v1.json", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-experiment-E1"},
+    {"id": "EV5", "name": "같은 응답의 두 불확실성 (v3)", "metric": "오답 검출 AUROC (토큰 확률 대 문자열)", "value": "0.710 대 0.579, 차이 95% 구간 [0.022, 0.237]", "model_calls": 120,
+     "result_path": "_research/numeric_uncertainty_v1/README.md", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-experiment-E3"},
+    {"id": "EV6", "name": "uncertainty 칸의 내용", "metric": "규칙에 대응하지 않는 근거 문장 비율", "value": "56/119 (v3), 56/120 (v2)", "model_calls": 0,
+     "result_path": "_research/numeric_uncertainty_v1/README.md", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-experiment-E3"},
+    {"id": "EV7", "name": "과제 전환 뒤 학습 후보", "metric": "D15 후보 규칙의 결정적 audit 정답", "value": "17–19/32, 정답 규칙 pressed AND (power OR blueLamp)를 내지 못함", "model_calls": 0,
+     "result_path": "_research/rule_executor_v1/result.v1.json", "anchor": "sym:Concept:hswm-abstract-algebra-20261203-experiment-E0"},
+    {"id": "EV8", "name": "열거 탐색으로 규칙 복원", "metric": "학습 구간만으로 정답 규칙이 유일하게 남는 과제", "value": "4/4 과제(1,412개 함수 중 1개), gate·audit 모두 만점. 과제가 3리터럴 규칙으로 작성되어 가설 공간과 일치", "model_calls": 0,
+     "result_path": "_research/hswm_weak_link_v1/rule-search.result.v1.json", "anchor": null},
+    {"id": "EV9", "name": "질의 결과의 재정렬", "metric": "queryKgBundle의 ORDER BY 보존", "value": "native-kg-standards.ts 90행이 모든 행을 canonical JSON 순으로 재정렬해 ORDER BY가 사라짐. 범주론 claims 질의에서 관찰", "model_calls": 0,
+     "result_path": "src/hswm/effect-runtime/src/native-kg-standards.ts", "anchor": null}
+  ],
+  "causes": [
+    {"id": "C1", "statement": "자연어 규칙을 LLM이 예측마다 다시 해석하고, 바뀐 규칙이 예측에 전달되지 않는다", "status": "SUPPORTED", "evidence": ["EV1", "EV2"]},
+    {"id": "C2", "statement": "규칙 표현 형식(자연어 문장 대 구조화 프로그램)이 실행 충실도를 좌우한다", "status": "HYPOTHESIS", "evidence": ["EV3"]},
+    {"id": "C3", "statement": "semanticChanged가 semanticText 문자열 비교로 계산된다", "status": "SUPPORTED", "evidence": ["EV4"]},
+    {"id": "C4", "statement": "uncertainty가 측정량이 아니라 모델이 쓰는 자유 문장이다", "status": "SUPPORTED", "evidence": ["EV5", "EV6"]},
+    {"id": "C5", "statement": "LLM 학습기가 가설 공간을 다시 탐색하지 않고 이전 규칙을 국소 수정한다", "status": "HYPOTHESIS", "evidence": ["EV7"]},
+    {"id": "C6", "statement": "결정성을 위한 재정렬이 질의의 ORDER BY를 덮어쓴다", "status": "SUPPORTED", "evidence": ["EV9"]}
+  ],
+  "remedies": [
+    {"id": "R1", "name": "결정적 규칙 실행기", "order": 1, "status": "MEASURED_OFFLINE", "owner": "HSWM", "evidence": ["EV1"], "depends_on": [], "use_anchor": "sym:Concept:hswm-abstract-algebra-20261203-use-U3",
+     "action": "닫힌 문법으로 파싱되는 관계 규칙은 코드가 계산하고 LLM은 규칙 제안과 파싱되지 않는 관계에만 쓴다. 파싱 실패는 명시적으로 LLM 경로로 보낸다."},
+    {"id": "R2", "name": "불 대수 정규형 의미 변경 판정", "order": 2, "status": "MEASURED_OFFLINE", "owner": "HSWM_LIKENESS", "evidence": ["EV4"], "depends_on": [], "use_anchor": "sym:Concept:hswm-abstract-algebra-20261203-use-U1",
+     "action": "semanticChanged를 진리표(또는 BDD) 비교로 계산한다. 파싱되지 않는 규칙은 지금처럼 문자열 비교로 둔다."},
+    {"id": "R3", "name": "결과가 정해진 gate 비교 생략", "order": 3, "status": "MEASURED_OFFLINE", "owner": "HSWM_LIKENESS", "evidence": ["EV4"], "depends_on": ["R1", "R2"], "use_anchor": "sym:Concept:hswm-abstract-algebra-20261203-use-U2",
+     "action": "결정적 실행 아래에서 진리표가 같은 과제의 before·after 비교는 모델 호출 없이 동일로 기록한다."},
+    {"id": "R4", "name": "라벨 토큰 확률 불확실성", "order": 4, "status": "MEASURED_OFFLINE", "owner": "HSWM", "evidence": ["EV5", "EV6"], "depends_on": [], "use_anchor": "sym:Concept:hswm-abstract-algebra-20261203-use-U4",
+     "action": "예측 원자에 응답 라벨 토큰의 logprob 분포를 수치로 기록하고, 모델이 쓴 문장은 근거 설명 칸으로 분리한다."},
+    {"id": "R5", "name": "열거 탐색 후보 생성기", "order": 5, "status": "MEASURED_OFFLINE", "owner": "HSWM_LIKENESS", "evidence": ["EV8"], "depends_on": ["R1"], "use_anchor": null,
+     "action": "LLM 제안과 함께 작은 규칙 공간을 결정적으로 열거해 학습 구간과 맞는 후보를 낸다. 가설 공간 밖의 과제에서는 LLM 제안이 남는다."},
+    {"id": "R6", "name": "구조화 규칙 형식", "order": 6, "status": "PROPOSED", "owner": "HSWM", "evidence": ["EV3"], "depends_on": [], "use_anchor": null,
+     "action": "LLM이 규칙을 실행해야 하는 경우에는 자연어 문장 대신 hswm-controller-program/v1 같은 구조화 형식으로 전달한다. 같은 과제에서 형식만 바꾼 통제 비교가 먼저 필요하다."},
+    {"id": "R7", "name": "ORDER BY 보존", "order": 7, "status": "PROPOSED", "owner": "HSWM", "evidence": ["EV9"], "depends_on": [], "use_anchor": null,
+     "action": "질의에 ORDER BY가 있으면 엔진 순서를 유지하고, 없을 때만 canonical JSON으로 정렬한다. ORDER BY에는 고유 키를 끝에 두도록 문서화한다."}
+  ],
+  "acceptance": [
+    {"id": "A1", "remedy": "R1", "status": "NOT_RUN", "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+     "criterion": "새 seed 두 개로 지속학습 실험을 결정적 실행기와 함께 다시 돌려, 최종 audit에서 GATED가 CONTROL보다 두 seed 모두 2/64 이상 높을 때 채택한다. 실행 전 사전 등록한다."},
+    {"id": "A2", "remedy": "R2", "status": "OFFLINE_REPLAY_READY", "authority": "NONE",
+     "criterion": "기록된 12회차를 재생해 seed 17 round 2만 NO_SEMANTIC_CHANGE로 바뀌고 나머지 7개 후보의 gate 결정은 그대로일 때 채택한다."},
+    {"id": "A3", "remedy": "R3", "status": "OFFLINE_REPLAY_READY", "authority": "NONE",
+     "criterion": "재생에서 생략되는 gate 호출이 기록상 예측 차이 0인 비교(12/36)와 정확히 같을 때 채택한다."},
+    {"id": "A4", "remedy": "R4", "status": "NOT_RUN", "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+     "criterion": "네이티브 예측 경로에 수치 분포를 기록하고, 노출되지 않은 새 문항에서 AUROC 차이(수치 − 문자열)의 95% 구간이 0을 넘을 때 채택한다."},
+    {"id": "A5", "remedy": "R5", "status": "NOT_RUN", "authority": "NONE",
+     "criterion": "3리터럴보다 큰 규칙으로 생성한 과제를 포함해 열거 탐색과 LLM 제안을 같은 학습 구간에서 비교하고, 가설 공간 밖에서 열거 탐색이 틀린 후보를 내지 않을 때(맞는 후보가 없으면 없다고 보고) 채택한다."},
+    {"id": "A6", "remedy": "R6", "status": "NOT_RUN", "authority": "OWNER_APPROVAL_FOR_MODEL_CALLS",
+     "criterion": "같은 과제·같은 규칙에서 형식만 바꿔 LLM 실행 정답을 비교하고, 두 seed 모두 구조화 형식이 2/64 이상 높을 때 채택한다."},
+    {"id": "A7", "remedy": "R7", "status": "NOT_RUN", "authority": "NONE",
+     "criterion": "ORDER BY가 있는 질의의 순서를 확인하는 테스트를 추가하고, 기존 KG·workspace 테스트가 모두 통과할 때 채택한다."}
+  ],
+  "weaknesses": [
+    {"id": "W1", "name": "LLM이 저장된 규칙을 실행하지 못한다", "severity": "HIGH", "stage": "ST4", "evidence": ["EV1", "EV2", "EV3"], "causes": ["C1", "C2"], "remedies": ["R1", "R6"]},
+    {"id": "W2", "name": "의미 변경을 문자열로 판정한다", "severity": "MEDIUM", "stage": "ST2", "evidence": ["EV4"], "causes": ["C3"], "remedies": ["R2", "R3"]},
+    {"id": "W3", "name": "불확실성이 오답 위험을 나타내지 못한다", "severity": "MEDIUM", "stage": "ST5", "evidence": ["EV5", "EV6"], "causes": ["C4"], "remedies": ["R4"]},
+    {"id": "W4", "name": "과제가 바뀌면 새 규칙을 찾지 못한다", "severity": "HIGH", "stage": "ST1", "evidence": ["EV7", "EV8"], "causes": ["C5"], "remedies": ["R5"]},
+    {"id": "W5", "name": "근거 그래프 질의가 ORDER BY를 무시한다", "severity": "LOW", "stage": "ST6", "evidence": ["EV9"], "causes": ["C6"], "remedies": ["R7"]}
+  ]
+}

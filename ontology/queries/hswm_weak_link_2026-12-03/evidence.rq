@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+PREFIX kg: <https://hswm.invalid/kg-bundle-rdf/v1/>
+# queryKgBundle sorts rows by canonical JSON and ignores ORDER BY (W5), so the leading ?a_* variable is the sort key.
+SELECT ?a_key ?evidence ?name ?metric ?value ?calls ?path ?sha (GROUP_CONCAT(DISTINCT ?wid; separator=" ") AS ?weaknesses) WHERE {
+ ?e a role:WL_EVIDENCE ; p:evidence_id ?evidence ; p:name ?name ; p:metric ?metric ; p:value ?value ;
+    p:model_calls ?calls ; p:result_path ?path ; p:result_sha256 ?sha .
+ OPTIONAL { ?w a role:WL_WEAKNESS ; r:REFERENCES ?e ; p:weakness_id ?wid . }
+ BIND(?evidence AS ?a_key)
+} GROUP BY ?a_key ?evidence ?name ?metric ?value ?calls ?path ?sha

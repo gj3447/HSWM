@@ -7,6 +7,10 @@
 
 정답 근거가 주석된 공개 SciFact 149쌍에서 사례별 문장 예산을 같게 두고 두 방법 모두 총 206문장을 골랐다. 참조 근거 집합을 완전히 회수한 경우는 HSWM 115쌍, 단어 TF–IDF 79쌍이었다. 양쪽 성공 76, HSWM만 39, TF–IDF만 3, 양쪽 실패 31이다. 최종 라벨까지 유효해야 문장을 인정한 보수적 대조는 114 대 79였다. 기존 243쌍의 세 범주 판정과 반박 후보 선택을 별도로 보고했다. [연구노트](_research/completion_evidence_learning_v1/scifact-review-paper-20261203.md) · [출처와 검산 영수증](_research/completion_evidence_learning_v1/receipts/ea5434aedf530524ea2aa13ec606610300740f0f02625295f7ad25883f5e019d.json).
 
+## 2026-12-03 — 구간 이름까지 형으로 제한한 질의 디코딩 (E18)
+
+`8dc3c5d`의 `workspaceQuerySegmentLabels`는 근거에 실제로 있는 구간 표시를 뽑고, `workspaceQueryPattern`은 `IN` 뒤에 그 이름만 허용한다. 소비자 native E18(사전 등록 `fda89d8`, 480회, 기록 `8451c03`)은 발표 자료의 섞인 분할(E15 설계)에서 디코딩 패턴만 바꿔 다시 돌렸다. 가드 적용 개수는 30/40 대 현재 extract/explain 9/40(21/0, p=9.5e-7)로, E15의 23/40보다 올랐다. 답하지 못한 개수 질의는 8에서 2로 줄었고 지어낸 구간 이름은 0이다. 생성 부정 28 대 26, 사람 작성 20 대 19, 언어 밖 개수 4 대 4로 나빠지지 않았다. 언어 밖 조건에서 모델은 여전히 `UNSUPPORTED`를 고르지 않아 코드의 보기 검사가 유일한 방어다. 두 문서, 4B 모델 하나, AI 템플릿 문항의 진단이다. [소비자 README E18](https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/8451c03/README.md).
+
 ## 2026-12-03 — 두 번째 문서 재현과 형 기반 질의 디코딩
 
 소비자 native E16(사전 등록 `b4ee2db`, 262회)은 E15 설계를 HSWM 연구 지도 주제 `causal_composition_experiment_spine`(`58f1d4f`, 42개 절 → 6개 부)에서 다시 돌렸다. 이 문서는 한국어 문장에 영어 용어가 섞인 AI 요약 문서이고, 문항은 코드가 정답을 계산하는 방식으로 생성했다. 이 문서에서는 native extract/explain이 부정 문항에 약했다(TRAIN 12/30). v3 정책은 `SELECT`를 TRAIN에서 16/16 맞혔고, AUDIT 24/30문항에 골랐다. 가드 적용 답은 부정 27/30 대 14/30(13/0, p=2.4e-4), 개수 18/32 대 2/32다. E15에서 query를 고르지 않은 이유가 native가 이미 잘하는 문서였기 때문이라는 해석이, 반대 조건에서 확인됐다. 개수 query 16개는 답하지 못했고, 그중 12개는 개수 질문을 `SELECT`로 옮긴 문법 혼동이었다. `89c4a1c`의 `workspaceQueryPattern`은 선언된 답 구조로 디코딩 문법을 좁힌다(숫자형은 COUNT, 용어형은 SELECT). 같은 조건의 E17(사전 등록 `d2d77d2`, 262회)에서는 이 혼동이 0이 됐고, 개수 27/32 대 4/32(23/0, p=2.4e-7), 부정 27/30 대 16/30(11/0, p=9.8e-4)였다. 남은 실패 5개는 구간 이름 오류다. 두 문서, 4B 모델 하나, AI 템플릿 문항의 진단이다. [소비자 README E16–E17](https://github.com/gj3447/HOW_TO_AGENT_UNIVERSE/blob/13b2b02/README.md).

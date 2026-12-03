@@ -195,3 +195,10 @@ code changed. Consumer E15 (preregistered `2f6e5b1`, 480 native calls, `0bf9b7e`
   - Counts compiled as SELECT went from 12 to 0.
   - Guarded counts scored 27/32 vs 4/32 (23/0, p=2.4e-7), and negation 27/30 vs 16/30.
   - The remaining failures are segment labels. These are a finite, caller-known set and can be typed the same way.
+
+## Addendum 10 (2026-12-03): segment-typed decoding on the seminar (E18)
+
+HSWM `8dc3c5d` types the `IN` label by the markers present in the evidence. Consumer E18 (preregistered `fda89d8`, 480 native calls,
+`8451c03`) reran the E15 seminar design with only the decoding pattern changed: guarded counts 30/40 vs 9/40 (21/0, p=9.5e-7; E15 23/40),
+unanswered in-language count queries 8 → 2, no invented labels, other kinds not worse (28 vs 26, 20 vs 19, 4 vs 4). The model still
+never returns `UNSUPPORTED` for out-of-language conditions; the code-side option check remains the only defence there.

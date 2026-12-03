@@ -3,6 +3,10 @@
 > 체크인 코드와 직접 측정으로 재현 가능한 현재 결과만 요약한다.
 > 삭제된 개인 판정·감사·오케스트레이션 계층의 기록은 현재 권위가 없으며 복원하지 않는다.
 
+## 2026-12-03 — 영·한 프리프린트 v1.1과 2026년 공개 모델 대조
+
+같은 공식 SciFact dev 61쌍의 세 범주 라벨에서 Gemma 4 E4B QAT Q4_0이 50건, HSWM 독립 추론 판정이 42건을 맞혔다. 지지 22/26과 반박 6/10은 같았고, 근거 부족은 22/25 대 14/25였다. Gemma만 정답 13, HSWM만 정답 5(양측 정확 p=0.096). 저자 공개 판정과 원문을 검증한 별도 train 107쌍은 HSWM 80, Qwen3-8B 77, Llama 3.1-8B 79, Mistral-7B 79건이었다. 모두 지지 또는 반박이며 dev 교집합은 0이다. [영문 원고](_research/completion_evidence_learning_v1/hswm-scifact-paper.en.md) · [검토 가능한 결합빈도와 출처](_research/completion_evidence_learning_v1/receipts/4f6df1c028f67d2976081ab75599cefb46b805dc584eee934713cf1542a4e113.json).
+
 ## 2026-12-03 — 세 공동저자의 공개 논문과 VeriSci 61쌍 실측
 
 초공동의 용사 · 라경준 · 메타휴모토닉 공동 연구. 공식 dev의 동일 61쌍에서 라벨 정답은 HSWM 42 대 VeriSci–SciBERT 35, 인용까지 맞힌 경우는 38 대 28이었다. HSWM만 라벨 정답 20, VeriSci만 13으로 양측 정확 검정 p=0.296이다. 실제 근거 부족은 VeriSci가 19/25, HSWM이 14/25를 맞혔다. 관리 실행 `56ce29dc76f24880849a51b21772a068`은 종료 코드 0이었다. [논문](_research/completion_evidence_learning_v1/hswm-scifact-paper.md) · [새 영수증](_research/completion_evidence_learning_v1/receipts/bebc8036181ef69d6d5e1da2923655cac28f24e83c11d53fa196bb7c96cf204e.json).

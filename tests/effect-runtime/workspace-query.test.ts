@@ -6,10 +6,10 @@ import { expect, it } from "vitest"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
-import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS,
+import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
-import { answerWorkspaceCountQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  parseWorkspaceCountQuery } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
+  HSWM_WORKSPACE_QUERY_PATTERN, parseWorkspaceCountQuery, parseWorkspaceQuery } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -136,3 +136,64 @@ it("withholds positive reward from an unanswerable query and keeps legacy partit
     }).pipe(Effect.provide(layer(legacy)), Effect.provide(NodePosixServicesLive)))
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(legacy, { recursive: true, force: true }) }
 }, 120000)
+
+it("v2 selects the one declared option term that is (not) written, and refuses undeclared or ambiguous selections", () => {
+  const terms = { OPT_A: "LLMs", OPT_B: "HKG", OPT_C: "Reluvator", OPT_D: "agent-LLM" }
+  expect(unwrap(parseWorkspaceQuery("SELECT ABSENT IN p01"))).toEqual({ kind: "SELECT", polarity: "ABSENT", segment: "p01" })
+  expect(unwrap(parseWorkspaceQuery("COUNT DISTINCT ALL_CAPS"))).toMatchObject({ unit: "DISTINCT", kind: "ALL_CAPS" })
+  expect(new RegExp(HSWM_WORKSPACE_QUERY_PATTERN).test("SELECT PRESENT")).toBe(true)
+  expect(answerWorkspaceQuery(evidence, "SELECT ABSENT IN p01", { optionTerms: terms })).toMatchObject({ status: "ANSWERED", answer: "OPT_C" })
+  expect(answerWorkspaceQuery(evidence, "SELECT ABSENT IN p02", { optionTerms: terms }).status).toBe("NO_OPTION") // all four absent from p02
+  expect(answerWorkspaceQuery(evidence, "SELECT PRESENT", { optionTerms: { A: "Agent agents", B: "zzz" } })).toMatchObject({ status: "ANSWERED", answer: "A" })
+  expect(answerWorkspaceQuery(evidence, "SELECT ABSENT IN p01").status).toBe("NO_OPTION") // no declared terms
+  expect(answerWorkspaceQuery(evidence, "COUNT DISTINCT PREFIX llm IN p01", { optionTerms: terms }).status).toBe("NO_OPTION") // a count cannot answer term options
+  expect(answerWorkspaceQuery(evidence, "COUNT DISTINCT PREFIX llm IN p01", { numericOptions: options })).toMatchObject({ status: "ANSWERED", answer: "TWO" })
+})
+
+it("a v2 partition learns from declared answer structure: query for declared options, extract/explain otherwise", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-v2-"))
+  try {
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v2" })
+      const cell = { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 }
+      const kinds = {
+        count: { question: "p01 distinct llm words?", numericOptions: options, expected: "TWO", query: "COUNT DISTINCT PREFIX llm IN p01", guess: "FOUR" },
+        select: { question: "which is not written on p01?", optionTerms: { OPT_A: "LLMs", OPT_B: "HKG", OPT_C: "Reluvator" }, expected: "OPT_C", query: "SELECT ABSENT IN p01", guess: "OPT_A" },
+        other: { question: "what is the part title?", expected: "Part", query: "UNSUPPORTED", guess: "Part" }
+      }
+      const run = (k: keyof typeof kinds, mode: "TRAIN" | "AUDIT") => {
+        const item = kinds[k]
+        return executeWorkspaceActivation(runtime, source(), { question: item.question, intent: "EXPLAIN", mode, cell,
+          ...("numericOptions" in item ? { numericOptions: item.numericOptions } : {}), ...("optionTerms" in item ? { optionTerms: item.optionTerms } : {}) }, {
+          http: { postJson: (r: { body: Uint8Array }) => reply(new TextDecoder().decode(r.body).includes("hswm-workspace-query/v2") ? item.query : item.guess) },
+          admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+          evaluate: (execution: { trace: { prediction: string } | null }) => Effect.succeed({ reward: Number(execution.trace?.prediction === item.expected), observed: item.expected, source: "FIXTURE_ORACLE", continue: true })
+        })
+      }
+      for (let i = 0; i < 5; i++) for (const k of ["count", "select", "other"] as const) yield* run(k, "TRAIN")
+      const audited = { count: yield* run("count", "AUDIT"), select: yield* run("select", "AUDIT"), other: yield* run("other", "AUDIT") }
+      expect(audited.count.operator).toBe("query")
+      expect(audited.count.answer).toBe("TWO")
+      expect(audited.select.operator).toBe("query")
+      expect(audited.select.answer).toBe("OPT_C")
+      expect(audited.other.operator).not.toBe("query")
+      expect(audited.other.answer).toBe("Part")
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}, 300000)
+
+it("rejects declared option terms on a v1 partition", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-v1-"))
+  try {
+    await Effect.runPromise(Effect.gen(function* () {
+      const runtime = yield* CanonicalAtomV2DurableRuntime
+      yield* seedWorkspaceActivation(runtime, source(), { operators: WORKSPACE_OPERATORS })
+      const bad = yield* Effect.either(executeWorkspaceActivation(runtime, source(), { question: "q", intent: "EXPLAIN", mode: "TRAIN", optionTerms: { A: "x" },
+        cell: { base_url: "https://fixture.invalid/v1", model: "SCRIPTED_NOT_PROVIDER", max_tokens: 64 } }, {
+        http: { postJson: () => reply("x") }, admit: (p: { candidate: unknown }) => runtime.submit(p.candidate),
+        evaluate: () => Effect.succeed({ reward: 0, observed: "x", source: "FIXTURE_ORACLE", continue: true }) }))
+      expect(Either.isLeft(bad)).toBe(true)
+    }).pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}, 60000)

@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+# Which blocker stops which remedies, and which ordered step resolves it, run by whom, in what state, with which result bytes.
+SELECT ?order ?step ?name ?executor ?state ?repository ?targets ?doneWhen ?result ?resultSha ?blocker ?blockerState ?resolution
+       (GROUP_CONCAT(DISTINCT ?depId; separator=" ") AS ?dependsOn) (GROUP_CONCAT(DISTINCT ?remedyId; separator=" ") AS ?advances) WHERE {
+ ?k a role:WL_STEP ; p:step_id ?step ; p:step_order ?order ; p:name ?name ; p:executor ?executor ; p:step_state ?state ;
+    p:repository ?repository ; p:targets ?targets ; p:done_when ?doneWhen ; p:result_path ?result ; p:result_sha256 ?resultSha .
+ ?b a role:WL_BLOCKER ; p:blocker_id ?blocker ; p:blocker_state ?blockerState ; p:resolution ?resolution ; r:REFERENCES ?k .
+ OPTIONAL { ?k r:REFERENCES ?dep . ?dep a role:WL_STEP ; p:step_id ?depId . }
+ OPTIONAL { ?k r:REFERENCES ?rm . ?rm a role:WL_REMEDY ; p:remedy_id ?remedyId . }
+} GROUP BY ?order ?step ?name ?executor ?state ?repository ?targets ?doneWhen ?result ?resultSha ?blocker ?blockerState ?resolution
+ORDER BY ?order ?blocker

@@ -222,7 +222,7 @@
       "action": "닫힌 문법으로 파싱되는 관계 규칙은 코드가 계산하고 LLM은 규칙 제안과 파싱되지 않는 관계에만 쓴다. 파싱 실패는 명시적으로 LLM 경로로 보낸다.",
       "implementation_state": "LIBRARY_ADDED",
       "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
-      "blocker": "실행 경로 연결 대상(canonical-atom-v2-llm-semantic-runtime.ts)이 다른 세션의 미커밋 수정 중이다. 채택 실험 A1은 모델 호출 owner 승인이 필요하다."
+      "blocker": "결정적 실행 우선 라우터(deterministic-semantic-prediction.ts, K3)로 런타임 파일을 건드리지 않고 우회했다. LLM 의미 런타임 기본 경로 연결(K5)은 다른 세션의 미커밋 수정이 커밋된 뒤 하고, 채택 실험 A1(K6)은 모델 호출 owner 승인이 필요하다."
     },
     {
       "id": "R2",
@@ -239,7 +239,7 @@
       "action": "semanticChanged를 진리표(또는 BDD) 비교로 계산한다. 파싱되지 않는 규칙은 지금처럼 문자열 비교로 둔다.",
       "implementation_state": "LIBRARY_ADDED",
       "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
-      "blocker": "semanticChanged가 있는 HSWM_LIKENESS 하네스 run*.mjs가 다른 세션의 미추적 파일이다. 소유자 확인 뒤 semanticChange() 호출로 한 줄 교체한다."
+      "blocker": "1차 지속학습 하네스에 적용했다(HSWM_LIKENESS ca18374, K1; 두 구현 동치 K2). 2차 하네스(continuous-learning-v2)는 다른 세션의 미커밋 파일이라 커밋 뒤 같은 패치를 넣는다(K4)."
     },
     {
       "id": "R3",
@@ -259,7 +259,7 @@
       "action": "결정적 실행 아래에서 진리표가 같은 과제의 before·after 비교는 모델 호출 없이 동일로 기록한다.",
       "implementation_state": "LIBRARY_ADDED",
       "implementation_path": "src/hswm/effect-runtime/src/boolean-rule-domain.ts",
-      "blocker": "R2와 같은 하네스 소유 문제, 그리고 R1의 실행 경로 연결이 먼저 필요하다."
+      "blocker": "결정된 비교를 실제로 생략하면 gate 증거의 프로토콜이 바뀐다. 다음 실험(A1)의 사전 등록에 생략 규칙을 넣어 새 프로토콜 판본으로 실행한다."
     },
     {
       "id": "R4",
@@ -472,6 +472,227 @@
       "remedies": [
         "R7"
       ]
+    }
+  ],
+  "blockers": [
+    {
+      "id": "B1",
+      "name": "실행 경로 파일이 다른 세션의 미커밋 수정 중",
+      "kind": "OTHER_SESSION_UNCOMMITTED",
+      "state": "PARTIAL",
+      "blocks": [
+        "R1",
+        "R4"
+      ],
+      "detail": "src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.ts 에 다른 세션의 미커밋 수정(+85/-10)이 있다.",
+      "resolution": "그 파일을 고치지 않고, 결정적 실행을 먼저 시도하고 파싱되지 않을 때만 기존 LLM 경로로 넘기는 별도 라우터 모듈을 둔다. 런타임 기본 경로 연결은 그 세션의 커밋 뒤에 한다."
+    },
+    {
+      "id": "B2",
+      "name": "지속학습 하네스 소유 문제",
+      "kind": "OTHER_SESSION_UNCOMMITTED",
+      "state": "PARTIAL",
+      "blocks": [
+        "R2",
+        "R3"
+      ],
+      "detail": "재확인 결과 1차 하네스 tools/continuous-learning/run.mjs 와 graph.mjs 는 커밋되어 있고 수정 중이 아니다. 미커밋은 2차 하네스 tools/continuous-learning-v2/ 뿐이다.",
+      "resolution": "1차 하네스에 대수 판정을 바로 넣고 검증기(graph.mjs)도 같이 고친다. 기존 기록은 문자열 판정으로 계속 검증된다. 2차 하네스는 그 세션 커밋 뒤 같은 패치를 넣는다."
+    },
+    {
+      "id": "B3",
+      "name": "모델 호출 owner 승인 없음",
+      "kind": "OWNER_APPROVAL",
+      "state": "OPEN",
+      "blocks": [
+        "R1",
+        "R4",
+        "R6"
+      ],
+      "detail": "A1, A4, A6 은 모델 호출이 필요하고 HSWM 규칙상 목적·endpoint·호출 상한·만료·철회 방법을 담은 owner 승인이 있어야 한다.",
+      "resolution": "사용자가 다섯 항목을 정해 승인하면 A1 부터 사전 등록 후 실행한다."
+    },
+    {
+      "id": "B4",
+      "name": "새 workspace 항목이 constitution 에서 연결되지 않음",
+      "kind": "OTHER_SESSION_UNCOMMITTED",
+      "state": "OPEN",
+      "blocks": [],
+      "detail": "ontology/workspace/constitution/*.v1.json 6개 수정과 v5 파일 2개가 다른 세션의 미커밋 작업이다. workspace-navigation 테스트의 도달성 검사가 실패한다.",
+      "resolution": "그 세션의 v5 이전이 커밋된 뒤 새 항목(category-theory, abstract-algebra, weak-link 등)의 라우팅을 추가한다.",
+      "impact": "workspace-navigation 테스트의 constitution 도달성"
+    }
+  ],
+  "steps": [
+    {
+      "id": "K1",
+      "order": 1,
+      "name": "1차 하네스 semanticChanged 를 불 대수 판정으로 교체",
+      "executor": "SELF",
+      "state": "DONE",
+      "resolves": [
+        "B2"
+      ],
+      "advances": [
+        "R2"
+      ],
+      "depends_on": [],
+      "repository": "HSWM_LIKENESS",
+      "targets": [
+        "tools/continuous-learning/semantic-change.mjs",
+        "tools/continuous-learning/run.mjs",
+        "tools/continuous-learning/graph.mjs"
+      ],
+      "done_when": "새 라운드는 과제별 대수 판정과 근거를 기록하고, 검증기는 기록된 방식(대수 또는 기존 문자열)으로 다시 계산해 일치를 요구한다.",
+      "result_path": "_research/hswm_weak_link_v1/harness-patch.result.v1.json"
+    },
+    {
+      "id": "K2",
+      "order": 2,
+      "name": "하네스 판정과 HSWM 모듈의 동치 및 기록 재생",
+      "executor": "SELF",
+      "state": "DONE",
+      "resolves": [
+        "B2"
+      ],
+      "advances": [
+        "R2"
+      ],
+      "depends_on": [
+        "K1"
+      ],
+      "repository": "HSWM",
+      "targets": [
+        "_research/hswm_weak_link_v1/harness_parity.mjs"
+      ],
+      "done_when": "기록된 모든 라운드의 부모·후보 규칙 쌍과 과제에서 두 구현의 판정이 같고, 하네스 모듈로 재생한 gate 결정 변화가 A2 와 같다.",
+      "result_path": "_research/hswm_weak_link_v1/harness-parity.result.v1.json"
+    },
+    {
+      "id": "K3",
+      "order": 3,
+      "name": "결정적 실행 우선 예측 라우터",
+      "executor": "SELF",
+      "state": "DONE",
+      "resolves": [
+        "B1"
+      ],
+      "advances": [
+        "R1"
+      ],
+      "depends_on": [],
+      "repository": "HSWM",
+      "targets": [
+        "src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts"
+      ],
+      "done_when": "모든 사례의 규칙이 파싱되고 입력이 완전하면 비트열 예측을 코드로 내고, 아니면 이유와 함께 기존 LLM 경로로 넘긴다. 기존 런타임 파일은 바꾸지 않는다.",
+      "result_path": "src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts"
+    },
+    {
+      "id": "K4",
+      "order": 4,
+      "name": "2차 하네스에 같은 패치",
+      "executor": "OTHER_SESSION",
+      "state": "WAITING",
+      "resolves": [
+        "B2"
+      ],
+      "advances": [
+        "R2"
+      ],
+      "depends_on": [
+        "K1"
+      ],
+      "repository": "HSWM_LIKENESS",
+      "targets": [
+        "tools/continuous-learning-v2/run.mjs",
+        "tools/continuous-learning-v2/run-assisted.mjs"
+      ],
+      "done_when": "그 세션이 2차 하네스를 커밋한 뒤 K1 과 같은 판정·검증을 넣는다.",
+      "result_path": null
+    },
+    {
+      "id": "K5",
+      "order": 5,
+      "name": "라우터를 LLM 의미 런타임 기본 경로에 연결",
+      "executor": "OTHER_SESSION",
+      "state": "WAITING",
+      "resolves": [
+        "B1"
+      ],
+      "advances": [
+        "R1",
+        "R4"
+      ],
+      "depends_on": [
+        "K3"
+      ],
+      "repository": "HSWM",
+      "targets": [
+        "src/hswm/effect-runtime/src/canonical-atom-v2-llm-semantic-runtime.ts"
+      ],
+      "done_when": "그 세션이 런타임 파일을 커밋한 뒤 결정적 예측도 같은 trace 계약으로 기록되게 한다.",
+      "result_path": null
+    },
+    {
+      "id": "K6",
+      "order": 6,
+      "name": "A1: 결정적 실행기로 지속학습 재실행",
+      "executor": "USER_APPROVAL",
+      "state": "WAITING",
+      "resolves": [
+        "B3"
+      ],
+      "advances": [
+        "R1"
+      ],
+      "depends_on": [
+        "K1",
+        "K3"
+      ],
+      "repository": "HSWM_LIKENESS",
+      "targets": [],
+      "done_when": "owner 승인 후 새 seed 두 개로 사전 등록해 실행하고 A1 기준으로 판정한다.",
+      "result_path": null
+    },
+    {
+      "id": "K7",
+      "order": 7,
+      "name": "A4, A6: 토큰 확률과 규칙 형식 비교",
+      "executor": "USER_APPROVAL",
+      "state": "WAITING",
+      "resolves": [
+        "B3"
+      ],
+      "advances": [
+        "R4",
+        "R6"
+      ],
+      "depends_on": [
+        "K6"
+      ],
+      "repository": "HSWM",
+      "targets": [],
+      "done_when": "owner 승인 후 사전 등록해 실행한다.",
+      "result_path": null
+    },
+    {
+      "id": "K8",
+      "order": 8,
+      "name": "새 workspace 항목 constitution 라우팅",
+      "executor": "OTHER_SESSION",
+      "state": "WAITING",
+      "resolves": [
+        "B4"
+      ],
+      "advances": [],
+      "depends_on": [],
+      "repository": "HSWM",
+      "targets": [
+        "ontology/workspace/constitution/"
+      ],
+      "done_when": "v5 이전이 커밋된 뒤 라우팅을 추가하고 workspace-navigation 도달성 검사를 통과시킨다.",
+      "result_path": null
     }
   ]
 }

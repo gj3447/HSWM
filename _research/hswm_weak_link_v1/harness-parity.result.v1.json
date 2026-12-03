@@ -1,0 +1,344 @@
+{
+  "schema": "hswm-weak-link-harness-parity/v1",
+  "inputs": {
+    "moduleSha256": "0d25cb215aa4f9e98369890ff116b1a2bdf988960349ddfeb0743a881a2cbf32",
+    "portSha256": "e988af7fedbef2dd8150cfec638ab77b4fdda71405a03226d4445103ed6ce637",
+    "gateModuleSha256": "7269f44fac0eb9496069807d3344476db0e65120f51609e9d2fdc38e5ac5e7ef"
+  },
+  "totals": {
+    "rulePairsTimesControllers": 16,
+    "agreeing": 16,
+    "booleanBasis": 16,
+    "replayedRounds": 8,
+    "decisionsChanged": 1,
+    "replayMatchesA2": true
+  },
+  "step": {
+    "K2": "DONE"
+  },
+  "legacyRun": [
+    {
+      "round": 1,
+      "recordedStringChanged": false,
+      "schema": "hswm-continual-semantic-change/v1",
+      "changed": false,
+      "stringChanged": false,
+      "perTask": {
+        "controller-A": {
+          "changed": false,
+          "basis": "BOOLEAN_FUNCTION"
+        },
+        "controller-B": {
+          "changed": false,
+          "basis": "BOOLEAN_FUNCTION"
+        }
+      }
+    },
+    {
+      "round": 2,
+      "recordedStringChanged": false,
+      "schema": "hswm-continual-semantic-change/v1",
+      "changed": false,
+      "stringChanged": false,
+      "perTask": {
+        "controller-A": {
+          "changed": false,
+          "basis": "BOOLEAN_FUNCTION"
+        },
+        "controller-B": {
+          "changed": false,
+          "basis": "BOOLEAN_FUNCTION"
+        }
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-1",
+      "task": "controller-C15",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-1",
+      "task": "controller-D15",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-2",
+      "task": "controller-C15",
+      "module": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-2",
+      "task": "controller-D15",
+      "module": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-1",
+      "task": "controller-C15",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-1",
+      "task": "controller-D15",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-2",
+      "task": "controller-C15",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-2",
+      "task": "controller-D15",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-1",
+      "task": "controller-E18",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-1",
+      "task": "controller-F18",
+      "module": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-2",
+      "task": "controller-E18",
+      "module": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-2",
+      "task": "controller-F18",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-1",
+      "task": "controller-E18",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-1",
+      "task": "controller-F18",
+      "module": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-2",
+      "task": "controller-E18",
+      "module": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": false,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-2",
+      "task": "controller-F18",
+      "module": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "port": {
+        "changed": true,
+        "basis": "BOOLEAN_FUNCTION"
+      },
+      "same": true
+    }
+  ],
+  "decisions": [
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-1",
+      "decision": "ACCEPT_CANDIDATE",
+      "reasons": [],
+      "changed": false
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-17/round-2",
+      "decision": "RETAIN_PARENT",
+      "reasons": [
+        "NO_SEMANTIC_CHANGE",
+        "INSUFFICIENT_FRESH_GAIN"
+      ],
+      "changed": true
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-1",
+      "decision": "ACCEPT_CANDIDATE",
+      "reasons": [],
+      "changed": false
+    },
+    {
+      "study": "continuous-learning-2026-10-15/assisted-experiment",
+      "round": "seed-29/round-2",
+      "decision": "RETAIN_PARENT",
+      "reasons": [
+        "INSUFFICIENT_FRESH_GAIN"
+      ],
+      "changed": false
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-1",
+      "decision": "ACCEPT_CANDIDATE",
+      "reasons": [],
+      "changed": false
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-17/round-2",
+      "decision": "ACCEPT_CANDIDATE",
+      "reasons": [],
+      "changed": false
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-1",
+      "decision": "ACCEPT_CANDIDATE",
+      "reasons": [],
+      "changed": false
+    },
+    {
+      "study": "continuous-learning-2026-10-18/experiment",
+      "round": "seed-29/round-2",
+      "decision": "ACCEPT_CANDIDATE",
+      "reasons": [],
+      "changed": false
+    }
+  ]
+}

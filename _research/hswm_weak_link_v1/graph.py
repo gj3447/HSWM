@@ -10,6 +10,7 @@ Competency questions (queries in the same folder):
   evidence.rq    Each measurement with its value and the digest of the result bytes it came from.
   plan.rq        Remedies in order with dependencies, owner, acceptance criterion and required authority.
   flow.rq        Pipeline stages, what feeds what, and their anchors into the existing graphs.
+  unblock.rq     Each blocker with what it blocks, and the ordered steps that resolve it: who runs them, state and result bytes.
   identity.rq    The user's words.
 
 Input is the authored weak-link.v1.json plus the result files it cites. No network, no model call.
@@ -31,9 +32,10 @@ SHAPES = QUERY / 'shapes.ttl'
 BUNDLE = Path('ontology/development/HSWM_WEAK_LINK_2026-12-03.v1.json')
 PREFIX = 'sym:Concept:hswm-weak-link-20261203-'
 ROOT_UID = 'sym:AbstractNode:hswm-weak-link-20261203'
-ROLES = ('WL_ROOT', 'WL_USER_SOURCE', 'WL_STAGE', 'WL_WEAKNESS', 'WL_EVIDENCE', 'WL_CAUSE', 'WL_REMEDY', 'WL_ACCEPTANCE')
+ROLES = ('WL_ROOT', 'WL_USER_SOURCE', 'WL_STAGE', 'WL_WEAKNESS', 'WL_EVIDENCE', 'WL_CAUSE', 'WL_REMEDY', 'WL_ACCEPTANCE',
+         'WL_BLOCKER', 'WL_STEP')
 MEMBERS = {'WL_STAGE': 'stages', 'WL_WEAKNESS': 'weaknesses', 'WL_EVIDENCE': 'evidence', 'WL_CAUSE': 'causes',
-           'WL_REMEDY': 'remedies', 'WL_ACCEPTANCE': 'acceptance'}
+           'WL_REMEDY': 'remedies', 'WL_ACCEPTANCE': 'acceptance', 'WL_BLOCKER': 'blockers', 'WL_STEP': 'steps'}
 EDGES = [
     ('HAS_SOURCE', 'USER_REQUEST', 'WL_ROOT', 'WL_USER_SOURCE'),
     *[('HAS_CONCEPT', role + '_MEMBERSHIP', 'WL_ROOT', role) for role in MEMBERS],
@@ -49,6 +51,10 @@ EDGES = [
     ('REFERENCES', 'REMEDY_DEPENDS_ON', 'WL_REMEDY', 'WL_REMEDY'),
     ('REFERENCES', 'REMEDY_USE_ANCHOR', 'WL_REMEDY', None),
     ('REFERENCES', 'ACCEPTED_BY', 'WL_REMEDY', 'WL_ACCEPTANCE'),
+    ('REFERENCES', 'BLOCKS', 'WL_BLOCKER', 'WL_REMEDY'),
+    ('REFERENCES', 'RESOLVED_BY', 'WL_BLOCKER', 'WL_STEP'),
+    ('REFERENCES', 'STEP_DEPENDS_ON', 'WL_STEP', 'WL_STEP'),
+    ('REFERENCES', 'STEP_ADVANCES', 'WL_STEP', 'WL_REMEDY'),
 ]
 
 
@@ -82,7 +88,8 @@ def data() -> dict:
 def make_bundle() -> dict:
     d = data()
     results = sorted({e['result_path'] for e in d['evidence']} | {a['result_path'] for a in d['acceptance'] if a['result_path']}
-                     | {r['implementation_path'] for r in d['remedies'] if r['implementation_path']})
+                     | {r['implementation_path'] for r in d['remedies'] if r['implementation_path']}
+                     | {k['result_path'] for k in d['steps'] if k['result_path']})
     paths = [DATA, DOC, USER, FOLDER / 'graph.py', *map(Path, results), *sorted(QUERY.glob('*.rq')), *sorted(QUERY.glob('*.ttl'))]
     bindings = {str(p): digest((ROOT / p).read_bytes()) for p in paths}
     nodes, relations, anchors = [], [], {}
@@ -159,6 +166,24 @@ def make_bundle() -> dict:
             edge(n, uid('cause-' + c), 'CAUSED_BY')
         for r in w['remedies']:
             edge(n, uid('remedy-' + r), 'REMEDIED_BY')
+    for b in d['blockers']:
+        n = node('blocker-' + b['id'], 'WL_BLOCKER', b['name'], blocker_id=b['id'], blocker_kind=b['kind'], blocker_state=b['state'],
+                 detail=b['detail'], resolution=b['resolution'], impact=b.get('impact', ' '.join(b['blocks'])))
+        edge(root, n, 'WL_BLOCKER_MEMBERSHIP', 'HAS_CONCEPT')
+        for r in b['blocks']:
+            edge(n, uid('remedy-' + r), 'BLOCKS')
+    for k in d['steps']:
+        n = node('step-' + k['id'], 'WL_STEP', k['name'], step_id=k['id'], step_order=k['order'], executor=k['executor'],
+                 step_state=k['state'], repository=k['repository'], targets=' '.join(k['targets']), done_when=k['done_when'],
+                 result_path=k['result_path'] or '', result_sha256=bindings[k['result_path']] if k['result_path'] else '')
+        edge(root, n, 'WL_STEP_MEMBERSHIP', 'HAS_CONCEPT')
+        for dep in k['depends_on']:
+            edge(n, uid('step-' + dep), 'STEP_DEPENDS_ON')
+        for r in k['advances']:
+            edge(n, uid('remedy-' + r), 'STEP_ADVANCES')
+    for k in d['steps']:
+        for b in k['resolves']:
+            edge(uid('blocker-' + b), uid('step-' + k['id']), 'RESOLVED_BY')
     anchor_list = [{'uid': a, 'name': f'{entry}: {a.rsplit("-", 2)[-2]}-{a.rsplit("-", 1)[-1]}', 'required_labels': ['Concept']}
                    for a, entry in sorted(anchors.items())]
     return {'schema_version': 'hswm-weak-link/v1', 'bundle_uid': ROOT_UID, 'status': 'MEASURED_DIAGNOSIS_WITH_PROPOSED_REMEDIES',
@@ -241,6 +266,26 @@ def make_shapes() -> bytes:
         ' ) ;',
         ' sh:property [ sh:path p:required_authority ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("NONE" "OWNER_APPROVAL_FOR_MODEL_CALLS") ] ;',
         ' sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:class role:WL_REMEDY ; sh:minCount 1 ; sh:maxCount 1 ] .',
+        # A blocker says what it blocks and has a resolving step; the state is pinned below to the authored data.
+        'h:Blocker a sh:NodeShape ; sh:targetClass role:WL_BLOCKER ;',
+        ' sh:property [ sh:path p:blocker_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OTHER_SESSION_UNCOMMITTED" "OWNER_APPROVAL") ] ;',
+        ' sh:property [ sh:path p:blocker_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("OPEN" "PARTIAL" "RESOLVED") ] ;',
+        ' sh:property [ sh:path p:resolution ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
+        ' sh:property [ sh:path p:impact ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
+        q('WL_STEP', 1) + ' .',
+        # A step is DONE only with result bytes; an approval-gated step stays WAITING until a human approves.
+        'h:Step a sh:NodeShape ; sh:targetClass role:WL_STEP ;',
+        ' sh:property [ sh:path p:executor ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("SELF" "OTHER_SESSION" "USER_APPROVAL") ] ;',
+        ' sh:property [ sh:path p:step_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("READY" "WAITING" "DONE") ] ;',
+        ' sh:property [ sh:path p:step_order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;',
+        ' sh:property [ sh:path p:done_when ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;',
+        ' sh:property [ sh:path p:repository ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("HSWM" "HSWM_LIKENESS") ] ;',
+        ' sh:or (',
+        '  [ sh:property [ sh:path p:step_state ; sh:in ("READY" "WAITING") ] ; sh:property [ sh:path p:result_sha256 ; sh:hasValue "" ] ]',
+        '  [ sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] ; sh:property [ sh:path p:result_sha256 ; sh:pattern "^[a-f0-9]{64}$" ] ]',
+        ' ) ;',
+        ' sh:or ( [ sh:property [ sh:path p:executor ; sh:in ("SELF" "OTHER_SESSION") ] ] [ sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] ] ) ;',
+        ' sh:property [ sh:path [ sh:inversePath r:REFERENCES ] ; sh:qualifiedValueShape [ sh:class role:WL_BLOCKER ] ; sh:qualifiedMinCount 1 ] .',
         '',
         'h:Edge a sh:NodeShape ; sh:targetClass kb:Relation ;',
         ' sh:property [ sh:path kb:authorityClass ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] ;',
@@ -273,6 +318,10 @@ def make_shapes() -> bytes:
         L.append(f'h:{r["id"]}Impl a sh:NodeShape ; sh:targetNode {iri(uid("remedy-" + r["id"]))} ; sh:property [ sh:path p:implementation_state ; sh:hasValue {lit(r["implementation_state"])} ] .')
     for a in d['acceptance']:
         L.append(f'h:{a["id"]}Run a sh:NodeShape ; sh:targetNode {iri(uid("acceptance-" + a["id"]))} ; sh:property [ sh:path p:execution_status ; sh:hasValue {lit(a["status"])} ] .')
+    for b in d['blockers']:
+        L.append(f'h:{b["id"]}State a sh:NodeShape ; sh:targetNode {iri(uid("blocker-" + b["id"]))} ; sh:property [ sh:path p:blocker_state ; sh:hasValue {lit(b["state"])} ] .')
+    for k in d['steps']:
+        L.append(f'h:{k["id"]}State a sh:NodeShape ; sh:targetNode {iri(uid("step-" + k["id"]))} ; sh:property [ sh:path p:step_state ; sh:hasValue {lit(k["state"])} ] .')
     for w in d['weaknesses']:
         L.append(f'h:{w["id"]}Severity a sh:NodeShape ; sh:targetNode {iri(uid("weakness-" + w["id"]))} ; sh:property [ sh:path p:severity ; sh:hasValue {lit(w["severity"])} ] .')
     return ('\n'.join(L) + '\n').encode()

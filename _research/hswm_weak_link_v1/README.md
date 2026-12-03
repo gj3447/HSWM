@@ -126,6 +126,28 @@ LLM 학습기가 D15에서 내지 못한 `pressed AND (power OR blueLamp)`가 �
   - 주석이나 문자열 안의 `ORDER BY`는 무시하는지 검사한다.
   - ORDER BY가 없으면 canonical 순서가 유지되는지 검사한다.
 
+## 막힌 것 풀기 (같은 날)
+
+막힌 것(B1–B4)과 그것을 푸는 단계(K1–K8)를 그래프에 넣었다. 단계마다 실행 주체(`SELF`, `OTHER_SESSION`, `USER_APPROVAL`),
+상태, 완료 조건, 결과 파일 해시를 가진다. 모양 규칙상 `DONE`은 결과 해시가 있어야 하고, 승인이 필요한 단계는 `WAITING`에서 바뀔 수 없다.
+
+| 막힌 것 | 상태 | 푸는 단계 |
+| --- | --- | --- |
+| B1 런타임 파일이 다른 세션 미커밋 수정 중 | 부분 해결 | K3 완료(우회 라우터), K5 대기 |
+| B2 하네스 소유 | 부분 해결 | K1·K2 완료(1차 하네스), K4 대기(2차 하네스) |
+| B3 모델 호출 승인 없음 | 열림 | K6, K7 승인 대기 |
+| B4 constitution 라우팅 | 열림 | K8 대기 |
+
+- **재확인으로 바뀐 사실:** 1차 하네스 `tools/continuous-learning/run.mjs`, `graph.mjs`는 커밋되어 있고 수정 중이 아니었다. 미커밋은 2차 하네스뿐이었다.
+- **K1** (HSWM_LIKENESS `ca18374`): gate의 `semanticChanged`를 과제별 불 함수 비교로 바꿨다. 근거(`BOOLEAN_FUNCTION`/`STRING_FALLBACK`)를 라운드에 기록한다.
+  - 검증기 `graph.mjs`도 기록된 방식대로 다시 계산한다. 이전 기록은 문자열 비교로 계속 검증된다.
+  - [harness_patch_check.mjs](harness_patch_check.mjs): 기존 실행 검증 통과, 새 형식 사본 통과, 판정을 뒤집은 사본은 거부. 결과는 [harness-patch.result.v1.json](harness-patch.result.v1.json).
+- **K2**: [harness_parity.mjs](harness_parity.mjs). 하네스용 이식본과 HSWM 모듈이 기록된 규칙 쌍 × 과제 16개에서 모두 같은 답을 낸다.
+  하네스 이식본으로 재생한 gate 결정 변화도 A2와 같다(8회차 중 1회). 결과는 [harness-parity.result.v1.json](harness-parity.result.v1.json).
+- **K3**: `src/hswm/effect-runtime/src/deterministic-semantic-prediction.ts`. 모든 사례의 규칙이 파싱되고 입력이 갖춰지면 비트열 예측을 코드로 낸다.
+  아니면 이유(`UNPARSED_RULE`, `MISSING_INPUT`, `EVENT_NOT_CASES` 등)와 함께 호출자가 준 LLM 예측을 그대로 실행한다. 기존 런타임 파일은 바꾸지 않았다.
+- 남은 것: K4·K5·K8은 다른 세션의 커밋 뒤, K6·K7은 모델 호출 owner 승인 뒤에 한다. R3의 실제 호출 생략은 프로토콜이 바뀌므로 A1 사전 등록에 넣는다.
+
 ## 표준 그래프
 
 [weak-link.v1.json](weak-link.v1.json)이 저작 데이터다. [graph.py](graph.py)는 이 데이터로 네이티브 KG 번들 v2
@@ -154,6 +176,7 @@ src/hswm/effect-runtime/bin/hswm-workspace query weak-link plan
 | `evidence` | 측정값과 그 결과 파일의 해시 |
 | `plan` | 처방 순서, 의존, 소유 저장소, 채택 기준, 필요한 권한 |
 | `flow` | 단계의 흐름과 기존 그래프로의 anchor |
+| `unblock` | 막힌 것별로 막는 처방, 푸는 단계의 순서·실행 주체·상태·완료 조건·결과 해시 |
 | `identity` | 사용자 원문 |
 
 질의 실행기가 `ORDER BY`를 무시하는 문제(W5)가 있어서, 각 질의는 맨 앞의 `?a_key` 변수로 정렬되도록 썼다.

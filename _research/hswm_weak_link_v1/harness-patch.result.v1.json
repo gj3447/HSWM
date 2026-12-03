@@ -1,0 +1,30 @@
+{
+  "schema": "hswm-weak-link-harness-patch-check/v1",
+  "repository": "HSWM_LIKENESS",
+  "commit": "ca1837425dbc8271c1f53cede081eaab0d6ad818",
+  "files": {
+    "tools/continuous-learning/semantic-change.mjs": "e988af7fedbef2dd8150cfec638ab77b4fdda71405a03226d4445103ed6ce637",
+    "tools/continuous-learning/run.mjs": "d187695e5cb8b011b0bdf904900d6ecfd0343737ea18a64db38d386026b730a7",
+    "tools/continuous-learning/graph.mjs": "43c0d94ae4ee636401a44e22c5d94fa0231a2ba3a67c213fc9d8e794a5ac45a5",
+    "test/continuous-learning-semantic-change.test.ts": "bf1b6cbb160b602927e0191a031c23eb6a9056902257dbd4ad5029013a38e8cb"
+  },
+  "run": ".local/continuous-learning-2026-10-11/run-001",
+  "runReportSha256": "3e4c56ba0c2db132c7dbbac051576841325202873bfa2b550b74eb9b10043bd4",
+  "verifier": {
+    "legacy": {
+      "exit": 0,
+      "error": null
+    },
+    "forward": {
+      "exit": 0,
+      "error": null
+    },
+    "tamper": {
+      "exit": 1,
+      "error": "Semantic change was not recomputed from the recorded rules"
+    }
+  },
+  "step": {
+    "K1": "DONE"
+  }
+}

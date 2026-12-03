@@ -110,3 +110,28 @@ it("rejects an acceptance claimed as passed and a hypothesis promoted to support
   node(promoted, "cause-C5").properties["cause_status"] = "SUPPORTED"
   expect(await conforms(promoted)).toBe(false)
 })
+
+it("orders the unblock plan with executor, state and result bytes per blocker", async () => {
+  const rows = await query("unblock")
+  expect([...new Set(rows.map(r => r["step"]))]).toEqual(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"])
+  for (const k of data.steps) {
+    const row = rows.find(r => r["step"] === k.id)!
+    expect([row["executor"], row["state"]]).toEqual([k.executor, k.state])
+    expect(rows.filter(r => r["step"] === k.id).map(r => r["blocker"]).sort()).toEqual([...k.resolves].sort())
+    if (k.state === "DONE") expect(row["resultSha"]).toBe(kgSha256(read(String(row["result"]))))
+    else expect(row["resultSha"]).toBe("")
+  }
+  expect(rows.filter(r => r["executor"] === "USER_APPROVAL").every(r => r["state"] === "WAITING")).toBe(true)
+  expect(rows.find(r => r["step"] === "K6")?.["dependsOn"]).toBe("K1 K3")
+})
+
+it("rejects an approval-gated step marked done, a done step without bytes and a blocker without a step", async () => {
+  const approved = load()
+  node(approved, "step-K6").properties["step_state"] = "DONE"
+  node(approved, "step-K6").properties["result_sha256"] = "a".repeat(64)
+  expect(await conforms(approved)).toBe(false)
+  const unbound = load()
+  node(unbound, "step-K1").properties["result_sha256"] = ""
+  expect(await conforms(unbound)).toBe(false)
+  expect(await conforms(drop("blocker-B4", "step-K8"))).toBe(false)
+})

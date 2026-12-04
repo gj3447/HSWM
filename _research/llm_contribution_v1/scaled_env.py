@@ -21,8 +21,8 @@ Contrasts: K-CODE HYBRID vs CODE, K-PRIOR HYBRID vs SHAM (budget-matched prior),
 Commands
   tasks   --seed S [--per-cell N] --out FILE           write the task file (no model)
   offline --tasks FILE [--budget B ...]               CODE and SHAM(m=8) accuracy per cell (no model)
-  llm     --tasks FILE --raw DIR --approval FILE --cap N   one provider call per task, raw responses saved, resumable
-  score   --tasks FILE --raw DIR --budget B              all four arms per task, contrasts and sign tests
+  llm     --tasks FILE --raw DIR --approval FILE --cap N [--profile a11|a12]   one provider call per task, raw saved, resumable
+  score   --tasks FILE --raw DIR --budget B [--profile]  all four arms per task, contrasts and sign tests
 """
 from __future__ import annotations
 
@@ -45,7 +45,14 @@ NAMINGS = ('SEMANTIC', 'ANON')
 NOISES = (0.0, 0.05)
 LITERALS = (3, 4, 5, 6)
 TRAIN, GATE, AUDIT = 48, 16, 64
-ENDPOINT, MODEL = 'http://127.0.0.1:18801/v1', 'qwen3-4b-real'
+# Provider profiles. a11 is the preregistered A11 run and stays byte-for-byte the same in behaviour.
+# a12 (A12): a larger model, and a prompt whose example table has no '| label' column the model can copy into a rule;
+# each rule is written on its own line after 'RULE:' and only such lines are parsed.
+PROFILES = {
+    'a11': {'endpoint': 'http://127.0.0.1:18801/v1', 'model': 'qwen3-4b-real', 'prompt': 'v1'},
+    'a12': {'endpoint': 'http://127.0.0.1:18800/v1', 'model': 'qwen3.8-27b', 'prompt': 'v2'},
+}
+ENDPOINT, MODEL = PROFILES['a11']['endpoint'], PROFILES['a11']['model']
 MAX_CANDIDATES = 8
 
 
@@ -232,7 +239,9 @@ def parse(text: str, names: list[str]):
     return tree  # repeated variables are allowed: the LLM is not restricted to read-once rules
 
 
-def prompt(task) -> list[dict]:
+def prompt(task, version: str = 'v1') -> list[dict]:
+    if version == 'v2':
+        return prompt_v2(task)
     names = names_of(task)
     lines = [' '.join(names) + ' | label']
     for r, l in zip(task['rows'][:TRAIN + GATE], task['observed'][:TRAIN + GATE]):
@@ -246,9 +255,28 @@ def prompt(task) -> list[dict]:
     return [{'role': 'system', 'content': 'You infer hidden Boolean rules from examples.'}, {'role': 'user', 'content': user}]
 
 
-def candidates(task, content: str) -> list:
+def prompt_v2(task) -> list[dict]:
+    names = names_of(task)
+    lines = [f'example {j + 1}: ' + ', '.join(f'{nm}={v}' for nm, v in zip(names, r)) + f' -> {l}'
+             for j, (r, l) in enumerate(zip(task['rows'][:TRAIN + GATE], task['observed'][:TRAIN + GATE]))]
+    user = (f'A hidden Boolean rule maps {task["n"]} input variables ({", ".join(names)}) to an output. '
+            f'Below are {TRAIN + GATE} examples (1 = true, 0 = false); a few outputs may be wrong.\n\n' + '\n'.join(lines) +
+            '\n\nThe rule is short: it uses at most 6 of the variables, each at most once, combined with AND, OR and NOT. '
+            'Do not list individual examples; generalize.'
+            f'\n\nPropose up to {MAX_CANDIDATES} different candidate rules, most likely first. Write each rule on its own line '
+            'in the form\nRULE: <expression>\nwhere the expression uses only the variable names above, AND, OR, NOT and parentheses. '
+            'Write nothing else on a RULE line.')
+    return [{'role': 'system', 'content': 'You infer hidden Boolean rules from examples.'}, {'role': 'user', 'content': user}]
+
+
+def candidates(task, content: str, version: str = 'v1') -> list:
     names, out = names_of(task), []
     for line in content.splitlines():
+        if version == 'v2':
+            m = re.match(r'^\s*\**\s*RULE\s*:\s*\**(.*)$', line)
+            if not m:
+                continue
+            line = m.group(1).strip().strip('*').strip()
         line = re.sub(r'^\s*(\d+[.)]|[-*])\s*', '', line).strip()
         if not line:
             continue
@@ -260,10 +288,10 @@ def candidates(task, content: str) -> list:
     return out
 
 
-def call(messages, seed: int) -> dict:
-    body = json.dumps({'model': MODEL, 'messages': messages, 'temperature': 0.7, 'top_p': 0.8, 'top_k': 20, 'seed': seed,
+def call(messages, seed: int, endpoint: str = ENDPOINT, model: str = MODEL) -> dict:
+    body = json.dumps({'model': model, 'messages': messages, 'temperature': 0.7, 'top_p': 0.8, 'top_k': 20, 'seed': seed,
                        'max_tokens': 512, 'chat_template_kwargs': {'enable_thinking': False}}).encode()
-    req = urllib.request.Request(ENDPOINT + '/chat/completions', data=body, headers={'Content-Type': 'application/json'})
+    req = urllib.request.Request(endpoint + '/chat/completions', data=body, headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read())
 
@@ -314,7 +342,8 @@ def cmd_llm(a):
     approval = json.loads(a.approval.read_text())
     if datetime.fromisoformat(approval['expiresAt'].replace('Z', '+00:00')) <= datetime.now(timezone.utc):
         sys.exit('NOT_READY: approval expired')
-    if approval['endpoint'] != ENDPOINT or approval['model'] != MODEL:
+    prof = PROFILES[a.profile]
+    if approval['endpoint'] != prof['endpoint'] or approval['model'] != prof['model'] or approval.get('profile', 'a11') != a.profile:
         sys.exit('NOT_READY: approval names another endpoint or model')
     data = json.loads(a.tasks.read_text())
     a.raw.mkdir(parents=True, exist_ok=True)
@@ -326,10 +355,10 @@ def cmd_llm(a):
             continue
         if used >= a.cap:
             sys.exit(f'NOT_READY: call cap {a.cap} reached')
-        messages = prompt(t)
+        messages = prompt(t, prof['prompt'])
         started = time.time()
         try:
-            response = call(messages, data['seed'])
+            response = call(messages, data['seed'], prof['endpoint'], prof['model'])
             status = 'OK'
         except Exception as e:  # recorded, not retried
             response, status = {'error': repr(e)}, 'ERROR'
@@ -346,7 +375,7 @@ def cmd_score(a):
     for t in data['tasks']:
         raw = json.loads((a.raw / f'{t["id"]}.json').read_text())
         content = raw['response']['choices'][0]['message']['content'] if raw['status'] == 'OK' else ''
-        llm = candidates(t, content)
+        llm = candidates(t, content, PROFILES[a.profile]['prompt'])
         s = Scorer(t)
         pool = code_pool(t, a.budget)
         acc = lambda tree: s.audit_correct(mask(tree, s.leaf, s.full))
@@ -381,7 +410,9 @@ def main():
     p = sub.add_parser('offline'); p.add_argument('--tasks', type=Path, required=True); p.add_argument('--budget', type=int, nargs='+', default=[256, 4096])
     p = sub.add_parser('llm'); p.add_argument('--tasks', type=Path, required=True); p.add_argument('--raw', type=Path, required=True)
     p.add_argument('--approval', type=Path, required=True); p.add_argument('--cap', type=int, required=True)
+    p.add_argument('--profile', choices=sorted(PROFILES), default='a11')
     p = sub.add_parser('score'); p.add_argument('--tasks', type=Path, required=True); p.add_argument('--raw', type=Path, required=True); p.add_argument('--budget', type=int, default=256)
+    p.add_argument('--profile', choices=sorted(PROFILES), default='a11')
     a = ap.parse_args()
     {'tasks': cmd_tasks, 'offline': cmd_offline, 'llm': cmd_llm, 'score': cmd_score}[a.cmd](a)
 

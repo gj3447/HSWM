@@ -1,0 +1,69 @@
+{
+  "contract": "hswm-llm-contribution/a12",
+  "acceptance": "A12",
+  "recorded_on": "2026-12-04",
+  "authority": "SECONDARY_AI",
+  "research_module": "https://github.com/gj3447/HOW_TO_hswm-llm-contribution (step S5 repeated with a larger model)",
+  "why": "A11 (result.v1.json): with qwen3-4b the LLM added nothing beyond code (K-CODE p=0.31, K-PRIOR p=0.64); HYBRID picked an LLM candidate in 4 of 288 tasks. Two causes are separated here: the model size, and a prompt format the 4B model copied into its rules ('| label').",
+  "question": "With a larger model and a prompt that cannot be copied into the rule, does the LLM inside HSWM add anything beyond code and a budget-matched uniform prior?",
+  "approval": {
+    "status": "PENDING_OWNER",
+    "proposed": {
+      "purpose": "hswm-llm-contribution/a12",
+      "endpoint": "http://127.0.0.1:18800/v1",
+      "model": "qwen3.8-27b",
+      "cap": 400,
+      "expires": "2026-12-05T15:00:00Z",
+      "revocation": "사용자가 '중단'이라고 말하면 즉시 멈춤"
+    },
+    "file": ".hswm-local/approvals/llm-contribution-a12-20261204.json"
+  },
+  "code": {
+    "scaled_env.py": "a7f3168df57e2cba1abba9753c987630f88092fe5a67d666b82fc2bf3147d13d",
+    "pool.py": "52cf34e942c202f9e065fb3a4382a503851ccfed53774ad1f9164f91afa626b5",
+    "profile": "a12"
+  },
+  "tasks": {
+    "reused_from": "A11 (same 288 tasks, so every task is also paired with the 4B result)",
+    "files": {
+      "201": {
+        "path": ".hswm-local/llm-contribution-20261203/tasks.seed201.json",
+        "sha256": "e4f74a0ea6e521e41c901a34bfa2d477a7af3b4a4e8f4381e6456a480e97e316"
+      },
+      "202": {
+        "path": ".hswm-local/llm-contribution-20261203/tasks.seed202.json",
+        "sha256": "115b7eb315519cf66ef6096097dd49a2b310b9badac511b2978081e289ae8ca7"
+      },
+      "203": {
+        "path": ".hswm-local/llm-contribution-20261203/tasks.seed203.json",
+        "sha256": "b9fdf425f0e04ce57da00693727788c9fed69b6aca0df53706de57c759cbe868"
+      }
+    }
+  },
+  "seeds": [
+    201,
+    202,
+    203
+  ],
+  "provider": "one call per task: temperature 0.7, top_p 0.8, top_k 20, seed = run seed, no thinking, 512 tokens, 60 s, no retry; failures recorded and scored as no candidates (same as A11)",
+  "prompt": "v2: examples written as name=value pairs with '-> output', rules requested on 'RULE: <expression>' lines; only RULE lines are parsed",
+  "pilots": {
+    "seed": 200,
+    "calls": 16,
+    "use": "check that RULE lines parse and calls fit the timeout; may change only prompt wording or the timeout, declared in this file before the main run; excluded from all analyses"
+  },
+  "arms": "same as protocol.v1.json (CODE, SHAM, LLM_ONLY, HYBRID; budget 256)",
+  "primary_budget": 256,
+  "criterion": "same as protocol.v1.json: pooled one-sided exact sign test over the 288 tasks, p < 0.05 and sum(d) > 0 in each seed; CL2 SUPPORTED only if K-CODE and K-PRIOR both pass, REFUTED_IN_ENVIRONMENT if neither; K-HSWM gain attributed to the LLM only together with K-PRIOR",
+  "secondary": [
+    "HYBRID@256 vs CODE@4096",
+    "SEMANTIC vs ANON HYBRID - SHAM",
+    "HYBRID LLM-pick rate",
+    "parse rate",
+    "paired vs A11 (same tasks): LLM_ONLY and HYBRID, 27B minus 4B"
+  ],
+  "nonclaims": [
+    "two factors change at once (model and prompt); a pass shows the combination works, and the paired A11 comparison is descriptive only",
+    "one 27B model at temperature 0.7, no thinking; authored synthetic read-once rules"
+  ]
+}

@@ -24,13 +24,13 @@ def tolerant(content: str) -> str:
     return '\n'.join(re.sub(r'\s*\|\s*(label|[01])?\s*$', '', line) for line in content.splitlines())
 
 
-def score_rows(tasks: Path, raw: Path, budget: int, clean=lambda c: c) -> list[dict]:
+def score_rows(tasks: Path, raw: Path, budget: int, clean=lambda c: c, version: str = 'v1') -> list[dict]:
     data = json.loads(tasks.read_text())
     rows = []
     for t in data['tasks']:
         r = json.loads((raw / f'{t["id"]}.json').read_text())
         content = r['response']['choices'][0]['message']['content'] if r['status'] == 'OK' else ''
-        llm = se.candidates(t, clean(content))
+        llm = se.candidates(t, clean(content), version)
         s = se.Scorer(t)
         pool = se.code_pool(t, budget)
         acc = lambda tree: s.audit_correct(se.mask(tree, s.leaf, s.full))
@@ -61,14 +61,31 @@ def contrasts(rows, seeds):
     return out
 
 
+def compare(rows, a) -> dict:
+    old = {(r['seed'], r['id']): r for s in a.seeds
+           for r in score_rows(a.compare / f'tasks.seed{s}.json', a.compare / f'raw-seed{s}', 256)}
+    out = {}
+    for arm in ('LLM_ONLY', 'HYBRID'):
+        out[arm] = se.sign_test([r[arm] - old[(r['seed'], r['id'])][arm] for r in rows]) | {
+            'this_total': sum(r[arm] for r in rows), 'a11_total': sum(old[(r['seed'], r['id'])][arm] for r in rows)}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--local', type=Path, required=True)
     ap.add_argument('--seeds', type=int, nargs='+', required=True)
+    ap.add_argument('--profile', choices=sorted(se.PROFILES), default='a11')
+    ap.add_argument('--tasks-dir', type=Path, help='task files (default: --local); A12 reuses the A11 tasks')
+    ap.add_argument('--pilot-calls', type=int, default=16)
+    ap.add_argument('--cap', type=int, default=1000)
+    ap.add_argument('--compare', type=Path, help='A11 local dir: paired comparison with the a11 profile on the same tasks')
     a = ap.parse_args()
-    rows = [r for s in a.seeds for r in score_rows(a.local / f'tasks.seed{s}.json', a.local / f'raw-seed{s}', 256)]
+    v = se.PROFILES[a.profile]['prompt']
+    td = a.tasks_dir or a.local
+    rows = [r for s in a.seeds for r in score_rows(td / f'tasks.seed{s}.json', a.local / f'raw-seed{s}', 256, version=v)]
     wide = {(r['seed'], r['id']): r['CODE'] for s in a.seeds
-            for r in score_rows(a.local / f'tasks.seed{s}.json', a.local / f'raw-seed{s}', 4096)}
+            for r in score_rows(td / f'tasks.seed{s}.json', a.local / f'raw-seed{s}', 4096, version=v)}
     k = contrasts(rows, a.seeds)
     cl2 = 'SUPPORTED' if k['K-CODE']['pass'] and k['K-PRIOR']['pass'] else (
         'REFUTED_IN_ENVIRONMENT' if not k['K-CODE']['pass'] and not k['K-PRIOR']['pass'] else 'INCONCLUSIVE')
@@ -80,14 +97,16 @@ def main():
         naming[n] = {'tasks': len(g), 'HYBRID_minus_SHAM': sum(r['HYBRID'] - r['SHAM'] for r in g),
                      'LLM_ONLY': sum(r['LLM_ONLY'] for r in g), 'with_candidates': sum(r['llm_candidates'] > 0 for r in g)}
     with_c = [r for r in rows if r['best_llm_known_errors'] is not None]
-    trows = [r for s in a.seeds for r in score_rows(a.local / f'tasks.seed{s}.json', a.local / f'raw-seed{s}', 256, tolerant)]
-    sensitivity = {'parser': "strip a copied '| label' suffix before parsing", 'tasks_with_candidates': sum(r['llm_candidates'] > 0 for r in trows),
+    trows = [r for s in a.seeds for r in score_rows(td / f'tasks.seed{s}.json', a.local / f'raw-seed{s}', 256, tolerant, v)]
+    sensitivity = None if v != 'v1' else {'parser': "strip a copied '| label' suffix before parsing", 'tasks_with_candidates': sum(r['llm_candidates'] > 0 for r in trows),
                    'totals': {arm: sum(r[arm] for r in trows) for arm in ARMS}, 'hybrid_picked_llm': sum(r['hybrid_picked_llm'] for r in trows),
                    'contrasts': contrasts(trows, a.seeds)}
     print(json.dumps({
-        'schema': 'hswm-llm-contribution-result/v1', 'acceptance': 'A11', 'protocol': 'protocol.v1.json',
+        'schema': 'hswm-llm-contribution-result/v1', 'acceptance': 'A11' if a.profile == 'a11' else 'A12',
+        'protocol': 'protocol.v1.json' if a.profile == 'a11' else 'protocol.a12.v1.json',
+        **({} if a.profile == 'a11' else {'model': se.PROFILES[a.profile]['model'], 'prompt': v}),
         'seeds': a.seeds, 'tasks': len(rows), 'audit_cases': len(rows) * se.AUDIT,
-        'model_calls': {'main': len(rows), 'pilot_excluded': 16, 'approval_cap': 1000},
+        'model_calls': {'main': len(rows), 'pilot_excluded': a.pilot_calls, 'approval_cap': a.cap},
         'totals_budget_256': {arm: sum(r[arm] for r in rows) for arm in ARMS},
         'contrasts': k,
         'claims': {'CL1': cl1, 'CL2': cl2},
@@ -97,6 +116,7 @@ def main():
             'naming': naming,
             'hybrid_picked_llm': sum(r['hybrid_picked_llm'] for r in rows),
             'parse': {'tasks_with_candidates': len(with_c), 'mean_candidates': round(sum(r['llm_candidates'] for r in rows) / len(rows), 2)},
+            **({} if not a.compare else {'vs_a11_same_tasks': compare(rows, a)}),
         },
         'exploratory_not_preregistered': {
             'tasks_with_candidates': len(with_c),
@@ -106,7 +126,7 @@ def main():
             'mean_code_known_errors': round(sum(r['code_known_errors'] for r in with_c) / len(with_c), 2),
             'mean_best_llm_known_errors': round(sum(r['best_llm_known_errors'] for r in with_c) / len(with_c), 2),
             'tasks_where_some_llm_candidate_beats_code_on_audit': sum(r['llm_any_audit_better_than_code'] for r in rows),
-            'tolerant_parser_sensitivity': sensitivity,
+            **({} if sensitivity is None else {'tolerant_parser_sensitivity': sensitivity}),
         },
         'rows': rows}, indent=1))
 

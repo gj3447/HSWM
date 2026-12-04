@@ -58,7 +58,25 @@ export const HSWM_WORKSPACE_QUERY_V3_RULE = [
   "copy that label exactly as written in the evidence, for example IN p08 for a segment that starts with the line [p08].",
   "If the question cannot be written exactly in this language, return UNSUPPORTED. The interpreter evaluates the query on the evidence."
 ].join(" ")
-export type WorkspaceQueryLanguage = "v2" | "v3"
+/** v4 adds REACH: relational questions answered by following relations that the evidence writes as lines
+ * `EDGE <from> <RELATION> <to>` (node names as `NODE <id> = <name>`). Every v3 line is a valid v4 line.
+ * Consumer question (gj3447/HOW_TO_AGENT_UNIVERSE E22): does "the model writes the query, code computes the extension" hold for a
+ * second, relational domain and not only for counting words. The model names the start node, the relations and their direction;
+ * the interpreter follows the written relations. The start node itself is never part of the result. */
+export const HSWM_WORKSPACE_QUERY_V4_CONTRACT = "hswm-workspace-query/v4" as const
+const NODE_ID = "[A-Za-z0-9][A-Za-z0-9:._-]{0,63}", RELATION = "[A-Z][A-Z0-9_]{0,31}"
+const reachGrammar = (result: string, node: string, relation: string) => `REACH ${result} ${node} (OUT|IN) (ANY|${relation})( (OUT|IN) (ANY|${relation}))?`
+export const HSWM_WORKSPACE_QUERY_V4_PATTERN = `^(UNSUPPORTED|(${COUNT_V3}|SELECT (ABSENT|PRESENT))( IN [A-Za-z0-9_-]{1,32})?|${reachGrammar("(COUNT|SELECT)", NODE_ID, RELATION)})$`
+export const HSWM_WORKSPACE_QUERY_V4_RULE = [
+  HSWM_WORKSPACE_QUERY_V3_RULE.replace(HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V4_CONTRACT),
+  "For a question about relations between nodes (evidence lines EDGE <from> <RELATION> <to>; names in lines NODE <id> = <name>) return instead:",
+  "REACH <COUNT|SELECT> <start node id> <OUT|IN> <RELATION|ANY> [<OUT|IN> <RELATION|ANY>].",
+  "The line EDGE a R b means that a points to b with relation R. OUT R follows relation R from the current nodes to the nodes they point to;",
+  "IN R goes to the nodes that point to the current nodes with R; ANY stands for every relation. A second step continues from the result of the first.",
+  "The start node is never part of the result. REACH COUNT answers how many nodes are reached; REACH SELECT answers the one declared option whose node is reached.",
+  "Write the start node as its id copied exactly from a NODE or EDGE line, never as its name."
+].join(" ")
+export type WorkspaceQueryLanguage = "v2" | "v3" | "v4"
 /** Opt-in interpreter option, stated in the seeded rule. Consumer evidence (E19): the model compiled the predicate, argument and
  * segment correctly in 41/41 queries and chose the wrong counting unit in 20. With declared numeric options the unit is checkable:
  * if the stated unit's count is not a listed option and the other unit's count is exactly one listed option, answer with that unit
@@ -73,7 +91,14 @@ export const HSWM_COUNT_UNIT_REPAIR_RULE = `Interpreter option ${HSWM_COUNT_UNIT
  * (at most/at least, ends/starts) whose literal is in the question. */
 export const HSWM_QUERY_GROUNDING_CONTRACT = "hswm-query-grounding/v1" as const
 export const HSWM_QUERY_GROUNDING_RULE = `Interpreter option ${HSWM_QUERY_GROUNDING_CONTRACT}: the letters after PREFIX/SUFFIX/CONTAINS must be a run of ASCII letters written in the question that is not an answer code, and the number after MIN_LENGTH/EXACT_LENGTH/MIN_OCCURRENCE must be written in the question as digits. A query with an argument that is not written in the question, or whose condition holds for every word (MIN_LENGTH 1 or 2, MIN_OCCURRENCE 1), is not answered.`
+export const HSWM_QUERY_GROUNDING_REACH_RULE = "A REACH query is answered only when the question names its start node (by id or by NODE name) and writes each of its relations other than ANY."
 
+export type WorkspaceReachQuery = {
+  readonly kind: "REACH"
+  readonly result: "COUNT" | "SELECT"
+  readonly start: string
+  readonly steps: ReadonlyArray<{ readonly direction: "OUT" | "IN"; readonly relation: string }>
+}
 export type WorkspaceSelectQuery = { readonly kind: "SELECT"; readonly polarity: "ABSENT" | "PRESENT"; readonly segment: string | null }
 export type WorkspaceCountQuery = {
   readonly unit: "OCCURRENCE" | "DISTINCT"
@@ -90,14 +115,20 @@ const WORD = /[A-Za-z]{2,}/g
 /** Parse one v2 line (COUNT or SELECT). `UNSUPPORTED` is a successful parse with no query. */
 export const parseWorkspaceQuery = (prediction: string, language: WorkspaceQueryLanguage = "v2") => Either.gen(function* () {
   const line = prediction.trim()
-  if (!new RegExp(language === "v3" ? HSWM_WORKSPACE_QUERY_V3_PATTERN : HSWM_WORKSPACE_QUERY_PATTERN).test(line))
+  if (!new RegExp(language === "v4" ? HSWM_WORKSPACE_QUERY_V4_PATTERN : language === "v3" ? HSWM_WORKSPACE_QUERY_V3_PATTERN : HSWM_WORKSPACE_QUERY_PATTERN).test(line))
     return yield* Either.left(invalid(`Prediction is not one hswm-workspace-query/${language} line`))
+  if (line.startsWith("REACH ")) {
+    const [, result, start, ...rest] = line.split(" ")
+    const steps = [0, 2].filter(i => rest[i] !== undefined).map(i => ({ direction: rest[i] as "OUT" | "IN", relation: rest[i + 1] ?? "ANY" }))
+    const query: WorkspaceReachQuery = { kind: "REACH", result: result as WorkspaceReachQuery["result"], start: start ?? "", steps }
+    return query
+  }
   if (line.startsWith("SELECT ")) {
     const [, polarity, inWord, segment] = line.split(" ")
     const query: WorkspaceSelectQuery = { kind: "SELECT", polarity: polarity as WorkspaceSelectQuery["polarity"], segment: inWord === "IN" ? segment ?? null : null }
     return query
   }
-  return yield* (language === "v3" ? Either.right(countQuery(line)) : parseWorkspaceCountQuery(line))
+  return yield* (language === "v2" ? parseWorkspaceCountQuery(line) : Either.right(countQuery(line)))
 })
 /** Parse exactly one v1 count line. `UNSUPPORTED` is a successful parse with no query (the model declined). */
 export const parseWorkspaceCountQuery = (prediction: string) => Either.gen(function* () {
@@ -145,10 +176,44 @@ export const evaluateWorkspaceCountQuery = (evidence: string, q: WorkspaceCountQ
   return { count: q.unit === "OCCURRENCE" ? hits.length : new Set(hits.map(w => w.toLowerCase())).size, matched: hits.length }
 })
 
+/** Relations and node names written in the evidence: lines `EDGE <from> <RELATION> <to>` and `NODE <id> = <name>`. A set of triples. */
+export const workspaceGraph = (evidence: string) => {
+  const names = new Map<string, string>(), edges = new Map<string, { readonly from: string; readonly relation: string; readonly to: string }>()
+  for (const raw of evidence.split("\n")) {
+    const line = raw.trim(), node = new RegExp(`^NODE (${NODE_ID}) = (.+)$`).exec(line), edge = new RegExp(`^EDGE (${NODE_ID}) (${RELATION}) (${NODE_ID})$`).exec(line)
+    if (node) names.set(node[1] ?? "", (node[2] ?? "").trim())
+    if (edge) edges.set(line, { from: edge[1] ?? "", relation: edge[2] ?? "", to: edge[3] ?? "" })
+  }
+  const list = [...edges.values()]
+  return { names, edges: list, nodes: [...new Set([...names.keys(), ...list.flatMap(e => [e.from, e.to])])], relations: [...new Set(list.map(e => e.relation))] }
+}
+/** Extension of a REACH query: the nodes reached from the start node by its one or two steps, without the start node, sorted. */
+export const evaluateWorkspaceReachQuery = (evidence: string, q: WorkspaceReachQuery) => Either.gen(function* () {
+  const graph = workspaceGraph(evidence)
+  if (!graph.nodes.includes(q.start)) return yield* Either.left(invalid("Query start node is absent from the active evidence"))
+  if (q.steps.some(s => s.relation !== "ANY" && !graph.relations.includes(s.relation))) return yield* Either.left(invalid("Query relation is absent from the active evidence"))
+  let frontier = new Set([q.start])
+  for (const step of q.steps) frontier = new Set(graph.edges.filter(e => (step.relation === "ANY" || e.relation === step.relation) && frontier.has(step.direction === "OUT" ? e.from : e.to))
+    .map(e => step.direction === "OUT" ? e.to : e.from))
+  frontier.delete(q.start)
+  return { nodes: [...frontier].sort(), names: graph.names }
+})
+/** hswm-query-grounding/v1 for REACH: the question must name the start node (id or NODE name) and write every relation other than ANY. */
+export const workspaceReachQueryUngrounded = (query: WorkspaceReachQuery, question: string, evidence: string): string | null => {
+  // A name counts only where no longer node name of the evidence is written over it ("HSWM" inside "HSWM 우주 모델링 기법" names the latter).
+  const names = workspaceGraph(evidence).names, name = names.get(query.start) ?? ""
+  const spans = (text: string) => { const at: number[] = []; for (let i = question.indexOf(text); text.length > 0 && i >= 0; i = question.indexOf(text, i + 1)) at.push(i); return at }
+  const longer = [...new Set(names.values())].filter(other => other.length > name.length && other.includes(name)).flatMap(other => spans(other).map(i => [i, i + other.length] as const))
+  const named = spans(name).some(i => !longer.some(([from, to]) => from <= i && i + name.length <= to))
+  if (!named && !(question.match(/[A-Za-z0-9:._-]+/g) ?? ([] as string[])).includes(query.start)) return "Query start node is not named in the question"
+  const tokens = new Set(question.match(/[A-Za-z][A-Za-z0-9_]*/g) ?? [])
+  return query.steps.every(s => s.relation === "ANY" || tokens.has(s.relation)) ? null : "Query relation is not written in the question"
+}
+
 export type WorkspaceQueryAnswer = {
-  readonly contract: typeof HSWM_COUNT_QUERY_CONTRACT | typeof HSWM_WORKSPACE_QUERY_CONTRACT | typeof HSWM_WORKSPACE_QUERY_V3_CONTRACT
+  readonly contract: typeof HSWM_COUNT_QUERY_CONTRACT | typeof HSWM_WORKSPACE_QUERY_CONTRACT | typeof HSWM_WORKSPACE_QUERY_V3_CONTRACT | typeof HSWM_WORKSPACE_QUERY_V4_CONTRACT
   readonly status: "ANSWERED" | "UNSUPPORTED" | "INVALID_QUERY" | "NO_OPTION" | "NOT_EXECUTED" | "UNGROUNDED"
-  readonly query: WorkspaceCountQuery | WorkspaceSelectQuery | null
+  readonly query: WorkspaceCountQuery | WorkspaceSelectQuery | WorkspaceReachQuery | null
   readonly count: number | null
   readonly answer: string | null
   readonly detail: string | null
@@ -208,7 +273,7 @@ export const workspaceCountQueryUngrounded = (query: WorkspaceCountQuery, questi
 /** v2 guarded answer. With any closed option set declared, an answer must be one declared code; otherwise nothing is answered. */
 export const answerWorkspaceQuery = (evidence: string, prediction: string | null, closed: WorkspaceClosedOptions = {},
   language: WorkspaceQueryLanguage = "v2", options: { readonly unitRepair?: boolean; readonly groundingQuestion?: string } = {}): WorkspaceQueryAnswer => {
-  const base = { contract: language === "v3" ? HSWM_WORKSPACE_QUERY_V3_CONTRACT : HSWM_WORKSPACE_QUERY_CONTRACT, query: null, count: null, answer: null, detail: null }
+  const base = { contract: language === "v4" ? HSWM_WORKSPACE_QUERY_V4_CONTRACT : language === "v3" ? HSWM_WORKSPACE_QUERY_V3_CONTRACT : HSWM_WORKSPACE_QUERY_CONTRACT, query: null, count: null, answer: null, detail: null }
   if (prediction === null) return { ...base, status: "NOT_EXECUTED" }
   const parsed = parseWorkspaceQuery(prediction, language)
   if (Either.isLeft(parsed)) return { ...base, status: "INVALID_QUERY", detail: parsed.left.detail }
@@ -219,6 +284,22 @@ export const answerWorkspaceQuery = (evidence: string, prediction: string | null
     const ungrounded = options.groundingQuestion === undefined ? null : workspaceCountQueryUngrounded(query, options.groundingQuestion, closed)
     if (ungrounded !== null) return { ...base, status: "UNGROUNDED", query, detail: ungrounded }
     return answerCount(evidence, query, closed.numericOptions, base, options.unitRepair === true)
+  }
+  if (query.kind === "REACH") {
+    if (query.result === "COUNT" && !closed.numericOptions && closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "Count asked but the declared options are terms" }
+    if (query.result === "SELECT" && !closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "SELECT needs declared option terms" }
+    const ungrounded = options.groundingQuestion === undefined ? null : workspaceReachQueryUngrounded(query, options.groundingQuestion, evidence)
+    if (ungrounded !== null) return { ...base, status: "UNGROUNDED", query, detail: ungrounded }
+    const reached = evaluateWorkspaceReachQuery(evidence, query)
+    if (Either.isLeft(reached)) return { ...base, status: "INVALID_QUERY", query, detail: reached.left.detail }
+    const { nodes, names } = reached.right
+    // An option term names a node by its id or by its NODE name; a term that names no reached node is not selected.
+    const hits = query.result === "COUNT" ? Object.entries(closed.numericOptions ?? {}).filter(([, n]) => n === nodes.length).map(([code]) => code) :
+      Object.entries(closed.optionTerms ?? {}).filter(([, term]) => nodes.some(id => id === term.trim() || names.get(id) === term.trim())).map(([code]) => code)
+    if (query.result === "COUNT" && !closed.numericOptions) return { ...base, status: "ANSWERED", query, count: nodes.length, answer: String(nodes.length) }
+    return hits.length === 1 ? { ...base, status: "ANSWERED", query, count: nodes.length, answer: hits[0] ?? null } :
+      { ...base, status: "NO_OPTION", query, count: nodes.length, detail: query.result === "COUNT" ? (hits.length === 0 ? "Count is not among the options" : "Count maps to several options") :
+        hits.length === 0 ? "No option names a reached node" : "Several options name a reached node" }
   }
   if (!closed.optionTerms) return { ...base, status: "NO_OPTION", query, detail: "SELECT needs declared option terms" }
   const segment = workspaceQuerySegment(evidence, query.segment)
@@ -238,11 +319,21 @@ export const workspaceQuerySegmentLabels = (evidence: string): ReadonlyArray<str
 /** Type-directed decoding: the caller-declared answer structure restricts the grammar a transport may decode.
  * Numeric codes admit only COUNT, term codes only SELECT; both or neither admit the whole v2 language. UNSUPPORTED stays available.
  * With 1..64 known segment labels, `IN` may name only those labels (omitting `IN` stays legal: the whole evidence).
- * `language` must be the partition's seeded query language. */
-export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}, labels: ReadonlyArray<string> = [], language: WorkspaceQueryLanguage = "v2") => {
+ * `language` must be the partition's seeded query language. In v4, with the evidence graph's vocabulary (`workspaceGraph`), REACH may
+ * name only node ids and relations that the evidence writes; numeric codes admit REACH COUNT, term codes REACH SELECT. */
+export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}, labels: ReadonlyArray<string> = [], language: WorkspaceQueryLanguage = "v2",
+  graph?: { readonly nodes: ReadonlyArray<string>; readonly relations: ReadonlyArray<string> }) => {
   const typed = labels.length >= 1 && labels.length <= 64 && labels.every(l => /^[A-Za-z0-9_-]{1,32}$/.test(l))
   const segment = typed ? `( IN (${labels.join("|")}))?` : SEGMENT
-  const count = language === "v3" ? COUNT_V3 : COUNT_V2
+  const count = language === "v2" ? COUNT_V2 : COUNT_V3
+  if (language === "v4") {
+    const known = graph !== undefined && graph.nodes.length >= 1 && graph.nodes.length <= 256 && graph.relations.length >= 1 && graph.relations.length <= 32 &&
+      graph.nodes.every(n => new RegExp(`^${NODE_ID}$`).test(n)) && graph.relations.every(r => new RegExp(`^${RELATION}$`).test(r))
+    const node = known ? `(${graph.nodes.map(n => n.replace(/\./g, "\\.")).join("|")})` : NODE_ID, relation = known ? `(${graph.relations.join("|")})` : RELATION
+    const numeric = closed.numericOptions && !closed.optionTerms, terms = closed.optionTerms && !closed.numericOptions
+    const words = numeric ? `${count}${segment}` : terms ? `SELECT (ABSENT|PRESENT)${segment}` : `(${count}|SELECT (ABSENT|PRESENT))${segment}`
+    return `^(UNSUPPORTED|${words}|${reachGrammar(numeric ? "COUNT" : terms ? "SELECT" : "(COUNT|SELECT)", node, relation)})$`
+  }
   return closed.numericOptions && !closed.optionTerms ? `^(UNSUPPORTED|${count}${segment})$` :
     closed.optionTerms && !closed.numericOptions ? `^(UNSUPPORTED|SELECT (ABSENT|PRESENT)${segment})$` :
       typed ? `^(UNSUPPORTED|(${count}|SELECT (ABSENT|PRESENT))${segment})$` : language === "v3" ? HSWM_WORKSPACE_QUERY_V3_PATTERN : HSWM_WORKSPACE_QUERY_PATTERN

@@ -9,7 +9,7 @@ import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-
 import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
-  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, HSWM_COUNT_UNIT_REPAIR_CONTRACT, HSWM_QUERY_GROUNDING_CONTRACT, workspaceCountQueryUngrounded, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
+  HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, HSWM_COUNT_UNIT_REPAIR_CONTRACT, HSWM_QUERY_GROUNDING_CONTRACT, HSWM_WORKSPACE_QUERY_V4_CONTRACT, HSWM_WORKSPACE_QUERY_V4_PATTERN, HSWM_WORKSPACE_QUERY_V4_RULE, evaluateWorkspaceReachQuery, workspaceGraph, workspaceCountQueryUngrounded, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
 import { contextHash } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { workspaceSourceUnits } from "../../src/hswm/effect-runtime/src/workspace-source-units-domain.js"
 import { kgSha256 } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
@@ -393,3 +393,70 @@ it("query grounding refuses a count query whose argument is not written in the q
     expect(bad._tag).toBe("Failure")
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(older, { recursive: true, force: true }) }
 }, 300000)
+
+const graphEvidence = "# Part\n[g1]\nNODE c:hswm = HSWM\nNODE s:h = HyperGraph 단계\nNODE s:w = Weight 단계\nNODE f:1 = 그림 1\nNODE t:root = Agent Native\n" +
+  "EDGE s:h PART_OF c:hswm\nEDGE s:w PART_OF c:hswm\nEDGE c:hswm PART_OF t:root\nEDGE f:1 ILLUSTRATES c:hswm\nEDGE f:1 ILLUSTRATES s:w\nEDGE s:h PART_OF c:hswm\n"
+
+it("query language v4 follows written relations: direction, two steps, counts and option selection", () => {
+  const v4 = (line: string, closed = {}, question?: string) => answerWorkspaceQuery(graphEvidence, line, closed, "v4", question === undefined ? {} : { groundingQuestion: question })
+  const graph = workspaceGraph(graphEvidence)
+  expect([graph.nodes.length, graph.edges.length, graph.relations]).toEqual([5, 5, ["PART_OF", "ILLUSTRATES"]]) // a repeated line is one relation
+  expect(v4("REACH COUNT c:hswm IN PART_OF")).toMatchObject({ contract: HSWM_WORKSPACE_QUERY_V4_CONTRACT, status: "ANSWERED", count: 2, answer: "2" })
+  expect([v4("REACH COUNT c:hswm IN ANY").answer, v4("REACH COUNT c:hswm OUT PART_OF").answer, v4("REACH COUNT f:1 OUT ANY").answer]).toEqual(["3", "1", "2"])
+  // Two steps continue from the first result; the start node is never in the result (siblings of s:h).
+  expect(unwrap(evaluateWorkspaceReachQuery(graphEvidence, { kind: "REACH", result: "COUNT", start: "s:h", steps: [{ direction: "OUT", relation: "PART_OF" }, { direction: "IN", relation: "PART_OF" }] })).nodes).toEqual(["s:w"])
+  expect([v4("REACH COUNT s:h OUT PART_OF IN ANY").answer, v4("REACH COUNT t:root IN PART_OF IN PART_OF").answer, v4("REACH COUNT s:h OUT PART_OF OUT PART_OF").answer]).toEqual(["2", "2", "1"])
+  expect(v4("REACH COUNT c:hswm IN PART_OF", { numericOptions: options })).toMatchObject({ status: "ANSWERED", answer: "TWO" })
+  expect(v4("REACH COUNT t:root OUT ANY", { numericOptions: options })).toMatchObject({ status: "NO_OPTION", count: 0 })
+  // SELECT answers the one declared option that names a reached node, by NODE name or by id.
+  const terms = { optionTerms: { OPT_A: "그림 1", OPT_B: "Weight 단계", OPT_C: "t:root" } }
+  expect([v4("REACH SELECT c:hswm IN ILLUSTRATES", terms).answer, v4("REACH SELECT c:hswm OUT PART_OF", terms).answer, v4("REACH SELECT s:h OUT PART_OF IN PART_OF", terms).answer]).toEqual(["OPT_A", "OPT_C", "OPT_B"])
+  expect(v4("REACH SELECT c:hswm IN ANY", terms)).toMatchObject({ status: "NO_OPTION", detail: "Several options name a reached node" })
+  expect([v4("REACH SELECT c:hswm IN PART_OF").status, v4("REACH COUNT c:hswm IN PART_OF", terms).status]).toEqual(["NO_OPTION", "NO_OPTION"])
+  // Unknown node or relation is reported, never guessed; v3 lines stay valid and a v3 partition rejects REACH.
+  expect([v4("REACH COUNT c:none IN PART_OF").detail, v4("REACH COUNT c:hswm IN SUPPORTS").detail]).toEqual(["Query start node is absent from the active evidence", "Query relation is absent from the active evidence"])
+  expect([v4("REACH COUNT c:hswm IN PART_OF IN PART_OF IN PART_OF").status, v4("REACH COUNT c:hswm").status, v4("UNSUPPORTED").status]).toEqual(["INVALID_QUERY", "INVALID_QUERY", "UNSUPPORTED"])
+  expect(v4("COUNT DISTINCT PREFIX hyper IN g1").answer).toBe("1")
+  expect(answerWorkspaceQuery(graphEvidence, "REACH COUNT c:hswm IN PART_OF", {}, "v3").status).toBe("INVALID_QUERY")
+  expect(HSWM_WORKSPACE_QUERY_V4_RULE).toContain(HSWM_WORKSPACE_QUERY_V4_CONTRACT)
+  expect(HSWM_WORKSPACE_QUERY_V4_RULE).not.toContain(HSWM_WORKSPACE_QUERY_V3_CONTRACT)
+  // Grounding: the question names the start node (id or name) and writes each relation.
+  expect(v4("REACH COUNT c:hswm IN PART_OF", {}, "«HSWM»을 PART_OF 관계로 가리키는 노드는 몇 개인가?").status).toBe("ANSWERED")
+  expect(v4("REACH COUNT s:w IN ILLUSTRATES", {}, "«HSWM»을 ILLUSTRATES 관계로 가리키는 노드는 몇 개인가?")).toMatchObject({ status: "UNGROUNDED", detail: "Query start node is not named in the question" })
+  expect(v4("REACH COUNT c:hswm IN ILLUSTRATES", {}, "«HSWM»을 PART_OF 관계로 가리키는 노드는 몇 개인가?")).toMatchObject({ status: "UNGROUNDED", detail: "Query relation is not written in the question" })
+  expect(v4("REACH COUNT c:hswm IN ANY", {}, "c:hswm 으로 들어오는 관계는 몇 개인가?").status).toBe("ANSWERED")
+  const nested = graphEvidence + "NODE m:hswm = HSWM 우주 모델링 기법\nEDGE m:hswm PART_OF c:hswm\n"
+  const onNested = (line: string, question: string) => answerWorkspaceQuery(nested, line, {}, "v4", { groundingQuestion: question }).status
+  expect([onNested("REACH COUNT c:hswm IN PART_OF", "«HSWM 우주 모델링 기법»을 PART_OF 관계로 가리키는 노드는?"), onNested("REACH COUNT m:hswm OUT PART_OF", "«HSWM 우주 모델링 기법»이 PART_OF 관계로 가리키는 노드는?"),
+    onNested("REACH COUNT c:hswm IN PART_OF", "«HSWM 우주 모델링 기법»과 «HSWM»을 PART_OF 관계로 가리키는 노드는?"), onNested("REACH COUNT c:hswm IN PART_OF", "xc:hswm 을 PART_OF 관계로 가리키는 노드는?")]).toEqual(["UNGROUNDED", "ANSWERED", "ANSWERED", "UNGROUNDED"])
+  // Type-directed decoding: only written ids and relations, and the result sort that fits the declared options.
+  const numeric = new RegExp(workspaceQueryPattern({ numericOptions: options }, workspaceQuerySegmentLabels(graphEvidence), "v4", graph))
+  const term = new RegExp(workspaceQueryPattern(terms, workspaceQuerySegmentLabels(graphEvidence), "v4", graph))
+  expect(["REACH COUNT c:hswm IN PART_OF", "REACH COUNT s:h OUT PART_OF IN ANY", "COUNT DISTINCT MIN_LENGTH 4 IN g1", "UNSUPPORTED"].every(l => numeric.test(l))).toBe(true)
+  expect(["REACH SELECT c:hswm IN PART_OF", "REACH COUNT c:none IN PART_OF", "REACH COUNT c:hswm IN SUPPORTS", "REACH COUNT cXhswm IN PART_OF", "SELECT ABSENT"].some(l => numeric.test(l))).toBe(false)
+  expect([term.test("REACH SELECT f:1 OUT ILLUSTRATES"), term.test("SELECT ABSENT IN g1"), term.test("REACH COUNT f:1 OUT ILLUSTRATES")]).toEqual([true, true, false])
+  expect(["REACH COUNT c:hswm IN PART_OF", "REACH SELECT x OUT ANY IN R_2", "SELECT PRESENT", "COUNT OCCURRENCE VOWEL_START"].every(l => new RegExp(HSWM_WORKSPACE_QUERY_V4_PATTERN).test(l))).toBe(true)
+})
+
+it("a partition seeded with query language v4 interprets REACH with grounding from its seeded rule", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-v4-"))
+  const asked: string[] = []
+  const program = Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    yield* seedWorkspaceActivation(runtime, source(graphEvidence), { operators: WORKSPACE_QUERY_OPERATORS, profile: "v3", queryLanguage: "v4", queryGrounding: true })
+    const ask = (question: string, line: string) => executeWorkspaceActivation(runtime, source(graphEvidence), { question, intent: "EXPLAIN", mode: "TRAIN", numericOptions: options, cell: { base_url: "http://fixture", model: "fixture", max_tokens: 64 } }, {
+      http: { postJson: (r: { body: Uint8Array }) => { const body = new TextDecoder().decode(r.body); asked.push(body.includes("hswm-workspace-query/v4") ? "v4" : "other"); return reply(body.includes("hswm-workspace-query/v4") ? line : "FOUR") } },
+      admit: p => runtime.submit(p.candidate), evaluate: () => Effect.succeed({ reward: 0, observed: "fixture", source: "fixture", continue: true }) })
+    const out = []
+    for (let i = 0; i < 4; i++) out.push(yield* ask("«HSWM»을 PART_OF 관계로 가리키는 노드는 몇 개인가? ONE, TWO, THREE, FOUR 중 하나.", i % 2 === 0 ? "REACH COUNT c:hswm IN PART_OF" : "REACH COUNT c:hswm IN ILLUSTRATES"))
+    return out
+  })
+  try {
+    const out = await Effect.runPromise(program.pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+    expect(asked).toContain("v4")
+    const queries = out.filter(r => r.operator === "query")
+    expect(queries.length).toBeGreaterThan(0)
+    for (const r of queries) expect(r.queryAnswer?.query && "start" in r.queryAnswer.query && r.queryAnswer.query.steps[0]?.relation === "PART_OF" ?
+      [r.queryAnswer.status, r.answer] : [r.queryAnswer?.status, r.answer]).toEqual(r.queryAnswer?.status === "ANSWERED" ? ["ANSWERED", "TWO"] : ["UNGROUNDED", null])
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}, 60000)

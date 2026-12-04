@@ -237,3 +237,19 @@ correct queries for questions that write the number as a word were blocked. On f
 blocked 28 of 30 forced queries. Remaining hole: substitution by an argument-free predicate (`VOWEL_START` gave 17 wrong answers).
 The guard does not raise accuracy (the fallback scores 0 on open counts); it reduces wrong answers issued as interpreter results from
 59 to 17. `UNSUPPORTED` stayed at 0 on count items. The results-log entry is deferred as in Addendum 11.
+
+## Addendum 14 (2026-12-04): relational queries, a negative result (E22, E23)
+
+Addenda 4-13 showed the query operator on one domain, counting English words. HSWM `9a4f38d` adds query language v4 with
+`REACH <COUNT|SELECT> <start id> <OUT|IN> <RELATION|ANY> [<OUT|IN> <RELATION|ANY>]` over evidence lines `NODE <id> = <name>` and
+`EDGE <from> <RELATION> <to>`; `4bda07f` lets a caller restrict typed decoding to REACH. Both are opt-in; v2/v3 partitions are unchanged.
+Consumer E22 (preregistered `b4a3b06`, amended `d9ce713`, 276 native calls) asked relational questions over the seminar's own graph
+(152 nodes, 166 relations, 7 parts): expressible items guarded 26/64 vs 24/64 for the current path (5/3, p=0.73); the preregistered
+primary hypotheses failed. 15 of 36 query lines were word-domain lines (`SELECT PRESENT`, `COUNT ... PREFIX`) and the policy chose
+`query` on 14 of 64 audit items. Consumer E23 (preregistered `8e1f898`, post hoc, fresh items, decoding restricted to REACH, 276 calls):
+19/64 vs 17/64 (3/1, p=0.63); the policy never chose `query` in AUDIT. Of 10 TRAIN query lines one equalled the gold query and 6
+reversed the direction of the relation. The current path is at chance on these items too (4 options).
+Reading: the division of labour holds only where the model can write the query. A 4B model compiled word predicates (Addendum 11) and
+did not compile relation direction. What held in both runs is the safety property: wrong queries mostly ended as `NO_OPTION`
+(8 of 9 in E23), the policy dropped the unrewarded operator, and the guarded arm was never worse than the current path.
+Not measured: a larger model, a rule text with examples, more TRAIN items per partition. The results-log entry is deferred as in Addendum 11.

@@ -49,8 +49,8 @@ TRAIN, GATE, AUDIT = 48, 16, 64
 # a12 (A12): a larger model, and a prompt whose example table has no '| label' column the model can copy into a rule;
 # each rule is written on its own line after 'RULE:' and only such lines are parsed.
 PROFILES = {
-    'a11': {'endpoint': 'http://127.0.0.1:18801/v1', 'model': 'qwen3-4b-real', 'prompt': 'v1'},
-    'a12': {'endpoint': 'http://127.0.0.1:18800/v1', 'model': 'qwen3.8-27b', 'prompt': 'v2'},
+    'a11': {'endpoint': 'http://127.0.0.1:18801/v1', 'model': 'qwen3-4b-real', 'prompt': 'v1', 'timeout': 60},
+    'a12': {'endpoint': 'http://127.0.0.1:18800/v1', 'model': 'qwen3.8-27b', 'prompt': 'v2', 'timeout': 180},
 }
 ENDPOINT, MODEL = PROFILES['a11']['endpoint'], PROFILES['a11']['model']
 MAX_CANDIDATES = 8
@@ -265,8 +265,10 @@ def prompt_v2(task) -> list[dict]:
             'Do not list individual examples; generalize.'
             f'\n\nPropose up to {MAX_CANDIDATES} different candidate rules, most likely first. Write each rule on its own line '
             'in the form\nRULE: <expression>\nwhere the expression uses only the variable names above, AND, OR, NOT and parentheses. '
-            'Write nothing else on a RULE line.')
-    return [{'role': 'system', 'content': 'You infer hidden Boolean rules from examples.'}, {'role': 'user', 'content': user}]
+            'Write nothing else on a RULE line.\n\nDo not explain and do not show any analysis or working: '
+            'your whole answer is the RULE lines and nothing else, starting with the first RULE line.')
+    return [{'role': 'system', 'content': 'You infer hidden Boolean rules from examples. You answer only with RULE lines, never with analysis.'},
+            {'role': 'user', 'content': user}]
 
 
 def candidates(task, content: str, version: str = 'v1') -> list:
@@ -288,11 +290,11 @@ def candidates(task, content: str, version: str = 'v1') -> list:
     return out
 
 
-def call(messages, seed: int, endpoint: str = ENDPOINT, model: str = MODEL) -> dict:
+def call(messages, seed: int, endpoint: str = ENDPOINT, model: str = MODEL, timeout: int = 60) -> dict:
     body = json.dumps({'model': model, 'messages': messages, 'temperature': 0.7, 'top_p': 0.8, 'top_k': 20, 'seed': seed,
                        'max_tokens': 512, 'chat_template_kwargs': {'enable_thinking': False}}).encode()
     req = urllib.request.Request(endpoint + '/chat/completions', data=body, headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
 
@@ -358,7 +360,7 @@ def cmd_llm(a):
         messages = prompt(t, prof['prompt'])
         started = time.time()
         try:
-            response = call(messages, data['seed'], prof['endpoint'], prof['model'])
+            response = call(messages, data['seed'], prof['endpoint'], prof['model'], prof['timeout'])
             status = 'OK'
         except Exception as e:  # recorded, not retried
             response, status = {'error': repr(e)}, 'ERROR'

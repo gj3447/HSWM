@@ -7,7 +7,7 @@
   "why": "A11 (result.v1.json): with qwen3-4b the LLM added nothing beyond code (K-CODE p=0.31, K-PRIOR p=0.64); HYBRID picked an LLM candidate in 4 of 288 tasks. Two causes are separated here: the model size, and a prompt format the 4B model copied into its rules ('| label').",
   "question": "With a larger model and a prompt that cannot be copied into the rule, does the LLM inside HSWM add anything beyond code and a budget-matched uniform prior?",
   "approval": {
-    "status": "PENDING_OWNER",
+    "status": "APPROVED",
     "proposed": {
       "purpose": "hswm-llm-contribution/a12",
       "endpoint": "http://127.0.0.1:18800/v1",
@@ -16,10 +16,12 @@
       "expires": "2026-12-05T15:00:00Z",
       "revocation": "사용자가 '중단'이라고 말하면 즉시 멈춤"
     },
-    "file": ".hswm-local/approvals/llm-contribution-a12-20261204.json"
+    "file": ".hswm-local/approvals/llm-contribution-a12-20261204.json",
+    "approved_on": "2026-12-04",
+    "user_words": "실패한거 머임 ?? 해결해줄수 있냐 추천하는 방향으로 해줘봐봐 ㄱㄱ / 승인 질문에 \"승인 (Recommended)\""
   },
   "code": {
-    "scaled_env.py": "a7f3168df57e2cba1abba9753c987630f88092fe5a67d666b82fc2bf3147d13d",
+    "scaled_env.py": "db13cb4dd36a7e1b252cf6d142b35c591898d5a9f0871659c5430f2ab66a9286",
     "pool.py": "52cf34e942c202f9e065fb3a4382a503851ccfed53774ad1f9164f91afa626b5",
     "profile": "a12"
   },
@@ -45,12 +47,32 @@
     202,
     203
   ],
-  "provider": "one call per task: temperature 0.7, top_p 0.8, top_k 20, seed = run seed, no thinking, 512 tokens, 60 s, no retry; failures recorded and scored as no candidates (same as A11)",
+  "provider": "one call per task: temperature 0.7, top_p 0.8, top_k 20, seed = run seed, no thinking, 512 tokens, 180 s timeout, no retry; failures recorded and scored as no candidates",
   "prompt": "v2: examples written as name=value pairs with '-> output', rules requested on 'RULE: <expression>' lines; only RULE lines are parsed",
   "pilots": {
     "seed": 200,
-    "calls": 16,
-    "use": "check that RULE lines parse and calls fit the timeout; may change only prompt wording or the timeout, declared in this file before the main run; excluded from all analyses"
+    "calls": 30,
+    "use": "excluded from all analyses",
+    "runs": [
+      {
+        "name": "pilot1",
+        "calls": 10,
+        "outcome": "all timed out at 60 s; the server was idle and generates about 8 tokens/s (vLLM inter-token latency 0.124 s), so a 512-token answer needs about 65 s",
+        "change": "timeout 60 s -> 180 s (stopped after 10 calls)"
+      },
+      {
+        "name": "pilot2",
+        "calls": 16,
+        "outcome": "all 16 answers were step-by-step analysis that reached the 512-token limit before any RULE line; 0 candidates",
+        "change": "prompt wording: answer only with RULE lines, no analysis (system and user message)"
+      },
+      {
+        "name": "pilot3",
+        "calls": 4,
+        "outcome": "4/4 stopped normally, 6-8 parseable candidates each, 28-40 s per call",
+        "change": "none; main run uses this code"
+      }
+    ]
   },
   "arms": "same as protocol.v1.json (CODE, SHAM, LLM_ONLY, HYBRID; budget 256)",
   "primary_budget": 256,
@@ -65,5 +87,11 @@
   "nonclaims": [
     "two factors change at once (model and prompt); a pass shows the combination works, and the paired A11 comparison is descriptive only",
     "one 27B model at temperature 0.7, no thinking; authored synthetic read-once rules"
-  ]
+  ],
+  "main_run": {
+    "calls": 288,
+    "ledger": ".hswm-local/llm-contribution-a12-20261204/calls.jsonl",
+    "approval_calls_total": 318,
+    "approval_cap": 400
+  }
 }

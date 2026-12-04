@@ -275,3 +275,25 @@ Reading for this proposal: a policy that selects one operator per context cannot
 while a per-item guarded sequence over the same operators is never below the current path in these records. That combinator is computed
 here from recorded rows; it is not implemented in the runtime (operator selection has no candidate exclusion or fallback step).
 Not measured: the native prompt with forced query, the 27B model with thinking, other graphs. The results-log entry is deferred as in Addendum 11.
+
+## Addendum 16 (2026-12-04): query-then-fallback as native partitions (E26)
+
+HSWM `33ad9b5` adds `WORKSPACE_QUERY_ONLY_OPERATORS` (a partition whose only candidate is `query`) and `workspaceQueryUnanswered`.
+Consumer E26 (preregistered `f3ab9bc`) ran the guarded sequence natively for both local models: per part a query-only partition Q,
+a default partition F that receives only the items Q did not answer (TRAIN and AUDIT), and a default partition B that receives all
+items. The sequence answer is Q's when `ANSWERED`, else F's. 64 fresh expressible audit items, 18 reused inexpressible ones.
+
+| model | Q alone | current path B | sequence | discordant | lines equal to gold | wrong answers from an evaluated query |
+|---|---|---|---|---|---|---|
+| 4B (365 calls) | 24/64 | 23/64 | 40/64 | 19/2, p=2.2e-4 | 22/64 | 5 |
+| 27B (305 calls) | 50/64 | 51/64 | 61/64 | 12/2, p=0.013 | 50/64 | 0 |
+
+Both preregistered primary hypotheses held. The gain sits on the items the query answers (27B: 50 of 50 right where B had 41;
+4B: 24 of 29 where B had 10); on the items handed over, F and B are alike. On the 18 inexpressible items there is no gain and a risk:
+the 27B model returned `UNSUPPORTED` 10 times and issued 6 wrong interpreter answers (sequence 11 vs 12); 4B 4 vs 6 with 1 wrong answer.
+Interruption: one 4B audit call returned an empty body; the request is kept and the item was sent once more.
+Reading for this proposal: with E23-E25, the combinator matters more than the selector. One-of-N selection dropped `query`; a guarded
+sequence over the same operators is above the current path for a small and a larger model. The sequence here joins two partitions in the
+consumer port. A step inside one partition (run `query`, on a non-answer run the policy's choice among the rest, learn from both
+outcomes) is not implemented: the selection and replay code it needs is under another session's uncommitted edits.
+Not measured: the sequence on word-count items, other graphs, the 27B model with thinking. The results-log entry is deferred as in Addendum 11.

@@ -320,9 +320,12 @@ export const workspaceQuerySegmentLabels = (evidence: string): ReadonlyArray<str
  * Numeric codes admit only COUNT, term codes only SELECT; both or neither admit the whole v2 language. UNSUPPORTED stays available.
  * With 1..64 known segment labels, `IN` may name only those labels (omitting `IN` stays legal: the whole evidence).
  * `language` must be the partition's seeded query language. In v4, with the evidence graph's vocabulary (`workspaceGraph`), REACH may
- * name only node ids and relations that the evidence writes; numeric codes admit REACH COUNT, term codes REACH SELECT. */
+ * name only node ids and relations that the evidence writes; numeric codes admit REACH COUNT, term codes REACH SELECT.
+ * `sorts: "REACH"` (v4 only) is a caller declaration that the question is about relations: the word-count and SELECT ABSENT|PRESENT lines
+ * are not decodable. Consumer evidence (E22): with the whole v4 language decodable, a 4B model wrote SELECT PRESENT for every relational
+ * option question and word counts for many relational counts. */
 export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}, labels: ReadonlyArray<string> = [], language: WorkspaceQueryLanguage = "v2",
-  graph?: { readonly nodes: ReadonlyArray<string>; readonly relations: ReadonlyArray<string> }) => {
+  graph?: { readonly nodes: ReadonlyArray<string>; readonly relations: ReadonlyArray<string> }, sorts: "ALL" | "REACH" = "ALL") => {
   const typed = labels.length >= 1 && labels.length <= 64 && labels.every(l => /^[A-Za-z0-9_-]{1,32}$/.test(l))
   const segment = typed ? `( IN (${labels.join("|")}))?` : SEGMENT
   const count = language === "v2" ? COUNT_V2 : COUNT_V3
@@ -332,7 +335,7 @@ export const workspaceQueryPattern = (closed: WorkspaceClosedOptions = {}, label
     const node = known ? `(${graph.nodes.map(n => n.replace(/\./g, "\\.")).join("|")})` : NODE_ID, relation = known ? `(${graph.relations.join("|")})` : RELATION
     const numeric = closed.numericOptions && !closed.optionTerms, terms = closed.optionTerms && !closed.numericOptions
     const words = numeric ? `${count}${segment}` : terms ? `SELECT (ABSENT|PRESENT)${segment}` : `(${count}|SELECT (ABSENT|PRESENT))${segment}`
-    return `^(UNSUPPORTED|${words}|${reachGrammar(numeric ? "COUNT" : terms ? "SELECT" : "(COUNT|SELECT)", node, relation)})$`
+    return `^(UNSUPPORTED|${sorts === "REACH" ? "" : words + "|"}${reachGrammar(numeric ? "COUNT" : terms ? "SELECT" : "(COUNT|SELECT)", node, relation)})$`
   }
   return closed.numericOptions && !closed.optionTerms ? `^(UNSUPPORTED|${count}${segment})$` :
     closed.optionTerms && !closed.numericOptions ? `^(UNSUPPORTED|SELECT (ABSENT|PRESENT)${segment})$` :

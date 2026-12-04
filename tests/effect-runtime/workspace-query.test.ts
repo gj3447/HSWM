@@ -435,6 +435,10 @@ it("query language v4 follows written relations: direction, two steps, counts an
   expect(["REACH COUNT c:hswm IN PART_OF", "REACH COUNT s:h OUT PART_OF IN ANY", "COUNT DISTINCT MIN_LENGTH 4 IN g1", "UNSUPPORTED"].every(l => numeric.test(l))).toBe(true)
   expect(["REACH SELECT c:hswm IN PART_OF", "REACH COUNT c:none IN PART_OF", "REACH COUNT c:hswm IN SUPPORTS", "REACH COUNT cXhswm IN PART_OF", "SELECT ABSENT"].some(l => numeric.test(l))).toBe(false)
   expect([term.test("REACH SELECT f:1 OUT ILLUSTRATES"), term.test("SELECT ABSENT IN g1"), term.test("REACH COUNT f:1 OUT ILLUSTRATES")]).toEqual([true, true, false])
+  // A caller that declares a relational question removes the word-domain lines from decoding.
+  const reachOnly = new RegExp(workspaceQueryPattern(terms, workspaceQuerySegmentLabels(graphEvidence), "v4", graph, "REACH"))
+  expect([reachOnly.test("REACH SELECT f:1 OUT ILLUSTRATES"), reachOnly.test("UNSUPPORTED"), reachOnly.test("SELECT PRESENT"), reachOnly.test("SELECT ABSENT IN g1"), reachOnly.test("REACH COUNT f:1 OUT ANY")]).toEqual([true, true, false, false, false])
+  expect(new RegExp(workspaceQueryPattern({ numericOptions: options }, [], "v4", graph, "REACH")).test("COUNT OCCURRENCE PREFIX tech")).toBe(false)
   expect(["REACH COUNT c:hswm IN PART_OF", "REACH SELECT x OUT ANY IN R_2", "SELECT PRESENT", "COUNT OCCURRENCE VOWEL_START"].every(l => new RegExp(HSWM_WORKSPACE_QUERY_V4_PATTERN).test(l))).toBe(true)
 })
 

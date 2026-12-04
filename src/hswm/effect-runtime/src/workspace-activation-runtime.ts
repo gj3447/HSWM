@@ -117,7 +117,15 @@ export const workspaceActivationTarget = (sourceId: string, revisionId: number) 
 /** Default operator set. `query` is opt-in at seed time: it changes the candidate scope, so it needs a new source partition. */
 export const WORKSPACE_OPERATORS = ["extract", "explain"] as const
 export const WORKSPACE_QUERY_OPERATORS = ["extract", "explain", "query"] as const
-export type WorkspaceOperators = typeof WORKSPACE_OPERATORS | typeof WORKSPACE_QUERY_OPERATORS
+/** Query as the only candidate: the first stage of a guarded sequence "query, else another partition's operators".
+ * Consumer evidence (gj3447/HOW_TO_AGENT_UNIVERSE E23-E25): a policy that selects one operator dropped `query` although
+ * query-then-fallback was at or above the fallback alone. With one candidate nothing is selected; outcomes are still recorded.
+ * A caller sequences two partitions: when this one's query is not ANSWERED (`workspaceQueryUnanswered`), it asks a default partition. */
+export const WORKSPACE_QUERY_ONLY_OPERATORS = ["query"] as const
+export type WorkspaceOperators = typeof WORKSPACE_OPERATORS | typeof WORKSPACE_QUERY_OPERATORS | typeof WORKSPACE_QUERY_ONLY_OPERATORS
+/** True when a query execution gave no interpreter answer, so the caller of a guarded sequence should ask its fallback partition. */
+export const workspaceQueryUnanswered = (result: { readonly operator: string; readonly queryAnswer: { readonly status: string } | null }) =>
+  result.operator === "query" && result.queryAnswer?.status !== "ANSWERED"
 export const workspaceActivationSpec = (event: string, operators: WorkspaceOperators = WORKSPACE_OPERATORS): ContextSpec => ({ contract: "hswm-semantic-context-spec/v1", event,
   mandatoryRelationUids: ["rule:required"], candidates: operators.map(id => ({ id, summary: id === "query" ?
     "compile the question into one count query; the interpreter evaluates it on the pinned evidence" : `${id} from the complete pinned source`, relationUids: [`rule:${id}`] })),
@@ -143,15 +151,15 @@ export const seedWorkspaceActivation = (runtime: CanonicalAtomV2DurableRuntime["
   const operators = options.operators ?? WORKSPACE_OPERATORS
   const profile = options.profile ?? "v1"
   if (profile !== "v1" && profile !== "v2" && profile !== "v3") return yield* Effect.fail(invalid("Unknown workspace profile"))
-  if (operators !== WORKSPACE_OPERATORS && operators !== WORKSPACE_QUERY_OPERATORS) return yield* Effect.fail(invalid("Unknown workspace operator set"))
+  if (operators !== WORKSPACE_OPERATORS && operators !== WORKSPACE_QUERY_OPERATORS && operators !== WORKSPACE_QUERY_ONLY_OPERATORS) return yield* Effect.fail(invalid("Unknown workspace operator set"))
   const queryLanguage = options.queryLanguage ?? "v2"
   if (queryLanguage !== "v2" && queryLanguage !== "v3" && queryLanguage !== "v4") return yield* Effect.fail(invalid("Unknown workspace query language"))
   // The wider language is a seeded rule of a query partition with a v2+ profile; it is never switched on an admitted partition.
-  if (queryLanguage !== "v2" && (profile === "v1" || operators !== WORKSPACE_QUERY_OPERATORS)) return yield* Effect.fail(invalid("Query language v3 needs the query operator and a v2 or v3 profile"))
+  if (queryLanguage !== "v2" && (profile === "v1" || operators === WORKSPACE_OPERATORS)) return yield* Effect.fail(invalid("Query language v3 needs the query operator and a v2 or v3 profile"))
   const unitRepair = options.unitRepair === true
-  if (unitRepair && (profile === "v1" || operators !== WORKSPACE_QUERY_OPERATORS)) return yield* Effect.fail(invalid("Count unit repair needs the query operator and a v2 or v3 profile"))
+  if (unitRepair && (profile === "v1" || operators === WORKSPACE_OPERATORS)) return yield* Effect.fail(invalid("Count unit repair needs the query operator and a v2 or v3 profile"))
   const queryGrounding = options.queryGrounding === true
-  if (queryGrounding && (profile === "v1" || operators !== WORKSPACE_QUERY_OPERATORS)) return yield* Effect.fail(invalid("Query grounding needs the query operator and a v2 or v3 profile"))
+  if (queryGrounding && (profile === "v1" || operators === WORKSPACE_OPERATORS)) return yield* Effect.fail(invalid("Query grounding needs the query operator and a v2 or v3 profile"))
   if ((yield* runtime.snapshot).canonical.revision !== 0) return yield* Effect.fail(invalid("Seed requires an empty native source partition"))
   const selection = source.binding.selection
   const unit = source.units.find(u => u.id === selection.unitId)
@@ -235,8 +243,9 @@ export const executeWorkspaceActivation = <E, R>(runtime: CanonicalAtomV2Durable
     answerWorkspaceCountQuery(source.sourceText, prediction, request.numericOptions)
   if (request.extraction !== undefined && request.intent !== "EXACT") return yield* Effect.fail(invalid("Extraction requires explicit EXACT intent"))
   // The partition's seeded rules fix its operator set; an older partition keeps extract/explain only.
-  const operators = snapshot.canonical.atoms.some(a => a.key.atomUid === "rule:query") ? WORKSPACE_QUERY_OPERATORS : WORKSPACE_OPERATORS
-  if (operators === WORKSPACE_QUERY_OPERATORS && request.extraction !== undefined) return yield* Effect.fail(invalid("Extraction and query outputs are separate contracts"))
+  const operators = !snapshot.canonical.atoms.some(a => a.key.atomUid === "rule:query") ? WORKSPACE_OPERATORS :
+    snapshot.canonical.atoms.some(a => a.key.atomUid === "rule:extract") ? WORKSPACE_QUERY_OPERATORS : WORKSPACE_QUERY_ONLY_OPERATORS
+  if (operators !== WORKSPACE_OPERATORS && request.extraction !== undefined) return yield* Effect.fail(invalid("Extraction and query outputs are separate contracts"))
   const extraction = request.extraction === undefined ? null : yield* prepareWorkspaceExtraction(source, request.extraction)
   const event = contextJson({ question: request.question, intent: request.intent, sourceId: source.sourceId,
     ...(extraction ? { extraction: extraction.binding } : {}) })

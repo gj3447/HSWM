@@ -6,7 +6,7 @@ import { expect, it } from "vitest"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
-import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS,
+import { executeWorkspaceActivation, seedWorkspaceActivation, workspaceActivationSchema, WORKSPACE_QUERY_OPERATORS, WORKSPACE_OPERATORS, WORKSPACE_QUERY_ONLY_OPERATORS, workspaceQueryUnanswered,
   type WorkspaceActivationSource } from "../../src/hswm/effect-runtime/src/workspace-activation-runtime.js"
 import { answerWorkspaceCountQuery, answerWorkspaceQuery, evaluateWorkspaceCountQuery, HSWM_COUNT_QUERY_PATTERN, HSWM_COUNT_QUERY_RULE,
   HSWM_WORKSPACE_QUERY_PATTERN, HSWM_WORKSPACE_QUERY_V3_CONTRACT, HSWM_WORKSPACE_QUERY_V3_PATTERN, HSWM_WORKSPACE_QUERY_V3_RULE, HSWM_COUNT_UNIT_REPAIR_CONTRACT, HSWM_QUERY_GROUNDING_CONTRACT, HSWM_WORKSPACE_QUERY_V4_CONTRACT, HSWM_WORKSPACE_QUERY_V4_PATTERN, HSWM_WORKSPACE_QUERY_V4_RULE, evaluateWorkspaceReachQuery, workspaceGraph, workspaceCountQueryUngrounded, parseWorkspaceCountQuery, parseWorkspaceQuery, workspaceQueryPattern, workspaceQuerySegmentLabels } from "../../src/hswm/effect-runtime/src/workspace-query-domain.js"
@@ -464,3 +464,25 @@ it("a partition seeded with query language v4 interprets REACH with grounding fr
       [r.queryAnswer.status, r.answer] : [r.queryAnswer?.status, r.answer]).toEqual(r.queryAnswer?.status === "ANSWERED" ? ["ANSWERED", "TWO"] : ["UNGROUNDED", null])
   } finally { rmSync(root, { recursive: true, force: true }) }
 }, 60000)
+
+it("a query-only partition always executes query, records outcomes, and tells the caller when to fall back", async () => {
+  const root = mkdtempSync(join(tmpdir(), "workspace-query-only-"))
+  const program = Effect.gen(function* () {
+    const runtime = yield* CanonicalAtomV2DurableRuntime
+    yield* seedWorkspaceActivation(runtime, source(graphEvidence), { operators: WORKSPACE_QUERY_ONLY_OPERATORS, profile: "v3", queryLanguage: "v4", queryGrounding: true })
+    const ask = (mode: "TRAIN" | "AUDIT", line: string) => executeWorkspaceActivation(runtime, source(graphEvidence), { question: "«HSWM»을 PART_OF 관계로 가리키는 노드는 몇 개인가? ONE, TWO, THREE, FOUR 중 하나.", intent: "EXPLAIN", mode, numericOptions: options, cell: { base_url: "http://fixture", model: "fixture", max_tokens: 64 } }, {
+      http: { postJson: () => reply(line) }, admit: p => runtime.submit(p.candidate),
+      evaluate: execution => Effect.succeed({ reward: Number(execution.trace?.prediction === "TWO"), observed: "fixture", source: "fixture", continue: true }) })
+    const out = []
+    for (const line of ["REACH COUNT c:hswm IN PART_OF", "REACH COUNT c:hswm OUT PART_OF", "REACH COUNT c:hswm IN ILLUSTRATES", "UNSUPPORTED"]) out.push(yield* ask("TRAIN", line))
+    out.push(yield* ask("AUDIT", "REACH COUNT c:hswm IN PART_OF"))
+    return { out, revision: (yield* runtime.snapshot).canonical.atoms.filter(a => a.key.atomUid === "policy:operators").length }
+  })
+  try {
+    const { out, revision } = await Effect.runPromise(program.pipe(Effect.provide(layer(root)), Effect.provide(NodePosixServicesLive)))
+    expect(out.map(r => r.operator)).toEqual(["query", "query", "query", "query", "query"])
+    expect(out.map(r => [r.queryAnswer?.status, r.answer, workspaceQueryUnanswered(r)])).toEqual([["ANSWERED", "TWO", false], ["ANSWERED", "ONE", false], ["UNGROUNDED", null, true], ["UNSUPPORTED", null, true], ["ANSWERED", "TWO", false]])
+    expect(out.map(r => r.assessment.reward)).toEqual([1, 0, 0, 0, 1])
+    expect(revision).toBe(5) // four TRAIN outcomes after initialization; AUDIT writes nothing
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}, 120000)

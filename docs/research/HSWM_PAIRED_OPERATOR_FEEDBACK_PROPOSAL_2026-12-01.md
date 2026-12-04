@@ -253,3 +253,25 @@ Reading: the division of labour holds only where the model can write the query. 
 did not compile relation direction. What held in both runs is the safety property: wrong queries mostly ended as `NO_OPTION`
 (8 of 9 in E23), the policy dropped the unrewarded operator, and the guarded arm was never worse than the current path.
 Not measured: a larger model, a rule text with examples, more TRAIN items per partition. The results-log entry is deferred as in Addendum 11.
+
+## Addendum 15 (2026-12-04): larger model and forced query on the relational items (E24, E25)
+
+Consumer E24 (preregistered `8873f9e`, 276 native calls) reran E23 with `qwen3.8-27b` (thinking disabled) and nothing else changed:
+the current path answered 53/64 expressible items (4B: 17/64) and the query-operator arm 49/64 (3/7, p=0.34). The policy selected
+`query` on no TRAIN or AUDIT item: `extract` was rewarded from the first item and exploration never reached `query`.
+Consumer E25 (preregistered `8f7392b`, non-native, 164 calls) forced one query prompt per audit item for both models (REACH-only typed
+decoding, HSWM `4bda07f` interpreter with grounding):
+
+| model | query alone | current path B | query, else B | discordant | lines equal to gold | wrong answers from an evaluated query |
+|---|---|---|---|---|---|---|
+| 4B | 13/64 | 17/64 | 25/64 | 9/1, p=0.021 | 12/64 | 6 |
+| 27B | 38/64 | 53/64 | 57/64 | 4/0, p=0.125 | 38/64 | 0 |
+
+Query alone is below the current path for both models; the guarded sequence "query, else the current path" is at or above it for both.
+Every answered 27B query was right; its 26 wrong lines stopped at the option check (15), `UNSUPPORTED` (8) or grounding (3). The 4B model
+wrote one-step OUT queries (12/17 exact) and no one-step IN or two-step query. On 18 inexpressible items the 27B model returned
+`UNSUPPORTED` 16 times and the 4B model 11 times (0 in the word-count experiments).
+Reading for this proposal: a policy that selects one operator per context cannot obtain this gain. In E23 and E24 it dropped `query`,
+while a per-item guarded sequence over the same operators is never below the current path in these records. That combinator is computed
+here from recorded rows; it is not implemented in the runtime (operator selection has no candidate exclusion or fallback step).
+Not measured: the native prompt with forced query, the 27B model with thinking, other graphs. The results-log entry is deferred as in Addendum 11.

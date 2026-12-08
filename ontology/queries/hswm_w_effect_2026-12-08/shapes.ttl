@@ -1,0 +1,98 @@
+@prefix w: <urn:hswm:w-effect:shape:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+w:Root a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-w-effect-20261208> ;
+  sh:class role:W_EFFECT_ROOT ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 4 ; sh:maxCount 4 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:W_EFFECT_STUDY ] ; sh:qualifiedMinCount 2 ] ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:qualifiedValueShape [ sh:class role:W_EFFECT_BOUNDARY ] ; sh:qualifiedMinCount 2 ] .
+
+w:Authority a sh:NodeShape ; sh:targetClass role:W_EFFECT_ROOT, role:W_EFFECT_SOURCE, role:W_EFFECT_STUDY,
+  role:W_EFFECT_FEEDBACK, role:W_EFFECT_UPDATE, role:W_EFFECT_STATE, role:W_EFFECT_ENDPOINT,
+  role:W_EFFECT_ARM, role:W_EFFECT_CONTRAST, role:W_EFFECT_BOUNDARY ;
+  sh:property [ sh:path p:authority_class ; sh:hasValue "SECONDARY_AI" ; sh:maxCount 1 ] .
+
+w:Source a sh:NodeShape ; sh:targetClass role:W_EFFECT_SOURCE ;
+  sh:property [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+  sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+w:Study a sh:NodeShape ; sh:targetClass role:W_EFFECT_STUDY ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_SOURCE ] ;
+  sh:property [ sh:path p:limitation ; sh:minCount 1 ; sh:minLength 1 ] ;
+  sh:property [ sh:path [ sh:inversePath r:IN_STUDY ] ; sh:qualifiedValueShape [ sh:class role:W_EFFECT_ARM ] ; sh:qualifiedMinCount 5 ; sh:qualifiedMaxCount 5 ] ;
+  sh:property [ sh:path [ sh:inversePath r:IN_STUDY ] ; sh:qualifiedValueShape [ sh:class role:W_EFFECT_CONTRAST ] ; sh:qualifiedMinCount 2 ; sh:qualifiedMaxCount 2 ] .
+
+w:WithinStudy a sh:NodeShape ; sh:targetClass role:W_EFFECT_ARM, role:W_EFFECT_STATE, role:W_EFFECT_CONTRAST,
+  role:W_EFFECT_FEEDBACK, role:W_EFFECT_UPDATE, role:W_EFFECT_ENDPOINT ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_STUDY ] .
+
+w:Update a sh:NodeShape ; sh:targetClass role:W_EFFECT_UPDATE ;
+  sh:property [ sh:path r:USED ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_FEEDBACK ] ;
+  sh:property [ sh:path ( r:USED r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ;
+  sh:property [ sh:path ( r:IN_STUDY r:HAS_SOURCE ) ; sh:equals r:DERIVED_FROM ] ;
+  sh:property [ sh:path p:updates ; sh:minCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] .
+
+w:State a sh:NodeShape ; sh:targetClass role:W_EFFECT_STATE ;
+  sh:property [ sh:path p:policy_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ;
+  sh:property [ sh:path p:revision ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] ;
+  sh:or ( [ sh:property [ sh:path p:state_kind ; sh:hasValue "initial" ] ;
+            sh:property [ sh:path r:WAS_GENERATED_BY ; sh:maxCount 0 ] ]
+          [ sh:property [ sh:path p:state_kind ; sh:hasValue "learned" ] ;
+            sh:property [ sh:path r:WAS_GENERATED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_UPDATE ] ;
+            sh:property [ sh:path ( r:WAS_GENERATED_BY r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ;
+            sh:property [ sh:path ( r:DERIVED_FROM p:state_kind ) ; sh:hasValue "initial" ] ;
+            sh:property [ sh:path ( r:DERIVED_FROM r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ] ) .
+
+w:Arm a sh:NodeShape ; sh:targetClass role:W_EFFECT_ARM ;
+  sh:property [ sh:path r:USES_STATE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_STATE ] ;
+  sh:property [ sh:path ( r:USES_STATE r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ;
+  sh:property [ sh:path r:MEASURES ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_ENDPOINT ] ;
+  sh:property [ sh:path ( r:MEASURES r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ;
+  sh:property [ sh:path p:total ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
+  sh:property [ sh:path p:correct ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:lessThanOrEquals p:total ] ;
+  sh:or ( [ sh:property [ sh:path p:arm ; sh:in ( "initial" "observations" "removed" ) ] ;
+            sh:property [ sh:path ( r:USES_STATE p:state_kind ) ; sh:hasValue "initial" ] ]
+          [ sh:property [ sh:path p:arm ; sh:in ( "learned" "restored" ) ] ;
+            sh:property [ sh:path ( r:USES_STATE p:state_kind ) ; sh:hasValue "learned" ] ] ) .
+
+w:Contrast a sh:NodeShape ; sh:targetClass role:W_EFFECT_CONTRAST ;
+  sh:property [ sh:path r:HAS_TREATMENT ; sh:class role:W_EFFECT_ARM ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint r:HAS_CONTROL ] ;
+  sh:property [ sh:path r:HAS_CONTROL ; sh:class role:W_EFFECT_ARM ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path ( r:HAS_TREATMENT r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ;
+  sh:property [ sh:path ( r:HAS_CONTROL r:IN_STUDY ) ; sh:equals r:IN_STUDY ] ;
+  sh:property [ sh:path ( r:HAS_TREATMENT r:USES_STATE ) ; sh:equals r:HAS_CAUSE ] ;
+  sh:property [ sh:path ( r:HAS_TREATMENT r:MEASURES ) ; sh:equals r:HAS_EFFECT ] ;
+  sh:property [ sh:path ( r:HAS_CONTROL r:MEASURES ) ; sh:equals r:HAS_EFFECT ] ;
+  sh:property [ sh:path ( r:IN_STUDY r:HAS_SOURCE ) ; sh:equals r:DERIVED_FROM ] ;
+  sh:property [ sh:path p:finding ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "BOUNDED_GAIN" "NO_OBSERVED_GAIN" ) ] ;
+  sh:or ( [ sh:property [ sh:path p:comparison ; sh:hasValue "update-comparison" ] ;
+            sh:property [ sh:path ( r:HAS_TREATMENT p:arm ) ; sh:hasValue "learned" ] ;
+            sh:property [ sh:path ( r:HAS_CONTROL p:arm ) ; sh:hasValue "observations" ] ]
+          [ sh:property [ sh:path p:comparison ; sh:hasValue "restoration" ] ;
+            sh:property [ sh:path ( r:HAS_TREATMENT p:arm ) ; sh:hasValue "restored" ] ;
+            sh:property [ sh:path ( r:HAS_CONTROL p:arm ) ; sh:hasValue "removed" ] ] ) .
+
+w:Boundary a sh:NodeShape ; sh:targetClass role:W_EFFECT_BOUNDARY ;
+  sh:property [ sh:path p:status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "NOT_A_W_INTERVENTION" "UNTESTED_GENERALIZATION" ) ] ;
+  sh:property [ sh:path r:HAS_CAUSE ; sh:maxCount 0 ] ;
+  sh:property [ sh:path r:HAS_EFFECT ; sh:maxCount 0 ] ;
+  sh:property [ sh:path p:reason ; sh:minCount 1 ; sh:minLength 1 ] .
+
+# These two recorded findings have different scopes and cannot be exchanged.
+w:Contrast sh:or (
+  [ sh:property [ sh:path ( r:IN_STUDY p:study_id ) ; sh:hasValue "tools" ] ;
+    sh:property [ sh:path p:finding ; sh:hasValue "BOUNDED_GAIN" ] ]
+  [ sh:property [ sh:path ( r:IN_STUDY p:study_id ) ; sh:hasValue "literature" ] ;
+    sh:property [ sh:path p:finding ; sh:hasValue "NO_OBSERVED_GAIN" ] ]
+) .
+
+w:Boundary sh:or (
+  [ sh:property [ sh:path p:status ; sh:hasValue "NOT_A_W_INTERVENTION" ] ;
+    sh:property [ sh:path r:DERIVED_FROM ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:W_EFFECT_SOURCE ] ]
+  [ sh:property [ sh:path p:status ; sh:hasValue "UNTESTED_GENERALIZATION" ] ;
+    sh:property [ sh:path r:REFERENCES ; sh:minCount 2 ; sh:maxCount 2 ; sh:class role:W_EFFECT_STUDY ] ]
+) .

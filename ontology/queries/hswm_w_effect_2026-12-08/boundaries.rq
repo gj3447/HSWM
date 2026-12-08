@@ -1,0 +1,7 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?question ?status ?reason ?basis WHERE {
+  ?boundary a role:W_EFFECT_BOUNDARY ; p:name ?question ; p:status ?status ; p:reason ?reason .
+  { ?boundary r:DERIVED_FROM/p:source_path ?basis } UNION { ?boundary r:REFERENCES/p:study_id ?basis }
+} ORDER BY ?status ?basis

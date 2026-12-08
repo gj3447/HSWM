@@ -1,0 +1,150 @@
+{
+  "run_id": "ad69e96651ae41cea9b67ac16228683c",
+  "completed_at": "2026-11-03T11:08:25.064Z",
+  "projection": "Five paired audit conditions; aggregate extraction, no participant text or raw predictions.",
+  "source_sha256": {
+    "check.json": "5c74559eb87248ceb6d950459afcfcb28a80ea81a615b39f69d61b0e87a84eec",
+    "study/summary.json": "2365b2c018a3f0bbb9d63e85dbf48edde828c8d21be5f3f1c271773952ae83a8",
+    "study/pre-evaluation.json": "9c009ed8645ac465eb85bdebbc4902731d2cb8c3092f3e5b197343db7ae0864e",
+    "study/plan.json": "8ce46fe4991a30970d60266199bd69e178b9d931e0736a2a419c3c14f1620f6e"
+  },
+  "verified_checker": {
+    "status": "PASS",
+    "updates": 23,
+    "calls": 98,
+    "tokens": 543758,
+    "duplicateResult": {
+      "status": "REFUSED_STALE_POLICY",
+      "code": "ACTIVATION_BINDING_INVALID",
+      "detail": "Expected exact current admitted activation policy revision",
+      "independentIdempotencyClaim": false
+    },
+    "storesUnchanged": true,
+    "table": [
+      {
+        "arm": "frozen",
+        "correct": 1,
+        "total": 8,
+        "newQuestion": 0,
+        "newDocument": 0,
+        "abstention": 1,
+        "calls": 14,
+        "tokens": 76882
+      },
+      {
+        "arm": "observations",
+        "correct": 1,
+        "total": 8,
+        "newQuestion": 0,
+        "newDocument": 0,
+        "abstention": 1,
+        "calls": 14,
+        "tokens": 77182
+      },
+      {
+        "arm": "learned",
+        "correct": 1,
+        "total": 8,
+        "newQuestion": 0,
+        "newDocument": 0,
+        "abstention": 1,
+        "calls": 14,
+        "tokens": 77304
+      },
+      {
+        "arm": "removed",
+        "correct": 1,
+        "total": 8,
+        "newQuestion": 0,
+        "newDocument": 0,
+        "abstention": 1,
+        "calls": 15,
+        "tokens": 83890
+      },
+      {
+        "arm": "restored",
+        "correct": 1,
+        "total": 8,
+        "newQuestion": 0,
+        "newDocument": 0,
+        "abstention": 1,
+        "calls": 14,
+        "tokens": 77090
+      }
+    ],
+    "pilotEfficacy": false,
+    "scope": "REVIEWER_AUTHORED_SMALL_PILOT_NOT_POPULATION_GENERALIZATION;SOURCE_SPECIFIC_POLICIES_NOT_SILENTLY_TRANSFERRED"
+  },
+  "arms": {
+    "frozen": {
+      "correct": 1,
+      "total": 8,
+      "policy_set_sha256": "841ae286ca55dd345aff05e9bdeec29a86db303f49ef25f2205a4a3a47d75d57",
+      "revisions": {
+        "policy:root": 0,
+        "policy:S11": 0,
+        "policy:S19": 0,
+        "policy:S21": 0,
+        "policy:S23": 0,
+        "policy:S4": 0,
+        "policy:S8": 0
+      }
+    },
+    "observations": {
+      "correct": 1,
+      "total": 8,
+      "policy_set_sha256": "841ae286ca55dd345aff05e9bdeec29a86db303f49ef25f2205a4a3a47d75d57",
+      "revisions": {
+        "policy:root": 0,
+        "policy:S11": 0,
+        "policy:S19": 0,
+        "policy:S21": 0,
+        "policy:S23": 0,
+        "policy:S4": 0,
+        "policy:S8": 0
+      }
+    },
+    "learned": {
+      "correct": 1,
+      "total": 8,
+      "policy_set_sha256": "cdeb0a599f4a2b5078b3196a1a42ff98f3f29e26a6edacccf1e9667af64b6951",
+      "revisions": {
+        "policy:root": 12,
+        "policy:S11": 0,
+        "policy:S19": 6,
+        "policy:S21": 0,
+        "policy:S23": 0,
+        "policy:S4": 0,
+        "policy:S8": 5
+      }
+    },
+    "removed": {
+      "correct": 1,
+      "total": 8,
+      "policy_set_sha256": "841ae286ca55dd345aff05e9bdeec29a86db303f49ef25f2205a4a3a47d75d57",
+      "revisions": {
+        "policy:root": 0,
+        "policy:S11": 0,
+        "policy:S19": 0,
+        "policy:S21": 0,
+        "policy:S23": 0,
+        "policy:S4": 0,
+        "policy:S8": 0
+      }
+    },
+    "restored": {
+      "correct": 1,
+      "total": 8,
+      "policy_set_sha256": "cdeb0a599f4a2b5078b3196a1a42ff98f3f29e26a6edacccf1e9667af64b6951",
+      "revisions": {
+        "policy:root": 12,
+        "policy:S11": 0,
+        "policy:S19": 6,
+        "policy:S21": 0,
+        "policy:S23": 0,
+        "policy:S4": 0,
+        "policy:S8": 5
+      }
+    }
+  }
+}

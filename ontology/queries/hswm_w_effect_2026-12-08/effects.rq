@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?study ?comparison ?finding ?metric ?treatment ?control ?treatedCorrect ?controlCorrect ?total (?treatedCorrect - ?controlCorrect AS ?delta) ?source ?sha256 WHERE {
+  ?contrast a role:W_EFFECT_CONTRAST ; r:IN_STUDY ?s ; p:comparison ?comparison ; p:finding ?finding ;
+            r:HAS_CAUSE ?state ; r:HAS_EFFECT ?endpoint ; r:HAS_TREATMENT ?t ; r:HAS_CONTROL ?c ;
+            r:DERIVED_FROM ?receipt .
+  ?s p:study_id ?study ; r:HAS_SOURCE ?receipt .
+  ?t r:IN_STUDY ?s ; r:USES_STATE ?state ; r:MEASURES ?endpoint ; p:arm ?treatment ; p:correct ?treatedCorrect ; p:total ?total .
+  ?c r:IN_STUDY ?s ; r:MEASURES ?endpoint ; p:arm ?control ; p:correct ?controlCorrect ; p:total ?total .
+  ?endpoint p:metric ?metric .
+  ?receipt p:source_path ?source ; p:source_sha256 ?sha256 .
+} ORDER BY ?study ?comparison

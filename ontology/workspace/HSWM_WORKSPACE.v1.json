@@ -1280,6 +1280,39 @@
       ]
     },
     {
+      "id": "w-effect",
+      "title": "W 갱신·복원의 과제별 효과와 근거",
+      "lane": "ENGINEERING",
+      "reading": "Controlled within-study results, readback and boundaries on causal interpretation.",
+      "bundle": "ontology/development/HSWM_W_EFFECT_2026-12-08.v1.json",
+      "document": "docs/research/HSWM_W_EFFECT_2026-12-08.md",
+      "queries": [
+        {
+          "id": "effects",
+          "path": "ontology/queries/hswm_w_effect_2026-12-08/effects.rq"
+        },
+        {
+          "id": "mechanism",
+          "path": "ontology/queries/hswm_w_effect_2026-12-08/mechanism.rq"
+        },
+        {
+          "id": "boundaries",
+          "path": "ontology/queries/hswm_w_effect_2026-12-08/boundaries.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_w_effect_2026-12-08/shapes.ttl"
+      ],
+      "anchor_routes": [
+        {
+          "uid": "sym:AbstractNode:hswm-tool-harness-2026-10-20-root",
+          "entry": "tool-harness",
+          "sha256": "5b4a81caa9badcc81928fb8991dd6d743e2a600004194e3d1b5b1eecdb8bb62b"
+        }
+      ]
+    },
+    {
       "id": "constitution",
       "title": "HSWM 현재 통합 헌법",
       "lane": "IDENTITY",

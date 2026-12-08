@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?study ?run ?feedback ?updates ?learnedRevision ?arm ?usedRevision ?digestScope ?usedDigest ?correct ?total WHERE {
+  ?studyNode p:study_id ?study ; p:run_id ?run .
+  ?update r:IN_STUDY ?studyNode ; r:USED ?f ; p:updates ?updates .
+  ?f p:name ?feedback .
+  ?learned r:WAS_GENERATED_BY ?update ; p:revision ?learnedRevision .
+  ?eval a role:W_EFFECT_ARM ; r:IN_STUDY ?studyNode ; p:arm ?arm ; r:USES_STATE ?state ; p:correct ?correct ; p:total ?total .
+  ?state p:revision ?usedRevision ; p:policy_sha256 ?usedDigest ; p:digest_scope ?digestScope .
+} ORDER BY ?study ?arm

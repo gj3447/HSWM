@@ -1,0 +1,1239 @@
+{
+  "schema_version": "hswm-w-effect/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-w-effect-20261208",
+  "status": "SCOPED_RETROSPECTIVE_EVIDENCE",
+  "nonclaim": "NO_GENERAL_CAUSAL_OR_CANONICAL_EFFICACY_CLAIM",
+  "source_accessed_on": "2026-12-08",
+  "authority_boundary": "SECONDARY_AI evidence synthesis; no canonical model write.",
+  "artifact_bindings": [
+    {
+      "path": "evidence/hswm_tool_harness_learning_2026-10-20/99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f.json",
+      "sha256": "99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f"
+    },
+    {
+      "path": "evidence/hswm_w_effect_2026-12-08/0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491.json",
+      "sha256": "0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491"
+    },
+    {
+      "path": "_research/llm_contribution_v1/protocol.a12.v1.json",
+      "sha256": "3a7c3a09ecd47991eb9cc68b215d65a78f5a5a835279fc84be02b7ec8cebdd4e"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 32,
+    "anchors": 1,
+    "relations": 82
+  },
+  "anchors": [
+    {
+      "uid": "sym:AbstractNode:hswm-tool-harness-2026-10-20-root",
+      "name": "HSWM tool harness design",
+      "required_labels": [
+        "AbstractNode"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-w-effect-20261208",
+      "labels": [
+        "Concept",
+        "AbstractNode"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ROOT",
+        "name": "문맥별 W 갱신 효과의 대조 근거",
+        "authority_class": "SECONDARY_AI",
+        "recorded_on": "2026-12-08",
+        "recorded_by": "agent(codex)",
+        "description": "실행 결과가 정책 판본에 반영되고 평가에 쓰인 경로와 동일 연구 안의 대조를 조회한다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-source",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_SOURCE",
+        "name": "도구 실험의 실행·정책·점수 영수증",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "evidence/hswm_tool_harness_learning_2026-10-20/99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f.json",
+        "source_sha256": "99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f",
+        "original_actor": "agent(codex)",
+        "description": "질의에서 바이트 해시로 확인할 출처다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-source",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_SOURCE",
+        "name": "문헌 v2 독립 채점과 정책 판본의 발췌",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "evidence/hswm_w_effect_2026-12-08/0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491.json",
+        "source_sha256": "0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491",
+        "original_checker_sha256": "5c74559eb87248ceb6d950459afcfcb28a80ea81a615b39f69d61b0e87a84eec",
+        "description": "질의에서 바이트 해시로 확인할 출처다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-a12-source",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_SOURCE",
+        "name": "A12 실험 사전등록",
+        "authority_class": "SECONDARY_AI",
+        "source_path": "_research/llm_contribution_v1/protocol.a12.v1.json",
+        "source_sha256": "3a7c3a09ecd47991eb9cc68b215d65a78f5a5a835279fc84be02b7ec8cebdd4e",
+        "description": "질의에서 바이트 해시로 확인할 출처다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_STUDY",
+        "name": "도구 선택",
+        "authority_class": "SECONDARY_AI",
+        "study_id": "tools",
+        "observed_on": "2026-10-20",
+        "run_id": "urn:hswm:tool-harness-learning:2026-10-20:cohort-02",
+        "population": "세 가지 알려진 의도와 학습에 쓰지 않은 두 번들, 상관된 여섯 사례",
+        "limitation": "고정된 조건 순서, 미확증 모델 샘플링, 새로운 의도에 대한 전이 미측정",
+        "provider_calls": 51,
+        "description": "평가 집단, 측정 시점과 해석 범위를 고정한다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-feedback",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_FEEDBACK",
+        "name": "실제 CLI 출력에 대한 외부 판정",
+        "authority_class": "SECONDARY_AI",
+        "description": "학습 중 실행 결과에 결속된 피드백이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-update",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_UPDATE",
+        "name": "결과 기반 native 정책 저장",
+        "authority_class": "SECONDARY_AI",
+        "updates": 18,
+        "description": "피드백이 native owner를 통해 정책 판본에 반영된 실행을 묶었다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ENDPOINT",
+        "name": "요청한 정보를 제공한 사례 수",
+        "authority_class": "SECONDARY_AI",
+        "metric": "sufficient_answers",
+        "description": "같은 실험의 각 비교 조건에서 채점한 종점이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-initial-state",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_STATE",
+        "name": "초기 정책 판본",
+        "authority_class": "SECONDARY_AI",
+        "state_kind": "initial",
+        "policy_sha256": "7dcf73066f709cd2e1cbc3422a2af4819c191bc9a4a7fcca6709cc885112bd57",
+        "digest_scope": "single_policy_content",
+        "revision": "0",
+        "description": "평가 프로세스가 사용한 정책 내용 또는 정책 집합의 판본이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_STATE",
+        "name": "학습 정책 판본",
+        "authority_class": "SECONDARY_AI",
+        "state_kind": "learned",
+        "policy_sha256": "41baa4cdd809364794a4987846c9c4df92a6aa65febec5b369d0a965abb0e862",
+        "digest_scope": "single_policy_content",
+        "revision": "18",
+        "description": "평가 프로세스가 사용한 정책 내용 또는 정책 집합의 판본이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-initial",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "초기 상태",
+        "authority_class": "SECONDARY_AI",
+        "arm": "initial",
+        "source_arm": "baseline",
+        "correct": 2,
+        "total": 6,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-observations",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "관측만 저장",
+        "authority_class": "SECONDARY_AI",
+        "arm": "observations",
+        "source_arm": "observations-only",
+        "correct": 2,
+        "total": 6,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-learned",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "학습 후",
+        "authority_class": "SECONDARY_AI",
+        "arm": "learned",
+        "source_arm": "learned",
+        "correct": 6,
+        "total": 6,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-removed",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "초기 정책으로 복귀",
+        "authority_class": "SECONDARY_AI",
+        "arm": "removed",
+        "source_arm": "removed",
+        "correct": 2,
+        "total": 6,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-restored",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "학습 정책을 복원",
+        "authority_class": "SECONDARY_AI",
+        "arm": "restored",
+        "source_arm": "restored",
+        "correct": 6,
+        "total": 6,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_CONTRAST",
+        "name": "관측을 같게 둔 W 갱신 대조",
+        "authority_class": "SECONDARY_AI",
+        "comparison": "update-comparison",
+        "finding": "BOUNDED_GAIN",
+        "description": "한 실험 안에서 처치와 대조를 정한 정책 상태 비교다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_CONTRAST",
+        "name": "학습 정책 복원 대 초기 정책 복원",
+        "authority_class": "SECONDARY_AI",
+        "comparison": "restoration",
+        "finding": "BOUNDED_GAIN",
+        "description": "한 실험 안에서 처치와 대조를 정한 정책 상태 비교다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_STUDY",
+        "name": "문헌 근거 판단 v2",
+        "authority_class": "SECONDARY_AI",
+        "study_id": "literature",
+        "observed_on": "2026-11-03",
+        "run_id": "ad69e96651ae41cea9b67ac16228683c",
+        "population": "판본을 고정한 논문 발췌에 대한 작성 문항 여덟 개",
+        "limitation": "작은 작성 표본, 다른 문헌·도메인에서의 효과 미확인",
+        "provider_calls": 98,
+        "description": "평가 집단, 측정 시점과 해석 범위를 고정한다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-feedback",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_FEEDBACK",
+        "name": "문헌 TRAIN 실행에 결속된 평가와 보상",
+        "authority_class": "SECONDARY_AI",
+        "description": "학습 중 실행 결과에 결속된 피드백이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-update",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_UPDATE",
+        "name": "결과 기반 native 정책 저장",
+        "authority_class": "SECONDARY_AI",
+        "updates": 23,
+        "description": "피드백이 native owner를 통해 정책 판본에 반영된 실행을 묶었다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ENDPOINT",
+        "name": "근거·판정 또는 적절한 보류를 맞힌 사례 수",
+        "authority_class": "SECONDARY_AI",
+        "metric": "grounded_correct_or_correct_abstention",
+        "description": "같은 실험의 각 비교 조건에서 채점한 종점이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-initial-state",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_STATE",
+        "name": "초기 정책 판본",
+        "authority_class": "SECONDARY_AI",
+        "state_kind": "initial",
+        "policy_sha256": "841ae286ca55dd345aff05e9bdeec29a86db303f49ef25f2205a4a3a47d75d57",
+        "digest_scope": "policy_set_before_audit",
+        "revision": "policy:root=0, policy:S11=0, policy:S19=0, policy:S21=0, policy:S23=0, policy:S4=0, policy:S8=0",
+        "description": "평가 프로세스가 사용한 정책 내용 또는 정책 집합의 판본이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_STATE",
+        "name": "학습 정책 판본",
+        "authority_class": "SECONDARY_AI",
+        "state_kind": "learned",
+        "policy_sha256": "cdeb0a599f4a2b5078b3196a1a42ff98f3f29e26a6edacccf1e9667af64b6951",
+        "digest_scope": "policy_set_before_audit",
+        "revision": "policy:root=12, policy:S11=0, policy:S19=6, policy:S21=0, policy:S23=0, policy:S4=0, policy:S8=5",
+        "description": "평가 프로세스가 사용한 정책 내용 또는 정책 집합의 판본이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-initial",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "초기 상태",
+        "authority_class": "SECONDARY_AI",
+        "arm": "initial",
+        "source_arm": "frozen",
+        "correct": 1,
+        "total": 8,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-observations",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "관측만 저장",
+        "authority_class": "SECONDARY_AI",
+        "arm": "observations",
+        "source_arm": "observations",
+        "correct": 1,
+        "total": 8,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-learned",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "학습 후",
+        "authority_class": "SECONDARY_AI",
+        "arm": "learned",
+        "source_arm": "learned",
+        "correct": 1,
+        "total": 8,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-removed",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "초기 정책으로 복귀",
+        "authority_class": "SECONDARY_AI",
+        "arm": "removed",
+        "source_arm": "removed",
+        "correct": 1,
+        "total": 8,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-restored",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_ARM",
+        "name": "학습 정책을 복원",
+        "authority_class": "SECONDARY_AI",
+        "arm": "restored",
+        "source_arm": "restored",
+        "correct": 1,
+        "total": 8,
+        "description": "해당 상태를 사용해 같은 보류 사례를 평가한 관측이다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_CONTRAST",
+        "name": "관측을 같게 둔 W 갱신 대조",
+        "authority_class": "SECONDARY_AI",
+        "comparison": "update-comparison",
+        "finding": "NO_OBSERVED_GAIN",
+        "description": "한 실험 안에서 처치와 대조를 정한 정책 상태 비교다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_CONTRAST",
+        "name": "학습 정책 복원 대 초기 정책 복원",
+        "authority_class": "SECONDARY_AI",
+        "comparison": "restoration",
+        "finding": "NO_OBSERVED_GAIN",
+        "description": "한 실험 안에서 처치와 대조를 정한 정책 상태 비교다.",
+        "claim_boundary": "WITHIN_RECORDED_COHORT",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-a12",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_BOUNDARY",
+        "name": "A12의 LLM 후보 기여도",
+        "authority_class": "SECONDARY_AI",
+        "status": "NOT_A_W_INTERVENTION",
+        "reason": "독립 합성 과제에서 후보를 비교한다. 과제 간 W 갱신을 실험하지 않았다.",
+        "description": "효과로 귀속할 수 있는 주장 범위를 명시한다.",
+        "claim_boundary": "NOT_A_W_INTERVENTION",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-effect-20261208-transfer",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "W_EFFECT_BOUNDARY",
+        "name": "새 영역에 학습된 의미 구분이 전이되는가",
+        "authority_class": "SECONDARY_AI",
+        "status": "UNTESTED_GENERALIZATION",
+        "reason": "서로 다른 과제에서 부모·관측만·관계 갱신 상태를 비교해야 한다.",
+        "description": "효과로 귀속할 수 있는 주장 범위를 명시한다.",
+        "claim_boundary": "UNTESTED_GENERALIZATION",
+        "projection_nonclaim": "NO_CANONICAL_WRITE_OR_GENERAL_EFFICACY"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-effect-20261208",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "type": "HAS_SOURCE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "type": "REFERENCES",
+      "to_uid": "sym:AbstractNode:hswm-tool-harness-2026-10-20-root",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-feedback",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-feedback",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial-state",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "type": "WAS_GENERATED_BY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-update",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-observations",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-observations",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-observations",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-removed",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-removed",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-removed",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restored",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restored",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restored",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "type": "HAS_CAUSE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "type": "HAS_EFFECT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-observations",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-update-comparison",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "type": "HAS_CAUSE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "type": "HAS_EFFECT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-restored",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-removed",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-tools-restoration",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-effect-20261208",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "type": "HAS_SOURCE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-feedback",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-feedback",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial-state",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "type": "WAS_GENERATED_BY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-update",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-observations",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-observations",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-observations",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-removed",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-removed",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-initial-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-removed",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restored",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restored",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restored",
+      "type": "MEASURES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "type": "HAS_CAUSE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "type": "HAS_EFFECT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-observations",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-update-comparison",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "type": "HAS_CAUSE",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-learned-state",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "type": "HAS_EFFECT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-endpoint",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-restored",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-removed",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-literature-restoration",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-effect-20261208",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-a12",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-effect-20261208",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-transfer",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-a12",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-a12-source",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-transfer",
+      "type": "REFERENCES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-tools",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-effect-20261208-transfer",
+      "type": "REFERENCES",
+      "to_uid": "sym:Concept:hswm-w-effect-20261208-literature",
+      "scope": "SCOPED_RESEARCH_EVIDENCE",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    }
+  ]
+}

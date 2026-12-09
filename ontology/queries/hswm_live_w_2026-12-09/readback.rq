@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?caseId ?arm ?hop ?operator ?action ?revision ?digest ?terminal ?reason WHERE {
+  ?o r:ON_CASE/p:case_id ?caseId ; r:USES_ARM/p:arm ?arm ; r:HAS_HOP ?h ; p:terminal_status ?terminal ; p:reason ?reason .
+  ?h p:ordinal ?hop ; p:operator ?operator ; p:action ?action ; r:USES_STATE ?w .
+  ?w p:revision ?revision ; p:policy_sha256 ?digest .
+} ORDER BY ?caseId ?arm ?hop

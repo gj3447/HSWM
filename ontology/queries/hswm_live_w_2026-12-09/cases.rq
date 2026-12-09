@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?study ?caseId ?arm ?origin ?correct ?reason ?tokens ?receipt WHERE {
+  ?observation a role:LIVE_OBSERVATION ; r:IN_STUDY/p:study_id ?study ; r:ON_CASE/p:case_id ?caseId ;
+    r:USES_ARM/p:arm ?arm ; p:origin ?origin ; p:correct ?correct ; p:reason ?reason ; p:tokens ?tokens ;
+    r:DERIVED_FROM/p:source_sha256 ?receipt .
+} ORDER BY ?study ?caseId ?arm

@@ -1,0 +1,90 @@
+@prefix w: <urn:hswm:live-w:shape:> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+w:Root a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-live-w-20261209> ; sh:class role:LIVE_ROOT ;
+  sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 3 ; sh:maxCount 3 ; sh:class role:LIVE_STUDY ] .
+
+w:Source a sh:NodeShape ; sh:targetClass role:LIVE_SOURCE ;
+  sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] .
+
+w:Study a sh:NodeShape ; sh:targetClass role:LIVE_STUDY ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_SOURCE ],
+    [ sh:path p:study_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("literature-dev" "availability" "multihop") ],
+    [ sh:path p:w_intervention ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+  sh:or ( [ sh:property [ sh:path p:study_id ; sh:hasValue "multihop" ], [ sh:path p:w_intervention ; sh:hasValue true ], [ sh:path p:cohort_size ; sh:hasValue 3 ] ]
+    [ sh:property [ sh:path p:study_id ; sh:in ("literature-dev" "availability") ], [ sh:path p:w_intervention ; sh:hasValue false ] ] ) .
+
+w:Arm a sh:NodeShape ; sh:targetClass role:LIVE_ARM ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_STUDY ],
+    [ sh:path p:arm ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] .
+
+w:Case a sh:NodeShape ; sh:targetClass role:LIVE_CASE ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_STUDY ],
+    [ sh:path p:case_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ] .
+
+w:Contrast a sh:NodeShape ; sh:targetClass role:LIVE_CONTRAST ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_STUDY ],
+    [ sh:path r:HAS_CONTROL ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_ARM ],
+    [ sh:path r:HAS_TREATMENT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_ARM ],
+    [ sh:path (r:HAS_CONTROL r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path (r:HAS_TREATMENT r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path (r:HAS_CONTROL p:arm) ; sh:equals p:control ],
+    [ sh:path (r:HAS_TREATMENT p:arm) ; sh:equals p:treatment ] .
+
+w:Observation a sh:NodeShape ; sh:targetClass role:LIVE_OBSERVATION ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_STUDY ],
+    [ sh:path r:USES_ARM ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_ARM ],
+    [ sh:path r:ON_CASE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_CASE ],
+    [ sh:path (r:USES_ARM r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path (r:ON_CASE r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path p:correct ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ],
+    [ sh:path r:DERIVED_FROM ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_SOURCE ],
+    [ sh:path p:tokens ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+  sh:xone ( [ sh:property [ sh:path p:origin ; sh:hasValue "FRESH_GENERATION" ], [ sh:path p:tokens ; sh:minExclusive 0 ], [ sh:path r:USED ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path p:origin ; sh:hasValue "POST_HOC_FIXED_OUTPUT" ], [ sh:path p:tokens ; sh:hasValue 0 ], [ sh:path r:USED ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_OBSERVATION ], [ sh:path (r:USED r:ON_CASE) ; sh:equals r:ON_CASE ], [ sh:path (r:USED p:origin) ; sh:hasValue "FRESH_GENERATION" ] ] ) .
+
+w:Policy a sh:NodeShape ; sh:targetClass role:LIVE_POLICY ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_STUDY ],
+    [ sh:path p:policy_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:revision ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] .
+
+w:Update a sh:NodeShape ; sh:targetClass role:LIVE_UPDATE ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_STUDY ],
+    [ sh:path r:USED ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_POLICY ],
+    [ sh:path [ sh:inversePath r:WAS_GENERATED_BY ] ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_POLICY ],
+    [ sh:path p:reward ; sh:minCount 1 ; sh:maxCount 1 ; sh:in (0 1) ],
+    [ sh:path p:outcome_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:trace_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path (r:USED r:IN_STUDY) ; sh:equals r:IN_STUDY ] .
+
+w:Hop a sh:NodeShape ; sh:targetClass role:LIVE_HOP ;
+  sh:property [ sh:path r:USES_STATE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:LIVE_POLICY ],
+    [ sh:path p:request_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:response_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:trace_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+w:ComparisonMeaning a sh:NodeShape ; sh:targetClass role:LIVE_CONTRAST ;
+  sh:or ( [ sh:property [ sh:path p:operation ; sh:hasValue "PROMPT" ], [ sh:path p:control ; sh:hasValue "original" ],
+                 [ sh:path p:treatment ; sh:hasValue "decision-first" ], [ sh:path (r:IN_STUDY p:w_intervention) ; sh:hasValue false ] ]
+          [ sh:property [ sh:path p:operation ; sh:hasValue "TRAINED_POLICY" ], [ sh:path p:control ; sh:hasValue "frozen" ],
+                 [ sh:path p:treatment ; sh:hasValue "trained" ], [ sh:path (r:IN_STUDY p:w_intervention) ; sh:hasValue true ] ]
+          [ sh:property [ sh:path p:operation ; sh:hasValue "POST_HOC_GUARD" ], [ sh:path p:control ; sh:hasValue "original" ],
+                 [ sh:path p:treatment ; sh:hasValue "original-guard" ] ]
+          [ sh:property [ sh:path p:operation ; sh:hasValue "POST_HOC_GUARD" ], [ sh:path p:control ; sh:hasValue "decision-first" ],
+                 [ sh:path p:treatment ; sh:hasValue "decision-first-guard" ] ] ) .
+
+w:Lineage a sh:NodeShape ; sh:targetClass role:LIVE_UPDATE ;
+  sh:property [ sh:path (r:USED p:revision) ; sh:equals p:prior_revision ],
+    [ sh:path ([ sh:inversePath r:WAS_GENERATED_BY ] p:revision) ; sh:equals p:successor_revision ],
+    [ sh:path (r:USED p:policy_sha256) ; sh:equals p:prior_digest ],
+    [ sh:path ([ sh:inversePath r:WAS_GENERATED_BY ] p:policy_sha256) ; sh:equals p:successor_digest ],
+    [ sh:path p:prior_revision ; sh:lessThan p:successor_revision ] .
+
+w:NextUse a sh:NodeShape ; sh:targetClass role:LIVE_HOP ;
+  sh:property [ sh:path (r:USES_STATE p:policy_sha256) ; sh:equals p:policy_digest ],
+    [ sh:path (r:USES_STATE p:revision) ; sh:equals p:policy_revision ] .

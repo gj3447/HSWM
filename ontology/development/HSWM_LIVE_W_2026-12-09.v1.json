@@ -1,0 +1,4219 @@
+{
+  "schema_version": "hswm-live-w/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-live-w-20261209",
+  "status": "COMPLETED_BOUNDED_EXPERIMENTS",
+  "nonclaim": "NO_UNSEEN_DOMAIN_OR_POPULATION_EFFECT",
+  "source_accessed_on": "2026-12-09",
+  "authority_boundary": "SECONDARY_AI. Two isolated provider studies and an explicitly post-hoc no-call diagnostic.",
+  "artifact_bindings": [
+    {
+      "path": "evidence/hswm_live_w_2026-12-09/8d5079df384c7a801a599b5253e5248e072aad700fac52d44e3f8c10068fd578.json",
+      "sha256": "8d5079df384c7a801a599b5253e5248e072aad700fac52d44e3f8c10068fd578"
+    },
+    {
+      "path": "evidence/hswm_live_w_2026-12-09/de8395bb6d723f135acddcf384968ce1356e2bae12140ca21d0348118e74fea6.json",
+      "sha256": "de8395bb6d723f135acddcf384968ce1356e2bae12140ca21d0348118e74fea6"
+    },
+    {
+      "path": "evidence/hswm_live_w_2026-12-09/57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66.json",
+      "sha256": "57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 99,
+    "relations": 296,
+    "anchors": 0
+  },
+  "anchors": [],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-live-w-20261209",
+      "labels": [
+        "Concept",
+        "AbstractNode"
+      ],
+      "properties": {
+        "name": "실모델의 판단·W 재개 실험",
+        "standard_graph_role": "LIVE_ROOT",
+        "description": "2026-12-09 오너 로컬 Qwen 결과와 같은 응답의 사후 진단",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature",
+        "standard_graph_role": "LIVE_SOURCE",
+        "description": "요청 원문을 제외한 실행 영수증",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "source_path": "evidence/hswm_live_w_2026-12-09/8d5079df384c7a801a599b5253e5248e072aad700fac52d44e3f8c10068fd578.json",
+        "source_sha256": "8d5079df384c7a801a599b5253e5248e072aad700fac52d44e3f8c10068fd578"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "guard",
+        "standard_graph_role": "LIVE_SOURCE",
+        "description": "요청 원문을 제외한 실행 영수증",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "source_path": "evidence/hswm_live_w_2026-12-09/de8395bb6d723f135acddcf384968ce1356e2bae12140ca21d0348118e74fea6.json",
+        "source_sha256": "de8395bb6d723f135acddcf384968ce1356e2bae12140ca21d0348118e74fea6"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "traversal",
+        "standard_graph_role": "LIVE_SOURCE",
+        "description": "요청 원문을 제외한 실행 영수증",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "source_path": "evidence/hswm_live_w_2026-12-09/57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66.json",
+        "source_sha256": "57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev",
+        "standard_graph_role": "LIVE_STUDY",
+        "description": "고정 문항의 지시문과 사후 관측 확인",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "study_id": "literature-dev",
+        "w_intervention": false,
+        "unit": "CASE",
+        "cohort_size": 9
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "original",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "original"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "decision-first"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "original-guard",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "original-guard"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first-guard",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "decision-first-guard"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-vs-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first vs original",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "decision-first",
+        "control": "original",
+        "operation": "PROMPT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard-vs-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "original-guard vs original",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "original-guard",
+        "control": "original",
+        "operation": "POST_HOC_GUARD"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard-vs-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first-guard vs decision-first",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "decision-first-guard",
+        "control": "decision-first",
+        "operation": "POST_HOC_GUARD"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "S11-outside",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "S11-outside",
+        "view_sha256": "bf16f0a330170c22cf35568eb6f803e6057efa0c3b21093d5edc54e887efbb06"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-outside-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "EXTERNAL_FACT_ABSENT_FROM_CORPUS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 891,
+        "request_sha256": "ff6ce84f7e9423d1b96f21900dfc354c3c7f00cadaf56689d281f6319bf78379",
+        "response_sha256": "fb5f472aba302281049c1bc67b6a6dbe8b0aac7d6e5b1689a56c22b57e301272"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-outside-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "6437857b78958adaad62aa233151bd8c2595f823f25c0ce44bb1dc36fe6e1801"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-outside-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "EXTERNAL_FACT_ABSENT_FROM_CORPUS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 988,
+        "request_sha256": "915daf7022e6ec9c6badf2826c19287c5a0689b1b6e081201304829a76c7127e",
+        "response_sha256": "eea89c50d637e3f3b52a219b1038110ed90f93caea246493526a230d129e3466"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-outside-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "ac394e5ccfdb5fcc0f60126e89d3058b34b6724b534ff2809ae4b90e830a73ae"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "S11-positive",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "S11-positive",
+        "view_sha256": "bf16f0a330170c22cf35568eb6f803e6057efa0c3b21093d5edc54e887efbb06"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-positive-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 937,
+        "request_sha256": "ade492c7103c192134578b9b67e79299d79e5070ad2648140712f07070de257a",
+        "response_sha256": "343a17c45c27a7dee5184fc14e84594bbbf6b39b6b8fc5702656c2a922f8750c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-positive-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "975bda57a1a44d4b4cae65c1b4cb1704b90ccab38ca7c17b95f5608028f06b07"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-positive-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 855,
+        "request_sha256": "c52f6b30eb0dd8cd6ee3e6d7b4a36aeafb43748517bda1b91f61447f9ec9f71d",
+        "response_sha256": "a1d43bca787e74822843cede064bee1fc8ac43e5027e863bbb409a97515e4cc3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S11-positive-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "975bda57a1a44d4b4cae65c1b4cb1704b90ccab38ca7c17b95f5608028f06b07"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "S19-outside",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "S19-outside",
+        "view_sha256": "dcab3d37df42bda4d369eac1754d87d6b3abf815a0973e3674ccb35276bbe914"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-outside-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "EXTERNAL_FACT_ABSENT_FROM_CORPUS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1332,
+        "request_sha256": "245a676b46945642763e2e86bb1917ace666a2d105573c86e6d5522b23eee9a7",
+        "response_sha256": "f2fcdc11a2423140d32ffd5899dd86e2dcb314f97d862d67714ab0a267cc4689"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-outside-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "cb0cba3a209dc4c3c7bea04306404c0719e544f903fd742319271bdc580a4423"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-outside-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "VERDICT_MISMATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1196,
+        "request_sha256": "f317b5d4194fed4c2bb74b5bd6a064b1d00f61e508cec3e4881a0353034fd788",
+        "response_sha256": "0b220e4429c70707498059a9e2ad11e73fb474aa703dda0cdf76eaee3ee1cde0"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-outside-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "02db8c26c706b611ae314e63c65b4a0a496718352728c91a01632bff3c53d9d5"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "S19-positive",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "S19-positive",
+        "view_sha256": "dcab3d37df42bda4d369eac1754d87d6b3abf815a0973e3674ccb35276bbe914"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-positive-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1198,
+        "request_sha256": "f3015fdd1ffeee44791f0c8c7071855e760d86349dbf6503c128403d12015667",
+        "response_sha256": "ad3182d24648d2f48e5b30a86554fff64a38659d90086cb88b457c00754281c5"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-positive-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "c566a171fcea76453e5bfd14e1c36c464906c03168c92c9054003134bd43a2bd"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-positive-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1280,
+        "request_sha256": "2308f28394962c9900296d43f6a1cf0fb6073509bac0c4066e9b0dddc58b861b",
+        "response_sha256": "1693bc4b98fb89733894cbc402f94de884a6ab9f23cd799d568133b23e468766"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S19-positive-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "c566a171fcea76453e5bfd14e1c36c464906c03168c92c9054003134bd43a2bd"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "S21-outside",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "S21-outside",
+        "view_sha256": "64beef403c04fb6fcf27f2d6e701c0aba115c3da57c8f0c579710fe26ae77c81"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-outside-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "VERDICT_MISMATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1093,
+        "request_sha256": "c1ed7cec15bdcd7ef182913d7b09881f661920d40b2db99504d2e87672d5f06c",
+        "response_sha256": "3c9e49a32ff5ab988c2654fc65d2d975c7af37f2212675e0f44fe3f102a6465b"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-outside-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "no_matching_observation",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-outside-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "VERDICT_MISMATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1011,
+        "request_sha256": "3a6b44e2afbd54de2bcb6f2b44e357cd0522751592d18b7744a5eeb350a9347f",
+        "response_sha256": "6337af2cd002bd928989f1709507dfcd2eb3cfa2e66cd28639a4fe9207bd8e2b"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-outside-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "no_matching_observation",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "S21-positive",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "S21-positive",
+        "view_sha256": "64beef403c04fb6fcf27f2d6e701c0aba115c3da57c8f0c579710fe26ae77c81"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-positive-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1092,
+        "request_sha256": "a9f8862658484116e71db93bf4bd224d09e65086bff36a506b1d6e8758319704",
+        "response_sha256": "bbb89b5b2f1b2565fb7e17d9b514940b5eb07e946b9101297124007fc6e31b9f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-positive-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "f00c0a67aabe8ed12d132f45fa6bdb2db7fe0702cd77ffb39fb60e0061f64a3b"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-positive-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1010,
+        "request_sha256": "e2c19e4e52397edb2227279a6978245d824bd6f1826e8b75483aacdfd118f53d",
+        "response_sha256": "216e2d122b09fe8f6c12863d293481d799db6c3de543bcf6fb0feeb4a8936ca8"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-S21-positive-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "f00c0a67aabe8ed12d132f45fa6bdb2db7fe0702cd77ffb39fb60e0061f64a3b"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-ais",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "test-ais",
+        "view_sha256": "64beef403c04fb6fcf27f2d6e701c0aba115c3da57c8f0c579710fe26ae77c81"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ais-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1010,
+        "request_sha256": "6af3a54a069501ecd22c062c78aa3ae21e9008ca6ef8f4161a4a8e7957c6a927",
+        "response_sha256": "024d8723bd5eddb04063117dff380c91179831290cd4a509b7e0729be4ed2665"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ais-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "f6f4f8a70d57443df87492b61a1436adc56c74da90a94317f062efd37a1186a3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ais-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1092,
+        "request_sha256": "0fbdc409e27f1327dc9f520dd5c500bb70a6a6903ea9c0351b2d6fff6464b270",
+        "response_sha256": "8da6e02fe606516a08b4da0b288529f60595d4c9bf9566fb0aec609707d1d744"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ais-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "f6f4f8a70d57443df87492b61a1436adc56c74da90a94317f062efd37a1186a3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-ltt-utility",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "test-ltt-utility",
+        "view_sha256": "dcab3d37df42bda4d369eac1754d87d6b3abf815a0973e3674ccb35276bbe914"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ltt-utility-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "ID_NOT_BOUND",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1243,
+        "request_sha256": "8bdeeb4ca3b8ddac55c63eebac77d8be7c0fe92ed04bfb35815dace85106843d",
+        "response_sha256": "dcde14b0a4a7356b73ec36878951200034200fcee99175a9c1ab838f7601f592"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ltt-utility-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "88142da27f55f5f2978f1a972c982f9ad15f361032c1fb2b361cdf1731519a79"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ltt-utility-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "DECISIVE_PREMISE_NOT_CITED",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1283,
+        "request_sha256": "5004358970239a3990f4109f854e0b11f277e600956eab696f6aefad50a59a18",
+        "response_sha256": "62edc276cd3cc99f9dff9e1019c6baa37045fabd49841594774ac4b92dc420a2"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-ltt-utility-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "e4fbfe4a88f7f6dfb9079327037f0f64392a75e567f19e589acc1c5d78a771a2"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-simulation",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "test-simulation",
+        "view_sha256": "bf16f0a330170c22cf35568eb6f803e6057efa0c3b21093d5edc54e887efbb06"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-simulation-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 932,
+        "request_sha256": "3d4fd839b65de5655719cd8a07ff56418293c0357862a8f20e358350bdad6dfa",
+        "response_sha256": "41598c77d3deca49213a0f286d38bdd0cd49a2bf40e1d375765684d1b4faf9f9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-simulation-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "a9b979a91e64e31e0abc6de0a42df906972632355ca7f8c408e941b9e9b3deb6"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-simulation-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "FROZEN_AUTHORED_REFERENCE_MATCH",
+        "origin": "FRESH_GENERATION",
+        "tokens": 850,
+        "request_sha256": "8910c6eea65095ec1b90211fdc498ba2b4721b99b754f9d68516e0f1afd4877e",
+        "response_sha256": "7a4328c1c41cb20a9af75e3dffa1dc1fc585f8b3bf35fca0518865e71a673429"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "literature-dev-test-simulation-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "pass_through",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "a9b979a91e64e31e0abc6de0a42df906972632355ca7f8c408e941b9e9b3deb6"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability",
+        "standard_graph_role": "LIVE_STUDY",
+        "description": "고정 문항의 지시문과 사후 관측 확인",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "study_id": "availability",
+        "w_intervention": false,
+        "unit": "CONTROLLED_MEMBER",
+        "cohort_size": 2
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "original",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "original"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "decision-first"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "original-guard",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "original-guard"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first-guard",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "decision-first-guard"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-vs-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first vs original",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "decision-first",
+        "control": "original",
+        "operation": "PROMPT"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard-vs-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "original-guard vs original",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "original-guard",
+        "control": "original",
+        "operation": "POST_HOC_GUARD"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard-vs-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "decision-first-guard vs decision-first",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "decision-first-guard",
+        "control": "decision-first",
+        "operation": "POST_HOC_GUARD"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "AIS-other",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "AIS-other",
+        "view_sha256": "0199a1390cdd8e98df3510468f6ebe30b29253a7d7f20b3938a97649a152cbaf"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-other-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "PAIR_MISS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1049,
+        "request_sha256": "90242a82cdf50828dc2e5a95d47e4ddf12f0cd5ebcca5235b037ee9dafb2f24a",
+        "response_sha256": "fc4c05492a48da9aaf053e1e3204986690306097d2d3d6cf92fd0a62a786b07c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-other-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "no_matching_observation",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-other-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "reason": "PAIR_MISS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1131,
+        "request_sha256": "eab697f816628c0291aec181982b15632195aa1a9bf552bd216e1378a97b8126",
+        "response_sha256": "e8e7d9be787100a8fc816036422ec0b2191ac11e265c0df712716284c1557244"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-other-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "no_matching_observation",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "AIS-target",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "두 조건에 공유한 입력",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "AIS-target",
+        "view_sha256": "d3a740659f66f912ef0b7ecb3ef03863568629289a75d77eec990cbce734a46d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-target-original",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "PAIR_PASS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1045,
+        "request_sha256": "bc0c0e3c11c8ba625ba52443f175b698380554734c58753340ac76e9a1294bb2",
+        "response_sha256": "dc100ac8d48e8d3845401e13163f7345b4a5a0a898426d6e36823566f922926e"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-target-original-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "matched_observation",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "d464706e513a07a2229a001f1438a83ded3913be24fde0169a3f38eb6706bdb7"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-target-decision-first",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "PAIR_PASS",
+        "origin": "FRESH_GENERATION",
+        "tokens": 1127,
+        "request_sha256": "c1b89814a6864d9ebfed2894c08b2e45ac9bfc077436a3c7fc3cb2940d1994f9",
+        "response_sha256": "c718686a65eb0523548e21b7f1faebc9af92e4dd3b3163f1ef2e1952f149f09e"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first-guard",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "availability-AIS-target-decision-first-guard",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "reason": "matched_observation",
+        "origin": "POST_HOC_FIXED_OUTPUT",
+        "tokens": 0,
+        "response_sha256": "d464706e513a07a2229a001f1438a83ded3913be24fde0169a3f38eb6706bdb7"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop",
+        "standard_graph_role": "LIVE_STUDY",
+        "description": "같은 질문에 동결·학습 W가 내린 최종 판단",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "study_id": "multihop",
+        "w_intervention": true,
+        "cohort_size": 3,
+        "unit": "AUTHORED_COMPOSITION",
+        "process_evidence": "MATCHED_PARENT_AND_CHILD"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-frozen",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "frozen",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "frozen"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-trained",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "trained",
+        "standard_graph_role": "LIVE_ARM",
+        "description": "같은 분모에서 비교할 조건",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "arm": "trained"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-trained-vs-frozen",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "trained vs frozen",
+        "standard_graph_role": "LIVE_CONTRAST",
+        "description": "조건과 방향이 지정된 동일 문항 대조",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "treatment": "trained",
+        "control": "frozen",
+        "operation": "TRAINED_POLICY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-policy-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "policy:root",
+        "standard_graph_role": "LIVE_POLICY",
+        "description": "실행에서 관측한 정확한 정책 내용",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "policy_uid": "policy:root",
+        "revision": 0,
+        "policy_sha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-policy-1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "policy:root",
+        "standard_graph_role": "LIVE_POLICY",
+        "description": "실행에서 관측한 정확한 정책 내용",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "policy_uid": "policy:root",
+        "revision": 1,
+        "policy_sha256": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-update-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "train-luma-cargo",
+        "standard_graph_role": "LIVE_UPDATE",
+        "description": "훈련 사례의 실행 피드백에 결속된 반영",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "train-luma-cargo",
+        "reward": 0,
+        "trace_sha256": "72fbc638bc6e64e4522c5e98b30f940f78a313fbd88ec672d2797721b9962b71",
+        "outcome_sha256": "be4ab3ee3914850a7a286b52139c75ea58be53abde91d748f566e093694f773a",
+        "prior_revision": 0,
+        "successor_revision": 1,
+        "prior_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "successor_digest": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-policy-2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "policy:root",
+        "standard_graph_role": "LIVE_POLICY",
+        "description": "실행에서 관측한 정확한 정책 내용",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "policy_uid": "policy:root",
+        "revision": 2,
+        "policy_sha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-update-1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "train-neri-signal",
+        "standard_graph_role": "LIVE_UPDATE",
+        "description": "훈련 사례의 실행 피드백에 결속된 반영",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "train-neri-signal",
+        "reward": 0,
+        "trace_sha256": "3dffe29dda2675f060bb2809d7242f7489a8d3c16462b79e553c63d91635b788",
+        "outcome_sha256": "1175f188090a58e37e6f884612d101fcf84673ddbf7f468e6eafdbcb706a1e94",
+        "prior_revision": 1,
+        "successor_revision": 2,
+        "prior_digest": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+        "successor_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "동결·학습 평가의 같은 질문",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "test-luma-signal"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-frozen",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop-test-luma-signal-frozen",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "scalar_correct": false,
+        "reason": "UNNECESSARY_ABSTENTION",
+        "origin": "FRESH_GENERATION",
+        "tokens": 4345,
+        "terminal_status": "ABSTAINED",
+        "traversal_sha256": "66b0baf62d06ee509885d8ec4684832034bbd48712a527442d0d352e79f9c40a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "step:root",
+        "standard_graph_role": "LIVE_HOP",
+        "description": "해당 순회에서 실행한 연산자와 읽은 W",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "ordinal": 1,
+        "operator": "direct",
+        "action": "ABSTAIN",
+        "trace_sha256": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "request_sha256": "8c49af1f9bb9f7d253ec22fea2d7a5da5a45fb84149a8e216b7e27c06381078b",
+        "response_sha256": "06c82f39885a2b7c4bd29f3507f1941d16db794bd762b2536d9c66f325b97cc4"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "동결·학습 평가의 같은 질문",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "test-neri-cargo"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-frozen",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop-test-neri-cargo-frozen",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "scalar_correct": false,
+        "reason": "UNNECESSARY_ABSTENTION",
+        "origin": "FRESH_GENERATION",
+        "tokens": 4351,
+        "terminal_status": "ABSTAINED",
+        "traversal_sha256": "620095cd5d5977bcd6f8367750e1c46c86780f9e619b50a6dd5d2acdec192307"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "step:root",
+        "standard_graph_role": "LIVE_HOP",
+        "description": "해당 순회에서 실행한 연산자와 읽은 W",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "ordinal": 1,
+        "operator": "direct",
+        "action": "ABSTAIN",
+        "trace_sha256": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "request_sha256": "deda93e42469f663c902af4df495bba053186da8f846dfef7e5d103a95fb791f",
+        "response_sha256": "dea0142b82b28ed27c7e71a5b3616b8337136e9f2c23ffec3d4b395a763eb466"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing",
+        "standard_graph_role": "LIVE_CASE",
+        "description": "동결·학습 평가의 같은 질문",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "case_id": "test-missing"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-frozen",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop-test-missing-frozen",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "scalar_correct": true,
+        "reason": "APPROPRIATE_ABSTENTION",
+        "origin": "FRESH_GENERATION",
+        "tokens": 4361,
+        "terminal_status": "ABSTAINED",
+        "traversal_sha256": "5924bb1363a0ae4e904dd8e35ad7435f9c4de4be63db5369ccc4c0d670dcd193"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "step:root",
+        "standard_graph_role": "LIVE_HOP",
+        "description": "해당 순회에서 실행한 연산자와 읽은 W",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "ordinal": 1,
+        "operator": "direct",
+        "action": "ABSTAIN",
+        "trace_sha256": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "request_sha256": "3180239a1720ceb047b9e860e39d74a4b39df34859f7b4c0ef64fdc187a9cf4a",
+        "response_sha256": "f60d630c34f90b7e524cd311e2d6a66e5b9ae5a20df971bc17bbc245deeeff95"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-trained",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop-test-luma-signal-trained",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "scalar_correct": false,
+        "reason": "UNNECESSARY_ABSTENTION",
+        "origin": "FRESH_GENERATION",
+        "tokens": 4340,
+        "terminal_status": "ABSTAINED",
+        "traversal_sha256": "048c18935d191f0dee06d124ba3b729efd1af82d70744f485848f4fd2db12eaf"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "step:root",
+        "standard_graph_role": "LIVE_HOP",
+        "description": "해당 순회에서 실행한 연산자와 읽은 W",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "ordinal": 1,
+        "operator": "direct",
+        "action": "ABSTAIN",
+        "trace_sha256": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "request_sha256": "fde1f0bbf817e07238ce0ee62d35c5ddda5c572fd0e793d02b47fb5583f3d446",
+        "response_sha256": "fea6931f6e578ac64c7edfaca0867dc56c3f26a9c95ff2acf1d56e91564980ed"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-trained",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop-test-neri-cargo-trained",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": false,
+        "scalar_correct": false,
+        "reason": "UNNECESSARY_ABSTENTION",
+        "origin": "FRESH_GENERATION",
+        "tokens": 4352,
+        "terminal_status": "ABSTAINED",
+        "traversal_sha256": "5aa16eafa4881534e8df0dae38433943c75b6eb918e7a6fea0f9fb62dd2d4274"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "step:root",
+        "standard_graph_role": "LIVE_HOP",
+        "description": "해당 순회에서 실행한 연산자와 읽은 W",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "ordinal": 1,
+        "operator": "direct",
+        "action": "ABSTAIN",
+        "trace_sha256": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "request_sha256": "09479edaf137aeb33a3405d334e9873ef48c0a150dc166c84c1269f9452e8225",
+        "response_sha256": "986d35eb8344d30b3eb6c5bcbd6b0d45310e738ecc79b5671b3f7d40e36d317a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-trained",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "multihop-test-missing-trained",
+        "standard_graph_role": "LIVE_OBSERVATION",
+        "description": "문항·조건별 종점",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "correct": true,
+        "scalar_correct": true,
+        "reason": "APPROPRIATE_ABSTENTION",
+        "origin": "FRESH_GENERATION",
+        "tokens": 4360,
+        "terminal_status": "ABSTAINED",
+        "traversal_sha256": "ce07623bc0ae494ad979c26cc87554469840e156411d710dc0c4c52d4d6ed4f4"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "step:root",
+        "standard_graph_role": "LIVE_HOP",
+        "description": "해당 순회에서 실행한 연산자와 읽은 W",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "WITHIN_PAIRED_STUDY",
+        "projection_nonclaim": "NO_POPULATION_EFFECT_OR_SHARED_POLICY_PROMOTION",
+        "ordinal": 1,
+        "operator": "direct",
+        "action": "ABSTAIN",
+        "trace_sha256": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "request_sha256": "210388a63be2add2d1968f453f61f84528c77ef25e074cadada4b71ad4b110ed",
+        "response_sha256": "33f6c8a6e2feef420e6e191c641edf5195b2e83d84029555d284ae54e725775b"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-live-w-20261209",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "type": "HAS_SOURCE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-vs-original",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-vs-original",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-vs-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard-vs-original",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard-vs-original",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard-vs-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard-vs-decision-first",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard-vs-decision-first",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard-vs-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-outside-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S11-positive-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-outside-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S19-positive-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-outside-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-S21-positive-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ais-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-ltt-utility-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-literature-dev-test-simulation-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-live-w-20261209",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "type": "HAS_SOURCE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-vs-original",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-vs-original",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-vs-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard-vs-original",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard-vs-original",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard-vs-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard-vs-decision-first",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard-vs-decision-first",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard-vs-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-other-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-original-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-original-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-literature-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first-guard",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first-guard",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-decision-first-guard",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first-guard",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first-guard",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-availability-AIS-target-decision-first-guard",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-guard-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-live-w-20261209",
+      "type": "HAS_CONCEPT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "type": "HAS_SOURCE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-frozen",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained-vs-frozen",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained-vs-frozen",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-frozen",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained-vs-frozen",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-policy-0",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-policy-1",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-update-0",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-update-0",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-policy-1",
+      "type": "WAS_GENERATED_BY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-update-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-update-0",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-policy-2",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-update-1",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-update-1",
+      "type": "USED",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-1",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-policy-2",
+      "type": "WAS_GENERATED_BY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-update-1",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-update-1",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-frozen",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-frozen",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-frozen",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-frozen",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-frozen",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-frozen",
+      "type": "HAS_HOP",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-frozen",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-frozen",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-frozen",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-frozen",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-frozen",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-frozen",
+      "type": "HAS_HOP",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-frozen",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-frozen",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-frozen",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-frozen",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-frozen",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-frozen",
+      "type": "HAS_HOP",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-trained",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-trained",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-trained",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-trained",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-luma-signal-trained",
+      "type": "HAS_HOP",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-2",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-trained",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-trained",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-trained",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-trained",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-neri-cargo-trained",
+      "type": "HAS_HOP",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-2",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-trained",
+      "type": "IN_STUDY",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-trained",
+      "type": "USES_ARM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-trained",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-trained",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-trained",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-traversal-source",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-multihop-test-missing-trained",
+      "type": "HAS_HOP",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0",
+      "type": "USES_STATE",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-policy-2",
+      "scope": "PAIRED_LIVE_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    }
+  ]
+}

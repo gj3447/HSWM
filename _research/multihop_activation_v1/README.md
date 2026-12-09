@@ -200,7 +200,7 @@ passed. These checks establish the bounded implementation contract, not general 
 
 12월 9일 관리 실행에서 질문별 근거 탐색의 메모리 검사 9개가 통과했다. 파일 기반 순회 검사 9개는 기본 bulk 임시 경로에서 저장소 오류를 냈고, 같은 커밋에서 관리자가 제공하는 64 MiB tmpfs를 `TMPDIR`로 지정하자 9개 모두 통과했다. 이는 한 작업 수명 안의 파일 재개방 검사다. 전원 장애 뒤의 보존이나 새 실모델 성능을 나타내지는 않는다.
 
-같은 날 원격 [6f2c7b2](https://github.com/gj3447/HSWM/commit/6f2c7b21e2a7d7e7d67380f7d72d09af6c54b1f3)의 소스만 새 관리 작업 공간에 펼쳐 기존 설치 의존성으로 `npm --offline run build`를 실행했다. 기본·Temporal TypeScript 빌드와 `executeEvidenceTraversal`·`seedEvidenceExample` 로드가 성공했다. 생성된 근거 탐색 런타임 JS의 SHA-256은 `a4937b761a1f25cc9abcd37d783e00b295154f3fa97a88bea7608e4c8dd8676c`다. 질문별 실모델의 동결·학습 비교와 실제 새 프로세스의 W 사용은 아직 미측정이다.
+같은 날 원격 [6f2c7b2](https://github.com/gj3447/HSWM/commit/6f2c7b21e2a7d7e7d67380f7d72d09af6c54b1f3)의 소스만 새 관리 작업 공간에 펼쳐 기존 설치 의존성으로 `npm --offline run build`를 실행했다. 기본·Temporal TypeScript 빌드와 `executeEvidenceTraversal`·`seedEvidenceExample` 로드가 성공했다. 생성된 근거 탐색 런타임 JS의 SHA-256은 `a4937b761a1f25cc9abcd37d783e00b295154f3fa97a88bea7608e4c8dd8676c`다. 이 빌드 검사 시점에는 질문별 실모델의 동결·학습 비교와 실제 새 프로세스의 W 사용이 미측정이었다.
 
 ## 지점별 정책 교체 대조
 
@@ -214,10 +214,14 @@ passed. These checks establish the bounded implementation contract, not general 
 
 검증 출력 `terminalEvidence.paired`에는 평가 세 문항만 들어간다. `scalar`와 `qualified`는 각각 동결·학습 W의 정답 수와 회복·회귀 문항을 제공한다. 문항별로 최종 상태, 판정 사유, 누락된 전제, 순회 영수증과 마지막 실행 추적의 지문을 남긴다. 기준을 미리 고정하지 않은 과거 계획은 `NO_PRERECORDED_TERMINAL_CRITERIA`로 표시한다.
 
-소켓을 사용하지 않는 네이티브 AUDIT 검사에서 `amber`라는 올바른 답과 제작자 문장 하나를 돌려줬다. 원 요청과 현재 역할 프레임의 바이트가 일치했고, 정답 값은 통과했지만 세 전제 중 두 개가 빠져 근거 종점은 실패했다. 이 수치는 채점 동작 검사다. 새 실모델의 동결·학습 비교는 여전히 미측정이다. [네이티브 검사](terminal-native.test.mjs) · [채점·판본·짝대조 검사](terminal-evidence.test.mjs)
+소켓을 사용하지 않는 네이티브 AUDIT 검사에서 `amber`라는 올바른 답과 제작자 문장 하나를 돌려줬다. 원 요청과 현재 역할 프레임의 바이트가 일치했고, 정답 값은 통과했지만 세 전제 중 두 개가 빠져 근거 종점은 실패했다. 이 수치는 채점 동작 검사다. 이 채점기 검사 뒤에 실행한 실모델 비교는 아래 절에 기록했다. [네이티브 검사](terminal-native.test.mjs) · [채점·판본·짝대조 검사](terminal-evidence.test.mjs)
 
 ```sh
 node --test _research/multihop_activation_v1/terminal-evidence.test.mjs
 # 네이티브 패키지를 빌드한 체크아웃에서 실행한다.
 node --test _research/multihop_activation_v1/terminal-native.test.mjs
 ```
+
+## 2026-12-09 · 첫 질문별 실모델 실행
+
+훈련 두 건에서 진입 정책이 r0→r1→r2로 반영됐다. 새 평가 프로세스는 r2를 세 번 읽었고 동결·학습 조건은 모두 1/3이었다. 모든 생성이 진입점에서 보류로 끝났다. [실험 결과·원자료 지문·조회](../../docs/research/HSWM_LIVE_W_2026-12-09.md)

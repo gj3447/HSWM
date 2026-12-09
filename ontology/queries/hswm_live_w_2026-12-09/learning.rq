@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?trainingCase ?reward ?priorRevision ?priorDigest ?nextRevision ?nextDigest ?trace ?outcome WHERE {
+  ?u a role:LIVE_UPDATE ; p:case_id ?trainingCase ; p:reward ?reward ; r:USED ?prior ;
+     p:trace_sha256 ?trace ; p:outcome_sha256 ?outcome .
+  ?prior p:revision ?priorRevision ; p:policy_sha256 ?priorDigest .
+  ?next r:WAS_GENERATED_BY ?u ; p:revision ?nextRevision ; p:policy_sha256 ?nextDigest .
+} ORDER BY ?priorRevision

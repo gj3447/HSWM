@@ -1384,6 +1384,36 @@
       ]
     },
     {
+      "id": "w-live",
+      "title": "새 문헌 판단과 새 프로세스 W 사용의 실모델 측정",
+      "lane": "ENGINEERING",
+      "reading": "Paired development outcomes, prospective policy readback, and separately labelled post-hoc diagnosis.",
+      "bundle": "ontology/development/HSWM_LIVE_W_2026-12-09.v1.json",
+      "document": "docs/research/HSWM_LIVE_W_2026-12-09.md",
+      "queries": [
+        {
+          "id": "effects",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/effects.rq"
+        },
+        {
+          "id": "cases",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/cases.rq"
+        },
+        {
+          "id": "learning",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/learning.rq"
+        },
+        {
+          "id": "readback",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/readback.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_live_w_2026-12-09/shapes.ttl"
+      ]
+    },
+    {
       "id": "constitution",
       "title": "HSWM 현재 통합 헌법",
       "lane": "IDENTITY",
@@ -1404,7 +1434,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
+          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
@@ -1468,7 +1498,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
+          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
@@ -1547,7 +1577,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
+          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
         }
       ],
       "queries": [
@@ -1565,7 +1595,7 @@
       "title": "월드모델·실행·지속학습",
       "lane": "ENGINEERING",
       "reading": "Current source-bound synthesis. Navigate one neighborhood, follow explicit pinned anchors, and preserve original authority and negative evidence.",
-      "bundle": "ontology/workspace/constitution/learning.v4.json",
+      "bundle": "ontology/workspace/constitution/learning.live-20261209.v1.json",
       "document": "docs/canon/hswm/learning.md",
       "anchor_routes": [
         {
@@ -1642,6 +1672,11 @@
           "uid": "sym:AbstractNode:chu-os-indexing-wolfram-2026-10-20",
           "entry": "wolfram-engine-review",
           "sha256": "d526db07269595bcb0a2ed1027ee898b4c12804974240f31b721cebaea4e55e8"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-live-w-20261209",
+          "entry": "w-live",
+          "sha256": "3cb7af8208e5caed570400fbd8dbf96e807436c523d4c84a74875d25196935ef"
         }
       ],
       "queries": [
@@ -1824,7 +1859,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
+          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-evidence-acquisition-2026-10-24",
@@ -1900,7 +1935,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
+          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",

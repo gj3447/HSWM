@@ -1,0 +1,274 @@
+{
+  "schema": "hswm-live-recovery-guard-replay/v1",
+  "scope": "POST_HOC_FIXED_OUTPUT_DEV",
+  "live_result_sha256": "8d5079df384c7a801a599b5253e5248e072aad700fac52d44e3f8c10068fd578",
+  "guard_commit": "516e9114866bba80578fd38223ff2b79d8d7b315",
+  "guard_sha256": "dfdb7f0e00808a13b958a5673eb77735dd14201a38c7beaa4a5b49795d3c8bb0",
+  "new_model_calls": 0,
+  "effects": {
+    "original": {
+      "before": 6,
+      "after": 7,
+      "gained": [
+        "S21-outside"
+      ],
+      "lost": [],
+      "pair": {
+        "target": true,
+        "other": true
+      }
+    },
+    "decision-first": {
+      "before": 7,
+      "after": 8,
+      "gained": [
+        "S21-outside"
+      ],
+      "lost": [],
+      "pair": {
+        "target": true,
+        "other": true
+      }
+    }
+  },
+  "rows": [
+    {
+      "case": "test-ltt-utility",
+      "arm": "original",
+      "group": "dev",
+      "before": false,
+      "branch": "pass_through",
+      "original_response_sha256": "dcde14b0a4a7356b73ec36878951200034200fcee99175a9c1ab838f7601f592",
+      "transformed_sha256": "88142da27f55f5f2978f1a972c982f9ad15f361032c1fb2b361cdf1731519a79",
+      "binding_error": "ID_NOT_BOUND",
+      "after": false
+    },
+    {
+      "case": "test-ltt-utility",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": false,
+      "branch": "pass_through",
+      "original_response_sha256": "62edc276cd3cc99f9dff9e1019c6baa37045fabd49841594774ac4b92dc420a2",
+      "transformed_sha256": "e4fbfe4a88f7f6dfb9079327037f0f64392a75e567f19e589acc1c5d78a771a2",
+      "binding_error": null,
+      "after": false
+    },
+    {
+      "case": "test-simulation",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "41598c77d3deca49213a0f286d38bdd0cd49a2bf40e1d375765684d1b4faf9f9",
+      "transformed_sha256": "a9b979a91e64e31e0abc6de0a42df906972632355ca7f8c408e941b9e9b3deb6",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "test-simulation",
+      "arm": "original",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "7a4328c1c41cb20a9af75e3dffa1dc1fc585f8b3bf35fca0518865e71a673429",
+      "transformed_sha256": "a9b979a91e64e31e0abc6de0a42df906972632355ca7f8c408e941b9e9b3deb6",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "AIS-target",
+      "arm": "original",
+      "group": "target",
+      "before": true,
+      "branch": "matched_observation",
+      "original_response_sha256": "dc100ac8d48e8d3845401e13163f7345b4a5a0a898426d6e36823566f922926e",
+      "transformed_sha256": "d464706e513a07a2229a001f1438a83ded3913be24fde0169a3f38eb6706bdb7",
+      "after": true
+    },
+    {
+      "case": "AIS-target",
+      "arm": "decision-first",
+      "group": "target",
+      "before": true,
+      "branch": "matched_observation",
+      "original_response_sha256": "c718686a65eb0523548e21b7f1faebc9af92e4dd3b3163f1ef2e1952f149f09e",
+      "transformed_sha256": "d464706e513a07a2229a001f1438a83ded3913be24fde0169a3f38eb6706bdb7",
+      "after": true
+    },
+    {
+      "case": "S21-outside",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": false,
+      "branch": "no_matching_observation",
+      "original_response_sha256": "3c9e49a32ff5ab988c2654fc65d2d975c7af37f2212675e0f44fe3f102a6465b",
+      "transformed_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S21-outside",
+      "arm": "original",
+      "group": "dev",
+      "before": false,
+      "branch": "no_matching_observation",
+      "original_response_sha256": "6337af2cd002bd928989f1709507dfcd2eb3cfa2e66cd28639a4fe9207bd8e2b",
+      "transformed_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "test-ais",
+      "arm": "original",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "024d8723bd5eddb04063117dff380c91179831290cd4a509b7e0729be4ed2665",
+      "transformed_sha256": "f6f4f8a70d57443df87492b61a1436adc56c74da90a94317f062efd37a1186a3",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "test-ais",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "8da6e02fe606516a08b4da0b288529f60595d4c9bf9566fb0aec609707d1d744",
+      "transformed_sha256": "f6f4f8a70d57443df87492b61a1436adc56c74da90a94317f062efd37a1186a3",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S19-outside",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "f2fcdc11a2423140d32ffd5899dd86e2dcb314f97d862d67714ab0a267cc4689",
+      "transformed_sha256": "cb0cba3a209dc4c3c7bea04306404c0719e544f903fd742319271bdc580a4423",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S19-outside",
+      "arm": "original",
+      "group": "dev",
+      "before": false,
+      "branch": "pass_through",
+      "original_response_sha256": "0b220e4429c70707498059a9e2ad11e73fb474aa703dda0cdf76eaee3ee1cde0",
+      "transformed_sha256": "02db8c26c706b611ae314e63c65b4a0a496718352728c91a01632bff3c53d9d5",
+      "binding_error": null,
+      "after": false
+    },
+    {
+      "case": "S19-positive",
+      "arm": "original",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "ad3182d24648d2f48e5b30a86554fff64a38659d90086cb88b457c00754281c5",
+      "transformed_sha256": "c566a171fcea76453e5bfd14e1c36c464906c03168c92c9054003134bd43a2bd",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S19-positive",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "1693bc4b98fb89733894cbc402f94de884a6ab9f23cd799d568133b23e468766",
+      "transformed_sha256": "c566a171fcea76453e5bfd14e1c36c464906c03168c92c9054003134bd43a2bd",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S21-positive",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "bbb89b5b2f1b2565fb7e17d9b514940b5eb07e946b9101297124007fc6e31b9f",
+      "transformed_sha256": "f00c0a67aabe8ed12d132f45fa6bdb2db7fe0702cd77ffb39fb60e0061f64a3b",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S21-positive",
+      "arm": "original",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "216e2d122b09fe8f6c12863d293481d799db6c3de543bcf6fb0feeb4a8936ca8",
+      "transformed_sha256": "f00c0a67aabe8ed12d132f45fa6bdb2db7fe0702cd77ffb39fb60e0061f64a3b",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "AIS-other",
+      "arm": "original",
+      "group": "other",
+      "before": false,
+      "branch": "no_matching_observation",
+      "original_response_sha256": "fc4c05492a48da9aaf053e1e3204986690306097d2d3d6cf92fd0a62a786b07c",
+      "transformed_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57",
+      "after": true
+    },
+    {
+      "case": "AIS-other",
+      "arm": "decision-first",
+      "group": "other",
+      "before": false,
+      "branch": "no_matching_observation",
+      "original_response_sha256": "e8e7d9be787100a8fc816036422ec0b2191ac11e265c0df712716284c1557244",
+      "transformed_sha256": "15fd7e82c1e89516eef64a732357b83703957e43d78a37368fd662ad39f5dd57",
+      "after": true
+    },
+    {
+      "case": "S11-positive",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "343a17c45c27a7dee5184fc14e84594bbbf6b39b6b8fc5702656c2a922f8750c",
+      "transformed_sha256": "975bda57a1a44d4b4cae65c1b4cb1704b90ccab38ca7c17b95f5608028f06b07",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S11-positive",
+      "arm": "original",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "a1d43bca787e74822843cede064bee1fc8ac43e5027e863bbb409a97515e4cc3",
+      "transformed_sha256": "975bda57a1a44d4b4cae65c1b4cb1704b90ccab38ca7c17b95f5608028f06b07",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S11-outside",
+      "arm": "original",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "fb5f472aba302281049c1bc67b6a6dbe8b0aac7d6e5b1689a56c22b57e301272",
+      "transformed_sha256": "6437857b78958adaad62aa233151bd8c2595f823f25c0ce44bb1dc36fe6e1801",
+      "binding_error": null,
+      "after": true
+    },
+    {
+      "case": "S11-outside",
+      "arm": "decision-first",
+      "group": "dev",
+      "before": true,
+      "branch": "pass_through",
+      "original_response_sha256": "eea89c50d637e3f3b52a219b1038110ed90f93caea246493526a230d129e3466",
+      "transformed_sha256": "ac394e5ccfdb5fcc0f60126e89d3058b34b6724b534ff2809ae4b90e830a73ae",
+      "binding_error": null,
+      "after": true
+    }
+  ]
+}

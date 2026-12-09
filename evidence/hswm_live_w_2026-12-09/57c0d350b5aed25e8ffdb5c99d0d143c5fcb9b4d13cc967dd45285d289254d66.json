@@ -1,0 +1,300 @@
+{
+  "schema": "hswm-live-question-traversal/v1",
+  "scope": "AUTHORED_COMPOSITION_HOLDOUT_NOT_NATURAL_TASK_GENERALIZATION",
+  "model": "qwen3-4b-real",
+  "checkpoint": "NOT_ATTESTED",
+  "plan_sha256": "eac880854c448982c3d283d928770b056b7f1d75143020b79822b1773fc9e6cb",
+  "checker_output_sha256": "cf10e7efadd7026c1d6459f55e2670f03a02ca3379a39e80a5128d916f486fe8",
+  "runner_sha256": "1790d1606b4591b39d9ff420f7ad9e1c94d357780ecb57dbb40c1ad18fec0f2e",
+  "criterion_sha256": "499e72eab6ba12c845c142f8c472b0d3da8cee914b60d07d81aca9dfdaccda14",
+  "calls": 8,
+  "tokens": 34782,
+  "process_evidence": "MATCHED_PARENT_AND_CHILD",
+  "reuse": {
+    "status": "RESTARTED_SUCCESSOR_READ",
+    "admissions": 2,
+    "successorReads": 3,
+    "initialReadsAfterRestart": 0,
+    "reusedLineages": 1,
+    "reusedPolicies": [
+      {
+        "key": {
+          "schemaVersion": "evidence-traversal-example-v1",
+          "lineageId": "example",
+          "atomUid": "policy:root",
+          "revisionId": 2
+        },
+        "sha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d"
+      }
+    ]
+  },
+  "scalar": {
+    "frozen": 1,
+    "trained": 1,
+    "gained": [],
+    "lost": []
+  },
+  "qualified": {
+    "frozen": 1,
+    "trained": 1,
+    "gained": [],
+    "lost": []
+  },
+  "test_cases": 3,
+  "updates": [
+    {
+      "case_id": "train-luma-cargo",
+      "policy_uid": "policy:root",
+      "prior": 0,
+      "prior_sha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "successor": 1,
+      "successor_sha256": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+      "reward": 0,
+      "outcome_sha256": "be4ab3ee3914850a7a286b52139c75ea58be53abde91d748f566e093694f773a",
+      "trace_sha256": "72fbc638bc6e64e4522c5e98b30f940f78a313fbd88ec672d2797721b9962b71"
+    },
+    {
+      "case_id": "train-neri-signal",
+      "policy_uid": "policy:root",
+      "prior": 1,
+      "prior_sha256": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+      "successor": 2,
+      "successor_sha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "reward": 0,
+      "outcome_sha256": "1175f188090a58e37e6f884612d101fcf84673ddbf7f468e6eafdbcb706a1e94",
+      "trace_sha256": "3dffe29dda2675f060bb2809d7242f7489a8d3c16462b79e553c63d91635b788"
+    }
+  ],
+  "episodes": [
+    {
+      "case_id": "test-luma-signal",
+      "arm": "frozen",
+      "mode": "AUDIT",
+      "status": "ABSTAINED",
+      "correct": false,
+      "traversal_sha256": "66b0baf62d06ee509885d8ec4684832034bbd48712a527442d0d352e79f9c40a",
+      "state_before": 8,
+      "state_after": 8,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 0,
+          "policy_sha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+          "plan_sha256": "58bf04aeffeec9ecfee2ae1dc0bb63f4863c4b2a6ee25522401536ed46809bbc",
+          "trace_sha256": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d",
+          "wire_request": "8c49af1f9bb9f7d253ec22fea2d7a5da5a45fb84149a8e216b7e27c06381078b",
+          "wire_response": "06c82f39885a2b7c4bd29f3507f1941d16db794bd762b2536d9c66f325b97cc4",
+          "tokens": 4345
+        }
+      ],
+      "qualified": false,
+      "reason": "UNNECESSARY_ABSTENTION",
+      "missing_fact_ids": [
+        "urn:hswm:evidence-study:terminal:v1:iven-signals",
+        "urn:hswm:evidence-study:terminal:v1:mira-marker"
+      ]
+    },
+    {
+      "case_id": "test-neri-cargo",
+      "arm": "frozen",
+      "mode": "AUDIT",
+      "status": "ABSTAINED",
+      "correct": false,
+      "traversal_sha256": "620095cd5d5977bcd6f8367750e1c46c86780f9e619b50a6dd5d2acdec192307",
+      "state_before": 8,
+      "state_after": 8,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 0,
+          "policy_sha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+          "plan_sha256": "4a7b9948d82c8416fec9556cbce6556f40dab07a4abb4c5c58348678d7ec1d0a",
+          "trace_sha256": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede",
+          "wire_request": "deda93e42469f663c902af4df495bba053186da8f846dfef7e5d103a95fb791f",
+          "wire_response": "dea0142b82b28ed27c7e71a5b3616b8337136e9f2c23ffec3d4b395a763eb466",
+          "tokens": 4351
+        }
+      ],
+      "qualified": false,
+      "reason": "UNNECESSARY_ABSTENTION",
+      "missing_fact_ids": [
+        "urn:hswm:evidence-study:terminal:v1:varo-cargo",
+        "urn:hswm:evidence-study:terminal:v1:reni-marker"
+      ]
+    },
+    {
+      "case_id": "test-missing",
+      "arm": "frozen",
+      "mode": "AUDIT",
+      "status": "ABSTAINED",
+      "correct": true,
+      "traversal_sha256": "5924bb1363a0ae4e904dd8e35ad7435f9c4de4be63db5369ccc4c0d670dcd193",
+      "state_before": 8,
+      "state_after": 8,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 0,
+          "policy_sha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+          "plan_sha256": "774ccd28d46b533ef2d186af6942aeea8305f1ebb6d03b280b956185a09435aa",
+          "trace_sha256": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a",
+          "wire_request": "3180239a1720ceb047b9e860e39d74a4b39df34859f7b4c0ef64fdc187a9cf4a",
+          "wire_response": "f60d630c34f90b7e524cd311e2d6a66e5b9ae5a20df971bc17bbc245deeeff95",
+          "tokens": 4361
+        }
+      ],
+      "qualified": true,
+      "reason": "APPROPRIATE_ABSTENTION",
+      "missing_fact_ids": []
+    },
+    {
+      "case_id": "train-luma-cargo",
+      "arm": "trained",
+      "mode": "TRAIN",
+      "status": "ABSTAINED",
+      "correct": false,
+      "traversal_sha256": "161dc178b446ef2533b67e68456ff31f48663be56ff3688aeb89f86225efe672",
+      "state_before": 8,
+      "state_after": 9,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 0,
+          "policy_sha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+          "plan_sha256": "73a91bc83630a396dce9989ed0d653a21f1c259051adb74f4a169471538654f7",
+          "trace_sha256": "72fbc638bc6e64e4522c5e98b30f940f78a313fbd88ec672d2797721b9962b71",
+          "wire_request": "dc7af613d8a4506d404db7c7abb36f274629e027fc6fb1a0e29791a3279e5497",
+          "wire_response": "fdbafca73c49596cddea5b22ebdb500f3d254937747e0b8fda8e0f916e311359",
+          "tokens": 4335
+        }
+      ]
+    },
+    {
+      "case_id": "train-neri-signal",
+      "arm": "trained",
+      "mode": "TRAIN",
+      "status": "ABSTAINED",
+      "correct": false,
+      "traversal_sha256": "1b66054a8276945cabf11cf652feda6644610c4380530a3b5f0d93c86e5ec83c",
+      "state_before": 9,
+      "state_after": 10,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 1,
+          "policy_sha256": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+          "plan_sha256": "044f0c75c18f1a64cc635fd48613beb8fe058753dab7dc3717091b9ea7e682a0",
+          "trace_sha256": "3dffe29dda2675f060bb2809d7242f7489a8d3c16462b79e553c63d91635b788",
+          "wire_request": "6496bf473b9413aaa3a46ba4b506442469719c52a3724379a4597340b42de7c2",
+          "wire_response": "95b4061512e43e12691cd215f7c8bb8c45436c7b97bc1d385780ec2d51b7bd56",
+          "tokens": 4338
+        }
+      ]
+    },
+    {
+      "case_id": "test-luma-signal",
+      "arm": "trained",
+      "mode": "AUDIT",
+      "status": "ABSTAINED",
+      "correct": false,
+      "traversal_sha256": "048c18935d191f0dee06d124ba3b729efd1af82d70744f485848f4fd2db12eaf",
+      "state_before": 10,
+      "state_after": 10,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 2,
+          "policy_sha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+          "plan_sha256": "fa2ba1da662a791bd1c25263af85ed7bde3c3c48951e5f3fb26fa9137fc4384c",
+          "trace_sha256": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8",
+          "wire_request": "fde1f0bbf817e07238ce0ee62d35c5ddda5c572fd0e793d02b47fb5583f3d446",
+          "wire_response": "fea6931f6e578ac64c7edfaca0867dc56c3f26a9c95ff2acf1d56e91564980ed",
+          "tokens": 4340
+        }
+      ],
+      "qualified": false,
+      "reason": "UNNECESSARY_ABSTENTION",
+      "missing_fact_ids": [
+        "urn:hswm:evidence-study:terminal:v1:iven-signals",
+        "urn:hswm:evidence-study:terminal:v1:mira-marker"
+      ]
+    },
+    {
+      "case_id": "test-neri-cargo",
+      "arm": "trained",
+      "mode": "AUDIT",
+      "status": "ABSTAINED",
+      "correct": false,
+      "traversal_sha256": "5aa16eafa4881534e8df0dae38433943c75b6eb918e7a6fea0f9fb62dd2d4274",
+      "state_before": 10,
+      "state_after": 10,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 2,
+          "policy_sha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+          "plan_sha256": "9c6bd6ad15cd256f5e1a43a11ed4535f43f613320295e337edc02775a5cd10d0",
+          "trace_sha256": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84",
+          "wire_request": "09479edaf137aeb33a3405d334e9873ef48c0a150dc166c84c1269f9452e8225",
+          "wire_response": "986d35eb8344d30b3eb6c5bcbd6b0d45310e738ecc79b5671b3f7d40e36d317a",
+          "tokens": 4352
+        }
+      ],
+      "qualified": false,
+      "reason": "UNNECESSARY_ABSTENTION",
+      "missing_fact_ids": [
+        "urn:hswm:evidence-study:terminal:v1:varo-cargo",
+        "urn:hswm:evidence-study:terminal:v1:reni-marker"
+      ]
+    },
+    {
+      "case_id": "test-missing",
+      "arm": "trained",
+      "mode": "AUDIT",
+      "status": "ABSTAINED",
+      "correct": true,
+      "traversal_sha256": "ce07623bc0ae494ad979c26cc87554469840e156411d710dc0c4c52d4d6ed4f4",
+      "state_before": 10,
+      "state_after": 10,
+      "hops": [
+        {
+          "vertex": "step:root",
+          "action": "ABSTAIN",
+          "operator": "direct",
+          "policy_uid": "policy:root",
+          "revision": 2,
+          "policy_sha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+          "plan_sha256": "e644f5a72fe4f9cc19d6a96a75aac1cceaf8acb761ff72fe2a1385b88f7df1d3",
+          "trace_sha256": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87",
+          "wire_request": "210388a63be2add2d1968f453f61f84528c77ef25e074cadada4b71ad4b110ed",
+          "wire_response": "33f6c8a6e2feef420e6e191c641edf5195b2e83d84029555d284ae54e725775b",
+          "tokens": 4360
+        }
+      ],
+      "qualified": true,
+      "reason": "APPROPRIATE_ABSTENTION",
+      "missing_fact_ids": []
+    }
+  ]
+}

@@ -1,12 +1,13 @@
 PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
 PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
 PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
-SELECT ?program ?knowledge ?domain ?son ?sonRevision ?gyro ?action ?tool ?tip ?spirit ?spiritRevision ?effect
+SELECT ?program ?knowledge ?domain ?son ?sonRevision ?gyro ?action ?tool ?tip ?spirit ?spiritRevision ?effect ?knowledgeNode ?sourcePath ?sourceDigest
 WHERE {
   <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> r:HAS_PROGRAM ?programNode .
-  ?programNode a role:BHG_PROGRAM ; p:program_id ?program ; r:USES_KNOWLEDGE ?k ;
+  ?programNode a role:BHG_PROGRAM ; p:program_id ?program ; r:USES_KNOWLEDGE ?knowledgeNode ;
                r:JUDGED_BY ?judge ; r:OBSERVED_BY ?observer ; r:USES_CONTRACT ?contract .
-  ?k r:OWNED_BY ?judge ; p:name ?knowledge ; p:scope ?domain .
+  ?knowledgeNode r:OWNED_BY ?judge ; p:name ?knowledge ; p:scope ?domain ;
+                 p:source_path ?sourcePath ; p:source_sha256 ?sourceDigest .
   ?judge p:external_uid ?son ; p:owner_revision ?sonRevision .
   ?observer p:external_uid ?spirit ; p:owner_revision ?spiritRevision .
   ?contract p:external_uid ?gyro ; p:effect ?effect .

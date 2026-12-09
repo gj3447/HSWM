@@ -71,3 +71,7 @@ b:KnowledgeUse a sh:NodeShape ; sh:targetClass role:BHG_PROGRAM ;
     [ sh:path (r:USES_KNOWLEDGE r:OWNED_BY) ; sh:equals r:JUDGED_BY ],
     [ sh:path (r:USES_KNOWLEDGE p:scope) ; sh:equals p:scope ],
     [ sh:path (r:USES_KNOWLEDGE p:source_sha256) ; sh:equals p:reference_sha256 ] .
+
+b:KnowledgeSource a sh:NodeShape ; sh:targetClass role:BHG_DOMAIN_KNOWLEDGE ;
+  sh:property [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ],
+    [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .

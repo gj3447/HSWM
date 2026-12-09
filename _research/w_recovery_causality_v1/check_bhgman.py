@@ -40,6 +40,29 @@ def check(runtime):
         def write(data):
             (work / entry["bundle"]).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
+        # Rebind the same source to a different tracked path. The old path is absent in this fixture.
+        relocated = copy.deepcopy(bundle)
+        prog = next(n for n in relocated["nodes"] if n["properties"].get("program_id") == "native-choice")
+        link = next(e for e in relocated["relations"] if e["from_uid"] == prog["uid"] and e["type"] == "USES_KNOWLEDGE")
+        knowledge = next(n for n in relocated["nodes"] if n["uid"] == link["to_uid"])["properties"]
+        old_path = knowledge["source_path"]
+        new_path = "evidence/relocated/native-choice.json"
+        readback = original["referenceRead"]
+        assert readback == {"relation": "USES_KNOWLEDGE", "uid": link["to_uid"], "path": old_path,
+                            "sha256": knowledge["source_sha256"], "byteLength": (work / old_path).stat().st_size}
+        prog["properties"]["basis"] = knowledge["source_path"] = new_path
+        next(b for b in relocated["artifact_bindings"] if b["path"] == old_path)["path"] = new_path
+        (work / new_path).parent.mkdir(parents=True)
+        (work / old_path).rename(work / new_path)
+        subprocess.run(["git", "-C", work, "add", "--", new_path], check=True)
+        write(relocated)
+        moved = run(0)
+        assert moved["referenceRead"] == {**readback, "path": new_path}
+        assert moved["programSha256"] != original["programSha256"]
+        assert moved["observation"] == original["observation"] and moved["checks"] == original["checks"]
+        assert moved["execution"]["outputSha256"] == original["execution"]["outputSha256"]
+        (work / new_path).rename(work / old_path)
+
         strict = copy.deepcopy(bundle)
         criterion = next(n["properties"] for n in strict["nodes"] if n["properties"].get("metric") == "changed")
         criterion["threshold"] = 5
@@ -102,6 +125,7 @@ def check(runtime):
         assert missing["execution"]["exitCode"] != 0
         return {"original": original, "threshold_five": changed, "restored_program": restored["programSha256"],
                 "missing_observation": missing["verdict"], "kernel_mismatch": mismatch["verdict"],
+                "relocated_source": moved["referenceRead"],
                 "refused_programs": ["missing criterion scope", "ambiguous program name"], "refused_edges": ["JUDGED_BY", "OWNED_BY"]}
 
 

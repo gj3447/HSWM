@@ -84,7 +84,15 @@ export function compileProgram(reply: unknown, name: string, bundle: KgBundle) {
   if (pending.size || first.scope.value !== selected.properties["scope"] ||
       first.archive.value !== selected.properties["archive_sha256"] ||
       first.reference.value !== selected.properties["reference_sha256"]) throw Error("query does not match the selected program")
-  return { name, uid: selected.uid, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
+  const knowledge = bundle.relations.filter(e => e.from_uid === selected.uid && e.type === "USES_KNOWLEDGE")
+  const link = knowledge[0]
+  const record = link && nodes.get(link.to_uid)
+  if (knowledge.length !== 1 || !link || !record || record["standard_graph_role"] !== "BHG_DOMAIN_KNOWLEDGE" ||
+      record["scope"] !== first.scope.value || record["source_sha256"] !== first.reference.value ||
+      (selected.properties["basis"] !== undefined && selected.properties["basis"] !== record["source_path"])) {
+    throw Error("program does not bind one matching domain knowledge source")
+  }
+  return { name, uid: selected.uid, knowledgeUid: link.to_uid, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
     reference: first.reference.value, executor: first.executor.value, judge: first.judge.value,
     observer: first.observer.value, controller: first.controller.value, monitor: first.monitor.value, rules }
 }

@@ -55,7 +55,7 @@ export const workspaceNodeSource = (bundle: KgBundle, uid: string) => Either.gen
   if (!node) return yield* Either.left(new Error("read requires a local node; follow an external anchor first"))
   const path = node.properties["source_path"]
   const sha256 = node.properties["source_sha256"]
-  if (typeof path !== "string" || !/^(docs|ontology|schemas|src|_research|tests)\//.test(path) || typeof sha256 !== "string" ||
+  if (typeof path !== "string" || !/^(docs|ontology|schemas|src|_research|tests|evidence)\//.test(path) || typeof sha256 !== "string" ||
       !bundle.artifact_bindings.some(binding => binding.path === path && binding.sha256 === sha256))
     return yield* Either.left(new Error("node has no matching source_path/source_sha256 artifact binding"))
   return {

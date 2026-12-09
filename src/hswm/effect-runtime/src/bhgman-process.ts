@@ -8,7 +8,8 @@ import { compileProgram, judge, observeChoices } from "./bhgman-program.js"
 import { BoundedSubprocess, PosixFileSystem } from "./effect-posix-services.js"
 import { refuse, runArgvProcessMain } from "./effect-process-main.js"
 import { decodeKgBundleSource } from "./native-kg-bundle-domain.js"
-import { runWorkspaceCli } from "./workspace-cli.js"
+import { readWorkspaceNodeSource } from "./workspace-navigation-runtime.js"
+import { readWorkspaceFile, runWorkspaceCli } from "./workspace-cli.js"
 
 const installed = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
@@ -24,18 +25,18 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
   if (args.values.help) return { stdout: usage + "\nRuns one local in-memory W replay. No model call or shared policy write.\n", exitCode: 0 }
   const [command, name] = args.positionals
   if (command !== "run" || !name || args.positionals.length !== 2) return yield* Effect.fail(refuse(usage))
-  const checkout = resolve(args.values.checkout ?? process.cwd())
+  const fs = yield* PosixFileSystem
+  const checkout = yield* fs.realpath(resolve(args.values.checkout ?? process.cwd()), "bhgman-workspace")
   const runtime = resolve(args.values.hswm ?? installed)
   const verify = yield* runWorkspaceCli(["validate", "bhgman", "--checkout", checkout])
   if (verify.exitCode !== 0) return yield* Effect.fail(refuse("invalid graph or role ownership"))
   const checked = yield* guard(() => Schema.decodeUnknownSync(validation)(JSON.parse(verify.stdout)))
   const primary = checked.selectedSources.find(s => s.id === "bhgman")
   if (!primary) return yield* Effect.fail(refuse("missing validated program bundle"))
-  const fs = yield* PosixFileSystem
   const bounded = (path: string, maximumBytes = 1_048_576) =>
     fs.readRegularBounded(path, { maximumBytes, minimumBytes: 1, operation: "bhgman-local-read" })
-  const raw = yield* bounded(join(checkout, primary.bundle), 16 * 1024 * 1024)
-  const source = yield* decodeKgBundleSource({ sourceId: primary.id, rawBytes: raw.bytes, sha256: primary.sha256 })
+  const raw = yield* readWorkspaceFile(checkout, primary.bundle)
+  const source = yield* decodeKgBundleSource({ sourceId: primary.id, rawBytes: raw, sha256: primary.sha256 })
   const query = yield* runWorkspaceCli(["query", "bhgman", "program", "--checkout", checkout])
   const program = yield* guard(() => compileProgram(JSON.parse(query.stdout), name, source.bundle))
   if (source.sha256 !== program.revision) return yield* Effect.fail(refuse("program revision changed after validation"))
@@ -47,8 +48,10 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
     const local = yield* bounded(join(installed, path))
     if (!binding || hash(local.bytes) !== binding.sha256) return yield* Effect.fail(refuse("installed controller differs from selected tool"))
   }
-  const basis = yield* bounded(join(checkout, "evidence/hswm_w_causality_2026-12-09/native.json"))
-  if (hash(basis.bytes) !== program.reference) return yield* Effect.fail(refuse("reference bytes differ from the program"))
+  const basis = yield* readWorkspaceNodeSource(source.bundle, program.knowledgeUid,
+    path => readWorkspaceFile(checkout, path, 1_048_576))
+  const referenceRead = { relation: "USES_KNOWLEDGE", uid: basis.source.uid, path: basis.source.path,
+    sha256: basis.source.sha256, byteLength: basis.bytes.byteLength }
   const sub = yield* BoundedSubprocess
   const run = yield* sub.observe({ argv: ["python3", "-B", join(installed, folder, "native_replay.py"),
     "--hswm", runtime, "--observe"], cwd: installed, environment: { PATH: process.env["PATH"] ?? "/usr/bin:/bin" },
@@ -57,7 +60,7 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
     truncated: run.outputTruncated, launchError: run.launchError, outputSha256: hash(run.stdout) }
   const base = { schema: "hswm-bhgman-judgment/v1", program: program.name, programUid: program.uid, programSha256: program.revision,
     scope: program.scope, executor: program.executor, judge: program.judge, observer: program.observer,
-    archiveSha256: program.archive, referenceSha256: program.reference, execution, monitor: program.monitor }
+    archiveSha256: program.archive, referenceSha256: program.reference, referenceRead, execution, monitor: program.monitor }
   if (run.exitCode !== 0 || run.timedOut || run.outputTruncated || run.launchError !== null)
     return report({ ...base, observation: null, verdict: "RECHECK", reason: "controller did not complete" }, 1)
   const readback = yield* Effect.either(guard(() => observeChoices(JSON.parse(new TextDecoder().decode(run.stdout)),

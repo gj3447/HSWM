@@ -32,6 +32,8 @@ const read = (checkout: string, path: string, maximumBytes = 16 * 1024 * 1024) =
   // replacement proof.
   return (yield* fs.readRegularBounded(actual, { maximumBytes, minimumBytes: 1, operation: "workspace-read" })).bytes
 })
+export { read as readWorkspaceFile }
+
 const git = (checkout: string, args: readonly string[]) => Effect.gen(function* () {
   const subprocess = yield* BoundedSubprocess
   const result = yield* subprocess.observe({ argv: ["git", "-C", checkout, ...args], cwd: checkout,

@@ -1,9 +1,21 @@
 /** Effect shell for explicit, bounded navigation through existing native KG bundles. */
 import { Effect, Either } from "effect"
 import { refuse, type ProcessReply } from "./effect-process-main.js"
-import { decodeKgBundleSource, kgSha256 } from "./native-kg-bundle-domain.js"
+import { decodeKgBundleSource, kgSha256, type KgBundle } from "./native-kg-bundle-domain.js"
 import { workspaceNeighborhood, workspaceNodeSource } from "./workspace-navigation-domain.js"
 import { type WorkspaceManifest } from "./workspace-manifest-domain.js"
+
+/** Both navigation and execution consume the same complete, hash-bound source. */
+export const readWorkspaceNodeSource = <E, R>(
+  bundle: KgBundle, uid: string, read: (path: string) => Effect.Effect<Uint8Array, E, R>,
+) => Effect.gen(function* () {
+  const source = workspaceNodeSource(bundle, uid)
+  if (Either.isLeft(source)) return yield* Effect.fail(refuse(source.left.message))
+  const bytes = yield* read(source.right.path)
+  if (kgSha256(bytes) !== source.right.sha256)
+    return yield* Effect.fail(refuse("source digest mismatch; preserve historical pins and select the intended revision"))
+  return { source: source.right, bytes }
+})
 
 export const runWorkspaceNavigation = <E, R>(input: {
   readonly command: "navigate" | "follow" | "read"
@@ -40,16 +52,12 @@ export const runWorkspaceNavigation = <E, R>(input: {
       : Effect.succeed({ stdout, exitCode: 0 })
   }
   if (input.command === "read") {
-    const source = workspaceNodeSource(current.bundle, uid)
-    if (Either.isLeft(source)) return yield* Effect.fail(refuse(source.left.message))
-    const bytes = yield* input.read(source.right.path, input.maximumBytes)
-    if (kgSha256(bytes) !== source.right.sha256)
-      return yield* Effect.fail(refuse("source digest mismatch; preserve historical pins and select the intended revision"))
+    const { source, bytes } = yield* readWorkspaceNodeSource(current.bundle, uid, path => input.read(path, input.maximumBytes))
     const text = yield* Effect.try({
       try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
       catch: () => refuse("bound source is not UTF-8 text"),
     })
-    return yield* boundedReply({ ...base, source: source.right, byteLength: bytes.byteLength,
+    return yield* boundedReply({ ...base, source, byteLength: bytes.byteLength,
       complete: true, selection: "COMPLETE_BOUND_SOURCE", text })
   }
   if (input.command === "follow") {

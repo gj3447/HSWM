@@ -59,3 +59,9 @@ src/hswm/effect-runtime/bin/hswm-workspace read bhgman --uid sym:Concept:hswm-bh
 같은 여섯 문항의 선택을 그대로 두고 참조 영수증의 네이티브 모듈 지문 하나만 바꾸는 대조도 수행했다. 이전 모니터는 6 / 4 / 6을 반환했다. 현재 모니터는 도구가 종료 코드 0으로 끝나도 `RECHECK`와 판본 불일치 사유를 돌려준다. 세 계산 모듈 지문과 보상·부모·자식 W의 순서 있는 기록이 일치한 경우에만 선택 수를 성자에게 전달한다. 이 검사의 코드 판본 범위는 영수증에 명시된 세 모듈이다.
 
 성부·성자·성령의 소유 선언 판본과 SHA-256도 비행기맨 아틀라스의 고정 판본과 각각 대조했다. [위격별 소유 선언](https://github.com/gj3447/bhgman/blob/28d282be9467a98c868452a7350ba7b2a45cb43c/graph/research-atlas.json#L1356-L1370) · [프로그램·모니터 회귀 검사](../../tests/effect-runtime/bhgman-program.test.ts)
+
+## 성자의 판정과 성령의 관측 실패 전달
+
+성자의 프로그램을 읽거나 성령의 관측을 검증할 때, 네이티브 CLI는 실패 사유를 Effect 값으로 받는다. 원자료와 네이티브 모듈의 판본이 다르면 모니터는 관측값을 비우고 `RECHECK`를 돌려준다. 프로그램 그래프에는 판단 모듈과 이를 호출하는 실행기 소스의 SHA-256을 함께 기록했다. [직전 프로그램판](https://github.com/gj3447/HSWM/blob/c664425/ontology/development/HSWM_BHGMAN_TRINITY.v1.json) · [현재 프로그램](../../ontology/development/HSWM_BHGMAN_TRINITY.v1.json)
+
+관리자 보관본의 고정 행동을 실제 CLI로 재생했을 때 여섯 사례 중 보상에 따라 선택이 바뀐 사례는 네 건, 원래 선택이 복원된 사례는 여섯 건이었다. 성자의 변화 기준 1건에서는 `PROCEED`, 같은 관측에 기준만 5건으로 바꾸면 `HOLD`, 원 프로그램을 복원하면 다시 `PROCEED`였다. 참조 모듈의 지문 변경과 보관본 누락은 각각 `RECHECK`였고, 판정·소유 역할 뒤집기와 필수 기준 누락·중복 프로그램명은 실행 전에 거부됐다. 이 재생의 새 모델 호출과 공유 W 쓰기는 0회였다. [재현 검사](../../_research/w_recovery_causality_v1/check_bhgman.py)

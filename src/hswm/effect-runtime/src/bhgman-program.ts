@@ -1,6 +1,6 @@
 /** Compile Son-owned criteria; the Spirit monitor emits measurements independently of them. */
 import { isDeepStrictEqual } from "node:util"
-import { Schema } from "effect"
+import { Either, Schema } from "effect"
 import type { KgBundle } from "./native-kg-bundle-domain.js"
 
 const hash = Schema.String.pipe(Schema.pattern(/^[0-9a-f]{64}$/))
@@ -49,24 +49,24 @@ type Metric = "cases" | "changed" | "restored"
 type Comparison = "GE" | "EQ" | "LE"
 type Requirement = { metric: Metric; comparison: Comparison; threshold: number }
 
-export function compileProgram(reply: unknown, name: string, bundle: KgBundle) {
-  const { bundleSha256, result } = Schema.decodeUnknownSync(Query)(reply)
+export const compileProgramEither = (reply: unknown, name: string, bundle: KgBundle) => Either.gen(function* () {
+  const { bundleSha256, result } = yield* Schema.decodeUnknownEither(Query)(reply)
   const registered = new Set(bundle.relations.filter(e => e.from_uid === bundle.bundle_uid && e.type === "HAS_PROGRAM")
     .map(e => e.to_uid))
   const matches = bundle.nodes.filter(n => registered.has(n.uid) && n.properties["program_id"] === name &&
     n.properties["standard_graph_role"] === "BHG_PROGRAM")
   const selected = matches[0]
-  if (!selected || matches.length !== 1) throw Error("missing or ambiguous registered program")
-  const rows = result.filter(row => row.program.value === name).map(row => Schema.decodeUnknownSync(RuleRow)(row))
+  if (!selected || matches.length !== 1) return yield* Either.left(new Error("missing or ambiguous registered program"))
+  const rows = yield* Either.all(result.filter(row => row.program.value === name).map(row => Schema.decodeUnknownEither(RuleRow)(row)))
   const first = rows[0]
-  if (!first) throw Error("program missing")
+  if (!first) return yield* Either.left(new Error("program missing"))
   const rules: Requirement[] = []
   for (const row of rows) {
     const metric = row.metric.value, comparison = row.comparison.value
     if ((metric !== "cases" && metric !== "changed" && metric !== "restored") ||
         (comparison !== "GE" && comparison !== "EQ" && comparison !== "LE") ||
         row.archive.value !== first.archive.value || row.reference.value !== first.reference.value ||
-        rules.some(r => r.metric === metric)) throw Error("unbound or ambiguous program rule")
+        rules.some(r => r.metric === metric)) return yield* Either.left(new Error("unbound or ambiguous program rule"))
     rules.push({ metric, comparison, threshold: Number(row.threshold.value) })
   }
   // A join can omit an incomplete criterion. Reconcile with the actual REQUIRES edges before dispatch.
@@ -78,36 +78,36 @@ export function compileProgram(reply: unknown, name: string, bundle: KgBundle) {
     const metric = fields?.["metric"]
     const rule = typeof metric === "string" ? pending.get(metric) : undefined
     if (!fields || !rule || fields["scope"] !== first.scope.value || fields["comparison"] !== rule.comparison ||
-        fields["threshold"] !== rule.threshold) throw Error("compiled criterion differs from the program graph")
+        fields["threshold"] !== rule.threshold) return yield* Either.left(new Error("compiled criterion differs from the program graph"))
     pending.delete(rule.metric)
   }
   if (pending.size || first.scope.value !== selected.properties["scope"] ||
       first.archive.value !== selected.properties["archive_sha256"] ||
-      first.reference.value !== selected.properties["reference_sha256"]) throw Error("query does not match the selected program")
+      first.reference.value !== selected.properties["reference_sha256"]) return yield* Either.left(new Error("query does not match the selected program"))
   const knowledge = bundle.relations.filter(e => e.from_uid === selected.uid && e.type === "USES_KNOWLEDGE")
   const link = knowledge[0]
   const record = link && nodes.get(link.to_uid)
   if (knowledge.length !== 1 || !link || !record || record["standard_graph_role"] !== "BHG_DOMAIN_KNOWLEDGE" ||
       record["scope"] !== first.scope.value || record["source_sha256"] !== first.reference.value ||
       (selected.properties["basis"] !== undefined && selected.properties["basis"] !== record["source_path"])) {
-    throw Error("program does not bind one matching domain knowledge source")
+    return yield* Either.left(new Error("program does not bind one matching domain knowledge source"))
   }
   return { name, uid: selected.uid, knowledgeUid: link.to_uid, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
     reference: first.reference.value, executor: first.executor.value, judge: first.judge.value,
     observer: first.observer.value, controller: first.controller.value, monitor: first.monitor.value, rules }
-}
+})
 
-export function observeChoices(value: unknown, basis: unknown, archive: string) {
-  const { choices, ...identity } = Schema.decodeUnknownSync(Receipt)(value)
-  const { choices: archivedChoices, ...archivedIdentity } = Schema.decodeUnknownSync(Receipt)(basis)
+export const observeChoicesEither = (value: unknown, basis: unknown, archive: string) => Either.gen(function* () {
+  const { choices, ...identity } = yield* Schema.decodeUnknownEither(Receipt)(value)
+  const { choices: archivedChoices, ...archivedIdentity } = yield* Schema.decodeUnknownEither(Receipt)(basis)
   if (!isDeepStrictEqual(identity.kernel_sha256, archivedIdentity.kernel_sha256)) {
-    throw Error("native kernel revision differs from reference")
+    return yield* Either.left(new Error("native kernel revision differs from reference"))
   }
-  if (!isDeepStrictEqual(identity, archivedIdentity)) throw Error("replay identity or W update lineage differs from reference")
+  if (!isDeepStrictEqual(identity, archivedIdentity)) return yield* Either.left(new Error("replay identity or W update lineage differs from reference"))
   const expected = new Map(archivedChoices.map(row => [row.case, row]))
   if (identity.archive_sha256 !== archive || !expected.size ||
       archivedChoices.length !== expected.size || choices.length !== expected.size) {
-    throw Error("archive or observation cohort mismatch")
+    return yield* Either.left(new Error("archive or observation cohort mismatch"))
   }
   const seen = new Set<string>()
   let changed = 0, restored = 0
@@ -115,14 +115,20 @@ export function observeChoices(value: unknown, basis: unknown, archive: string) 
     const ref = expected.get(row.case)
     if (!ref || seen.has(row.case) || ref.plan_sha256 !== row.plan_sha256 ||
         ref.trace_sha256 !== row.trace_sha256 || ref.archived_choice !== row.archived_choice) {
-      throw Error("missing, duplicated, or unbound observation")
+      return yield* Either.left(new Error("missing, duplicated, or unbound observation"))
     }
     seen.add(row.case)
     if (row.observed !== row.masked) changed++
     if (row.rescued === row.observed && row.observed === row.archived_choice) restored++
   }
   return { cases: seen.size, changed, restored }
-}
+})
+
+// Preserve the synchronous public callers while the CLI consumes typed failures directly.
+export const compileProgram = (reply: unknown, name: string, bundle: KgBundle) =>
+  Either.getOrThrowWith(compileProgramEither(reply, name, bundle), error => error)
+export const observeChoices = (value: unknown, basis: unknown, archive: string) =>
+  Either.getOrThrowWith(observeChoicesEither(value, basis, archive), error => error)
 
 export function judge(program: ReturnType<typeof compileProgram>, observation: ReturnType<typeof observeChoices>) {
   const checks = program.rules.map(rule => {

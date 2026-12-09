@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { Effect, Schema } from "effect"
-import { compileProgram, judge, observeChoices } from "./bhgman-program.js"
+import { compileProgramEither, judge, observeChoicesEither } from "./bhgman-program.js"
 import { BoundedSubprocess, PosixFileSystem } from "./effect-posix-services.js"
 import { refuse, runArgvProcessMain } from "./effect-process-main.js"
 import { decodeKgBundleSource } from "./native-kg-bundle-domain.js"
@@ -38,7 +38,8 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
   const raw = yield* readWorkspaceFile(checkout, primary.bundle)
   const source = yield* decodeKgBundleSource({ sourceId: primary.id, rawBytes: raw, sha256: primary.sha256 })
   const query = yield* runWorkspaceCli(["query", "bhgman", "program", "--checkout", checkout])
-  const program = yield* guard(() => compileProgram(JSON.parse(query.stdout), name, source.bundle))
+  const rows = yield* guard((): unknown => JSON.parse(query.stdout))
+  const program = yield* compileProgramEither(rows, name, source.bundle).pipe(Effect.mapError(error => refuse(error.message)))
   if (source.sha256 !== program.revision) return yield* Effect.fail(refuse("program revision changed after validation"))
   // The host owns the launcher. Graph values may select its capability, never a path or command.
   const folder = "_research/w_recovery_causality_v1"
@@ -63,8 +64,11 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
     archiveSha256: program.archive, referenceSha256: program.reference, referenceRead, execution, monitor: program.monitor }
   if (run.exitCode !== 0 || run.timedOut || run.outputTruncated || run.launchError !== null)
     return report({ ...base, observation: null, verdict: "RECHECK", reason: "controller did not complete" }, 1)
-  const readback = yield* Effect.either(guard(() => observeChoices(JSON.parse(new TextDecoder().decode(run.stdout)),
-    JSON.parse(new TextDecoder().decode(basis.bytes)), program.archive)))
+  const readback = yield* Effect.either(Effect.gen(function* () {
+    const value = yield* guard((): unknown => JSON.parse(new TextDecoder().decode(run.stdout)))
+    const reference = yield* guard((): unknown => JSON.parse(new TextDecoder().decode(basis.bytes)))
+    return yield* observeChoicesEither(value, reference, program.archive).pipe(Effect.mapError(error => refuse(error.message)))
+  }))
   if (readback._tag === "Left") return report({ ...base, observation: null, verdict: "RECHECK", reason: readback.left.detail }, 1)
   const result = judge(program, readback.right)
   return report({ ...base, observation: readback.right, ...result }, result.verdict === "PROCEED" ? 0 : 1)

@@ -122,7 +122,7 @@ in `access.json`. `run` performs one bounded reachability check and refuses any 
 rerun. The checker compares actual model wire, native trace/receipt bytes, terminal
 outcomes and admitted successor bytes. It is not an independent W-gradient proof.
 
-Current validation: **9/9 memory-only native tests passed** (27.08 s). They cover dynamic traversal, exact evidence
+Validation recorded on 2026-10-26: **9/9 memory-only native tests passed** (27.08 s). They cover dynamic traversal, exact evidence
 roles, non-reading of an unrelated branch, W readback, duplicate feedback rejection,
 AUDIT immutability, invalid citations despite a permissive evaluator, USL role/destination
 mismatch, dropped mandatory evidence and bounded termination. Targeted strict typecheck
@@ -131,8 +131,8 @@ rejects subprocess execution. An additional negative test exposed an incorrect a
 that the W selector honored Jev probability thresholds; the consumer now rejects that
 unsupported configuration explicitly (initial 8/9, then 9/9). The actual USL SDK constructed all seven local contexts
 (804–1,953 bytes each); the root preserves its `maxHops` coverage limit.
-The full build, file-backed restart study, real-model comparison and performance gains
-remain **unverified because managed admission is unavailable**. Memory W changes are not
+At that point the full build, file-backed restart study, real-model comparison and performance gains
+remained **unverified because managed admission was unavailable**. Memory W changes are not
 durable-learning completion.
 
 ## Original 2026-10-24 integration
@@ -197,3 +197,7 @@ passed. These checks establish the bounded implementation contract, not general 
 10월 24일의 다단계 실험 보관 자료로도 판본 대조를 재검산했다. 당시 42회 호출에서 반영한 **24개 갱신**이 원 검사기와 일치했고, 재개 기록에 들어 있는 세 선택은 **entry r8, right r4, right-leaf r4**의 마지막 반영 바이트와 일치했다. 이 보관본에는 부모가 관측한 자식 PID와 자식이 보고한 부모 PID 쌍이 없다. 따라서 새 검사기의 결과는 `MATCH_WITHOUT_PROCESS_WITNESS`다. 이번 재검산의 새 모델 호출과 공유 W 쓰기는 0회다. 이 결과는 10월 26일의 질문별 근거 탐색 실험과 모집단이 다르다. [표준 그래프와 정책별 지문](restart-audit.2026-12-09.jsonld)
 
 재구성에는 `5edffc9` 소스와 당시 lockfile에 지정된 TypeScript 5.9.3을 사용했다. 저장소의 현재 빌드는 판본 검사에서 거부됐다. 격리된 사본에서 역사 소스를 빌드해 지정된 열 개 모듈 중 여덟 개를 복원했고, 나머지 두 개는 로컬 설치본에서 보관 지문과 일치하는 바이트를 사용했다. 함께 필요했던 종속 모듈 두 개의 재검산 시점 지문도 그래프에 남겼다. 당시 전체 종속성의 바이트 동일성은 미확인이다.
+
+12월 9일 관리 실행에서 질문별 근거 탐색의 메모리 검사 9개가 통과했다. 파일 기반 순회 검사 9개는 기본 bulk 임시 경로에서 저장소 오류를 냈고, 같은 커밋에서 관리자가 제공하는 64 MiB tmpfs를 `TMPDIR`로 지정하자 9개 모두 통과했다. 이는 한 작업 수명 안의 파일 재개방 검사다. 전원 장애 뒤의 보존이나 새 실모델 성능을 나타내지는 않는다.
+
+같은 날 원격 [6f2c7b2](https://github.com/gj3447/HSWM/commit/6f2c7b21e2a7d7e7d67380f7d72d09af6c54b1f3)의 소스만 새 관리 작업 공간에 펼쳐 기존 설치 의존성으로 `npm --offline run build`를 실행했다. 기본·Temporal TypeScript 빌드와 `executeEvidenceTraversal`·`seedEvidenceExample` 로드가 성공했다. 생성된 근거 탐색 런타임 JS의 SHA-256은 `a4937b761a1f25cc9abcd37d783e00b295154f3fa97a88bea7608e4c8dd8676c`다. 질문별 실모델의 동결·학습 비교와 실제 새 프로세스의 W 사용은 아직 미측정이다.

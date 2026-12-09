@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?sha ?arm ?revision ?policy ?head ?branch ?prediction ?commonjs ?module ?request ?upperTrace ?lowerTrace WHERE {
+  ?run a role:ADAPT_RUN ; p:phase "audit" ; p:arm ?arm ; p:start_head ?head ; p:end_head ?head ;
+       r:OPENED_WITH ?w ; r:CLOSED_WITH ?w ; r:HAS_STEP ?read .
+  ?read a role:ADAPT_READ ; p:arm ?arm ; r:USED ?w ; r:AUDITED_INPUT ?case ;
+        p:branch ?branch ; p:predicts_pass ?prediction ; p:source_sha256 ?sha ;
+        p:request_sha256 ?request ; p:upper_trace ?upperTrace ; p:lower_trace ?lowerTrace .
+  ?w a role:ADAPT_POLICY ; p:revision ?revision ; p:policy_sha256 ?policy .
+  ?case a role:ADAPT_INPUT ; p:source_sha256 ?sha ; p:commonjs ?commonjs ; p:module ?module .
+} ORDER BY ?arm ?sha

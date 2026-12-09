@@ -1317,7 +1317,7 @@
       "title": "비행기맨 · 성자의 판단 프로그램과 성령의 제어·관측",
       "lane": "ENGINEERING",
       "reading": "Role-bound native W replay program and its tool contracts.",
-      "bundle": "ontology/development/HSWM_BHGMAN_TRINITY.v1.json",
+      "bundle": "ontology/development/HSWM_BHGMAN_TRINITY.v2.json",
       "document": "docs/operations/HSWM_BHGMAN_TRINITY.md",
       "queries": [
         {
@@ -1327,11 +1327,15 @@
         {
           "id": "contract",
           "path": "ontology/queries/hswm_bhgman/contract.rq"
+        },
+        {
+          "id": "follow-up",
+          "path": "ontology/queries/hswm_bhgman/follow-up.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
-        "ontology/queries/hswm_bhgman/shapes.ttl"
+        "ontology/queries/hswm_bhgman/shapes.v2.ttl"
       ]
     },
     {
@@ -1410,6 +1414,14 @@
         {
           "id": "adaptation-support",
           "path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-support.rq"
+        },
+        {
+          "id": "adaptation-reads",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq"
+        },
+        {
+          "id": "feature-inputs",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-inputs.rq"
         }
       ],
       "shapes": [
@@ -1421,12 +1433,12 @@
         {
           "uid": "sym:Concept:hswm-bhgman-son",
           "entry": "bhgman",
-          "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
+          "sha256": "1a701e5bb2da619cbcf5884419d86fc4a3647446a2f86a4960eeae3462dc8988"
         },
         {
           "uid": "sym:Concept:hswm-bhgman-spirit",
           "entry": "bhgman",
-          "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
+          "sha256": "1a701e5bb2da619cbcf5884419d86fc4a3647446a2f86a4960eeae3462dc8988"
         }
       ],
       "additional_sources": [
@@ -1928,7 +1940,7 @@
         {
           "uid": "sym:AbstractNode:hswm-bhgman-trinity",
           "entry": "bhgman",
-          "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
+          "sha256": "1a701e5bb2da619cbcf5884419d86fc4a3647446a2f86a4960eeae3462dc8988"
         },
         {
           "uid": "sym:AbstractNode:hswm-weak-link-20261203",

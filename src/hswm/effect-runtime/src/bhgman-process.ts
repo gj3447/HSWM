@@ -7,7 +7,9 @@ import { Effect, Schema } from "effect"
 import { compileProgramEither, judge, observeChoicesEither } from "./bhgman-program.js"
 import { BoundedSubprocess, PosixFileSystem } from "./effect-posix-services.js"
 import { refuse, runArgvProcessMain } from "./effect-process-main.js"
-import { decodeKgBundleSource } from "./native-kg-bundle-domain.js"
+import { observeFeatureSupport, observeRecovery } from "./bhgman-recovery.js"
+import { queryKgBundle } from "./native-kg-standards.js"
+import { compileKgBundle, decodeKgBundleSource } from "./native-kg-bundle-domain.js"
 import { readWorkspaceNodeSource } from "./workspace-navigation-runtime.js"
 import { readWorkspaceFile, runWorkspaceCli } from "./workspace-cli.js"
 
@@ -22,7 +24,7 @@ const report = (body: unknown, exitCode: number) => ({ stdout: JSON.stringify(bo
 export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
   const args = yield* guard(() => parseArgs({ args: [...argv], allowPositionals: true, strict: true,
     options: { checkout: { type: "string" }, hswm: { type: "string" }, help: { type: "boolean" } } }))
-  if (args.values.help) return { stdout: usage + "\nRuns one local in-memory W replay. No model call or shared policy write.\n", exitCode: 0 }
+  if (args.values.help) return { stdout: usage + "\nEvaluate a registered graph program using local evidence. No model call or shared policy write.\n", exitCode: 0 }
   const [command, name] = args.positionals
   if (command !== "run" || !name || args.positionals.length !== 2) return yield* Effect.fail(refuse(usage))
   const fs = yield* PosixFileSystem
@@ -41,6 +43,47 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
   const rows = yield* guard((): unknown => JSON.parse(query.stdout))
   const program = yield* compileProgramEither(rows, name, source.bundle).pipe(Effect.mapError(error => refuse(error.message)))
   if (source.sha256 !== program.revision) return yield* Effect.fail(refuse("program revision changed after validation"))
+  const basis = yield* readWorkspaceNodeSource(source.bundle, program.knowledgeUid,
+    path => readWorkspaceFile(checkout, path, 1_048_576))
+  const referenceRead = { relation: "USES_KNOWLEDGE", uid: basis.source.uid, path: basis.source.path,
+    sha256: basis.source.sha256, byteLength: basis.bytes.byteLength }
+  if (program.recovery) {
+    const config = program.recovery
+    const base = { schema: "hswm-bhgman-judgment/v1", program: program.name, programUid: program.uid,
+      programSha256: program.revision, scope: program.scope, executor: program.executor, judge: program.judge,
+      observer: program.observer, monitor: program.monitor, archiveSha256: program.archive,
+      referenceSha256: program.reference, referenceRead, goal: config.goal, treatment: config.treatment, control: config.control }
+    const read = (uid: string) => readWorkspaceNodeSource(source.bundle, uid, path => readWorkspaceFile(checkout, path, 1_048_576))
+    const parse = (bytes: Uint8Array) => guard((): unknown => JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes)))
+    const checkedRecovery = yield* Effect.either(Effect.gen(function* () {
+      const cohort = yield* read(config.cohortUid)
+      const data = yield* read(config.dataUid)
+      const querySource = yield* read(config.queryUid)
+      const graph = yield* compileKgBundle([{ sourceId: "syntax-adaptation", rawBytes: data.bytes, sha256: data.source.sha256 }])
+      const values = yield* queryKgBundle(graph, new TextDecoder().decode(querySource.bytes))
+      const execution = { capability: program.controller, querySha256: querySource.source.sha256, dataSha256: data.source.sha256,
+        populationSha256: cohort.source.sha256, outputSha256: hash(Buffer.from(JSON.stringify(values))) }
+      const receipt = yield* parse(basis.bytes), population = yield* parse(cohort.bytes)
+      const observed = yield* observeRecovery(values, receipt, population, cohort.source.sha256, config)
+        .pipe(Effect.mapError(error => refuse(error.message)))
+      return { execution, observed, graph, receipt, population }
+    }))
+    if (checkedRecovery._tag === "Left") return report({ ...base, verdict: "RECHECK", observation: null, reason: checkedRecovery.left.detail }, 1)
+    const { execution, observed, graph, receipt, population } = checkedRecovery.right
+    const decision = judge(program, observed)
+    const judgment = { ...base, execution, observation: observed, ...decision }
+    if (decision.verdict !== "HOLD") return report(judgment, decision.verdict === "PROCEED" ? 0 : 1)
+    const follow = yield* Effect.either(Effect.gen(function* () {
+      const query = yield* read(config.followUp.toolUid), training = yield* read(config.followUp.trainingUid)
+      const rows = yield* queryKgBundle(graph, new TextDecoder().decode(query.bytes))
+      const result = yield* observeFeatureSupport(rows, yield* parse(training.bytes), training.source.sha256, population, receipt, config.goal)
+        .pipe(Effect.mapError(error => refuse(error.message)))
+      return { status: "OBSERVED", querySha256: query.source.sha256, trainingSha256: training.source.sha256,
+        outputSha256: hash(Buffer.from(JSON.stringify(rows))), ...result }
+    }))
+    return report({ ...judgment, followUp: { id: config.followUp.id, ...(follow._tag === "Right" ? follow.right :
+      { status: "RECHECK", reason: follow.left.detail }) } }, 1)
+  }
   // The host owns the launcher. Graph values may select its capability, never a path or command.
   const folder = "_research/w_recovery_causality_v1"
   for (const file of ["native_replay.py", "native_reward.mjs"]) {
@@ -49,10 +92,6 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
     const local = yield* bounded(join(installed, path))
     if (!binding || hash(local.bytes) !== binding.sha256) return yield* Effect.fail(refuse("installed controller differs from selected tool"))
   }
-  const basis = yield* readWorkspaceNodeSource(source.bundle, program.knowledgeUid,
-    path => readWorkspaceFile(checkout, path, 1_048_576))
-  const referenceRead = { relation: "USES_KNOWLEDGE", uid: basis.source.uid, path: basis.source.path,
-    sha256: basis.source.sha256, byteLength: basis.bytes.byteLength }
   const sub = yield* BoundedSubprocess
   const run = yield* sub.observe({ argv: ["python3", "-B", join(installed, folder, "native_replay.py"),
     "--hswm", runtime, "--observe"], cwd: installed, environment: { PATH: process.env["PATH"] ?? "/usr/bin:/bin" },

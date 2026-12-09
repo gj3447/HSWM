@@ -1,0 +1,10 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?program ?trigger ?step ?criteriaOwner ?observer ?capability ?querySha256 ?trainingSha256 ?dataSha256 WHERE {
+  <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> r:HAS_PROGRAM ?programNode .
+  ?programNode p:program_id ?program ; r:ON_HOLD ?next ; r:JUDGED_BY ?son ; r:OBSERVED_BY ?spirit .
+  ?next p:step_id ?step ; r:OWNED_BY ?son ; r:USES_TRAINING/p:source_sha256 ?trainingSha256 ; r:USES_TOOL ?tool .
+  ?son p:external_uid ?criteriaOwner . ?spirit p:external_uid ?observer .
+  ?tool r:OPERATED_BY ?spirit ; p:capability ?capability ; p:source_sha256 ?querySha256 ; r:READS_DATA/p:source_sha256 ?dataSha256 .
+  BIND("HOLD" AS ?trigger)
+} ORDER BY ?program ?step

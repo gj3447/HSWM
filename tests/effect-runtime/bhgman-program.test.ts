@@ -3,6 +3,7 @@ import { Effect, Either } from "effect"
 import { expect, it } from "vitest"
 import { compileKgBundle, decodeKgBundleSource } from "../../src/hswm/effect-runtime/src/native-kg-bundle-domain.js"
 import { queryKgBundle } from "../../src/hswm/effect-runtime/src/native-kg-standards.js"
+import { observeRecovery } from "../../src/hswm/effect-runtime/src/bhgman-recovery.js"
 import { compileProgram, observeChoices } from "../../src/hswm/effect-runtime/src/bhgman-program.js"
 
 const basis = {
@@ -81,4 +82,43 @@ it("reconciles compiled rows with every required edge of the selected registered
   expect(() => compileProgram(reply, "native-choice", detached)).toThrow(/registered/)
   const unrelated = { program: { kind: "literal", value: "another-program" } }
   expect(compileProgram({ ...reply, result: [...rows, unrelated] }, "native-choice", bundle)).toEqual(current)
+})
+
+it("counts a recovered and a regressed file separately even when accuracy is unchanged", async () => {
+  const file = (path: string) => readFileSync(new URL("../../" + path, import.meta.url))
+  const native = {sourceId:"syntax-adaptation",rawBytes:file("ontology/development/HSWM_W_SYNTAX_ADAPTATION_2026-12-09.v1.json")}
+  const projection = Either.getOrThrow(compileKgBundle([native]))
+  const loaded = await Effect.runPromise(queryKgBundle(projection,file("ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq").toString()))
+  if (typeof loaded === "boolean") throw Error("expected SELECT rows")
+  const rows = structuredClone(loaded)
+  const programSource = {sourceId:"bhgman",rawBytes:file("ontology/development/HSWM_BHGMAN_TRINITY.v2.json")}
+  const programs = Either.getOrThrow(compileKgBundle([programSource]))
+  const {bundle,sha256} = Either.getOrThrow(decodeKgBundleSource(programSource))
+  const compiled = compileProgram({bundleSha256:sha256,result:await Effect.runPromise(queryKgBundle(programs,
+    file("ontology/queries/hswm_bhgman/program.rq").toString()))},"syntax-recovery",bundle)
+  const config = compiled.recovery
+  if (!config) throw Error("expected recovery program")
+  const src = (uid: string) => {
+    const node = bundle.nodes.find(n=>n.uid===uid)
+    return JSON.parse(file(String(node?.properties["source_path"])).toString())
+  }
+  const cohort = src(config.cohortUid), receipt = src(compiled.knowledgeUid)
+  const reads: Array<{sha:string,branch:"bias"|"contextual",prediction:string,lowerTrace:string,upperTrace:string,request:string}> =
+    receipt.workers.find((r:{phase:string,arm:string})=>r.phase==="audit" && r.arm==="new").rows
+  // Change one original correct and one original incorrect prediction to their actually recorded other delegate.
+  const examples = (["bias","contextual"] as const).map(branch => reads.find(row=>row.branch===branch)!)
+  for (const [i,r] of examples.entries()) {
+    const originalBranch = r.branch
+    const candidate = cohort.cohort.audit.find((c:{sourceSha256:string})=>c.sourceSha256===r.sha).forecasts[
+      originalBranch==="bias" ? "fixedContextual" : "fixed"]
+    Object.assign(r,{branch:candidate.branch,prediction:candidate.predictsPass?"1":"0",lowerTrace:candidate.lowerTrace,
+      upperTrace:(i?"c":"a").repeat(64),request:(i?"d":"b").repeat(64)})
+    const q = rows.find(row=>row["arm"]?.["value"]==="new" && row["sha"]?.["value"]===r.sha)!
+    for (const [k,v] of Object.entries({branch:r.branch,prediction:String(candidate.predictsPass),lowerTrace:r.lowerTrace,
+        upperTrace:r.upperTrace,request:r.request})) Object.assign(q[k]!,{value:v})
+  }
+  const inspect = (value: unknown) => observeRecovery(value,receipt,cohort,compiled.archive,config)
+  expect(Either.getOrThrow(inspect(rows))).toEqual({cases:15,gained:1,lost:1,treatmentCorrect:7,controlCorrect:7})
+  expect(Either.isLeft(inspect([...rows.slice(0,-1),rows[0]]))).toBe(true)
+  expect(Either.isLeft(observeRecovery(rows,receipt,cohort,"f".repeat(64),config))).toBe(true)
 })

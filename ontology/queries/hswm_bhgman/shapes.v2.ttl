@@ -1,0 +1,121 @@
+@prefix b: <urn:hswm:bhgman:shapes:> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+b:Root a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> ; sh:class role:BHG_ROOT ;
+  sh:property [ sh:path r:HAS_PERSON ; sh:minCount 3 ; sh:maxCount 3 ; sh:class role:BHG_PERSON ],
+    [ sh:path r:HAS_PROGRAM ; sh:minCount 1 ; sh:maxCount 32 ; sh:class role:BHG_PROGRAM ] .
+
+b:father a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-bhgman-father> ; sh:class role:BHG_PERSON ;
+  sh:property [ sh:path p:external_uid ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "bhgman:trinity:father" ],
+    [ sh:path p:owner_revision ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{40}$" ],
+    [ sh:path p:owner_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+b:son a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:class role:BHG_PERSON ;
+  sh:property [ sh:path p:external_uid ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "bhgman:trinity:son" ],
+    [ sh:path p:owner_revision ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{40}$" ],
+    [ sh:path p:owner_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+b:spirit a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ; sh:class role:BHG_PERSON ;
+  sh:property [ sh:path p:external_uid ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "bhgman:trinity:spirit" ],
+    [ sh:path p:owner_revision ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{40}$" ],
+    [ sh:path p:owner_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+b:Program a sh:NodeShape ; sh:targetClass role:BHG_PROGRAM ;
+  sh:property [ sh:path [ sh:inversePath r:HAS_PROGRAM ] ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> ],
+    [ sh:path p:program_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ],
+    [ sh:path p:reference_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path r:EXECUTED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-father> ],
+    [ sh:path r:JUDGED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ],
+    [ sh:path r:OBSERVED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ],
+    [ sh:path r:USES_CONTRACT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_CONTRACT ],
+    [ sh:path r:REQUIRES ; sh:minCount 1 ; sh:maxCount 16 ; sh:class role:BHG_CRITERION ],
+    [ sh:path p:scope ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ],
+    [ sh:path (r:REQUIRES p:scope) ; sh:equals p:scope ],
+    [ sh:path p:archive_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+b:ProgramName a sh:NodeShape ; sh:targetObjectsOf p:program_id ;
+  sh:property [ sh:path [ sh:inversePath p:program_id ] ; sh:maxCount 1 ] .
+
+b:Contract a sh:NodeShape ; sh:targetClass role:BHG_CONTRACT ;
+  sh:property [ sh:path p:observation_type ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("hswm-native-reward-intervention/v1" "hswm-syntax-audit-reads/v1") ],
+    [ sh:path r:CONTROLLER ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_CONTROLLER ],
+    [ sh:path r:MONITOR ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_MONITOR ],
+    [ sh:path p:effect ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("LOCAL_MEMORY_ONLY" "LOCAL_WORKSPACE_READ") ] .
+
+b:Controller a sh:NodeShape ; sh:targetClass role:BHG_CONTROLLER ;
+  sh:property [ sh:path r:OPERATED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ],
+    [ sh:path p:tool_tip ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ],
+    [ sh:path p:capability ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("hswm.native-reward-replay/v1" "hswm.syntax-audit-reads/v1") ],
+    [ sh:path r:REQUIRES ; sh:maxCount 0 ] .
+
+b:Monitor a sh:NodeShape ; sh:targetClass role:BHG_MONITOR ;
+  sh:property [ sh:path r:OPERATED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ],
+    [ sh:path p:tool_tip ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ],
+    [ sh:path p:capability ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("hswm.native-choice-monitor/v1" "hswm.paired-recovery-monitor/v1") ],
+    [ sh:path r:REQUIRES ; sh:maxCount 0 ],
+    [ sh:path p:threshold ; sh:maxCount 0 ] .
+
+b:Criterion a sh:NodeShape ; sh:targetClass role:BHG_CRITERION ;
+  sh:property [ sh:path p:scope ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ],
+    [ sh:path r:OWNED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ],
+    [ sh:path p:comparison ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("EQ" "GE" "LE") ],
+    [ sh:path p:threshold ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 1000000 ],
+    [ sh:path p:metric ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("cases" "changed" "restored" "gained" "lost") ] .
+
+b:KnowledgeUse a sh:NodeShape ; sh:targetClass role:BHG_PROGRAM ;
+  sh:property [ sh:path r:USES_KNOWLEDGE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_DOMAIN_KNOWLEDGE ],
+    [ sh:path (r:USES_KNOWLEDGE r:OWNED_BY) ; sh:equals r:JUDGED_BY ],
+    [ sh:path (r:USES_KNOWLEDGE p:scope) ; sh:equals p:scope ],
+    [ sh:path (r:USES_KNOWLEDGE p:source_sha256) ; sh:equals p:reference_sha256 ] .
+
+b:KnowledgeSource a sh:NodeShape ; sh:targetClass role:BHG_DOMAIN_KNOWLEDGE ;
+  sh:property [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ],
+    [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
+
+b:ContractPair a sh:NodeShape ; sh:targetClass role:BHG_CONTRACT ;
+  sh:or ( [ sh:property [ sh:path p:observation_type ; sh:hasValue "hswm-native-reward-intervention/v1" ],
+                         [ sh:path p:effect ; sh:hasValue "LOCAL_MEMORY_ONLY" ],
+                         [ sh:path (r:CONTROLLER p:capability) ; sh:hasValue "hswm.native-reward-replay/v1" ],
+                         [ sh:path (r:MONITOR p:capability) ; sh:hasValue "hswm.native-choice-monitor/v1" ] ]
+          [ sh:property [ sh:path p:observation_type ; sh:hasValue "hswm-syntax-audit-reads/v1" ],
+                         [ sh:path p:effect ; sh:hasValue "LOCAL_WORKSPACE_READ" ],
+                         [ sh:path (r:CONTROLLER p:capability) ; sh:hasValue "hswm.syntax-audit-reads/v1" ],
+                         [ sh:path (r:MONITOR p:capability) ; sh:hasValue "hswm.paired-recovery-monitor/v1" ] ] ) .
+
+b:ProgramScope a sh:NodeShape ; sh:targetClass role:BHG_PROGRAM ;
+  sh:or ( [ sh:property [ sh:path p:scope ; sh:hasValue "NATIVE_W_FIXED_ACTION_REPLAY" ],
+                         [ sh:path (r:USES_CONTRACT p:observation_type) ; sh:hasValue "hswm-native-reward-intervention/v1" ],
+                         [ sh:path (r:REQUIRES p:metric) ; sh:in ("cases" "changed" "restored") ],
+                         [ sh:path r:USES_COHORT ; sh:maxCount 0 ], [ sh:path r:ON_HOLD ; sh:maxCount 0 ] ]
+          [ sh:property [ sh:path p:scope ; sh:hasValue "PAIRED_SYNTAX_RECOVERY" ],
+                         [ sh:path p:evaluation_goal ; sh:in ("module" "commonjs") ; sh:minCount 1 ; sh:maxCount 1 ],
+                         [ sh:path p:treatment ; sh:hasValue "new" ; sh:maxCount 1 ],
+                         [ sh:path p:control ; sh:in ("legacy" "frozen") ; sh:minCount 1 ; sh:maxCount 1 ],
+                         [ sh:path p:protocol_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" ],
+                         [ sh:path (r:USES_CONTRACT p:observation_type) ; sh:hasValue "hswm-syntax-audit-reads/v1" ],
+                         [ sh:path (r:USES_CONTRACT r:CONTROLLER r:READS_DATA) ; sh:class role:BHG_OBSERVATION_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ],
+                         [ sh:path (r:REQUIRES p:metric) ; sh:hasValue "cases" ; sh:in ("cases" "gained" "lost") ],
+                         [ sh:path (r:REQUIRES p:metric) ; sh:hasValue "gained" ],
+                         [ sh:path (r:REQUIRES p:metric) ; sh:hasValue "lost" ],
+                         [ sh:path r:ON_HOLD ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_FOLLOWUP ],
+                         [ sh:path (r:ON_HOLD r:OWNED_BY) ; sh:equals r:JUDGED_BY ],
+                         [ sh:path r:USES_COHORT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_COHORT_SOURCE ],
+                         [ sh:path (r:USES_COHORT r:OWNED_BY) ; sh:equals r:JUDGED_BY ],
+                         [ sh:path (r:USES_COHORT p:source_sha256) ; sh:equals p:archive_sha256 ] ] ) .
+b:ObservationSource a sh:NodeShape ; sh:targetClass role:BHG_OBSERVATION_SOURCE, role:BHG_COHORT_SOURCE ;
+  sh:property [ sh:path p:source_path ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" ] .
+
+b:FollowUp a sh:NodeShape ; sh:targetClass role:BHG_FOLLOWUP ;
+  sh:property [ sh:path p:step_id ; sh:hasValue "inspect-feature-collisions" ; sh:maxCount 1 ],
+              [ sh:path r:USES_TOOL ; sh:class role:BHG_DIAGNOSTIC ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path r:USES_TRAINING ; sh:class role:BHG_COHORT_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path (r:USES_TRAINING r:OWNED_BY) ; sh:equals r:OWNED_BY ] .
+b:Diagnostic a sh:NodeShape ; sh:targetClass role:BHG_DIAGNOSTIC ;
+  sh:property [ sh:path r:OPERATED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ; sh:maxCount 1 ],
+              [ sh:path p:capability ; sh:hasValue "hswm.syntax-feature-support/v1" ; sh:maxCount 1 ],
+              [ sh:path r:READS_DATA ; sh:class role:BHG_OBSERVATION_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ] .

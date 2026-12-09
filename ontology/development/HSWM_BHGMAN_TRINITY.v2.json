@@ -1,0 +1,904 @@
+{
+  "schema_version": "hswm-bhgman-role-program/v2",
+  "bundle_uid": "sym:AbstractNode:hswm-bhgman-trinity",
+  "status": "EXECUTABLE_LOCAL_REPLAY",
+  "nonclaim": "NO_UNBOUNDED_AGENT_OR_SHARED_CANON_WRITE",
+  "source_accessed_on": "2026-12-09",
+  "authority_boundary": "SECONDARY_AI implementation of the user's son/spirit role distinction; measured observations remain local.",
+  "artifact_bindings": [
+    {
+      "path": "_research/w_recovery_causality_v1/native_replay.py",
+      "sha256": "609e36b8a461db38747dec97f566c9bd972dfab852cff13cec2f68cd9da7ed09"
+    },
+    {
+      "path": "_research/w_recovery_causality_v1/native_reward.mjs",
+      "sha256": "7e214e85887d88c3b9eb2d51023ff8c8df32fe9c0bc2455a5760afc7468e272e"
+    },
+    {
+      "path": "evidence/hswm_w_causality_2026-12-09/native.json",
+      "sha256": "87208849cb098774d7b1a54b44e8e1d1eb55e8737637ee0de252ebcf6d81c0d7"
+    },
+    {
+      "path": "ontology/queries/hswm_bhgman/program.rq",
+      "sha256": "d3e5777226cfc22aa830c49f1c5a16f4ab47df76f0321a40f0dae19c95ba318f"
+    },
+    {
+      "path": "src/hswm/effect-runtime/src/bhgman-program.ts",
+      "sha256": "ca3f9d893fa9d768cfa8d6fca081a717caf37fdcab8a6e3d9468688aa7cc0059"
+    },
+    {
+      "path": "src/hswm/effect-runtime/src/bhgman-process.ts",
+      "sha256": "adc65ca0a20b49e41ffbf01915778ce495655d0b9f69ad0984e27c68435c1b82"
+    },
+    {
+      "path": "ontology/queries/hswm_bhgman/shapes.v2.ttl",
+      "sha256": "9ccfe6f35ec4a9d0f5e5c9f828d6caeb315d2e032c87ec8b863a81d0b2edd654"
+    },
+    {
+      "path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq",
+      "sha256": "8d89cc5a0ed8a19a96398eb8550c6233e48993efd74aadd37da5b133060d17cd"
+    },
+    {
+      "path": "ontology/development/HSWM_W_SYNTAX_ADAPTATION_2026-12-09.v1.json",
+      "sha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72"
+    },
+    {
+      "path": "evidence/hswm_w_causality_2026-12-09/0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e.jsonld",
+      "sha256": "0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e"
+    },
+    {
+      "path": "evidence/hswm_w_causality_2026-12-09/9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c.jsonld",
+      "sha256": "9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c"
+    },
+    {
+      "path": "_research/w_recovery_causality_v1/syntax-adaptation-protocol.md",
+      "sha256": "d1eed754299a3a2bb8913ef3e841b61d0d3333cdeb953c56671a6ccdac513e2b"
+    },
+    {
+      "path": "src/hswm/effect-runtime/src/bhgman-recovery.ts",
+      "sha256": "632d28196087b659e0f44cb10467eb0b96e38629c465331d8a59d14805274bc0"
+    },
+    {
+      "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-inputs.rq",
+      "sha256": "7a8d8718c53317bc9f7dcc6c8cb75f8e82e7047ede6527ead52074a27040a5e9"
+    },
+    {
+      "path": "evidence/hswm_w_causality_2026-12-09/afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0.json",
+      "sha256": "afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0"
+    },
+    {
+      "path": "ontology/queries/hswm_bhgman/follow-up.rq",
+      "sha256": "a807b43bf37fe0c1a9fd54ba330fe812fe8787804c28ec77ce420b0737279bf8"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 25,
+    "anchors": 0,
+    "relations": 47
+  },
+  "anchors": [],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-bhgman-trinity",
+      "labels": [
+        "Concept",
+        "AbstractNode"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_ROOT",
+        "authority_class": "SECONDARY_AI",
+        "name": "HSWM 비행기맨 삼위 역할",
+        "description": "실행 구조, 판단 프로그램, 제어·관측 도구의 책임을 실제 HSWM 프로그램에서 결속한다.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-father",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_PERSON",
+        "authority_class": "SECONDARY_AI",
+        "name": "성부",
+        "description": "agent 아키텍쳐",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "external_uid": "bhgman:trinity:father",
+        "owner_revision": "e2aafae0e3a7c884615e6c9ca5b8a5e53e2aaa3d",
+        "owner_sha256": "24fa61cd75688d1cf9d365c547024d1984839567004db2ccca9b3e0dbf074b65",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/28d282be9467a98c868452a7350ba7b2a45cb43c/graph/trinity-domain.ttl"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-son",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_PERSON",
+        "authority_class": "SECONDARY_AI",
+        "name": "성자",
+        "description": "HSWM 판정 프로그램과 적용 범위를 가진 도메인 기준",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "external_uid": "bhgman:trinity:son",
+        "owner_revision": "1afde81bb720c688f059ad2656d0778c4010a4db",
+        "owner_sha256": "f45e97e88695f924c316ea5d9b9305ec377bbedc59ff634301801ed4f0acf37f",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/28d282be9467a98c868452a7350ba7b2a45cb43c/graph/trinity-domain.ttl"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-spirit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_PERSON",
+        "authority_class": "SECONDARY_AI",
+        "name": "성령",
+        "description": "허용된 변경을 실행하고 결과를 관측하는 CLI·MCP 도구",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "external_uid": "bhgman:trinity:spirit",
+        "owner_revision": "5202a074f867cd32d4977d2e650762dc4e3b8ff0",
+        "owner_sha256": "c674389fbd5c5f9102fba16665c30d625807c55423530c8bdf6de71e7f244e21",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/28d282be9467a98c868452a7350ba7b2a45cb43c/graph/trinity-domain.ttl"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-native-choice",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_PROGRAM",
+        "authority_class": "SECONDARY_AI",
+        "name": "W 보상 계수 복원 판단",
+        "description": "동일한 초기 상태와 행동 이력에서 보상 계수가 선택을 바꿨고 복원됐는지 판정한다.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "program_id": "native-choice",
+        "scope": "NATIVE_W_FIXED_ACTION_REPLAY",
+        "archive_sha256": "4d3ec4211aceaa5b578ea343ad5aecc3c6b4e64763a2c2c81780a0378bd55f29",
+        "criteria_origin": "LOCAL_ENGINEERING_REPRODUCTION",
+        "basis": "evidence/hswm_w_causality_2026-12-09/native.json",
+        "reference_sha256": "87208849cb098774d7b1a54b44e8e1d1eb55e8737637ee0de252ebcf6d81c0d7"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-controller",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_CONTROLLER",
+        "authority_class": "SECONDARY_AI",
+        "name": "네이티브 W 재생 제어",
+        "description": "원래 보상, 영 보상, 계수 복원을 메모리에서 실행한다.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "capability": "hswm.native-reward-replay/v1",
+        "tool_tip": "입력은 선택한 HSWM의 고정 보관 자료다. 새 모델 호출·공유 상태 쓰기 없이 네이티브 갱신과 선택을 실행해 원본 JSON을 반환한다.",
+        "source_path": "_research/w_recovery_causality_v1/native_replay.py",
+        "source_sha256": "609e36b8a461db38747dec97f566c9bd972dfab852cff13cec2f68cd9da7ed09"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-monitor",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_MONITOR",
+        "authority_class": "SECONDARY_AI",
+        "name": "도구 선택 관측",
+        "description": "제어기가 반환한 여섯 평가 계획의 선택·복원·원 기록 일치를 측정한다.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "capability": "hswm.native-choice-monitor/v1",
+        "tool_tip": "고정 보관 자료와 문항·계획·추적 지문을 확인한다. 실제 선택이 다른 건수와 복원 일치 건수를 반환한다. 자료가 빠지면 재검 사유를 반환한다."
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-gyro",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_CONTRACT",
+        "authority_class": "SECONDARY_AI",
+        "name": "자이로 · 도구 입출력",
+        "description": "판정 프로그램이 요청하는 작업을 허용된 도구 기능과 관측으로 연결한다.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "external_uid": "bhgman:gyro",
+        "request_type": "native-reward fixed-action replay",
+        "observation_type": "hswm-native-reward-intervention/v1",
+        "effect": "LOCAL_MEMORY_ONLY",
+        "source_uri": "https://github.com/gj3447/bhgman/blob/28d282be9467a98c868452a7350ba7b2a45cb43c/graph/gyro.ttl"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-cases",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_CRITERION",
+        "authority_class": "SECONDARY_AI",
+        "name": "평가 계획 수",
+        "description": "고정 입력의 W 복원 판정에서 사용하는 성자 소유 조건.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "metric": "cases",
+        "comparison": "EQ",
+        "threshold": 6,
+        "scope": "NATIVE_W_FIXED_ACTION_REPLAY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-changed",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_CRITERION",
+        "authority_class": "SECONDARY_AI",
+        "name": "보상에 따라 달라진 선택",
+        "description": "고정 입력의 W 복원 판정에서 사용하는 성자 소유 조건.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "metric": "changed",
+        "comparison": "GE",
+        "threshold": 1,
+        "scope": "NATIVE_W_FIXED_ACTION_REPLAY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-restored",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_CRITERION",
+        "authority_class": "SECONDARY_AI",
+        "name": "원래 선택과 일치한 계수 복원",
+        "description": "고정 입력의 W 복원 판정에서 사용하는 성자 소유 조건.",
+        "claim_boundary": "BOUNDED_ENGINEERING_PROFILE",
+        "projection_nonclaim": "NO_SHARED_CANON_WRITE_OR_GENERAL_EFFICACY",
+        "metric": "restored",
+        "comparison": "EQ",
+        "threshold": 6,
+        "scope": "NATIVE_W_FIXED_ACTION_REPLAY"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-reward-rescue",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "standard_graph_role": "BHG_DOMAIN_KNOWLEDGE",
+        "authority_class": "SECONDARY_AI",
+        "name": "같은 평가 계획의 보상 계수 복원",
+        "description": "학습 당시의 행동과 입력 계획을 고정해 보상에 따른 선택 차이와 계수 복원 뒤 원 선택의 재현을 확인한다.",
+        "claim_boundary": "FIXED_ACTION_NATIVE_W",
+        "projection_nonclaim": "NO_GENERALIZATION",
+        "scope": "NATIVE_W_FIXED_ACTION_REPLAY",
+        "source_path": "evidence/hswm_w_causality_2026-12-09/native.json",
+        "source_sha256": "87208849cb098774d7b1a54b44e8e1d1eb55e8737637ee0de252ebcf6d81c0d7"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "검사 목표 변경 뒤 회복 판정",
+        "description": "새 보상과 기존 보상을 같은 ES 모듈 평가 문항에서 비교한다.",
+        "standard_graph_role": "BHG_PROGRAM",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "program_id": "syntax-recovery",
+        "archive_sha256": "9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c",
+        "reference_sha256": "0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e",
+        "basis": "evidence/hswm_w_causality_2026-12-09/0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e.jsonld",
+        "protocol_sha256": "d1eed754299a3a2bb8913ef3e841b61d0d3333cdeb953c56671a6ccdac513e2b",
+        "criteria_origin": "PREREGISTERED_RECOVERY",
+        "evaluation_goal": "module",
+        "treatment": "new",
+        "control": "legacy"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-reads",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "평가 입력·판본 읽기",
+        "description": "해당 판본의 SPARQL로 평가 소스, 상위 W, 요청과 예측을 읽는다.",
+        "standard_graph_role": "BHG_CONTROLLER",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "capability": "hswm.syntax-audit-reads/v1",
+        "tool_tip": "고정 그래프에서 네이티브 평가의 정책·요청·관측 값을 조회한다.",
+        "source_path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq",
+        "source_sha256": "8d89cc5a0ed8a19a96398eb8550c6233e48993efd74aadd37da5b133060d17cd"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-recovery-monitor",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "문항별 회복·회귀 관측",
+        "description": "양쪽 정책의 실제 읽기를 보관 자료와 짝지어 검산한다.",
+        "standard_graph_role": "BHG_MONITOR",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "capability": "hswm.paired-recovery-monitor/v1",
+        "tool_tip": "사례의 원 판정, 정책과 위임 응답을 대조하고 회복·회귀 건수를 센다.",
+        "source_path": "src/hswm/effect-runtime/src/bhgman-recovery.ts",
+        "source_sha256": "632d28196087b659e0f44cb10467eb0b96e38629c465331d8a59d14805274bc0"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-gyro",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "구문 회복 관측 계약",
+        "description": "선택한 판본의 평가 읽기를 성자의 판단으로 되돌린다.",
+        "standard_graph_role": "BHG_CONTRACT",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "external_uid": "bhgman:gyro",
+        "request_type": "paired syntax policy readbacks",
+        "observation_type": "hswm-syntax-audit-reads/v1",
+        "effect": "LOCAL_WORKSPACE_READ"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-recovery-reference",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "상위 W 재개 실측",
+        "description": "두 r24와 동결 r8의 네이티브 평가 요청 및 소스별 독립 관측.",
+        "standard_graph_role": "BHG_DOMAIN_KNOWLEDGE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "source_path": "evidence/hswm_w_causality_2026-12-09/0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e.jsonld",
+        "source_sha256": "0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-cohort",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "원래 평가 모집단",
+        "description": "각 공개 파일의 원 판정과 두 하위 정책의 보관 예측.",
+        "standard_graph_role": "BHG_COHORT_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "source_path": "evidence/hswm_w_causality_2026-12-09/9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c.jsonld",
+        "source_sha256": "9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-syntax-recovery-data",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "재개 실험 그래프",
+        "description": "구문 실험의 네이티브 투영판.",
+        "standard_graph_role": "BHG_OBSERVATION_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "source_path": "ontology/development/HSWM_W_SYNTAX_ADAPTATION_2026-12-09.v1.json",
+        "source_sha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-recovery-cases",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "짝지은 평가 파일",
+        "description": "사전 실험 범위의 성자 소유 판정 기준.",
+        "standard_graph_role": "BHG_CRITERION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "metric": "cases",
+        "comparison": "EQ",
+        "threshold": 15
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-recovery-gained",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "회복한 사례",
+        "description": "사전 실험 범위의 성자 소유 판정 기준.",
+        "standard_graph_role": "BHG_CRITERION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "metric": "gained",
+        "comparison": "GE",
+        "threshold": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-recovery-lost",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "회귀한 사례",
+        "description": "사전 실험 범위의 성자 소유 판정 기준.",
+        "standard_graph_role": "BHG_CRITERION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "scope": "PAIRED_SYNTAX_RECOVERY",
+        "metric": "lost",
+        "comparison": "EQ",
+        "threshold": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-hold-collision",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "같은 특징의 상충 관측 점검",
+        "description": "회복 기준을 충족하지 못하면 두 특징에서 가능한 위임 네 개를 계산한다.",
+        "standard_graph_role": "BHG_FOLLOWUP",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "step_id": "inspect-feature-collisions"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-feature-inputs",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "특징·판정 조회",
+        "description": "학습·평가 파일의 특징과 두 실제 구문 판정을 질의한다.",
+        "standard_graph_role": "BHG_DIAGNOSTIC",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "capability": "hswm.syntax-feature-support/v1",
+        "source_path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-inputs.rq",
+        "source_sha256": "7a8d8718c53317bc9f7dcc6c8cb75f8e82e7047ede6527ead52074a27040a5e9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-adapt-training",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "Test262 학습 입력과 하위 예측",
+        "description": "추가 학습에 쓴 원본·템플릿 쌍과 고정한 하위 예측.",
+        "standard_graph_role": "BHG_COHORT_SOURCE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "PAIRED_SOURCE_BOUND_RECOVERY",
+        "projection_nonclaim": "NO_DOMAIN_GENERALIZATION_OR_SHARED_WRITE",
+        "source_path": "evidence/hswm_w_causality_2026-12-09/afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0.json",
+        "source_sha256": "afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-bhgman-trinity",
+      "type": "HAS_PERSON",
+      "to_uid": "sym:Concept:hswm-bhgman-father",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-bhgman-trinity",
+      "type": "HAS_PERSON",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-bhgman-trinity",
+      "type": "HAS_PERSON",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-bhgman-trinity",
+      "type": "HAS_PROGRAM",
+      "to_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "EXECUTED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-father",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "JUDGED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "OBSERVED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "USES_CONTRACT",
+      "to_uid": "sym:Concept:hswm-bhgman-gyro",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-gyro",
+      "type": "CONTROLLER",
+      "to_uid": "sym:Concept:hswm-bhgman-controller",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-gyro",
+      "type": "MONITOR",
+      "to_uid": "sym:Concept:hswm-bhgman-monitor",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-controller",
+      "type": "OPERATED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-monitor",
+      "type": "OPERATED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "REQUIRES",
+      "to_uid": "sym:Concept:hswm-bhgman-cases",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-cases",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "REQUIRES",
+      "to_uid": "sym:Concept:hswm-bhgman-changed",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-changed",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "REQUIRES",
+      "to_uid": "sym:Concept:hswm-bhgman-restored",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-restored",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-native-choice",
+      "type": "USES_KNOWLEDGE",
+      "to_uid": "sym:Concept:hswm-bhgman-reward-rescue",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-reward-rescue",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-bhgman-trinity",
+      "type": "HAS_PROGRAM",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "EXECUTED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-father",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "JUDGED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "OBSERVED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "USES_CONTRACT",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-gyro",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-gyro",
+      "type": "CONTROLLER",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-reads",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-gyro",
+      "type": "MONITOR",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-recovery-monitor",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-reads",
+      "type": "OPERATED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery-monitor",
+      "type": "OPERATED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-reads",
+      "type": "READS_DATA",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-recovery-data",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "USES_KNOWLEDGE",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-recovery-reference",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery-reference",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "USES_COHORT",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-cohort",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-cohort",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "REQUIRES",
+      "to_uid": "sym:Concept:hswm-bhgman-recovery-cases",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-recovery-cases",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "REQUIRES",
+      "to_uid": "sym:Concept:hswm-bhgman-recovery-gained",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-recovery-gained",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "REQUIRES",
+      "to_uid": "sym:Concept:hswm-bhgman-recovery-lost",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-recovery-lost",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-syntax-recovery",
+      "type": "ON_HOLD",
+      "to_uid": "sym:Concept:hswm-bhgman-hold-collision",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-hold-collision",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-hold-collision",
+      "type": "USES_TOOL",
+      "to_uid": "sym:Concept:hswm-bhgman-feature-inputs",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-feature-inputs",
+      "type": "OPERATED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-feature-inputs",
+      "type": "READS_DATA",
+      "to_uid": "sym:Concept:hswm-bhgman-syntax-recovery-data",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-hold-collision",
+      "type": "USES_TRAINING",
+      "to_uid": "sym:Concept:hswm-bhgman-adapt-training",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-bhgman-adapt-training",
+      "type": "OWNED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "HSWM_BHGMAN_TRINITY_PROGRAM",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    }
+  ]
+}

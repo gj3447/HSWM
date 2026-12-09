@@ -1,0 +1,6 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+SELECT ?sha ?partition ?inside ?commonjs ?module WHERE {
+  ?input p:adaptation_partition ?partition ; p:inside_template ?inside ;
+         p:source_sha256 ?sha ; p:commonjs ?commonjs ; p:module ?module .
+  VALUES ?partition { "adapt" "audit" }
+} ORDER BY ?partition ?sha

@@ -118,3 +118,5 @@ HSWM 루트에서 `hswm-workspace query w-syntax adaptation`은 네 짝대조, `
 python3 -B _research/w_recovery_causality_v1/check_syntax_adaptation.py --cache "$WORK/source-cache" --fetch
 python3 -B _research/w_recovery_causality_v1/syntax_adaptation.py --cache "$WORK/source-cache" --stores "$WORK/new-journals" > "$WORK/new-result.jsonld"
 ```
+
+이후 비행기맨 네이티브 명령에서도 같은 15문항을 원자료와 대조해 사전 기준으로 `HOLD`를 판정했다. 보류에 연결된 성령의 관측은 두 특징에서 가능한 네 위임 중 학습 최적인 13/16이 평가에서는 7/15이고, 평가 최적인 15/15는 학습에서는 11/16임을 확인했다. [판정 경로·위임표·원출력 재현](../operations/HSWM_BHGMAN_TRINITY.md#회복-판정이-보류되면-어떤-관측을-실행하는가)

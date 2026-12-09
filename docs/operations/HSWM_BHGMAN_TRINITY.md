@@ -4,7 +4,7 @@ HSWM에서 무엇을 근거로 진행·보류할지는 **성자**의 그래프 �
 
 ## 동작하는 경로
 
-`native-choice`는 이미 관측한 W 보상 개입을 같은 행동 이력에서 재생해, 보상 계수를 복원했을 때 원 선택이 돌아오는지 판단한다. 실행기는 [성자의 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v1.json)를 SHACL로 검사한 뒤 등록된 SPARQL 질의의 조건을 실행 가능한 비교식으로 읽는다. 그래프에서 사용자별 명령이나 셸 코드를 공급할 수 없다. [프로그램 질의](../../ontology/queries/hswm_bhgman/program.rq) · [역할·도구 소유 제약](../../ontology/queries/hswm_bhgman/shapes.ttl)
+`native-choice`는 이미 관측한 W 보상 개입을 같은 행동 이력에서 재생해, 보상 계수를 복원했을 때 원 선택이 돌아오는지 판단한다. 실행기는 [성자의 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v2.json)를 SHACL로 검사한 뒤 등록된 SPARQL 질의의 조건을 실행 가능한 비교식으로 읽는다. 그래프에서 사용자별 명령이나 셸 코드를 공급할 수 없다. [프로그램 질의](../../ontology/queries/hswm_bhgman/program.rq) · [역할·도구 소유 제약](../../ontology/queries/hswm_bhgman/shapes.v2.ttl)
 
 | 역할 | 책임 | 이 경로의 입출력 |
 |---|---|---|
@@ -62,6 +62,30 @@ src/hswm/effect-runtime/bin/hswm-workspace read bhgman --uid sym:Concept:hswm-bh
 
 ## 성자의 판정과 성령의 관측 실패 전달
 
-성자의 프로그램을 읽거나 성령의 관측을 검증할 때, 네이티브 CLI는 실패 사유를 Effect 값으로 받는다. 원자료와 네이티브 모듈의 판본이 다르면 모니터는 관측값을 비우고 `RECHECK`를 돌려준다. 프로그램 그래프에는 판단 모듈과 이를 호출하는 실행기 소스의 SHA-256을 함께 기록했다. [직전 프로그램판](https://github.com/gj3447/HSWM/blob/c664425/ontology/development/HSWM_BHGMAN_TRINITY.v1.json) · [현재 프로그램](../../ontology/development/HSWM_BHGMAN_TRINITY.v1.json)
+성자의 프로그램을 읽거나 성령의 관측을 검증할 때, 네이티브 CLI는 실패 사유를 Effect 값으로 받는다. 원자료와 네이티브 모듈의 판본이 다르면 모니터는 관측값을 비우고 `RECHECK`를 돌려준다. 프로그램 그래프에는 판단 모듈과 이를 호출하는 실행기 소스의 SHA-256을 함께 기록했다. [직전 프로그램판](https://github.com/gj3447/HSWM/blob/c664425/ontology/development/HSWM_BHGMAN_TRINITY.v1.json) · [당시 프로그램판](https://github.com/gj3447/HSWM/blob/2c30669/ontology/development/HSWM_BHGMAN_TRINITY.v1.json)
 
 관리자 보관본의 고정 행동을 실제 CLI로 재생했을 때 여섯 사례 중 보상에 따라 선택이 바뀐 사례는 네 건, 원래 선택이 복원된 사례는 여섯 건이었다. 성자의 변화 기준 1건에서는 `PROCEED`, 같은 관측에 기준만 5건으로 바꾸면 `HOLD`, 원 프로그램을 복원하면 다시 `PROCEED`였다. 참조 모듈의 지문 변경과 보관본 누락은 각각 `RECHECK`였고, 판정·소유 역할 뒤집기와 필수 기준 누락·중복 프로그램명은 실행 전에 거부됐다. 이 재생의 새 모델 호출과 공유 W 쓰기는 0회였다. [재현 검사](../../_research/w_recovery_causality_v1/check_bhgman.py)
+
+## 회복 판정이 보류되면 어떤 관측을 실행하는가
+
+`syntax-recovery`는 추가 훈련의 보상 목표를 바꿨을 때 실제 평가 정답이 회복됐는지 판정한다. 성자의 프로그램은 비교 목표(ES 모듈), 두 조건(새 보상·기존 보상), 원래 평가 모집단, 회복·회귀 문턱, 보류 시 실행할 단계를 소유한다. 성령의 콘트롤러는 프로그램이 결속한 SPARQL과 네이티브 관측 그래프의 바이트를 읽는다. 모니터는 세 조건의 평가 읽기 45건을 정책·저널 머리·입력·요청·상하위 추적 지문으로 원자료와 대조한다. 15개 파일에서 관측한 정답과 하위 정책 응답도 원래 모집단과 일치해야 한다. [프로그램 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v2.json) · [실제 평가 읽기 질의](../../ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq)
+
+기존 보상과 새 보상의 ES 모듈 정답은 각각 7/15였다. 성자는 회복 0건·회귀 0건을 사전 기준(회복 ≥1, 회귀 =0)과 비교해 `HOLD`를 반환했다. 이어서 성자의 `ON_HOLD` 간선이 가리키는 `inspect-feature-collisions`가 실행됐다. 이 단계의 모니터는 학습 16개와 평가 15개의 원문 지문, 특징, 판정, 하위 예측을 대조하고 두 특징 벡터에 가능한 네 위임을 모두 계산한다. 표는 실제로 기록된 하위 응답을 사용한 사후 계산이다. [조건부 단계와 담당 도구 질의](../../ontology/queries/hswm_bhgman/follow-up.rq) · [문항별 특징 질의](../../ontology/queries/hswm_w_syntax_2026-12-09/feature-inputs.rq)
+
+| 코드 그룹에 위임 | 템플릿 그룹에 위임 | 추가 학습 정답 | 평가 정답 |
+|---|---|---:|---:|
+| bias | bias | 11/16 | 15/15 |
+| bias | contextual | 3/16 | 8/15 |
+| contextual | bias | 13/16 | 7/15 |
+| contextual | contextual | 5/16 | 0/15 |
+
+현재 특징에서 학습 정답이 가장 많은 위임은 하나이며 평가에서 7/15였다. 평가 15개를 모두 맞히는 위임은 학습에서 11/16이었다. 두 집합을 합친 최고 정답은 26/31이다. 이 수치는 두 지점에 같은 위임을 일관되게 적용한다는 조건에서, 두 하위 정책과 이 파일들에 한정된다. 새 정책의 현장 성과나 새로운 문법 특징의 효과는 별도로 측정해야 한다. [판정·후속 실행·입력 지문 JSON-LD](../../evidence/hswm_w_causality_2026-12-09/9cf6f9310c298d715c41e43ace5c52105e6c3b37a843fda0756fcdfa9f1755f1.jsonld)
+
+격리된 프로그램판에서 회복 기준만 0으로 내리자 같은 입력과 관측으로 `PROCEED`가 나왔고 후속 질의는 생략됐다. 원 판본을 복원하면 `HOLD`와 위 표가 재현된다. 평가 요청 지문을 바꾸면 첫 판정부터 `RECHECK`였고, 추가 학습 입력의 특징을 바꾸면 첫 판정은 `HOLD`로 유지되고 후속 관측만 `RECHECK`가 됐다. 후속 단계의 소유를 성자에서 성령으로 옮기는 변형은 역할 검증에서 거부된다. [실제 명령으로 수행하는 대조](../../_research/w_recovery_causality_v1/check_bhgman.py)
+
+네이티브 패키지를 빌드한 체크아웃의 루트에서 실행한다. CLI의 종료 코드 1에는 정상적인 `HOLD`도 포함되므로 JSON의 `verdict`와 `followUp.status`를 함께 읽는다. 둘째 명령은 공개 자료만으로 결과 영수증의 바이트를 다시 생성한다.
+
+```sh
+src/hswm/effect-runtime/bin/hswm-bhgman run syntax-recovery --checkout .
+python3 -B _research/w_recovery_causality_v1/check_bhgman.py --recovery-receipt | cmp - evidence/hswm_w_causality_2026-12-09/9cf6f9310c298d715c41e43ace5c52105e6c3b37a843fda0756fcdfa9f1755f1.jsonld
+```

@@ -32,20 +32,25 @@ const Receipt = Schema.Struct({
 })
 const term = <A extends string>(s: Schema.Schema<A>) => Schema.Struct({ kind: Schema.Literal("literal"), value: s })
 const text = term(Schema.NonEmptyString)
-const RuleRow = Schema.Struct({
-  program: text, scope: term(Schema.Literal("NATIVE_W_FIXED_ACTION_REPLAY")),
+const commonFields = {
+  program: text,
   archive: term(hash), reference: term(hash), executor: term(Schema.Literal("bhgman:trinity:father")),
   judge: term(Schema.Literal("bhgman:trinity:son")), observer: term(Schema.Literal("bhgman:trinity:spirit")),
-  controller: term(Schema.Literal("hswm.native-reward-replay/v1")),
-  monitor: term(Schema.Literal("hswm.native-choice-monitor/v1")),
-  receipt: term(Schema.Literal("hswm-native-reward-intervention/v1")),
-  metric: text, comparison: text, threshold: Schema.Struct({ kind: Schema.Literal("literal"),
+  comparison: text, threshold: Schema.Struct({ kind: Schema.Literal("literal"),
     value: Schema.String.pipe(Schema.pattern(/^(0|[1-9][0-9]{0,6})$/)),
     datatype: Schema.Literal("http://www.w3.org/2001/XMLSchema#integer") }),
-})
+}
+const RuleRow = Schema.Union(
+  Schema.Struct({ ...commonFields, scope: term(Schema.Literal("NATIVE_W_FIXED_ACTION_REPLAY")),
+    controller: term(Schema.Literal("hswm.native-reward-replay/v1")), monitor: term(Schema.Literal("hswm.native-choice-monitor/v1")),
+    receipt: term(Schema.Literal("hswm-native-reward-intervention/v1")), metric: term(Schema.Literal("cases","changed","restored")) }),
+  Schema.Struct({ ...commonFields, scope: term(Schema.Literal("PAIRED_SYNTAX_RECOVERY")),
+    controller: term(Schema.Literal("hswm.syntax-audit-reads/v1")), monitor: term(Schema.Literal("hswm.paired-recovery-monitor/v1")),
+    receipt: term(Schema.Literal("hswm-syntax-audit-reads/v1")), metric: term(Schema.Literal("cases","gained","lost")) }),
+)
 const NamedRow = Schema.Struct({ program: text }, Schema.Record({ key: Schema.String, value: Schema.Unknown }))
 const Query = Schema.Struct({ bundleSha256: hash, result: Schema.Array(NamedRow) })
-type Metric = "cases" | "changed" | "restored"
+type Metric = typeof RuleRow.Type["metric"]["value"]
 type Comparison = "GE" | "EQ" | "LE"
 type Requirement = { metric: Metric; comparison: Comparison; threshold: number }
 
@@ -63,7 +68,7 @@ export const compileProgramEither = (reply: unknown, name: string, bundle: KgBun
   const rules: Requirement[] = []
   for (const row of rows) {
     const metric = row.metric.value, comparison = row.comparison.value
-    if ((metric !== "cases" && metric !== "changed" && metric !== "restored") ||
+    if (row.scope.value !== first.scope.value ||
         (comparison !== "GE" && comparison !== "EQ" && comparison !== "LE") ||
         row.archive.value !== first.archive.value || row.reference.value !== first.reference.value ||
         rules.some(r => r.metric === metric)) return yield* Either.left(new Error("unbound or ambiguous program rule"))
@@ -92,7 +97,37 @@ export const compileProgramEither = (reply: unknown, name: string, bundle: KgBun
       (selected.properties["basis"] !== undefined && selected.properties["basis"] !== record["source_path"])) {
     return yield* Either.left(new Error("program does not bind one matching domain knowledge source"))
   }
-  return { name, uid: selected.uid, knowledgeUid: link.to_uid, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
+  const recovery = first.scope.value === "PAIRED_SYNTAX_RECOVERY" ? yield* Either.gen(function* () {
+    const cfg = yield* Schema.decodeUnknownEither(Schema.Struct({
+      evaluation_goal: Schema.Literal("commonjs","module"), treatment: Schema.Literal("new"),
+      control: Schema.Literal("legacy","frozen"), protocol_sha256: hash,
+    }))(selected.properties)
+    const single = (from: string, type: string) => {
+      const links = bundle.relations.filter(e => e.from_uid === from && e.type === type)
+      return links.length === 1 ? links[0]?.to_uid : undefined
+    }
+    const cohortUid = single(selected.uid,"USES_COHORT")
+    const contract = single(selected.uid,"USES_CONTRACT")
+    const queryUid = contract && single(contract,"CONTROLLER")
+    const dataUid = queryUid && single(queryUid,"READS_DATA")
+    const followUid = single(selected.uid,"ON_HOLD")
+    const follow = followUid && nodes.get(followUid)
+    const toolUid = followUid && single(followUid,"USES_TOOL")
+    const trainingUid = followUid && single(followUid,"USES_TRAINING")
+    if (!follow || follow["step_id"] !== "inspect-feature-collisions" || !toolUid || !trainingUid ||
+        nodes.get(toolUid)?.["capability"] !== "hswm.syntax-feature-support/v1" || single(toolUid,"READS_DATA") !== dataUid ||
+        nodes.get(trainingUid)?.["standard_graph_role"] !== "BHG_COHORT_SOURCE")
+      return yield* Either.left(new Error("unbound recovery follow-up"))
+    if (!cohortUid || !queryUid || !dataUid || nodes.get(cohortUid)?.["source_sha256"] !== first.archive.value ||
+        nodes.get(cohortUid)?.["standard_graph_role"] !== "BHG_COHORT_SOURCE" ||
+        nodes.get(queryUid)?.["capability"] !== first.controller.value ||
+        nodes.get(dataUid)?.["standard_graph_role"] !== "BHG_OBSERVATION_SOURCE" ||
+        !["cases","gained","lost"].every(metric => rules.some(rule => rule.metric === metric)))
+      return yield* Either.left(new Error("recovery program lacks its cohort, query, observations or criteria"))
+    return { goal: cfg.evaluation_goal, treatment: cfg.treatment, control: cfg.control, protocolSha256: cfg.protocol_sha256,
+      cohortUid, queryUid, dataUid, followUp: { id: follow["step_id"], toolUid, trainingUid } }
+  }) : null
+  return { name, uid: selected.uid, knowledgeUid: link.to_uid, recovery, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
     reference: first.reference.value, executor: first.executor.value, judge: first.judge.value,
     observer: first.observer.value, controller: first.controller.value, monitor: first.monitor.value, rules }
 })
@@ -130,12 +165,12 @@ export const compileProgram = (reply: unknown, name: string, bundle: KgBundle) =
 export const observeChoices = (value: unknown, basis: unknown, archive: string) =>
   Either.getOrThrowWith(observeChoicesEither(value, basis, archive), error => error)
 
-export function judge(program: ReturnType<typeof compileProgram>, observation: ReturnType<typeof observeChoices>) {
+export function judge(program: ReturnType<typeof compileProgram>, observation: Readonly<Record<string, number>>) {
   const checks = program.rules.map(rule => {
     const value = observation[rule.metric]
-    const met = rule.comparison === "EQ" ? value === rule.threshold
-      : rule.comparison === "GE" ? value >= rule.threshold : value <= rule.threshold
+    const met = value !== undefined && (rule.comparison === "EQ" ? value === rule.threshold
+      : rule.comparison === "GE" ? value >= rule.threshold : value <= rule.threshold)
     return { ...rule, value, met }
   })
-  return { verdict: checks.every(c => c.met) ? "PROCEED" : "HOLD", checks }
+  return { verdict: checks.some(c => c.value === undefined) ? "RECHECK" : checks.every(c => c.met) ? "PROCEED" : "HOLD", checks }
 }

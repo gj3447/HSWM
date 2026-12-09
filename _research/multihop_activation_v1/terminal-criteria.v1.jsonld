@@ -1,0 +1,158 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:evidence-study:terminal:v1:",
+    "declaredJudge": {
+      "@type": "@id"
+    },
+    "hasCase": {
+      "@type": "@id"
+    },
+    "requires": {
+      "@type": "@id"
+    }
+  },
+  "@graph": [
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:program",
+      "@type": "TerminalProgram",
+      "declaredJudge": "bhgman:trinity:son",
+      "hasCase": [
+        "urn:hswm:evidence-study:terminal:v1:train-luma-cargo",
+        "urn:hswm:evidence-study:terminal:v1:train-neri-signal",
+        "urn:hswm:evidence-study:terminal:v1:test-luma-signal",
+        "urn:hswm:evidence-study:terminal:v1:test-neri-cargo",
+        "urn:hswm:evidence-study:terminal:v1:test-missing"
+      ]
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:train-luma-cargo",
+      "@type": "TerminalCase",
+      "caseId": "train-luma-cargo",
+      "evidenceMode": "CITED_FOR_ANSWER",
+      "requires": [
+        "urn:hswm:evidence-study:terminal:v1:luma-maker",
+        "urn:hswm:evidence-study:terminal:v1:iven-cargo",
+        "urn:hswm:evidence-study:terminal:v1:sola-marker"
+      ]
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:train-neri-signal",
+      "@type": "TerminalCase",
+      "caseId": "train-neri-signal",
+      "evidenceMode": "CITED_FOR_ANSWER",
+      "requires": [
+        "urn:hswm:evidence-study:terminal:v1:neri-maker",
+        "urn:hswm:evidence-study:terminal:v1:varo-signals",
+        "urn:hswm:evidence-study:terminal:v1:tavi-marker"
+      ]
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:test-luma-signal",
+      "@type": "TerminalCase",
+      "caseId": "test-luma-signal",
+      "evidenceMode": "CITED_FOR_ANSWER",
+      "requires": [
+        "urn:hswm:evidence-study:terminal:v1:luma-maker",
+        "urn:hswm:evidence-study:terminal:v1:iven-signals",
+        "urn:hswm:evidence-study:terminal:v1:mira-marker"
+      ]
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:test-neri-cargo",
+      "@type": "TerminalCase",
+      "caseId": "test-neri-cargo",
+      "evidenceMode": "CITED_FOR_ANSWER",
+      "requires": [
+        "urn:hswm:evidence-study:terminal:v1:neri-maker",
+        "urn:hswm:evidence-study:terminal:v1:varo-cargo",
+        "urn:hswm:evidence-study:terminal:v1:reni-marker"
+      ]
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:test-missing",
+      "@type": "TerminalCase",
+      "caseId": "test-missing",
+      "evidenceMode": "AVAILABLE_FOR_ABSTENTION",
+      "requires": [
+        "urn:hswm:evidence-study:terminal:v1:unlisted-maker"
+      ]
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:luma-maker",
+      "@type": "LiteralPremise",
+      "sourceId": "root",
+      "sourceSha256": "3a3166316da5e92f341854132d3f1a267084c3d40e31bfb654754150af4fb13d",
+      "fragment": "Luma was made by Iven"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:neri-maker",
+      "@type": "LiteralPremise",
+      "sourceId": "root",
+      "sourceSha256": "3a3166316da5e92f341854132d3f1a267084c3d40e31bfb654754150af4fb13d",
+      "fragment": "Neri was made by Varo"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:unlisted-maker",
+      "@type": "LiteralPremise",
+      "sourceId": "root",
+      "sourceSha256": "3a3166316da5e92f341854132d3f1a267084c3d40e31bfb654754150af4fb13d",
+      "fragment": "maker of an object not listed here is unknown"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:iven-cargo",
+      "@type": "LiteralPremise",
+      "sourceId": "iven",
+      "sourceSha256": "01dc48bec38b52514d70d36cda7232140ca3c6261816d606ed06f7d0b158431b",
+      "fragment": "Sola port for cargo"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:iven-signals",
+      "@type": "LiteralPremise",
+      "sourceId": "iven",
+      "sourceSha256": "01dc48bec38b52514d70d36cda7232140ca3c6261816d606ed06f7d0b158431b",
+      "fragment": "Mira port for signals"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:varo-cargo",
+      "@type": "LiteralPremise",
+      "sourceId": "varo",
+      "sourceSha256": "9aecadd9c462ad6ecd73913e34e4705d4d3477fb17a73908e17ab6f1f10d8641",
+      "fragment": "Reni port for cargo"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:varo-signals",
+      "@type": "LiteralPremise",
+      "sourceId": "varo",
+      "sourceSha256": "9aecadd9c462ad6ecd73913e34e4705d4d3477fb17a73908e17ab6f1f10d8641",
+      "fragment": "Tavi port for signals"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:sola-marker",
+      "@type": "LiteralPremise",
+      "sourceId": "sola",
+      "sourceSha256": "4c1d4fea8d990a85ac54ce47c37bb27138c60cbed7c651fd8999db2866dc9d8f",
+      "fragment": "marker color is cyan"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:mira-marker",
+      "@type": "LiteralPremise",
+      "sourceId": "mira",
+      "sourceSha256": "da6a482a6181b562e4f4665ad324b38cd2a57913a45b55a0822aada8f0e2a45c",
+      "fragment": "marker color is amber"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:reni-marker",
+      "@type": "LiteralPremise",
+      "sourceId": "reni",
+      "sourceSha256": "03afc1e1b8d8711a5ae54b9708cb20bc717171d6f44bd787f9d121069152cb21",
+      "fragment": "marker color is violet"
+    },
+    {
+      "@id": "urn:hswm:evidence-study:terminal:v1:tavi-marker",
+      "@type": "LiteralPremise",
+      "sourceId": "tavi",
+      "sourceSha256": "1d873ac5b385caac507721727ed51d942ae678a80db0ecbd87ec8fef9bdec3c8",
+      "fragment": "marker color is silver"
+    }
+  ]
+}

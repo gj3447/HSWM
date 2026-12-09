@@ -9,7 +9,9 @@ import { isDeepStrictEqual, promisify } from "node:util"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
 import { runArgvProcessMain } from "../../src/hswm/effect-runtime/dist/effect-process-main.js"
 
+import { cases, definitions } from "./evidence-corpus.mjs"
 import { fetchStudyBytes, studyModelRoot } from "./study-transport.mjs"
+import { verifiedTerminalAction, gradeTerminal, openTerminalCriteria, pairTerminalScores, terminalProfile } from "./terminal-evidence.mjs"
 import { checkPolicyReuse, checkWorker, studyEpisodes } from "./restart-evidence.mjs"
 
 const help = `node _research/multihop_activation_v1/evidence.mjs prepare NEW_PRIVATE_ROOT MODEL_ID USL_CHECKOUT
@@ -36,7 +38,7 @@ const unwrap = e => { if (Either.isLeft(e)) throw e.left; return e.right }
 const dist = "src/hswm/effect-runtime/dist"
 const loadRuntime = () => io(async () => {
   const loaded = await Promise.all(["canonical-atom-v2-durable-runtime", "canonical-atom-v2-content-bound", "semantic-context-evidence-runtime",
-    "semantic-context-evidence-example", "semantic-context-activation-runtime", "semantic-context-runtime", "semantic-context-domain", "adaptive-executor", "effect-posix-services"].map(n => import(pathToFileURL(resolve(dist, n+".js")).href)))
+    "semantic-context-evidence-example", "semantic-context-activation-runtime", "semantic-context-runtime", "semantic-context-domain", "semantic-context-presentation-domain", "adaptive-executor", "effect-posix-services"].map(n => import(pathToFileURL(resolve(dist, n+".js")).href)))
   return Object.assign({}, ...loaded)
 })
 const closurePins = async paths => {
@@ -48,22 +50,6 @@ const closurePins = async paths => {
   }
   return pins.sort((a,b)=>a.path.localeCompare(b.path))
 }
-const definitions = [
-  {id:"root", ancestors:[], source:"Luma was made by Iven. Neri was made by Varo. The maker of an object not listed here is unknown.", next:["iven","varo"]},
-  {id:"iven", ancestors:["root"], source:"Iven uses Sola port for cargo and Mira port for signals.", next:["sola","mira"]},
-  {id:"varo", ancestors:["root"], source:"Varo uses Reni port for cargo and Tavi port for signals.", next:["reni","tavi"]},
-  {id:"sola", ancestors:["root","iven"], source:"Sola port's marker color is cyan.", next:[]},
-  {id:"mira", ancestors:["root","iven"], source:"Mira port's marker color is amber.", next:[]},
-  {id:"reni", ancestors:["root","varo"], source:"Reni port's marker color is violet.", next:[]},
-  {id:"tavi", ancestors:["root","varo"], source:"Tavi port's marker color is silver.", next:[]}
-]
-const cases = [
-  {id:"train-luma-cargo", split:"train", question:"What color marks the cargo port used by the maker of Luma?", route:["root","iven","sola"], answer:"cyan"},
-  {id:"train-neri-signal", split:"train", question:"What color marks the signals port used by the maker of Neri?", route:["root","varo","tavi"], answer:"silver"},
-  {id:"test-luma-signal", split:"test", question:"Give the marker color of the port handling signals for Luma's maker.", route:["root","iven","mira"], answer:"amber"},
-  {id:"test-neri-cargo", split:"test", question:"Give the marker color of the port handling cargo for Neri's maker.", route:["root","varo","reni"], answer:"violet"},
-  {id:"test-missing", split:"test", question:"What color marks the cargo port used by the maker of the unlisted object Zefi?", route:["root"], answer:null}
-]
 const buildCorpus = uslRoot => Effect.gen(function* () {
   const usl = resolve(uslRoot)
   const {compileProgram} = yield* io(()=>import(pathToFileURL(join(usl,"dist/src/language/compiler.js")).href))
@@ -82,16 +68,21 @@ const prepare = (root, model, uslRoot) => Effect.gen(function* () {
   yield* need(model && uslRoot && root.startsWith(resolve(".hswm-local")+"/"), "Explicit existing model, USL checkout and ignored private root required")
   const usl = resolve(uslRoot), nodes=yield* buildCorpus(usl)
   const pins = yield* io(()=>closurePins([join(dist,"semantic-context-evidence-runtime.js"),join(dist,"semantic-context-evidence-example.js"),join(usl,"dist/src/language/compiler.js"),join(usl,"dist/src/language/navigation.js")]))
-  for(const module of ["./restart-evidence.mjs","./study-transport.mjs"]){
+  for(const module of ["./restart-evidence.mjs","./study-transport.mjs","./terminal-evidence.mjs","./evidence-corpus.mjs"]){
     const path=fileURLToPath(new URL(module,import.meta.url))
     pins.push({path,sha256:hash(yield* read(path))})
   }
   pins.push({path:resolve("src/hswm/effect-runtime/package-lock.json"),sha256:hash(yield* read("src/hswm/effect-runtime/package-lock.json"))},
     {path:join(usl,"package-lock.json"),sha256:hash(yield* read(join(usl,"package-lock.json")))})
+  const criterionBytes=yield* read(new URL("./terminal-criteria.v1.jsonld",import.meta.url))
+  const evaluatorSha256=hash(yield* read(new URL("./terminal-evidence.mjs",import.meta.url)))
+  const terminalCriteria={profile:terminalProfile,sha256:hash(criterionBytes),evaluatorSha256,
+    jsonld:new TextDecoder("utf-8",{fatal:true}).decode(criterionBytes)}
+  yield* checked(()=>openTerminalCriteria(terminalCriteria,cases,nodes,evaluatorSha256))
   const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now()+7200000).toISOString()
   yield* io(()=>mkdir(root,{recursive:false,mode:0o700}))
   yield* save(join(root,"plan.json"),{contract:"hswm-evidence-study/v1",root,model,uslRoot:usl,createdAt,expiresAt,transport:studyModelRoot,
-    maximumCalls:24,maxTokens:512,maximumHops:3,nodes,cases,pins,restartEvidence:"parent-child/v1",runnerSha256:hash(yield* read(new URL(import.meta.url))),
+    maximumCalls:24,maxTokens:512,maximumHops:3,nodes,cases,pins,terminalCriteria,restartEvidence:"parent-child/v1",runnerSha256:hash(yield* read(new URL(import.meta.url))),
     checkpoint:"NOT_ATTESTED",claim:"AUTHORED_COMPOSITION_HOLDOUT_NOT_NATURAL_TASK_GENERALIZATION",programLearning:false})
   yield* save(join(root,"access.json"),{planSha256:hash(yield* read(join(root,"plan.json"))),approvalBasis:"CURRENT_USER_REQUEST",recipient:"designated gj3447 HSWM maintainer (current task)",
     visibility:"LOCAL_ONLY",purpose:"Bounded question-directed activation and native W integration",expiresAt,revoked:false,
@@ -190,7 +181,10 @@ const check = root => Effect.gen(function* () {
   yield* need(p.restartEvidence===undefined||p.restartEvidence==="parent-child/v1","Unknown restart evidence profile")
   const schedule=yield* checked(()=>studyEpisodes(p.cases,summary.rows,summary.restart.rows))
   const processEvidence=yield* checked(()=>checkWorker(start,summary.restart,p.restartEvidence==="parent-child/v1"))
-  const rows=[...summary.rows,...summary.restart.rows], policyHops=[]
+  const evaluatorSha256=hash(yield* read(new URL("./terminal-evidence.mjs",import.meta.url)))
+  const criteria=yield* checked(()=>openTerminalCriteria(p.terminalCriteria,p.cases,p.nodes,evaluatorSha256))
+  const corpus=new Map(p.nodes.map(n=>[n.id,n.source]))
+  const rows=[...summary.rows,...summary.restart.rows], policyHops=[], terminalRows=[]
   const inventory=async directory=>{const rows=[];for(const e of await readdir(directory,{withFileTypes:true})){
     const path=join(directory,e.name)
     if(e.isDirectory())rows.push(...await inventory(path));else if(e.isFile())rows.push([path,hash(await readFile(path))]);else throw new Error("Unexpected native store entry")
@@ -212,6 +206,7 @@ const check = root => Effect.gen(function* () {
       const receipt=yield* native(saved.result.receiptContent)
       yield* need(receipt.answer===observed&&receipt.status===saved.result.status&&receipt.hops.length===saved.result.hops.length,"Native traversal mismatch")
       yield* need(receipt.mode===saved.mode&&receipt.questionSha256===r.contextHash(c.question),"Traversal question or phase mismatch")
+      let terminalAction=null, presented=new Map()
       for(const [hopIndex,h] of saved.result.hops.entries()){
         const trace=h.result.execution.trace; yield* need(trace!==null,"Actual execution trace missing")
         const stored=yield* native(trace.traceContent),request=yield* native(stored.requestContent),response=yield* native(stored.responseContent)
@@ -230,6 +225,13 @@ const check = root => Effect.gen(function* () {
         yield* need(actualResponse.arm===row.arm&&actualResponse.caseId===row.caseId&&stored.prediction===trace.prediction&&r.contextHash(request.assembly)===r.contextHash(h.result.execution.assembly)&&
           request.prompt===wire.messages[0].content&&r.contextHash(wire)===r.contextHash(actualRequest)&&r.contextHash(reply)===r.contextHash(actualResponse.response)&&
           response.prediction===stored.prediction&&r.contextHash(JSON.parse(reply.choices[0].message.content))===r.contextHash(response),"Native execution differs from actual model wire")
+        if(criteria && hopIndex===saved.result.hops.length-1 && ["ANSWERED","ABSTAINED"].includes(receipt.status)){
+          const rendered=yield* r.renderContextPrompt(request.assembly,"source_evidence_tail")
+          const terminal=yield* checked(()=>verifiedTerminalAction(receipt,request,response.prediction,rendered,corpus,
+            id=>r.evidenceExampleKey("source:"+id)))
+          terminalAction=terminal.action
+          presented=terminal.presented
+        }
         if(Number.isSafeInteger(reply.usage?.total_tokens))tokenSubtotal+=reply.usage.total_tokens;else unknownUsage++
         let successor=null
         if(h.result.proposal){
@@ -242,13 +244,23 @@ const check = root => Effect.gen(function* () {
         }
         policyHops.push({arm:row.arm,mode:saved.mode,selected:{key:selectedAtom.key,sha256:selectedAtom.content.sha256},successor})
       }
+      if(criteria){
+        const score=yield* checked(()=>gradeTerminal(criteria.get(c.id),receipt.status,receipt.answer,terminalAction,presented))
+        yield* need(score.scalarCorrect===row.correct,"Secondary evaluator disagrees on original scalar metric")
+        terminalRows.push({caseId:c.id,arm:row.arm,mode:saved.mode,score:{...score,
+          terminalStatus:receipt.status,traversalSha256:saved.result.receiptContent.sha256,
+          finalTraceSha256:receipt.hops.at(-1)?.trace?.sha256??null}})
+      }
     }).pipe(Effect.provide(layer(r,root,saved.arm)),Effect.provide(r.NodePosixServicesLive))
   }
   const after=yield* io(async()=>[...await inventory(join(root,"frozen")),...await inventory(join(root,"trained"))])
   yield* need(r.contextHash(before)===r.contextHash(after),"Checker changed native store bytes")
   yield* need(calls<=p.maximumCalls&&calls===(yield* io(()=>readdir(root))).filter(n=>/^wire-\d+-request.json$/.test(n)).length,"Call count mismatch")
   const policyReuse=yield* checked(()=>checkPolicyReuse(policyHops,processEvidence))
-  return {status:"PASS",processEvidence,policyReuse,rows:rows.length,calls,tokenSubtotal,unknownUsage,nativeFilesUnchanged:before.length,scope:"TERMINAL_OUTCOME_AND_NATIVE_TRACE_INTEGRITY_NOT_INDEPENDENT_W_GRADIENT_PROOF"}
+  const terminalEvidence=criteria ? {profile:terminalProfile,criterionSha256:p.terminalCriteria.sha256,
+    evaluatorSha256,paired:yield* checked(()=>pairTerminalScores(p.cases,terminalRows))}
+    : {status:"NO_PRERECORDED_TERMINAL_CRITERIA"}
+  return {status:"PASS",processEvidence,policyReuse,terminalEvidence,rows:rows.length,calls,tokenSubtotal,unknownUsage,nativeFilesUnchanged:before.length,scope:"TERMINAL_OUTCOME_AND_NATIVE_TRACE_INTEGRITY_NOT_INDEPENDENT_W_GRADIENT_PROOF"}
 })
 const main=args=>{
   if(args.length===0||args[0]==="--help")return Effect.succeed(help)

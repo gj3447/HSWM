@@ -205,3 +205,19 @@ passed. These checks establish the bounded implementation contract, not general 
 ## 지점별 정책 교체 대조
 
 다섯 W 판본의 조합을 분리해 같은 신호의 연산자 경로를 재생했다. 음수 신호에서 진입점 W 교체의 효과는 다른 지점의 학습 여부에 따라 −1…+3건이었다. 양수 신호에서는 선택이 같았다. [설계](path-policy-protocol.md) · [결과와 실제 조회](../../docs/research/HSWM_W_CAUSALITY_2026-12-09.md#다단계-선택에서-각-지점의-w-기여)
+
+## 2026-12-09 · 답의 정오와 근거 완결성을 짝지어 읽기
+
+질문별 순회에서 최종 상태가 `ANSWERED`이고 기대한 색을 반환하면 기존 `correct`는 참이다. 세 단계의 근거가 모두 선택됐는지는 별도의 종점으로 측정한다. [성자의 문항별 기준 그래프](terminal-criteria.v1.jsonld)는 공개 예제의 기존 질문 5개에 필요한 원자료 판본과 최소 인용 구절을 지정한다. 답을 낼 수 있는 네 문항은 제작자, 용도에 맞는 항구, 그 항구의 표시색을 각각 근거로 요구한다. 미등록 물체 문항은 목록 밖의 제작자가 미상이라는 경계가 실제 입력에 들어왔을 때 보류를 인정한다. 이 마지막 경우는 인용을 제출한 답과 구별해 `APPROPRIATE_ABSTENTION`으로 기록한다.
+
+`prepare`는 모델을 호출하기 전에 원문 바이트와 평가기 판본을 실험 계획에 고정한다. 이 기준은 모델 입력과 훈련 보상에 전달되지 않는다. `check`는 기록된 요청에서 실제 모델에 제시한 프롬프트를 재구성하고, 근거 역할의 UID·판본·내용을 방문 기록과 대조한다. 보관된 응답의 최종 행동과 네이티브 영수증이 일치할 때만 인용을 채점한다. 같은 문서의 다른 문장이나 마지막 문서의 색깔 하나만 인용하면 충족하지 못한 전제 ID를 남긴다. 이 기준의 적용 범위는 이 말뭉치의 문자 그대로의 근거 사슬이다. [채점기](terminal-evidence.mjs)
+
+검증 출력 `terminalEvidence.paired`에는 평가 세 문항만 들어간다. `scalar`와 `qualified`는 각각 동결·학습 W의 정답 수와 회복·회귀 문항을 제공한다. 문항별로 최종 상태, 판정 사유, 누락된 전제, 순회 영수증과 마지막 실행 추적의 지문을 남긴다. 기준을 미리 고정하지 않은 과거 계획은 `NO_PRERECORDED_TERMINAL_CRITERIA`로 표시한다.
+
+소켓을 사용하지 않는 네이티브 AUDIT 검사에서 `amber`라는 올바른 답과 제작자 문장 하나를 돌려줬다. 원 요청과 현재 역할 프레임의 바이트가 일치했고, 정답 값은 통과했지만 세 전제 중 두 개가 빠져 근거 종점은 실패했다. 이 수치는 채점 동작 검사다. 새 실모델의 동결·학습 비교는 여전히 미측정이다. [네이티브 검사](terminal-native.test.mjs) · [채점·판본·짝대조 검사](terminal-evidence.test.mjs)
+
+```sh
+node --test _research/multihop_activation_v1/terminal-evidence.test.mjs
+# 네이티브 패키지를 빌드한 체크아웃에서 실행한다.
+node --test _research/multihop_activation_v1/terminal-native.test.mjs
+```

@@ -63,8 +63,12 @@ def extract(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hswm", type=Path, required=True, help="checkout with compiled runtime and owner-local archive")
+    parser.add_argument("--observe", action="store_true", help="emit choices for an external judgment program")
     args = parser.parse_args()
     home = args.hswm.resolve()
     archive = home / ".hswm-local/tool-harness-learning-2026-10-20/artifacts/cohort-02.tar.gz"
-    subprocess.run(["node", Path(__file__).with_name("native_reward.mjs"), home], check=True,
+    argv = ["node", Path(__file__).with_name("native_reward.mjs"), home]
+    if args.observe:
+        argv.append("--observe")
+    subprocess.run(argv, check=True,
                           text=True, input=json.dumps(extract(archive)), capture_output=False)

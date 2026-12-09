@@ -1,0 +1,14 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?program ?scope ?archive ?reference ?executor ?judge ?observer ?controller ?monitor ?receipt ?metric ?comparison ?threshold
+WHERE {
+  ?prog a role:BHG_PROGRAM ; p:program_id ?program ; p:scope ?scope ; p:archive_sha256 ?archive ; p:reference_sha256 ?reference ;
+        r:EXECUTED_BY/p:external_uid ?executor ; r:JUDGED_BY ?son ; r:OBSERVED_BY ?spirit ;
+        r:REQUIRES ?rule ; r:USES_CONTRACT ?gyro ; r:USES_KNOWLEDGE ?knowledge .
+  ?knowledge r:OWNED_BY ?son ; p:scope ?scope ; p:source_sha256 ?reference .
+  ?son p:external_uid ?judge . ?spirit p:external_uid ?observer .
+  ?rule r:OWNED_BY ?son ; p:scope ?scope ; p:metric ?metric ; p:comparison ?comparison ; p:threshold ?threshold .
+  ?gyro r:CONTROLLER ?c ; r:MONITOR ?m ; p:observation_type ?receipt .
+  ?c r:OPERATED_BY ?spirit ; p:capability ?controller . ?m r:OPERATED_BY ?spirit ; p:capability ?monitor .
+} ORDER BY ?program ?metric

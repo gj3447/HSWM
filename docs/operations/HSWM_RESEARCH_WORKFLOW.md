@@ -17,6 +17,8 @@ AI를 목표로 한다. 큰 그래프가 상태이고 LLM은 국소 연산자다
 [접근 인터페이스 제안](HSWM_ACCESS_INTERFACE_2026-09-29.md)은 AI의 typed API 직접 호출,
 사람의 자연어 변환, DB 조회와 실행·학습의 경계를 구별한다. API 세부는 설계 제안이다.
 
+HSWM 프로그램의 도메인 판단은 비행기맨의 성자에, 제어와 관측 도구는 성령에 둔다. 성부의 실행 구조가 두 위의 판본과 호출을 연결한다. [성자·성령의 계약과 실행 가능한 W 사례](HSWM_BHGMAN_TRINITY.md)에서 프로그램판을 바꾸는 대조와 실제 명령을 확인할 수 있다.
+
 현재 개념 진입점은 [통합 헌법](../canon/HSWM_CONSTITUTION.md)이다. `hswm-workspace navigate constitution`으로
 한 주제씩 선택하고 `follow`로 다른 번들, `read`로 결속된 원문에 내려간다. 상세 옵션은
 [CLI 사용법](../agent-rules/CLI.md#workspace-usage)을 따른다. 내용 탐색과 native 의미 실행·학습은

@@ -1,0 +1,15 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?program ?knowledge ?domain ?son ?sonRevision ?gyro ?action ?tool ?tip ?spirit ?spiritRevision ?effect
+WHERE {
+  ?programNode a role:BHG_PROGRAM ; p:program_id ?program ; r:USES_KNOWLEDGE ?k ;
+               r:JUDGED_BY ?judge ; r:OBSERVED_BY ?observer ; r:USES_CONTRACT ?contract .
+  ?k r:OWNED_BY ?judge ; p:name ?knowledge ; p:scope ?domain .
+  ?judge p:external_uid ?son ; p:owner_revision ?sonRevision .
+  ?observer p:external_uid ?spirit ; p:owner_revision ?spiritRevision .
+  ?contract p:external_uid ?gyro ; p:effect ?effect .
+  { ?contract r:CONTROLLER ?t . BIND("controller" AS ?action) }
+  UNION { ?contract r:MONITOR ?t . BIND("monitor" AS ?action) }
+  ?t r:OPERATED_BY ?observer ; p:capability ?tool ; p:tool_tip ?tip .
+} ORDER BY ?program ?action

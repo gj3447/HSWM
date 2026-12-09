@@ -1313,6 +1313,28 @@
       ]
     },
     {
+      "id": "bhgman",
+      "title": "비행기맨 · 성자의 판단 프로그램과 성령의 제어·관측",
+      "lane": "ENGINEERING",
+      "reading": "Role-bound native W replay program and its tool contracts.",
+      "bundle": "ontology/development/HSWM_BHGMAN_TRINITY.v1.json",
+      "document": "docs/operations/HSWM_BHGMAN_TRINITY.md",
+      "queries": [
+        {
+          "id": "program",
+          "path": "ontology/queries/hswm_bhgman/program.rq"
+        },
+        {
+          "id": "contract",
+          "path": "ontology/queries/hswm_bhgman/contract.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_bhgman/shapes.ttl"
+      ]
+    },
+    {
       "id": "w-causality",
       "title": "HSWM 보상→W→선택과 문헌 응답의 개입 효과",
       "lane": "ENGINEERING",

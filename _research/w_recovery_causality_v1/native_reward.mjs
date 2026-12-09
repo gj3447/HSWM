@@ -54,8 +54,10 @@ for (const e of packet.evaluate) {
   const choice = policy => take(chooseActivation(plan, policy, e.features, "EXPLOIT")).candidateId;
   const actual = choice(observed), alternate = choice(masked);
   const restored = choice(rescued);
-  assert.equal(actual, e.expected);
-  assert.equal(restored, actual);
+  if (!process.argv.includes("--observe")) {
+    assert.equal(actual, e.expected);
+    assert.equal(restored, actual);
+  }
   choices.push({ case:e.id, plan_sha256:plan.planSha256, observed:actual, masked:alternate, rescued:restored, archived_choice:e.expected, trace_sha256:e.trace });
 }
 const modules = ["semantic-context-activation-domain.js", "semantic-context-domain.js", "canonical-atom-v2-schema.js"];

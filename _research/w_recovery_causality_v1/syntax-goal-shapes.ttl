@@ -1,0 +1,49 @@
+@prefix a: <urn:hswm:upper-syntax-goal:v1:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+a:RootShape a sh:NodeShape ; sh:targetNode a:experiment ; sh:class prov:Activity ;
+  sh:property [ sh:path a:checks ; sh:class a:SyntaxCheck ; sh:minCount 15 ; sh:maxCount 15 ] ;
+  sh:property [ sh:path a:pairedForecasts ; sh:class a:PairedForecast ; sh:minCount 60 ; sh:maxCount 60 ] ;
+  sh:property [ sh:path a:feedbackReplays ; sh:class a:FeedbackReplay ; sh:minCount 19 ; sh:maxCount 19 ] ;
+  sh:property [ sh:path a:newModelCalls ; sh:hasValue 0 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:sharedWrites ; sh:hasValue 0 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:checkerCalls ; sh:hasValue 30 ; sh:maxCount 1 ] .
+
+a:CheckShape a sh:NodeShape ; sh:targetClass a:SyntaxCheck ;
+  sh:property [ sh:path a:source ; sh:class a:AuditSource ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:module ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:commonjs ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [
+    sh:message "The commonjs measurement must reproduce the archived exit for this source." ;
+    sh:select """PREFIX a: <urn:hswm:upper-syntax-goal:v1:>
+      SELECT $this WHERE { $this a:commonjs ?c ; a:source/a:observedExit ?exit .
+                            FILTER (?c != (?exit = 0)) }"""
+  ] .
+
+a:AuditShape a sh:NodeShape ; sh:targetClass a:AuditSource ;
+  sh:property [ sh:path [ sh:inversePath a:source ] ; sh:qualifiedValueShape [ sh:class a:SyntaxCheck ] ;
+                sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+  sh:property [ sh:path [ sh:inversePath a:source ] ; sh:qualifiedValueShape [ sh:class a:PairedForecast ] ;
+                sh:qualifiedMinCount 4 ; sh:qualifiedMaxCount 4 ] .
+
+a:ForecastShape a sh:NodeShape ; sh:targetClass a:PairedForecast ;
+  sh:property [ sh:path a:source ; sh:class a:AuditSource ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:arm ; sh:in ("learned" "fixed" "fixedContextual" "rule") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:branch ; sh:in ("bias" "contextual") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:predictsPass ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [
+    sh:message "A forecast must match its own source, recorded arm, upper and lower traces, branch and prediction." ;
+    sh:select """PREFIX a: <urn:hswm:upper-syntax-goal:v1:>
+      SELECT $this WHERE {
+        $this a:source ?s ; a:arm ?arm ; a:branch ?b ; a:upperTrace ?u ; a:lowerTrace ?l ; a:predictsPass ?p .
+        FILTER NOT EXISTS {
+          ?s a:forecasts ?forecasts . ?forecasts ?predicate ?archived .
+          FILTER (?predicate = IRI(CONCAT("urn:hswm:upper-syntax-goal:v1:", ?arm)))
+          ?archived a:branch ?b ; a:upperTrace ?u ; a:lowerTrace ?l ; a:predictsPass ?p .
+        }
+      }"""
+  ] ;
+  sh:property [ sh:path a:upperTrace ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:lowerTrace ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .

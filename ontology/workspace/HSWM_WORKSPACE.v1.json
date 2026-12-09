@@ -1384,6 +1384,40 @@
       ]
     },
     {
+      "id": "w-syntax",
+      "title": "상위 W의 보상 배치와 구문 목표 변경",
+      "lane": "ENGINEERING",
+      "reading": "Paired parser-goal observations and fixed-action reward assignment on fifteen public sources.",
+      "bundle": "ontology/development/HSWM_W_SYNTAX_2026-12-09.v1.json",
+      "document": "docs/research/HSWM_W_CAUSALITY_2026-12-09.md",
+      "queries": [
+        {
+          "id": "effects",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/effects.rq"
+        },
+        {
+          "id": "feedback",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feedback.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_w_syntax_2026-12-09/shapes.ttl"
+      ],
+      "anchor_routes": [
+        {
+          "uid": "sym:Concept:hswm-bhgman-son",
+          "entry": "bhgman",
+          "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
+        },
+        {
+          "uid": "sym:Concept:hswm-bhgman-spirit",
+          "entry": "bhgman",
+          "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
+        }
+      ]
+    },
+    {
       "id": "w-live",
       "title": "새 문헌 판단과 새 프로세스 W 사용의 실모델 측정",
       "lane": "ENGINEERING",
@@ -1434,7 +1468,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
+          "sha256": "ba43f650834d77db54fa36df673665a624c04ccd21dfc96625b1f05d1acb5e0b"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
@@ -1498,7 +1532,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
+          "sha256": "ba43f650834d77db54fa36df673665a624c04ccd21dfc96625b1f05d1acb5e0b"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
@@ -1577,7 +1611,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
+          "sha256": "ba43f650834d77db54fa36df673665a624c04ccd21dfc96625b1f05d1acb5e0b"
         }
       ],
       "queries": [
@@ -1595,7 +1629,7 @@
       "title": "월드모델·실행·지속학습",
       "lane": "ENGINEERING",
       "reading": "Current source-bound synthesis. Navigate one neighborhood, follow explicit pinned anchors, and preserve original authority and negative evidence.",
-      "bundle": "ontology/workspace/constitution/learning.live-20261209.v1.json",
+      "bundle": "ontology/workspace/constitution/learning.live-20261209.v2.json",
       "document": "docs/canon/hswm/learning.md",
       "anchor_routes": [
         {
@@ -1677,6 +1711,11 @@
           "uid": "sym:AbstractNode:hswm-live-w-20261209",
           "entry": "w-live",
           "sha256": "3cb7af8208e5caed570400fbd8dbf96e807436c523d4c84a74875d25196935ef"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-w-syntax-20261209",
+          "entry": "w-syntax",
+          "sha256": "3e12228f673babf9da5b87f55e3d3b8eb5297994403e4d0cfad35898990349d0"
         }
       ],
       "queries": [
@@ -1859,7 +1898,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
+          "sha256": "ba43f650834d77db54fa36df673665a624c04ccd21dfc96625b1f05d1acb5e0b"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-evidence-acquisition-2026-10-24",
@@ -1869,7 +1908,7 @@
         {
           "uid": "sym:AbstractNode:hswm-bhgman-trinity",
           "entry": "bhgman",
-          "sha256": "96ba0ef1be92250ca318dd80c58d114bd2a6bab79a108bb098ea5d32e2d36d68"
+          "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
         },
         {
           "uid": "sym:AbstractNode:hswm-weak-link-20261203",
@@ -1935,7 +1974,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "3ba317dbfbba404730387789e70c8a80515faf0b8237c8d2969fb7280f711d09"
+          "sha256": "ba43f650834d77db54fa36df673665a624c04ccd21dfc96625b1f05d1acb5e0b"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",

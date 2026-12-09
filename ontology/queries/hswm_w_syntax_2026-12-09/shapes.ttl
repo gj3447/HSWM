@@ -1,0 +1,22 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix a: <urn:hswm:upper-syntax-goal:workspace:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+a:Root a sh:NodeShape ; sh:targetClass role:SYNTAX_ROOT ;
+  sh:property [ sh:path r:CRITERIA_OWNER ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1 ] ;
+  sh:property [ sh:path r:OBSERVATION_OWNER ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:model_calls ; sh:hasValue 0 ; sh:maxCount 1 ] .
+a:Case a sh:NodeShape ; sh:targetClass role:SYNTAX_CASE ;
+  sh:property [ sh:path [ sh:inversePath r:ON_CASE ] ; sh:minCount 4 ; sh:maxCount 4 ] ;
+  sh:property [ sh:path p:commonjs ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path p:module ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] .
+a:Forecast a sh:NodeShape ; sh:targetClass role:SYNTAX_FORECAST ;
+  sh:property [ sh:path r:ON_CASE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:SYNTAX_CASE ] ;
+  sh:property [ sh:path r:USED_DELEGATE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:SYNTAX_DELEGATE ] ;
+  sh:property [ sh:path (r:ON_CASE p:source_sha256) ; sh:equals p:source_sha256 ] ;
+  sh:property [ sh:path (r:USED_DELEGATE p:branch) ; sh:equals p:branch ] ;
+  sh:or ( [ sh:property [ sh:path p:arm ; sh:hasValue "learned" ], [ sh:path r:READ_POLICY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:SYNTAX_POLICY ] ]
+          [ sh:property [ sh:path p:arm ; sh:in ("fixed" "fixedContextual" "rule") ], [ sh:path r:READ_POLICY ; sh:maxCount 0 ] ] ) .

@@ -1,0 +1,11 @@
+PREFIX a: <urn:hswm:upper-syntax-goal:v1:>
+SELECT ?arm (COUNT(?source) AS ?cases)
+       (SUM(IF(?prediction = ?cjs, 1, 0)) AS ?commonjsCorrect)
+       (SUM(IF(?prediction = ?esm, 1, 0)) AS ?moduleCorrect)
+       (SUM(IF(?prediction != ?cjs && ?prediction = ?esm, 1, 0)) AS ?gained)
+       (SUM(IF(?prediction = ?cjs && ?prediction != ?esm, 1, 0)) AS ?lost)
+WHERE {
+    a:experiment a:pairedForecasts ?forecast ; a:checks ?check .
+    ?forecast a:source ?source ; a:arm ?arm ; a:predictsPass ?prediction .
+    ?check a:source ?source ; a:commonjs ?cjs ; a:module ?esm .
+} GROUP BY ?arm ORDER BY ?arm

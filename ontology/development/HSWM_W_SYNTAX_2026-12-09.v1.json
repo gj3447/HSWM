@@ -1,0 +1,3656 @@
+{
+  "schema_version": "hswm-w-syntax/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-w-syntax-20261209",
+  "status": "MEASURED",
+  "nonclaim": "NO_LIVE_ADAPTATION_OR_GENERAL_DOMAIN_TRANSFER",
+  "source_accessed_on": "2026-12-09",
+  "artifact_bindings": [
+    {
+      "path": "evidence/hswm_w_causality_2026-12-09/9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c.jsonld",
+      "sha256": "9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c"
+    }
+  ],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-w-syntax-20261209",
+      "labels": [
+        "Concept",
+        "AbstractNode"
+      ],
+      "properties": {
+        "name": "상위 W의 구문 예측 대조",
+        "description": "같은 예측에 검사 목표를 바꾸고, 고정 훈련 행동의 보상도 재배치한다.",
+        "standard_graph_role": "SYNTAX_ROOT",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "node_version": "v24.20.0",
+        "checker_calls": 30,
+        "model_calls": 0,
+        "shared_writes": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "공개 실험 영수증",
+        "description": "원래 예측과 새 구문 검사 결과의 바이트 지문",
+        "standard_graph_role": "SYNTAX_RECEIPT",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_path": "evidence/hswm_w_causality_2026-12-09/9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c.jsonld",
+        "source_sha256": "9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "policy:upper-learned",
+        "description": "원 실험의 별도 평가 프로세스가 사용한 상위 정책",
+        "standard_graph_role": "SYNTAX_POLICY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "revision": 8,
+        "journal_head": "a822d718d2ff413f7a00c0082bef01a946bdb28522ff9b766ba01e0275146ef3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "bias",
+        "description": "이 하위 정책이 원 실행에서 예측한 응답",
+        "standard_graph_role": "SYNTAX_DELEGATE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "branch": "bias",
+        "policy_uid": "policy:coalition-outcomes",
+        "revision": 1,
+        "journal_head": "74274a1ce845af54c96a2b1f677e778766ad4d7bc02ce19def4a865fa54869c1",
+        "evidence_sha256": "1fa0aaf1cb9111f979049784e614ccfc809e6a0abd181610fcfddf1bc7f38297"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "contextual",
+        "description": "이 하위 정책이 원 실행에서 예측한 응답",
+        "standard_graph_role": "SYNTAX_DELEGATE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "branch": "contextual",
+        "policy_uid": "policy:coalition-context",
+        "revision": 1,
+        "journal_head": "86b3fe69a209753a985ce38921147dc76bbf2a7b66c47735555c6d7dade642c2",
+        "evidence_sha256": "ed8aac6b24da1f1bd44fbee1b6b7185077aa83b5d60405f919e6068cf5efcb09"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-resolve-bad-next-context.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "git_blob": "881f5875dd0206d069be5c22942e6f0e202ece0c",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-initialize-never-settling.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "git_blob": "80033b663a5a0d983c84162bfe34ce76cf6133ab",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-load-next-modified.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "git_blob": "401b52971311a78bd43d8a8fa7f55c009473cc0c",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-load-impersonating-next-url.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "git_blob": "1028e093e4681979682161a0c9676ab053554f59",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/missing-dynamic-instantiate-hook.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "git_blob": "5d61d81bc31ed5ef3f34cb28b41083f968be5ec7",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-resolve-passing-modified-context.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "git_blob": "6a92a6cd8f6a8e1cb4646527d7f7cbf6bb314809",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-globalpreload-and-initialize.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "git_blob": "7055b90f4e75686fba52f8f6e8b504cef422cd2f",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/fixtures/es-module-loaders/loader-resolve-bad-next-specifier.mjs",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "git_blob": "66c941754f90cc2bdcf40de61c1496e76f40c3c8",
+        "commonjs": false,
+        "module": true,
+        "original_exit": 1
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/parallel/test-vm-module-evaluate-source-text-module.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "git_blob": "6227e6d73d4497d3bd646fd40298e32e21416ba6",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/parallel/test-vm-module-evaluate-while-evaluating.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "git_blob": "343b67e610332bdfe2097ce3aee818619b670f93",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/parallel/test-vm-module-hastoplevelawait.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "git_blob": "c280bf4cd2dd90875748529635765dc1104cbe6e",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/parallel/test-module-strip-types.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "git_blob": "0f90039b5630332e337ce026585de3266309265f",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/parallel/test-compile-cache-portable-esm.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "git_blob": "18766b6810eab153effe30fd88580217c5ce2209",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/parallel/test-vm-module-hasasyncgraph.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "git_blob": "ce67d090402e7b175411eb20495f1cec11fcc677",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-case-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test/es-module/test-vm-source-text-module-leak.js",
+        "description": "동일 바이트를 두 구문 목표에서 검사한 파일",
+        "standard_graph_role": "SYNTAX_CASE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "source_sha256": "b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "git_blob": "ad85c08e39378fa74aa4d7237e9fd2a24113d12f",
+        "commonjs": true,
+        "module": true,
+        "original_exit": 0
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "branch": "contextual",
+        "upper_trace": "c7ca22d510e5c026e0298daacc4ee07c76ed12d52514ff3f8b5d4645c58bc9c2",
+        "lower_trace": "39d397a34c9991f4995aaefcdb351ae91be1a91706ebeef21cd54df9bb06baf8"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "branch": "bias",
+        "upper_trace": "59ac56aa255b47d2a09034ffdb607c35724af2b30fe97b2bf164a5f13622f50a",
+        "lower_trace": "be676b647db5a43f7fbaa5b9413b6eb222d5d8046852482fcd0b5f157bccb1ea"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "branch": "contextual",
+        "upper_trace": "476d8aee17b1c7a4ee61ed04c15b4decb329fcfbed6e15128e03aaa9db8f2af2",
+        "lower_trace": "bd8a5dadbd40ac4c4e7fdf5e19146ecc3c4699a38742bea3c04375b0f15006e8"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "branch": "contextual",
+        "upper_trace": "170aaceb0c25210ff3f6cd6206d8b1263422efc9b7dec3eba387b5098ff01e10",
+        "lower_trace": "ce4d1cc02b0600aa08270a2503a4e03f61d9eab32dd12cc49f4dc8b87b2aedb9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "branch": "contextual",
+        "upper_trace": "405d406fea89f49209cec516245840b13718856723fc1eeb3b0e53900e4ab6de",
+        "lower_trace": "a0f05b29d67aa9625b365f800c6b5e585b5f77a204c70cff74fe0cfab345c1d3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "branch": "bias",
+        "upper_trace": "e5955620a7b73ef41ad748ee27a7616423a5c452045ac32c979c11062d220f4c",
+        "lower_trace": "ecbd9091fa9b027fb8780e82e9e660253adcb900f6b5fa422562aa777eb59f7a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "branch": "contextual",
+        "upper_trace": "8dea4d7cc26ba6eb61ac8e5f049fe456ba313574e83c6d6ddae059d06bbb5dcd",
+        "lower_trace": "bd095386a5e64fc4a2878feed6ee8bd1a86192e493b79411935d08e3908397b9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "branch": "contextual",
+        "upper_trace": "ef09a65350c53665b6a121b58e9deed7c54b3cb9c3721a8a2a18a1dbad2c3378",
+        "lower_trace": "d77116971bbc7e6d54b18de6444c4824dcf49545aedadc38b131cbd60cd10f1f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "branch": "contextual",
+        "upper_trace": "1e41843d05307ff9003332032c466d2178de61971ca20794172b6241bb154bdc",
+        "lower_trace": "24b7a436bd08d5d575b0c2dbc1492fc02df87ce6c88d9fd6b2d1095391efb9be"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "branch": "bias",
+        "upper_trace": "515d5ccdac42b7c60301a2c6782ab2721a15199414146431701efb9fb8592c01",
+        "lower_trace": "3c85f3861ccafac4d92661cbafac89fcde95d43a322c1e2c7de005a772b1aa5a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "branch": "contextual",
+        "upper_trace": "2fe22f345d8dab206dae1275942acb7f5197c0eb062ed56e290c1cbec85d1d9e",
+        "lower_trace": "6925a18a0a62661b82c03921e167492957371d30b41cc371e08cf239281e890d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "branch": "contextual",
+        "upper_trace": "1e7ac26f7c4e9969e6becd74d21cd6ca3eadda1ec24bbce734c69ea558024be0",
+        "lower_trace": "985c634a14063bc4f786dcbeb7b6e4f703a14092050cc78a4a1e481e84c46067"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "branch": "contextual",
+        "upper_trace": "45501eb2b0c66297c9b637ee5b027c8a1e7d588e41032fb79c437f8ff8ecd8f5",
+        "lower_trace": "6e80c969404a59937fd25b378fffa43b0c47228ad43f2fedbc7d1eab5864c737"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "branch": "bias",
+        "upper_trace": "1f6e0a16b4c4eb7af8563bebda12b4b3ec48d90849820ea5ac313fc138236e9c",
+        "lower_trace": "23a51477a2452ca9cd035867181f7295d4805f22e2ae9791327b4c6c1fbbad8f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "branch": "contextual",
+        "upper_trace": "9baf48626a3324e9a565ebd8b8594f633bf5b721babf37ab92724935ed93ef3f",
+        "lower_trace": "df2c518d7ee015e68c1c92518174152757d907088a8759374546c438be4651f5"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "branch": "contextual",
+        "upper_trace": "02b04513ea45e379ee9bd7ed1a8fc4e9da1ed199203b216c9578b28f84b11c5a",
+        "lower_trace": "d0e6cb2b6c199e38d8ad221641bfd08ffbdbbdbf259ecf4b32b657e1d390e0cc"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "branch": "contextual",
+        "upper_trace": "0fda7572d1977e9b160ef667f56fcf3edc11665a758c47430fd147bdfc52943d",
+        "lower_trace": "1cfab6ae7deff64d11f8fc8e42976ee6d8f2e317c35b8d678dd4610ebb2368ea"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "branch": "bias",
+        "upper_trace": "b2a9e84b761dd7d03333fc82494b220dcef304528842736294c113c6ea2183be",
+        "lower_trace": "0ef566341e5bb206f1e186aea4535cf29de0aa8cd0a2e49cc6aa426ab5f6cfaf"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "branch": "contextual",
+        "upper_trace": "79c35e71f2e2d1912269cf189cb1f8c848d090d50060b781f473cc59cac82d9b",
+        "lower_trace": "076c7111a8261c5f19d2f212a16cc852347665b1ea92ec796e496d5756eab9b0"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "branch": "contextual",
+        "upper_trace": "16d9c0ce983af230bf182b40bb45c23ea7583f0a8117d92ae5d8ed362a34780d",
+        "lower_trace": "a394dccc617a5aa2ad9d749a5fbbcfc74f53d6de518e73950667949c809b62ac"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "branch": "contextual",
+        "upper_trace": "810d8e9cb615a09549fe7b9703ea12bd74b8afac6ef46bd24e4d9c86b186d77d",
+        "lower_trace": "35036880d1901f8b9e9c222c075a2196f5beb10aae25c3741ce174d009809c95"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "branch": "bias",
+        "upper_trace": "31d929cb3b59da73f7b2a2496e4b7317f780c98282407b756a26e1a2cebec420",
+        "lower_trace": "af2616b4f40b44cd9235d865b6efaa8dce64c6805a885bcd6bb164982e7af5eb"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "branch": "contextual",
+        "upper_trace": "6bd524585ea395eb7291700824824b3a9b16012c7813ccfe2ddc5f3eed6694cf",
+        "lower_trace": "8a9407d63e78967e248cd2807c1d8c0a1e612fbb9e9777a46a63bdd05c515b1f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "branch": "contextual",
+        "upper_trace": "8bb8eee07908e0f3e40cd3538c85d2b9a9653a267663b87ee10c01eaebfeaefb",
+        "lower_trace": "de7bd50d9796fe86de23e75608677f0b5a235ce5ce168e59fa918e48172f8996"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "branch": "contextual",
+        "upper_trace": "7b4feeea5875514330f359c1fd7a39f1b50b134af50a2fb3a5228d9294754f06",
+        "lower_trace": "f3748dbc22343b09fca8c88b2a1dce91b60eeb7c67e38291e9b1c39307d0003c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "branch": "bias",
+        "upper_trace": "fc583361a507ec203874c7ba38dfd40c76fbc29ea75d09608d2c9e09ce64da88",
+        "lower_trace": "2665b2b44e8925e9da8d09fcec2811c7ccea019be76f9e7533655b4decc1598b"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "branch": "contextual",
+        "upper_trace": "3a6518d2cd306d133e19a641a566245c3c5054e43ac95a17c1879c7a73c49d7f",
+        "lower_trace": "45cda3c8b75fb27d24fedefa9d5b59e2cf0ebd6cfc603a34deba8cd08bb0a4fa"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "branch": "contextual",
+        "upper_trace": "f41fad0d579650044945b7e3a663e4ae1327a58d06f6fdcbcfff0f5ef2096c3e",
+        "lower_trace": "b8aaf8734b05d7fceaa4fa1d4c98a6e24f84bfe40864ad5b550f596e065dcc87"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": false,
+        "source_sha256": "0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "branch": "contextual",
+        "upper_trace": "4b8f7ae9e627e5cbe7d821f15d5ae9bb20d91e1cba84abb164a01f834a3552d5",
+        "lower_trace": "d4edd846d0a6c3fe767f9efe09eee488d05f6c892fab2aaf63dfc1749c432281"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "branch": "bias",
+        "upper_trace": "45fe79b2cf6baacb2a6a83febf62663ccc17cc6a8dce5f7143fb1893ceb87330",
+        "lower_trace": "1e31d42ec8d805c9a063b5b1781265ab0a99203b2b6032df1a4d3dea4d026070"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "branch": "contextual",
+        "upper_trace": "e102409f42adff7673e3d77c86bef1481a819192ddefd6ec85cefc230fd50568",
+        "lower_trace": "05bd264100eb58f6e866b82db5075d2ae7200cdc2bfcda9cb3e71ded1d3805c5"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": false,
+        "source_sha256": "0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "branch": "contextual",
+        "upper_trace": "aee85758e9e7283ad601e47772037b15d44269b14bf8b78623ae06b6b5b22414",
+        "lower_trace": "349d117336f29aa0fdf7a4800b2746637d2bae10508f3d77b512d161660a72b9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "branch": "bias",
+        "upper_trace": "499d4b0716b1207930ab7067fc37870ce67fb99aabae06cd42b9bdf5100e52bb",
+        "lower_trace": "280dd2d143b295123bec7b467850645b45096bd21154cd16a38100b210ce7399"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "branch": "bias",
+        "upper_trace": "3dc3ba2879b9e5facd154d8abfb8030245d001df85e63c9a5d5334c4696d7926",
+        "lower_trace": "7df2784dd9df989466ae3779172ed02bbc4ccd79bf0ee7169de894f847ebd09c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "branch": "contextual",
+        "upper_trace": "223022734be6cd71a2c67a7b88ab702c9ca66741dc18f905e00e367750176187",
+        "lower_trace": "258edf565fbd32f1d2e8f408f7ff5321eb1f6477b840185609efc1567451294a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "branch": "bias",
+        "upper_trace": "7a2f8737f8de4aceafe4225ba1fb3280f7c519dc4c4a1466433364a5b42bfe60",
+        "lower_trace": "7c3c91574f7378c09d8a035bf296bd38370a87b11e321c6f5d3e28221117fe4b"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "branch": "bias",
+        "upper_trace": "7366d91140abdb4392c982bcec641f6fa509494c3c0f3a3340cd3e7c66bc4922",
+        "lower_trace": "2f7a46aa47a6ff7cc4664ac3065a22c5d749449dbbef92cf8354a89b7709f61d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "branch": "bias",
+        "upper_trace": "2b706aebb180155f0d20eb184c28e5ad4aa33a582fd8e9dc874ba4aa7358bae7",
+        "lower_trace": "3c8f23346e22c51e65e6cd8fa2ee0265b937be817e7f39841f9d8db9a5838e86"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "branch": "contextual",
+        "upper_trace": "735190033216e4fdec9ea258a05e81dc99ca6f6dcf3ea8a95845318a99752847",
+        "lower_trace": "85fc964ad4dde8cf0237a6f1c803b6a1aebc9052fb4f8a2df8656165c2122b45"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "branch": "bias",
+        "upper_trace": "6334b43d4718b8320a91b7679db2f804f1940643ff644d296b44b6c7d354e900",
+        "lower_trace": "f2332eef87f8e63eae8791c56bb402838441c6f334d2a71a0ab5dc5c4566d77c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "branch": "bias",
+        "upper_trace": "4e3ec0d5fbb9d054fa084b0fa8fd049032a70477946ec8741de0e3fae9232956",
+        "lower_trace": "d286f8ba6a67b481b167a16f9a74623dc688ee28b9058d079c163443fb6f80e7"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "branch": "bias",
+        "upper_trace": "cd145b1f576c29d03f459ff4fea3f9a5f6010bf9d8b6298855d1ea4ff20e6679",
+        "lower_trace": "4234aae92b85102f50bb3eadfe08e455d4ca22110feda84fe3d7c554991d2312"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "branch": "contextual",
+        "upper_trace": "96af8499bfd213e22862126d10bd0e979aa923aac9469637cd786a2d1efdc293",
+        "lower_trace": "da3fea75e887aef6f6a7bcaaf23ac4cd453de42189cc217e549097d4269cca4f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "branch": "bias",
+        "upper_trace": "8e9b1936738d32214b6af2f373acc9cbfd7bf932271118c344015ea19a9e9623",
+        "lower_trace": "be010dd7f61c02cf6c409b811f35fd6dff72ef04b92e9ccb2b526cd55e805318"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "branch": "bias",
+        "upper_trace": "7b5b43b03302b9f242d4d9ede0e49a4120eeed48fb10757d347e870b7e482609",
+        "lower_trace": "6f81c21c93ee821385b7fffd6df32b2c80b26f689a75f82a6e0a21e8975aae27"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "branch": "bias",
+        "upper_trace": "2e380e61bb2661cfa8befc4f6a2658a4e440cfc60303ff04c3250521c869326d",
+        "lower_trace": "e2a2bf83fad4bbb413994988083cf3d260367ae32b214954547713b08946210d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "branch": "contextual",
+        "upper_trace": "30e7a5c7c92c3b57108ff2a3f77880de8ff31fda33944fecfb87177725632029",
+        "lower_trace": "a6d9c9e61d0f980d73ec7d73c58ce0d5926ad2bbaf4c79d23e2605a567d6ab14"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "branch": "bias",
+        "upper_trace": "cedf711705880b3f5a3222a545d1630f03cb29d2b8c73e7054c431e7b7d9b0ed",
+        "lower_trace": "8fd489cd93f355078b9636fe12915e3d47a8e64934b4bf2d215bf8c9e2e99ea2"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "branch": "bias",
+        "upper_trace": "1bc7737c1165763ecabafa433051f7456ff759bd39f365561337a9282f431ef7",
+        "lower_trace": "ff8d59a3540aefb5b67acb0a7da191c562bde4561d0a53a6cfb38359308c633c"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "branch": "bias",
+        "upper_trace": "5df973e97850c4596933884cca2757f968315a94127d43b4ffb627fc4075f756",
+        "lower_trace": "d86a0827a43f54567e3fbf11120011bc8d8169b7a9dfff5ef1cdff903532fbd4"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "branch": "contextual",
+        "upper_trace": "113a0a7af1970f10cc79c7f049e4d66d85e484c65d0924e9a7ec5f8346a09d00",
+        "lower_trace": "e4a686019a853493ade6db9694d49af20845bbdbca738c795468d84f01648dc6"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "branch": "bias",
+        "upper_trace": "dd9216cc92ecd4026d88cd3b3acbc604deb154d820580140f5c25ccc5585a386",
+        "lower_trace": "6bd0268f7c1fa615889d36f272ee16d7b205b3e4add0e16a8d16bf59ed8b5127"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "branch": "bias",
+        "upper_trace": "566017182d7c4c265150b3a343082d02f36278a48a540212d76da5fe3612cab8",
+        "lower_trace": "6cc4000169ab92dd9271da19ada15e4d7027b9e5315f2d5b23dc575aabd8d087"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "branch": "bias",
+        "upper_trace": "e7e4c540db223db6200f387229267a8fcea136534f534a453828de9510e56875",
+        "lower_trace": "71e671197a6988098dfe16eab6075a30fb08ad0f958135af29c86d4a4c4b3664"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "branch": "contextual",
+        "upper_trace": "b39e5d01d72dc4bf13567835f7afc4cd1881530be3572289dc70572bc16ba0b7",
+        "lower_trace": "6e1a29844e3fd51d1e20dfee50cf3d0a12d5aa245c1318271f47955a5ef41d5d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "branch": "bias",
+        "upper_trace": "84bf615a77fa50b1e5614be1e718a5b64c3c1995f3d12d2ad80b739b3e57f2b4",
+        "lower_trace": "e70306ed17ecbfa17d3eabe2c4cfea0991694ac6ecaf2e6b2dea380c97f367a0"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-learned-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "learned",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "learned",
+        "predicts_pass": true,
+        "source_sha256": "b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "branch": "bias",
+        "upper_trace": "484e080d62be98ff0a5e666eec07747f1898bfba8f728be9a7c8e32eff5c0e5c",
+        "lower_trace": "62f14d5c07bd193d6092e95d5c80e975a3066a4eadb97add1b6ed78e43424028"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixed-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixed",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixed",
+        "predicts_pass": true,
+        "source_sha256": "b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "branch": "bias",
+        "upper_trace": "9b9c15c9731401dbdcaf52351028fe5e356e991c4f6252cc0eaac7bbdb797a39",
+        "lower_trace": "523169405f78e67205e67675d65831d3940815cf0cdf79f4fdf88cb7b3e6d7ee"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "fixedContextual",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "fixedContextual",
+        "predicts_pass": false,
+        "source_sha256": "b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "branch": "contextual",
+        "upper_trace": "2871370d0945ea04ab1df300a4f56ddb30ab5e6b0e05d23f8245fae4fc46825b",
+        "lower_trace": "db54720188b5e19eba3e83a806322f0f40f3b50c102c2a800e1ca64c84653062"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-rule-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "rule",
+        "description": "두 검사 목표에 공통으로 사용한 보관 예측",
+        "standard_graph_role": "SYNTAX_FORECAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "rule",
+        "predicts_pass": true,
+        "source_sha256": "b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "branch": "bias",
+        "upper_trace": "13c698b65087236d56366968ffd24d78cd7329e6ff3a3a7b3c706670c8141cbd",
+        "lower_trace": "65c9ef25937b4cb4ee5accdccc1ed46a7266210eb670c7952f9b6402e67ae3c9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-1",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "1",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 1,
+        "reward": 0,
+        "previous_revision": 0,
+        "source_sha256": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+        "outcome_sha256": "da7e051ed1e95f296c222dc1499cf4b19cf0a7c743200effe52b09c59163cb8d",
+        "feedback_sha256": "26fafeaa6e9c3d6da4c82db03cec554774445a4f3a404b5462fa48e4de06d443"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-2",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "2",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 2,
+        "reward": 0,
+        "previous_revision": 1,
+        "source_sha256": "25e1e84d95c921dd1940d1708986b3a64175d7a228f55f017d7dab176c9eb3a5",
+        "outcome_sha256": "00d6c2cf4f133693fc40b35e016a9d2116f7cd61477560fb2131753ecea87bb1",
+        "feedback_sha256": "1c5a01f7b0b4d1c5361f8c1b14fc91bc9b22ce0d070ee8c3d426c025d153fac7"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-3",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "3",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 3,
+        "reward": 1,
+        "previous_revision": 2,
+        "source_sha256": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+        "outcome_sha256": "33d98417ee4db884fb01bda0427a002598609ec75ff7fcdac9f343309925a6de",
+        "feedback_sha256": "b4903e077439b2689c647523d6385f187e49bcac70f20016c812318739581658"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-4",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "4",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 4,
+        "reward": 1,
+        "previous_revision": 3,
+        "source_sha256": "74b21129fa6baf467c06d2e3df18003cb1b3ffb424112e949d65219e5b152544",
+        "outcome_sha256": "748b868b7d1c0e5bf3f7ca28be62aa20876c9050b2cc9c9fdcce9b07c6eec4f3",
+        "feedback_sha256": "ae33490a02fccb52a6944e63e0b57b9964b663a29bd3a3013d8d5e101899d3ac"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-5",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "5",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 5,
+        "reward": 1,
+        "previous_revision": 4,
+        "source_sha256": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+        "outcome_sha256": "bfb85dc5ca00173148e5faef0caafc7dae437d0ca33e8a44566011c4f2d1598c",
+        "feedback_sha256": "3081a8e868328893f1389615a6573d63153ed8080db4235b248f03266da1f46f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-6",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "6",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 6,
+        "reward": 1,
+        "previous_revision": 5,
+        "source_sha256": "74ff8a6f08edbeb3b667fb98236a210b1a148b07ccb77a7b872bef82fd80ee4a",
+        "outcome_sha256": "5e7a254abfd7c21bebad6bb1eaeb1808099511fa578148c7bf1a01ce516a8c6d",
+        "feedback_sha256": "9a36db2d5a782958015dccbcb0a80eab5ab70cff8c3a57479e6d71bca7e8275f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-7",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "7",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 7,
+        "reward": 1,
+        "previous_revision": 6,
+        "source_sha256": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+        "outcome_sha256": "cb6d4cc7241e128af1bb6ab2b19235f0db523dfa3880e52f19dcb02326b4ab3e",
+        "feedback_sha256": "d17b1fefaab7e2fe22eb355d83276e3eb09e8803710fe2fda947267daf9fc0f9"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-feedback-8",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "8",
+        "description": "상위 정책이 소비한 사례별 보상",
+        "standard_graph_role": "SYNTAX_FEEDBACK",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "ordinal": 8,
+        "reward": 1,
+        "previous_revision": 7,
+        "source_sha256": "e8a7decda455cf4c005904d2d8ba630f2247697c049e22fd1320fe2084607a76",
+        "outcome_sha256": "5c3fd2d16ae9869bce58c6d1a10c30edb51ace4a7200c2c83b7b35c4d2cf92ef",
+        "feedback_sha256": "2b00f1950ac1d81de295b376c548c3fcc2318e9500cbe1f8078bee500897f683"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-initial",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "initial",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "initial",
+        "reward_bits": "EMPTY",
+        "correct": 7,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-zero",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "zero",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "zero",
+        "reward_bits": "00000000",
+        "correct": 7,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-observed",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "observed",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "observed",
+        "reward_bits": "00111111",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11111100",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11111100",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11111100",
+        "reward_bits": "11111100",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11110110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11110110",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11110110",
+        "reward_bits": "11110110",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11011110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11011110",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11011110",
+        "reward_bits": "11011110",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-10111110",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-10111110",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-10111110",
+        "reward_bits": "10111110",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11111001",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11111001",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11111001",
+        "reward_bits": "11111001",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11110011",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11110011",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11110011",
+        "reward_bits": "11110011",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11011011",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11011011",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11011011",
+        "reward_bits": "11011011",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-10111011",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-10111011",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-10111011",
+        "reward_bits": "10111011",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11101101",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11101101",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11101101",
+        "reward_bits": "11101101",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11100111",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11100111",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11100111",
+        "reward_bits": "11100111",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11001111",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-11001111",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-11001111",
+        "reward_bits": "11001111",
+        "correct": 0,
+        "cases": 15,
+        "route_active": "bias",
+        "route_template": "contextual"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-10101111",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-10101111",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-10101111",
+        "reward_bits": "10101111",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-01111101",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-01111101",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-01111101",
+        "reward_bits": "01111101",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-01110111",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-01110111",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-01110111",
+        "reward_bits": "01110111",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-01011111",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-01011111",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-01011111",
+        "reward_bits": "01011111",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-00111111",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "within-branch-00111111",
+        "description": "같은 훈련 행동에서 후속 위임과 정답을 재계산",
+        "standard_graph_role": "SYNTAX_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_15_SOURCES_AND_FIXED_ACTIONS",
+        "projection_nonclaim": "NO_ADAPTATION_TO_NEW_GOAL_MEASURED",
+        "arm": "within-branch-00111111",
+        "reward_bits": "00111111",
+        "correct": 15,
+        "cases": 15,
+        "route_active": "contextual",
+        "route_template": "bias"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-syntax-20261209",
+      "type": "HAS_SOURCE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-syntax-20261209",
+      "type": "CRITERIA_OWNER",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-w-syntax-20261209",
+      "type": "OBSERVATION_OWNER",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-case-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-learned-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "READ_POLICY",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixed-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-fixedContextual-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "ON_CASE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-case-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-rule-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-1",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-1",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-2",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-2",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-3",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-3",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-4",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-4",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-5",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-5",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-6",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-6",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-7",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-contextual",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-7",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-8",
+      "type": "USED_DELEGATE",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-lower-bias",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-upper",
+      "type": "TRAINED_ON",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-feedback-8",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-initial",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-zero",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-observed",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11111100",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11110110",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11011110",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-10111110",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11111001",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11110011",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11011011",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-10111011",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11101101",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11100111",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-11001111",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-10101111",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-01111101",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-01110111",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-01011111",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-w-syntax-20261209-replay-within-branch-00111111",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-w-syntax-20261209-receipt",
+      "scope": "UPPER_W_SYNTAX_STUDY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    }
+  ],
+  "anchors": [
+    {
+      "uid": "sym:Concept:hswm-bhgman-son",
+      "name": "성자",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-spirit",
+      "name": "성령",
+      "required_labels": [
+        "Concept"
+      ]
+    }
+  ],
+  "expected_counts": {
+    "nodes": 107,
+    "relations": 188,
+    "anchors": 2
+  }
+}

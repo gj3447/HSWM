@@ -190,6 +190,7 @@ describe("current HSWM constitution graph", () => {
     ["How do CHU and HSWM differ?", "constitution-composition", "chu-being"],
     ["What supports the W claims?", "constitution-assurance", "w1-reference"],
     ["Which intervention changed a tool choice?", "constitution-learning", "w-causality"],
+    ["Which policy stayed correct when the parser goal changed?", "constitution-learning", "w-syntax"],
     ["How does the domain program judge tool observations?", "constitution-assurance", "bhgman"],
     ["Which mathematical comparisons have been examined?", "constitution-composition", "abstract-algebra"],
   ])("answers %s through explicit source-scoped hops", async (_question, moduleId, targetId) => {

@@ -67,3 +67,31 @@ cmp "$TMPDIR/native-result.json" evidence/hswm_w_causality_2026-12-09/native.jso
 ```
 
 각 대조는 `HAS_TREATMENT`, `HAS_CONTROL`, `IN_STUDY`로 방향과 모집단을 묶는다. 관측은 `ON_CASE`와 `USES_ARM`을 모두 거쳐 짝짓는다. 네이티브 갱신은 `USED`로 당시 피드백을, `PREVIOUS_STEP`으로 바로 앞 판본 쌍을 잇는다. 마지막 관측 W의 `REFERENCES`는 기존 `w-effect`의 학습 W 내용 해시와 대조한 연결이다. `source_sha256`은 Git 파일 바이트, `state_sha256`은 이 실험의 정렬 JSON 지문으로 계산 방식이 다르다. [현재 번들](../../ontology/development/HSWM_W_CAUSALITY_2026-12-09.v2.json) · [앞선 번들](../../ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json) · [SPARQL·SHACL](../../ontology/queries/hswm_w_causality_2026-12-09/)
+
+## 상위 W가 두 하위 정책 중 고른 결과와 검사 환경의 효과
+
+11월 23일의 상위 정책은 각 파일에서 하위 정책 `bias`, `contextual` 중 하나에 위임했다. 두 하위 정책의 키·근거·저널 지문은 고정돼 있었다. Test262 원본 네 개에서 만든 학습 입력 여덟 개의 보상이 상위 W에 반영됐다. 기존 별도 평가 프로세스가 같은 저널의 r8을 읽어 아직 학습하지 않은 Node.js 파일 15개에 적용했다. 이번에는 보관본에서 정책 키와 입력·결과 지문을 대조한 뒤 두 개입을 실시했다. [계산 전 고정한 설계](../../_research/w_recovery_causality_v1/syntax-goal-protocol.md) · [당시 상위 학습 및 별도 프로세스 평가 코드](https://github.com/gj3447/HSWM/blob/688712703fce15a7030d4caffb7d663617d4d2ac/_research/cross_layer_map_v1/scaled-coalition-w.mjs)
+
+**보상을 어떤 입력·행동에 연결했는지가 후속 위임을 바꿨다.** 학습 행동 순서와 특징을 고정하면 CommonJS에서 초기 W와 영 보상 W는 각각 7/15, 관측 보상 W는 15/15였다. 두 하위 정책에는 각각 보상 1이 세 개, 보상 0이 한 개씩 있었다. 정책별 총보상과 방문 수를 그대로 두고 각 보상이 결속된 훈련 행만 바꾼 16가지 배치에서 7가지는 15/15, 9가지는 0/15였다. 원래 배치는 7가지 안에 들어간다. 독립적인 유리수 계산과 네이티브 선택·갱신 함수는 실제 훈련 선택 8개 및 평가 선택 285개(19조건 × 같은 15파일)에서 일치했다. 재계산은 메모리에서 수행했다. [보상별 위임·문항·원 추적 JSON-LD](../../evidence/hswm_w_causality_2026-12-09/9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c.jsonld)
+
+**검사 목표가 바뀌면 어느 위임이 맞는지도 바뀌었다.** Node v24.20.0에서 원본 SHA-256, Git blob ID, 길이가 일치한 파일 15개를 각각 CommonJS 및 ES 모듈로 구문 검사했다. CommonJS 15개 결과가 기존 실행과 모두 일치했다. ES 모듈에서는 여덟 파일이 거부에서 허용으로 바뀌었고 나머지 일곱 파일은 계속 허용됐다. 아래는 각 조건에서 같은 보관 예측을 사용한 결과다.
+
+| 예측 정책 | CommonJS 정답 | ES 모듈 정답 | 회복 | 회귀 |
+|---|---:|---:|---:|---:|
+| 학습된 상위 W r8 | 15/15 | 7/15 | 0 | 8 |
+| 하위 `bias` 고정 | 7/15 | 15/15 | 8 | 0 |
+| 하위 `contextual` 고정 | 8/15 | 0/15 | 0 | 8 |
+| 파서의 템플릿 범위로 위임하는 수동 규칙 | 15/15 | 7/15 | 0 | 8 |
+
+이 표본에서는 학습 W와 수동 규칙이 같은 곳에 위임했다. 상위 W의 장점은 고정 위임과 비교할 때 관측됐고 수동 규칙 대비 순증은 0건이었다. 원 코호트는 export 위치로 선택됐고 두 그룹의 파일 계열도 다르다. 새 측정의 종점은 구문 허용 여부다. 바뀐 목표를 입력에 제공해 다시 판단하거나 새 피드백으로 적응시킨 성과는 여기서 측정하지 않았다. [Node 구문 검사 명세](https://nodejs.org/download/release/v24.20.0/docs/api/cli.html#-c---check)
+
+**재현.** 아래 첫 명령은 지정된 Node 판본에서 고정 공개 파일을 내려받아 30회 검사하고 결과 전체를 바이트 단위로 대조한다. 이후 같은 캐시로는 `--fetch` 없이 실행할 수 있다. 두 번째는 RDFLib·pySHACL로 실제 짝과 출처를 검산한다. 세 번째는 빌드된 HSWM 런타임의 수치 선택기로 대조한다. [SPARQL](../../_research/w_recovery_causality_v1/syntax-goal.rq) · [SHACL](../../_research/w_recovery_causality_v1/syntax-goal-shapes.ttl)
+
+```sh
+RECEIPT=evidence/hswm_w_causality_2026-12-09/9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c.jsonld
+python3 -B _research/w_recovery_causality_v1/syntax_goal.py --receipt "$RECEIPT" --cache "$TMPDIR/hswm-node-syntax" --fetch
+python3 -B _research/w_recovery_causality_v1/check_syntax_goal.py "$RECEIPT"
+node _research/w_recovery_causality_v1/syntax-goal-native.mjs "$RECEIPT"
+```
+
+HSWM 루트의 `hswm-workspace query w-syntax effects`는 네 정책의 짝지은 정답·회복·회귀를, `query w-syntax feedback`은 19개 보상 조건의 두 입력군별 위임과 정답을 돌려준다. `follow w-syntax --uid sym:Concept:hswm-bhgman-son`과 `follow w-syntax --uid sym:Concept:hswm-bhgman-spirit`은 비행기맨 프로그램의 판단·관측 소유자 판본을 가리킨다. 이 실험에서는 성자의 비교 기준을 SPARQL로 읽고 Python 관측기가 Node의 구문 검사 결과를 수집했다. [네이티브 그래프](../../ontology/development/HSWM_W_SYNTAX_2026-12-09.v1.json)

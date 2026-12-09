@@ -1,0 +1,4 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+SELECT ?arm ?bits ?active ?template ?correct ?cases WHERE {
+  ?run p:arm ?arm ; p:reward_bits ?bits ; p:route_active ?active ; p:route_template ?template ; p:correct ?correct ; p:cases ?cases
+} ORDER BY ?arm

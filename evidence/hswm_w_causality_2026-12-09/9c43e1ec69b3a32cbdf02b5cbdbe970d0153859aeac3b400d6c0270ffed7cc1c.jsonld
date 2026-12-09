@@ -1,0 +1,1804 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:upper-syntax-goal:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:upper-syntax-goal:v1:experiment",
+  "@type": "prov:Activity",
+  "prov:used": [
+    {
+      "@id": "urn:sha256:904d771288092fc14ee5bf3681d0609f95b80a4a95456bacf046a35238251660"
+    },
+    {
+      "@id": "urn:sha256:ebc45969323e59cdc65105fef890def7d8b4d031780836ea6419e60c432f5343"
+    }
+  ],
+  "comparison": {
+    "@id": "urn:hswm:upper-syntax-goal:v1:criterion",
+    "@type": "ComparisonProgram",
+    "declaredJudge": {
+      "@id": "bhgman:trinity:son"
+    },
+    "querySha256": "a218e3af93b7a9d669ce7b2fa7ab039d2e4feb10e1ea9c23b19655e96d4f7e93"
+  },
+  "observation": {
+    "@id": "urn:hswm:upper-syntax-goal:v1:monitor",
+    "@type": "ObservationProgram",
+    "declaredObserver": {
+      "@id": "bhgman:trinity:spirit"
+    },
+    "scriptSha256": "02ff8e4e0d3b9d647901ff860a08e7b7abf6a99f7641d019d8df95d1e89d6f66"
+  },
+  "implementationCommit": "688712703fce15a7030d4caffb7d663617d4d2ac",
+  "publicSourceCommit": "71b8b174857e25106d39b61a9e6f30d927da8b01",
+  "nodeVersion": "v24.20.0",
+  "newModelCalls": 0,
+  "sharedWrites": 0,
+  "checkerCalls": 30,
+  "cohort": {
+    "manifestSha256": "4d7256ce81fd6e91ca1f86ae76b0f5b76e9c2def63fb177ad4ae43616c79410b",
+    "upperKey": {
+      "schemaVersion": "hswm:scaled-coalition-syntax:v1",
+      "lineageId": "lineage:scaled-coalition-upper",
+      "atomUid": "policy:upper-learned",
+      "revisionId": 8
+    },
+    "journalHead": "a822d718d2ff413f7a00c0082bef01a946bdb28522ff9b766ba01e0275146ef3",
+    "partitionLock": "84cfb3bfc5430f14a01c06971c266e5f224ba3f75e9ba23fa51d496c714fb413",
+    "lowerPolicies": {
+      "bias": {
+        "owner": "owner:context-test",
+        "policyKey": {
+          "schemaVersion": "context-test-v1",
+          "lineageId": "finite-loop",
+          "atomUid": "policy:coalition-outcomes",
+          "revisionId": 1
+        },
+        "head": "74274a1ce845af54c96a2b1f677e778766ad4d7bc02ce19def4a865fa54869c1",
+        "evidenceSha256": "1fa0aaf1cb9111f979049784e614ccfc809e6a0abd181610fcfddf1bc7f38297"
+      },
+      "contextual": {
+        "owner": "owner:context-test",
+        "policyKey": {
+          "schemaVersion": "context-test-v1",
+          "lineageId": "finite-loop",
+          "atomUid": "policy:coalition-context",
+          "revisionId": 1
+        },
+        "head": "86b3fe69a209753a985ce38921147dc76bbf2a7b66c47735555c6d7dade642c2",
+        "evidenceSha256": "ed8aac6b24da1f1bd44fbee1b6b7185077aa83b5d60405f919e6068cf5efcb09"
+      }
+    },
+    "training": [
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+        "sourceSha256": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+        "insideTemplate": 0,
+        "@type": "TrainingFeedback",
+        "ordinal": 1,
+        "priorRevision": 0,
+        "originSha256": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+        "branch": "bias",
+        "predictsPass": true,
+        "upperTrace": "f197c453437235c629d630803de55c0581d4fdcc3232ce018cc199b1bc6e6c63",
+        "lowerTrace": "166c5e973a9f43eda90439a6c25960864dc5e515ea994cdd01c653863a33a4f3",
+        "reward": 0,
+        "observedExit": 1,
+        "outcomeSha256": "da7e051ed1e95f296c222dc1499cf4b19cf0a7c743200effe52b09c59163cb8d",
+        "feedbackSha256": "26fafeaa6e9c3d6da4c82db03cec554774445a4f3a404b5462fa48e4de06d443"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-25e1e84d95c921dd1940d1708986b3a64175d7a228f55f017d7dab176c9eb3a5",
+        "sourceSha256": "25e1e84d95c921dd1940d1708986b3a64175d7a228f55f017d7dab176c9eb3a5",
+        "insideTemplate": 1,
+        "@type": "TrainingFeedback",
+        "ordinal": 2,
+        "priorRevision": 1,
+        "originSha256": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+        "branch": "contextual",
+        "predictsPass": false,
+        "upperTrace": "bfa048f4946189fad0b9b4138e716ad5552a99bdc8ba5bb35bdd10756a7568b8",
+        "lowerTrace": "6dd39e21127b20891cbe9a811f21f2769c014923843518a14a74f3901b7e64b8",
+        "reward": 0,
+        "observedExit": 0,
+        "outcomeSha256": "00d6c2cf4f133693fc40b35e016a9d2116f7cd61477560fb2131753ecea87bb1",
+        "feedbackSha256": "1c5a01f7b0b4d1c5361f8c1b14fc91bc9b22ce0d070ee8c3d426c025d153fac7"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+        "sourceSha256": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+        "insideTemplate": 0,
+        "@type": "TrainingFeedback",
+        "ordinal": 3,
+        "priorRevision": 2,
+        "originSha256": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+        "branch": "contextual",
+        "predictsPass": false,
+        "upperTrace": "0ce08f7793e168e5c4e4c7b11eb54f49990f19bbe625acc2b02b96f89b39318e",
+        "lowerTrace": "623d49017dc409a47e1e5ebeb0e201bae4a465521ecbbec6a2bd005b44ff00fe",
+        "reward": 1,
+        "observedExit": 1,
+        "outcomeSha256": "33d98417ee4db884fb01bda0427a002598609ec75ff7fcdac9f343309925a6de",
+        "feedbackSha256": "b4903e077439b2689c647523d6385f187e49bcac70f20016c812318739581658"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-74b21129fa6baf467c06d2e3df18003cb1b3ffb424112e949d65219e5b152544",
+        "sourceSha256": "74b21129fa6baf467c06d2e3df18003cb1b3ffb424112e949d65219e5b152544",
+        "insideTemplate": 1,
+        "@type": "TrainingFeedback",
+        "ordinal": 4,
+        "priorRevision": 3,
+        "originSha256": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+        "branch": "bias",
+        "predictsPass": true,
+        "upperTrace": "20c968dbde9c5fde05575b4d34e3166b8fb8367e0f0a4d011dce7caaf4db0944",
+        "lowerTrace": "61c0f3fda270453e96bfd0018daaf7e489f3719d06a4dcd441e1b2a91180892e",
+        "reward": 1,
+        "observedExit": 0,
+        "outcomeSha256": "748b868b7d1c0e5bf3f7ca28be62aa20876c9050b2cc9c9fdcce9b07c6eec4f3",
+        "feedbackSha256": "ae33490a02fccb52a6944e63e0b57b9964b663a29bd3a3013d8d5e101899d3ac"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+        "sourceSha256": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+        "insideTemplate": 0,
+        "@type": "TrainingFeedback",
+        "ordinal": 5,
+        "priorRevision": 4,
+        "originSha256": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+        "branch": "contextual",
+        "predictsPass": false,
+        "upperTrace": "66347ffb11790703090b5ac23397165fe5bbff2489800f5639b2df3c892a62e0",
+        "lowerTrace": "b6260911a3cedd7b0933e1f6bf74f28efef7dc7155a7d83ff2e141ccbe5991cf",
+        "reward": 1,
+        "observedExit": 1,
+        "outcomeSha256": "bfb85dc5ca00173148e5faef0caafc7dae437d0ca33e8a44566011c4f2d1598c",
+        "feedbackSha256": "3081a8e868328893f1389615a6573d63153ed8080db4235b248f03266da1f46f"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-74ff8a6f08edbeb3b667fb98236a210b1a148b07ccb77a7b872bef82fd80ee4a",
+        "sourceSha256": "74ff8a6f08edbeb3b667fb98236a210b1a148b07ccb77a7b872bef82fd80ee4a",
+        "insideTemplate": 1,
+        "@type": "TrainingFeedback",
+        "ordinal": 6,
+        "priorRevision": 5,
+        "originSha256": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+        "branch": "bias",
+        "predictsPass": true,
+        "upperTrace": "15e76ea5870012c535e28fc49260be736cdacb28e4edc9e4f6755b2f9525709d",
+        "lowerTrace": "c6792dea51fa8695ab7aa8ba75061bea0aeb206f1e6804393991412ff00523f1",
+        "reward": 1,
+        "observedExit": 0,
+        "outcomeSha256": "5e7a254abfd7c21bebad6bb1eaeb1808099511fa578148c7bf1a01ce516a8c6d",
+        "feedbackSha256": "9a36db2d5a782958015dccbcb0a80eab5ab70cff8c3a57479e6d71bca7e8275f"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+        "sourceSha256": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+        "insideTemplate": 0,
+        "@type": "TrainingFeedback",
+        "ordinal": 7,
+        "priorRevision": 6,
+        "originSha256": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+        "branch": "contextual",
+        "predictsPass": false,
+        "upperTrace": "2d558a5919d21f08e88a70fa690d68d5ee484917e6ad35ca7ae03c38d014075e",
+        "lowerTrace": "9331da1820f96f9d6d3225770df7a3fe2fb51c06daf560a18e2c9bb76967680c",
+        "reward": 1,
+        "observedExit": 1,
+        "outcomeSha256": "cb6d4cc7241e128af1bb6ab2b19235f0db523dfa3880e52f19dcb02326b4ab3e",
+        "feedbackSha256": "d17b1fefaab7e2fe22eb355d83276e3eb09e8803710fe2fda947267daf9fc0f9"
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e8a7decda455cf4c005904d2d8ba630f2247697c049e22fd1320fe2084607a76",
+        "sourceSha256": "e8a7decda455cf4c005904d2d8ba630f2247697c049e22fd1320fe2084607a76",
+        "insideTemplate": 1,
+        "@type": "TrainingFeedback",
+        "ordinal": 8,
+        "priorRevision": 7,
+        "originSha256": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+        "branch": "bias",
+        "predictsPass": true,
+        "upperTrace": "881b56c3ebe55297bfc8b57d53a04660a582c7f7c2d649cd9525e1a09e756612",
+        "lowerTrace": "ee366b4e96a1325f5c3316b7440e0098bfe89d11a1c3a8878dc26c4fcdb54465",
+        "reward": 1,
+        "observedExit": 0,
+        "outcomeSha256": "5c3fd2d16ae9869bce58c6d1a10c30edb51ace4a7200c2c83b7b35c4d2cf92ef",
+        "feedbackSha256": "2b00f1950ac1d81de295b376c548c3fcc2318e9500cbe1f8078bee500897f683"
+      }
+    ],
+    "audit": [
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "sourceSha256": "8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-resolve-bad-next-context.mjs",
+        "gitBlobSha1": "881f5875dd0206d069be5c22942e6f0e202ece0c",
+        "bytes": 90,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "c7ca22d510e5c026e0298daacc4ee07c76ed12d52514ff3f8b5d4645c58bc9c2",
+            "lowerTrace": "39d397a34c9991f4995aaefcdb351ae91be1a91706ebeef21cd54df9bb06baf8"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "59ac56aa255b47d2a09034ffdb607c35724af2b30fe97b2bf164a5f13622f50a",
+            "lowerTrace": "be676b647db5a43f7fbaa5b9413b6eb222d5d8046852482fcd0b5f157bccb1ea"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "476d8aee17b1c7a4ee61ed04c15b4decb329fcfbed6e15128e03aaa9db8f2af2",
+            "lowerTrace": "bd8a5dadbd40ac4c4e7fdf5e19146ecc3c4699a38742bea3c04375b0f15006e8"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "170aaceb0c25210ff3f6cd6206d8b1263422efc9b7dec3eba387b5098ff01e10",
+            "lowerTrace": "ce4d1cc02b0600aa08270a2503a4e03f61d9eab32dd12cc49f4dc8b87b2aedb9"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "sourceSha256": "dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-initialize-never-settling.mjs",
+        "gitBlobSha1": "80033b663a5a0d983c84162bfe34ce76cf6133ab",
+        "bytes": 65,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "405d406fea89f49209cec516245840b13718856723fc1eeb3b0e53900e4ab6de",
+            "lowerTrace": "a0f05b29d67aa9625b365f800c6b5e585b5f77a204c70cff74fe0cfab345c1d3"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "e5955620a7b73ef41ad748ee27a7616423a5c452045ac32c979c11062d220f4c",
+            "lowerTrace": "ecbd9091fa9b027fb8780e82e9e660253adcb900f6b5fa422562aa777eb59f7a"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "8dea4d7cc26ba6eb61ac8e5f049fe456ba313574e83c6d6ddae059d06bbb5dcd",
+            "lowerTrace": "bd095386a5e64fc4a2878feed6ee8bd1a86192e493b79411935d08e3908397b9"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "ef09a65350c53665b6a121b58e9deed7c54b3cb9c3721a8a2a18a1dbad2c3378",
+            "lowerTrace": "d77116971bbc7e6d54b18de6444c4824dcf49545aedadc38b131cbd60cd10f1f"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "sourceSha256": "c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-load-next-modified.mjs",
+        "gitBlobSha1": "401b52971311a78bd43d8a8fa7f55c009473cc0c",
+        "bytes": 161,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "1e41843d05307ff9003332032c466d2178de61971ca20794172b6241bb154bdc",
+            "lowerTrace": "24b7a436bd08d5d575b0c2dbc1492fc02df87ce6c88d9fd6b2d1095391efb9be"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "515d5ccdac42b7c60301a2c6782ab2721a15199414146431701efb9fb8592c01",
+            "lowerTrace": "3c85f3861ccafac4d92661cbafac89fcde95d43a322c1e2c7de005a772b1aa5a"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "2fe22f345d8dab206dae1275942acb7f5197c0eb062ed56e290c1cbec85d1d9e",
+            "lowerTrace": "6925a18a0a62661b82c03921e167492957371d30b41cc371e08cf239281e890d"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "1e7ac26f7c4e9969e6becd74d21cd6ca3eadda1ec24bbce734c69ea558024be0",
+            "lowerTrace": "985c634a14063bc4f786dcbeb7b6e4f703a14092050cc78a4a1e481e84c46067"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "sourceSha256": "e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-load-impersonating-next-url.mjs",
+        "gitBlobSha1": "1028e093e4681979682161a0c9676ab053554f59",
+        "bytes": 79,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "45501eb2b0c66297c9b637ee5b027c8a1e7d588e41032fb79c437f8ff8ecd8f5",
+            "lowerTrace": "6e80c969404a59937fd25b378fffa43b0c47228ad43f2fedbc7d1eab5864c737"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "1f6e0a16b4c4eb7af8563bebda12b4b3ec48d90849820ea5ac313fc138236e9c",
+            "lowerTrace": "23a51477a2452ca9cd035867181f7295d4805f22e2ae9791327b4c6c1fbbad8f"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "9baf48626a3324e9a565ebd8b8594f633bf5b721babf37ab92724935ed93ef3f",
+            "lowerTrace": "df2c518d7ee015e68c1c92518174152757d907088a8759374546c438be4651f5"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "02b04513ea45e379ee9bd7ed1a8fc4e9da1ed199203b216c9578b28f84b11c5a",
+            "lowerTrace": "d0e6cb2b6c199e38d8ad221641bfd08ffbdbbdbf259ecf4b32b657e1d390e0cc"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "sourceSha256": "38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/missing-dynamic-instantiate-hook.mjs",
+        "gitBlobSha1": "5d61d81bc31ed5ef3f34cb28b41083f968be5ec7",
+        "bytes": 351,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "0fda7572d1977e9b160ef667f56fcf3edc11665a758c47430fd147bdfc52943d",
+            "lowerTrace": "1cfab6ae7deff64d11f8fc8e42976ee6d8f2e317c35b8d678dd4610ebb2368ea"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "b2a9e84b761dd7d03333fc82494b220dcef304528842736294c113c6ea2183be",
+            "lowerTrace": "0ef566341e5bb206f1e186aea4535cf29de0aa8cd0a2e49cc6aa426ab5f6cfaf"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "79c35e71f2e2d1912269cf189cb1f8c848d090d50060b781f473cc59cac82d9b",
+            "lowerTrace": "076c7111a8261c5f19d2f212a16cc852347665b1ea92ec796e496d5756eab9b0"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "16d9c0ce983af230bf182b40bb45c23ea7583f0a8117d92ae5d8ed362a34780d",
+            "lowerTrace": "a394dccc617a5aa2ad9d749a5fbbcfc74f53d6de518e73950667949c809b62ac"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "sourceSha256": "afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-resolve-passing-modified-context.mjs",
+        "gitBlobSha1": "6a92a6cd8f6a8e1cb4646527d7f7cbf6bb314809",
+        "bytes": 125,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "810d8e9cb615a09549fe7b9703ea12bd74b8afac6ef46bd24e4d9c86b186d77d",
+            "lowerTrace": "35036880d1901f8b9e9c222c075a2196f5beb10aae25c3741ce174d009809c95"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "31d929cb3b59da73f7b2a2496e4b7317f780c98282407b756a26e1a2cebec420",
+            "lowerTrace": "af2616b4f40b44cd9235d865b6efaa8dce64c6805a885bcd6bb164982e7af5eb"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "6bd524585ea395eb7291700824824b3a9b16012c7813ccfe2ddc5f3eed6694cf",
+            "lowerTrace": "8a9407d63e78967e248cd2807c1d8c0a1e612fbb9e9777a46a63bdd05c515b1f"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "8bb8eee07908e0f3e40cd3538c85d2b9a9653a267663b87ee10c01eaebfeaefb",
+            "lowerTrace": "de7bd50d9796fe86de23e75608677f0b5a235ce5ce168e59fa918e48172f8996"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "sourceSha256": "7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-globalpreload-and-initialize.mjs",
+        "gitBlobSha1": "7055b90f4e75686fba52f8f6e8b504cef422cd2f",
+        "bytes": 67,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "7b4feeea5875514330f359c1fd7a39f1b50b134af50a2fb3a5228d9294754f06",
+            "lowerTrace": "f3748dbc22343b09fca8c88b2a1dce91b60eeb7c67e38291e9b1c39307d0003c"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "fc583361a507ec203874c7ba38dfd40c76fbc29ea75d09608d2c9e09ce64da88",
+            "lowerTrace": "2665b2b44e8925e9da8d09fcec2811c7ccea019be76f9e7533655b4decc1598b"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "3a6518d2cd306d133e19a641a566245c3c5054e43ac95a17c1879c7a73c49d7f",
+            "lowerTrace": "45cda3c8b75fb27d24fedefa9d5b59e2cf0ebd6cfc603a34deba8cd08bb0a4fa"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "f41fad0d579650044945b7e3a663e4ae1327a58d06f6fdcbcfff0f5ef2096c3e",
+            "lowerTrace": "b8aaf8734b05d7fceaa4fa1d4c98a6e24f84bfe40864ad5b550f596e065dcc87"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "sourceSha256": "0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+        "insideTemplate": 0,
+        "@type": "AuditSource",
+        "path": "test/fixtures/es-module-loaders/loader-resolve-bad-next-specifier.mjs",
+        "gitBlobSha1": "66c941754f90cc2bdcf40de61c1496e76f40c3c8",
+        "bytes": 79,
+        "observedExit": 1,
+        "forecasts": {
+          "learned": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "4b8f7ae9e627e5cbe7d821f15d5ae9bb20d91e1cba84abb164a01f834a3552d5",
+            "lowerTrace": "d4edd846d0a6c3fe767f9efe09eee488d05f6c892fab2aaf63dfc1749c432281"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "45fe79b2cf6baacb2a6a83febf62663ccc17cc6a8dce5f7143fb1893ceb87330",
+            "lowerTrace": "1e31d42ec8d805c9a063b5b1781265ab0a99203b2b6032df1a4d3dea4d026070"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "e102409f42adff7673e3d77c86bef1481a819192ddefd6ec85cefc230fd50568",
+            "lowerTrace": "05bd264100eb58f6e866b82db5075d2ae7200cdc2bfcda9cb3e71ded1d3805c5"
+          },
+          "rule": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "aee85758e9e7283ad601e47772037b15d44269b14bf8b78623ae06b6b5b22414",
+            "lowerTrace": "349d117336f29aa0fdf7a4800b2746637d2bae10508f3d77b512d161660a72b9"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "sourceSha256": "2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/parallel/test-vm-module-evaluate-source-text-module.js",
+        "gitBlobSha1": "6227e6d73d4497d3bd646fd40298e32e21416ba6",
+        "bytes": 6212,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "499d4b0716b1207930ab7067fc37870ce67fb99aabae06cd42b9bdf5100e52bb",
+            "lowerTrace": "280dd2d143b295123bec7b467850645b45096bd21154cd16a38100b210ce7399"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "3dc3ba2879b9e5facd154d8abfb8030245d001df85e63c9a5d5334c4696d7926",
+            "lowerTrace": "7df2784dd9df989466ae3779172ed02bbc4ccd79bf0ee7169de894f847ebd09c"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "223022734be6cd71a2c67a7b88ab702c9ca66741dc18f905e00e367750176187",
+            "lowerTrace": "258edf565fbd32f1d2e8f408f7ff5321eb1f6477b840185609efc1567451294a"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "7a2f8737f8de4aceafe4225ba1fb3280f7c519dc4c4a1466433364a5b42bfe60",
+            "lowerTrace": "7c3c91574f7378c09d8a035bf296bd38370a87b11e321c6f5d3e28221117fe4b"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "sourceSha256": "f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/parallel/test-vm-module-evaluate-while-evaluating.js",
+        "gitBlobSha1": "343b67e610332bdfe2097ce3aee818619b670f93",
+        "bytes": 811,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "7366d91140abdb4392c982bcec641f6fa509494c3c0f3a3340cd3e7c66bc4922",
+            "lowerTrace": "2f7a46aa47a6ff7cc4664ac3065a22c5d749449dbbef92cf8354a89b7709f61d"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "2b706aebb180155f0d20eb184c28e5ad4aa33a582fd8e9dc874ba4aa7358bae7",
+            "lowerTrace": "3c8f23346e22c51e65e6cd8fa2ee0265b937be817e7f39841f9d8db9a5838e86"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "735190033216e4fdec9ea258a05e81dc99ca6f6dcf3ea8a95845318a99752847",
+            "lowerTrace": "85fc964ad4dde8cf0237a6f1c803b6a1aebc9052fb4f8a2df8656165c2122b45"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "6334b43d4718b8320a91b7679db2f804f1940643ff644d296b44b6c7d354e900",
+            "lowerTrace": "f2332eef87f8e63eae8791c56bb402838441c6f334d2a71a0ab5dc5c4566d77c"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "sourceSha256": "3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/parallel/test-vm-module-hastoplevelawait.js",
+        "gitBlobSha1": "c280bf4cd2dd90875748529635765dc1104cbe6e",
+        "bytes": 1266,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "4e3ec0d5fbb9d054fa084b0fa8fd049032a70477946ec8741de0e3fae9232956",
+            "lowerTrace": "d286f8ba6a67b481b167a16f9a74623dc688ee28b9058d079c163443fb6f80e7"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "cd145b1f576c29d03f459ff4fea3f9a5f6010bf9d8b6298855d1ea4ff20e6679",
+            "lowerTrace": "4234aae92b85102f50bb3eadfe08e455d4ca22110feda84fe3d7c554991d2312"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "96af8499bfd213e22862126d10bd0e979aa923aac9469637cd786a2d1efdc293",
+            "lowerTrace": "da3fea75e887aef6f6a7bcaaf23ac4cd453de42189cc217e549097d4269cca4f"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "8e9b1936738d32214b6af2f373acc9cbfd7bf932271118c344015ea19a9e9623",
+            "lowerTrace": "be010dd7f61c02cf6c409b811f35fd6dff72ef04b92e9ccb2b526cd55e805318"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "sourceSha256": "113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/parallel/test-module-strip-types.js",
+        "gitBlobSha1": "0f90039b5630332e337ce026585de3266309265f",
+        "bytes": 3786,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "7b5b43b03302b9f242d4d9ede0e49a4120eeed48fb10757d347e870b7e482609",
+            "lowerTrace": "6f81c21c93ee821385b7fffd6df32b2c80b26f689a75f82a6e0a21e8975aae27"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "2e380e61bb2661cfa8befc4f6a2658a4e440cfc60303ff04c3250521c869326d",
+            "lowerTrace": "e2a2bf83fad4bbb413994988083cf3d260367ae32b214954547713b08946210d"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "30e7a5c7c92c3b57108ff2a3f77880de8ff31fda33944fecfb87177725632029",
+            "lowerTrace": "a6d9c9e61d0f980d73ec7d73c58ce0d5926ad2bbaf4c79d23e2605a567d6ab14"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "cedf711705880b3f5a3222a545d1630f03cb29d2b8c73e7054c431e7b7d9b0ed",
+            "lowerTrace": "8fd489cd93f355078b9636fe12915e3d47a8e64934b4bf2d215bf8c9e2e99ea2"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "sourceSha256": "701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/parallel/test-compile-cache-portable-esm.js",
+        "gitBlobSha1": "18766b6810eab153effe30fd88580217c5ce2209",
+        "bytes": 1977,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "1bc7737c1165763ecabafa433051f7456ff759bd39f365561337a9282f431ef7",
+            "lowerTrace": "ff8d59a3540aefb5b67acb0a7da191c562bde4561d0a53a6cfb38359308c633c"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "5df973e97850c4596933884cca2757f968315a94127d43b4ffb627fc4075f756",
+            "lowerTrace": "d86a0827a43f54567e3fbf11120011bc8d8169b7a9dfff5ef1cdff903532fbd4"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "113a0a7af1970f10cc79c7f049e4d66d85e484c65d0924e9a7ec5f8346a09d00",
+            "lowerTrace": "e4a686019a853493ade6db9694d49af20845bbdbca738c795468d84f01648dc6"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "dd9216cc92ecd4026d88cd3b3acbc604deb154d820580140f5c25ccc5585a386",
+            "lowerTrace": "6bd0268f7c1fa615889d36f272ee16d7b205b3e4add0e16a8d16bf59ed8b5127"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "sourceSha256": "d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/parallel/test-vm-module-hasasyncgraph.js",
+        "gitBlobSha1": "ce67d090402e7b175411eb20495f1cec11fcc677",
+        "bytes": 1394,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "566017182d7c4c265150b3a343082d02f36278a48a540212d76da5fe3612cab8",
+            "lowerTrace": "6cc4000169ab92dd9271da19ada15e4d7027b9e5315f2d5b23dc575aabd8d087"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "e7e4c540db223db6200f387229267a8fcea136534f534a453828de9510e56875",
+            "lowerTrace": "71e671197a6988098dfe16eab6075a30fb08ad0f958135af29c86d4a4c4b3664"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "b39e5d01d72dc4bf13567835f7afc4cd1881530be3572289dc70572bc16ba0b7",
+            "lowerTrace": "6e1a29844e3fd51d1e20dfee50cf3d0a12d5aa245c1318271f47955a5ef41d5d"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "84bf615a77fa50b1e5614be1e718a5b64c3c1995f3d12d2ad80b739b3e57f2b4",
+            "lowerTrace": "e70306ed17ecbfa17d3eabe2c4cfea0991694ac6ecaf2e6b2dea380c97f367a0"
+          }
+        }
+      },
+      {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "sourceSha256": "b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+        "insideTemplate": 1,
+        "@type": "AuditSource",
+        "path": "test/es-module/test-vm-source-text-module-leak.js",
+        "gitBlobSha1": "ad85c08e39378fa74aa4d7237e9fd2a24113d12f",
+        "bytes": 735,
+        "observedExit": 0,
+        "forecasts": {
+          "learned": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "484e080d62be98ff0a5e666eec07747f1898bfba8f728be9a7c8e32eff5c0e5c",
+            "lowerTrace": "62f14d5c07bd193d6092e95d5c80e975a3066a4eadb97add1b6ed78e43424028"
+          },
+          "fixed": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "9b9c15c9731401dbdcaf52351028fe5e356e991c4f6252cc0eaac7bbdb797a39",
+            "lowerTrace": "523169405f78e67205e67675d65831d3940815cf0cdf79f4fdf88cb7b3e6d7ee"
+          },
+          "fixedContextual": {
+            "branch": "contextual",
+            "predictsPass": false,
+            "upperTrace": "2871370d0945ea04ab1df300a4f56ddb30ab5e6b0e05d23f8245fae4fc46825b",
+            "lowerTrace": "db54720188b5e19eba3e83a806322f0f40f3b50c102c2a800e1ca64c84653062"
+          },
+          "rule": {
+            "branch": "bias",
+            "predictsPass": true,
+            "upperTrace": "13c698b65087236d56366968ffd24d78cd7329e6ff3a3a7b3c706670c8141cbd",
+            "lowerTrace": "65c9ef25937b4cb4ee5accdccc1ed46a7266210eb670c7952f9b6402e67ae3c9"
+          }
+        }
+      }
+    ]
+  },
+  "checks": [
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417"
+      },
+      "commonjs": false,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260"
+      },
+      "commonjs": true,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02"
+      },
+      "commonjs": true,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259"
+      },
+      "commonjs": true,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110"
+      },
+      "commonjs": true,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce"
+      },
+      "commonjs": true,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926"
+      },
+      "commonjs": true,
+      "module": true
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:check-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "@type": "SyntaxCheck",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3"
+      },
+      "commonjs": true,
+      "module": true
+    }
+  ],
+  "pairedForecasts": [
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "c7ca22d510e5c026e0298daacc4ee07c76ed12d52514ff3f8b5d4645c58bc9c2",
+      "lowerTrace": "39d397a34c9991f4995aaefcdb351ae91be1a91706ebeef21cd54df9bb06baf8"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "59ac56aa255b47d2a09034ffdb607c35724af2b30fe97b2bf164a5f13622f50a",
+      "lowerTrace": "be676b647db5a43f7fbaa5b9413b6eb222d5d8046852482fcd0b5f157bccb1ea"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "476d8aee17b1c7a4ee61ed04c15b4decb329fcfbed6e15128e03aaa9db8f2af2",
+      "lowerTrace": "bd8a5dadbd40ac4c4e7fdf5e19146ecc3c4699a38742bea3c04375b0f15006e8"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-8d7dcba66de8fad05d1d049e527b1c245a1595f39e3593a741fbb1376753bf45"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "170aaceb0c25210ff3f6cd6206d8b1263422efc9b7dec3eba387b5098ff01e10",
+      "lowerTrace": "ce4d1cc02b0600aa08270a2503a4e03f61d9eab32dd12cc49f4dc8b87b2aedb9"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "405d406fea89f49209cec516245840b13718856723fc1eeb3b0e53900e4ab6de",
+      "lowerTrace": "a0f05b29d67aa9625b365f800c6b5e585b5f77a204c70cff74fe0cfab345c1d3"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "e5955620a7b73ef41ad748ee27a7616423a5c452045ac32c979c11062d220f4c",
+      "lowerTrace": "ecbd9091fa9b027fb8780e82e9e660253adcb900f6b5fa422562aa777eb59f7a"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "8dea4d7cc26ba6eb61ac8e5f049fe456ba313574e83c6d6ddae059d06bbb5dcd",
+      "lowerTrace": "bd095386a5e64fc4a2878feed6ee8bd1a86192e493b79411935d08e3908397b9"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-dc07b5ef7f25c0e810d46e89a4211f4f4e8604f6a8111de83816efa3db093078"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "ef09a65350c53665b6a121b58e9deed7c54b3cb9c3721a8a2a18a1dbad2c3378",
+      "lowerTrace": "d77116971bbc7e6d54b18de6444c4824dcf49545aedadc38b131cbd60cd10f1f"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "1e41843d05307ff9003332032c466d2178de61971ca20794172b6241bb154bdc",
+      "lowerTrace": "24b7a436bd08d5d575b0c2dbc1492fc02df87ce6c88d9fd6b2d1095391efb9be"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "515d5ccdac42b7c60301a2c6782ab2721a15199414146431701efb9fb8592c01",
+      "lowerTrace": "3c85f3861ccafac4d92661cbafac89fcde95d43a322c1e2c7de005a772b1aa5a"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "2fe22f345d8dab206dae1275942acb7f5197c0eb062ed56e290c1cbec85d1d9e",
+      "lowerTrace": "6925a18a0a62661b82c03921e167492957371d30b41cc371e08cf239281e890d"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-c77810417334cfacc352dc25d6552892d2b0e33abfb4bc45bf831dc93645dc12"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "1e7ac26f7c4e9969e6becd74d21cd6ca3eadda1ec24bbce734c69ea558024be0",
+      "lowerTrace": "985c634a14063bc4f786dcbeb7b6e4f703a14092050cc78a4a1e481e84c46067"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "45501eb2b0c66297c9b637ee5b027c8a1e7d588e41032fb79c437f8ff8ecd8f5",
+      "lowerTrace": "6e80c969404a59937fd25b378fffa43b0c47228ad43f2fedbc7d1eab5864c737"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "1f6e0a16b4c4eb7af8563bebda12b4b3ec48d90849820ea5ac313fc138236e9c",
+      "lowerTrace": "23a51477a2452ca9cd035867181f7295d4805f22e2ae9791327b4c6c1fbbad8f"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "9baf48626a3324e9a565ebd8b8594f633bf5b721babf37ab92724935ed93ef3f",
+      "lowerTrace": "df2c518d7ee015e68c1c92518174152757d907088a8759374546c438be4651f5"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-e6a8abdc95c113b1c7dfe2c48c01afa13099230d6bfcbd8c9d4a5464321a3197"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "02b04513ea45e379ee9bd7ed1a8fc4e9da1ed199203b216c9578b28f84b11c5a",
+      "lowerTrace": "d0e6cb2b6c199e38d8ad221641bfd08ffbdbbdbf259ecf4b32b657e1d390e0cc"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "0fda7572d1977e9b160ef667f56fcf3edc11665a758c47430fd147bdfc52943d",
+      "lowerTrace": "1cfab6ae7deff64d11f8fc8e42976ee6d8f2e317c35b8d678dd4610ebb2368ea"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "b2a9e84b761dd7d03333fc82494b220dcef304528842736294c113c6ea2183be",
+      "lowerTrace": "0ef566341e5bb206f1e186aea4535cf29de0aa8cd0a2e49cc6aa426ab5f6cfaf"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "79c35e71f2e2d1912269cf189cb1f8c848d090d50060b781f473cc59cac82d9b",
+      "lowerTrace": "076c7111a8261c5f19d2f212a16cc852347665b1ea92ec796e496d5756eab9b0"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-38367489fc109f4e58eb6e5c75c96846cc5660d81fa1be74fde34ee3d3c9beb1"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "16d9c0ce983af230bf182b40bb45c23ea7583f0a8117d92ae5d8ed362a34780d",
+      "lowerTrace": "a394dccc617a5aa2ad9d749a5fbbcfc74f53d6de518e73950667949c809b62ac"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "810d8e9cb615a09549fe7b9703ea12bd74b8afac6ef46bd24e4d9c86b186d77d",
+      "lowerTrace": "35036880d1901f8b9e9c222c075a2196f5beb10aae25c3741ce174d009809c95"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "31d929cb3b59da73f7b2a2496e4b7317f780c98282407b756a26e1a2cebec420",
+      "lowerTrace": "af2616b4f40b44cd9235d865b6efaa8dce64c6805a885bcd6bb164982e7af5eb"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "6bd524585ea395eb7291700824824b3a9b16012c7813ccfe2ddc5f3eed6694cf",
+      "lowerTrace": "8a9407d63e78967e248cd2807c1d8c0a1e612fbb9e9777a46a63bdd05c515b1f"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-afd92882144ab239e7d4899f87ec2341a6394fea040da9dc69e05849b9fb52a3"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "8bb8eee07908e0f3e40cd3538c85d2b9a9653a267663b87ee10c01eaebfeaefb",
+      "lowerTrace": "de7bd50d9796fe86de23e75608677f0b5a235ce5ce168e59fa918e48172f8996"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "7b4feeea5875514330f359c1fd7a39f1b50b134af50a2fb3a5228d9294754f06",
+      "lowerTrace": "f3748dbc22343b09fca8c88b2a1dce91b60eeb7c67e38291e9b1c39307d0003c"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "fc583361a507ec203874c7ba38dfd40c76fbc29ea75d09608d2c9e09ce64da88",
+      "lowerTrace": "2665b2b44e8925e9da8d09fcec2811c7ccea019be76f9e7533655b4decc1598b"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "3a6518d2cd306d133e19a641a566245c3c5054e43ac95a17c1879c7a73c49d7f",
+      "lowerTrace": "45cda3c8b75fb27d24fedefa9d5b59e2cf0ebd6cfc603a34deba8cd08bb0a4fa"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-7cc97b01e9da5cba1ec64f2e11f865dae7a7df4c4177c5e2dc0da3c4a353daf2"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "f41fad0d579650044945b7e3a663e4ae1327a58d06f6fdcbcfff0f5ef2096c3e",
+      "lowerTrace": "b8aaf8734b05d7fceaa4fa1d4c98a6e24f84bfe40864ad5b550f596e065dcc87"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417"
+      },
+      "arm": "learned",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "4b8f7ae9e627e5cbe7d821f15d5ae9bb20d91e1cba84abb164a01f834a3552d5",
+      "lowerTrace": "d4edd846d0a6c3fe767f9efe09eee488d05f6c892fab2aaf63dfc1749c432281"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "45fe79b2cf6baacb2a6a83febf62663ccc17cc6a8dce5f7143fb1893ceb87330",
+      "lowerTrace": "1e31d42ec8d805c9a063b5b1781265ab0a99203b2b6032df1a4d3dea4d026070"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "e102409f42adff7673e3d77c86bef1481a819192ddefd6ec85cefc230fd50568",
+      "lowerTrace": "05bd264100eb58f6e866b82db5075d2ae7200cdc2bfcda9cb3e71ded1d3805c5"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-0f7cb8dde105450313d722247b97c1a2ac87fbefe0092804b5ea61aabc5bf417"
+      },
+      "arm": "rule",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "aee85758e9e7283ad601e47772037b15d44269b14bf8b78623ae06b6b5b22414",
+      "lowerTrace": "349d117336f29aa0fdf7a4800b2746637d2bae10508f3d77b512d161660a72b9"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "499d4b0716b1207930ab7067fc37870ce67fb99aabae06cd42b9bdf5100e52bb",
+      "lowerTrace": "280dd2d143b295123bec7b467850645b45096bd21154cd16a38100b210ce7399"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "3dc3ba2879b9e5facd154d8abfb8030245d001df85e63c9a5d5334c4696d7926",
+      "lowerTrace": "7df2784dd9df989466ae3779172ed02bbc4ccd79bf0ee7169de894f847ebd09c"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "223022734be6cd71a2c67a7b88ab702c9ca66741dc18f905e00e367750176187",
+      "lowerTrace": "258edf565fbd32f1d2e8f408f7ff5321eb1f6477b840185609efc1567451294a"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-2c50b2da74800d3635e77b5d9cd2aeecf48ea328b5183ae0589fbb374bfcf260"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "7a2f8737f8de4aceafe4225ba1fb3280f7c519dc4c4a1466433364a5b42bfe60",
+      "lowerTrace": "7c3c91574f7378c09d8a035bf296bd38370a87b11e321c6f5d3e28221117fe4b"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "7366d91140abdb4392c982bcec641f6fa509494c3c0f3a3340cd3e7c66bc4922",
+      "lowerTrace": "2f7a46aa47a6ff7cc4664ac3065a22c5d749449dbbef92cf8354a89b7709f61d"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "2b706aebb180155f0d20eb184c28e5ad4aa33a582fd8e9dc874ba4aa7358bae7",
+      "lowerTrace": "3c8f23346e22c51e65e6cd8fa2ee0265b937be817e7f39841f9d8db9a5838e86"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "735190033216e4fdec9ea258a05e81dc99ca6f6dcf3ea8a95845318a99752847",
+      "lowerTrace": "85fc964ad4dde8cf0237a6f1c803b6a1aebc9052fb4f8a2df8656165c2122b45"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-f3ea064ed6c98582fb74ec427b6970b622da57c0a1b5b5b311c7e3b9074f1c02"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "6334b43d4718b8320a91b7679db2f804f1940643ff644d296b44b6c7d354e900",
+      "lowerTrace": "f2332eef87f8e63eae8791c56bb402838441c6f334d2a71a0ab5dc5c4566d77c"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "4e3ec0d5fbb9d054fa084b0fa8fd049032a70477946ec8741de0e3fae9232956",
+      "lowerTrace": "d286f8ba6a67b481b167a16f9a74623dc688ee28b9058d079c163443fb6f80e7"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "cd145b1f576c29d03f459ff4fea3f9a5f6010bf9d8b6298855d1ea4ff20e6679",
+      "lowerTrace": "4234aae92b85102f50bb3eadfe08e455d4ca22110feda84fe3d7c554991d2312"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "96af8499bfd213e22862126d10bd0e979aa923aac9469637cd786a2d1efdc293",
+      "lowerTrace": "da3fea75e887aef6f6a7bcaaf23ac4cd453de42189cc217e549097d4269cca4f"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-3a8e500f97b45b46b503731be26062c5fa0572c6250645b36f721068ca7b6259"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "8e9b1936738d32214b6af2f373acc9cbfd7bf932271118c344015ea19a9e9623",
+      "lowerTrace": "be010dd7f61c02cf6c409b811f35fd6dff72ef04b92e9ccb2b526cd55e805318"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "7b5b43b03302b9f242d4d9ede0e49a4120eeed48fb10757d347e870b7e482609",
+      "lowerTrace": "6f81c21c93ee821385b7fffd6df32b2c80b26f689a75f82a6e0a21e8975aae27"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "2e380e61bb2661cfa8befc4f6a2658a4e440cfc60303ff04c3250521c869326d",
+      "lowerTrace": "e2a2bf83fad4bbb413994988083cf3d260367ae32b214954547713b08946210d"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "30e7a5c7c92c3b57108ff2a3f77880de8ff31fda33944fecfb87177725632029",
+      "lowerTrace": "a6d9c9e61d0f980d73ec7d73c58ce0d5926ad2bbaf4c79d23e2605a567d6ab14"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-113243c09b496e9d53b0f9dd47ceb2935351e821d8e92cec04a8c9c01f3f7110"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "cedf711705880b3f5a3222a545d1630f03cb29d2b8c73e7054c431e7b7d9b0ed",
+      "lowerTrace": "8fd489cd93f355078b9636fe12915e3d47a8e64934b4bf2d215bf8c9e2e99ea2"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "1bc7737c1165763ecabafa433051f7456ff759bd39f365561337a9282f431ef7",
+      "lowerTrace": "ff8d59a3540aefb5b67acb0a7da191c562bde4561d0a53a6cfb38359308c633c"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "5df973e97850c4596933884cca2757f968315a94127d43b4ffb627fc4075f756",
+      "lowerTrace": "d86a0827a43f54567e3fbf11120011bc8d8169b7a9dfff5ef1cdff903532fbd4"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "113a0a7af1970f10cc79c7f049e4d66d85e484c65d0924e9a7ec5f8346a09d00",
+      "lowerTrace": "e4a686019a853493ade6db9694d49af20845bbdbca738c795468d84f01648dc6"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-701ea28bb5bed620588e1123eb63c6162c259dd0fd469b057723b04b2d4297ce"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "dd9216cc92ecd4026d88cd3b3acbc604deb154d820580140f5c25ccc5585a386",
+      "lowerTrace": "6bd0268f7c1fa615889d36f272ee16d7b205b3e4add0e16a8d16bf59ed8b5127"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "566017182d7c4c265150b3a343082d02f36278a48a540212d76da5fe3612cab8",
+      "lowerTrace": "6cc4000169ab92dd9271da19ada15e4d7027b9e5315f2d5b23dc575aabd8d087"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "e7e4c540db223db6200f387229267a8fcea136534f534a453828de9510e56875",
+      "lowerTrace": "71e671197a6988098dfe16eab6075a30fb08ad0f958135af29c86d4a4c4b3664"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "b39e5d01d72dc4bf13567835f7afc4cd1881530be3572289dc70572bc16ba0b7",
+      "lowerTrace": "6e1a29844e3fd51d1e20dfee50cf3d0a12d5aa245c1318271f47955a5ef41d5d"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-d3321612e39bca10d0069715c795b5efd2eb723765646ac74c3ce451a999e926"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "84bf615a77fa50b1e5614be1e718a5b64c3c1995f3d12d2ad80b739b3e57f2b4",
+      "lowerTrace": "e70306ed17ecbfa17d3eabe2c4cfea0991694ac6ecaf2e6b2dea380c97f367a0"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:learned-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3"
+      },
+      "arm": "learned",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "484e080d62be98ff0a5e666eec07747f1898bfba8f728be9a7c8e32eff5c0e5c",
+      "lowerTrace": "62f14d5c07bd193d6092e95d5c80e975a3066a4eadb97add1b6ed78e43424028"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixed-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3"
+      },
+      "arm": "fixed",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "9b9c15c9731401dbdcaf52351028fe5e356e991c4f6252cc0eaac7bbdb797a39",
+      "lowerTrace": "523169405f78e67205e67675d65831d3940815cf0cdf79f4fdf88cb7b3e6d7ee"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:fixedContextual-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3"
+      },
+      "arm": "fixedContextual",
+      "branch": "contextual",
+      "predictsPass": false,
+      "upperTrace": "2871370d0945ea04ab1df300a4f56ddb30ab5e6b0e05d23f8245fae4fc46825b",
+      "lowerTrace": "db54720188b5e19eba3e83a806322f0f40f3b50c102c2a800e1ca64c84653062"
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:rule-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3",
+      "@type": "PairedForecast",
+      "source": {
+        "@id": "urn:hswm:upper-syntax-goal:v1:source-b84639c3ca73089cc06fc2ae9a788f0ead007d5bec95bda174c117d32c0882d3"
+      },
+      "arm": "rule",
+      "branch": "bias",
+      "predictsPass": true,
+      "upperTrace": "13c698b65087236d56366968ffd24d78cd7329e6ff3a3a7b3c706670c8141cbd",
+      "lowerTrace": "65c9ef25937b4cb4ee5accdccc1ed46a7266210eb670c7952f9b6402e67ae3c9"
+    }
+  ],
+  "feedbackReplays": [
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:initial",
+      "@type": "FeedbackReplay",
+      "arm": "initial",
+      "rewardBits": "",
+      "routeActive": "bias",
+      "routeTemplate": "bias",
+      "correct": 7,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:zero",
+      "@type": "FeedbackReplay",
+      "arm": "zero",
+      "rewardBits": "00000000",
+      "routeActive": "bias",
+      "routeTemplate": "bias",
+      "correct": 7,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:observed",
+      "@type": "FeedbackReplay",
+      "arm": "observed",
+      "rewardBits": "00111111",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11111100",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11111100",
+      "rewardBits": "11111100",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11110110",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11110110",
+      "rewardBits": "11110110",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11011110",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11011110",
+      "rewardBits": "11011110",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-10111110",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-10111110",
+      "rewardBits": "10111110",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11111001",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11111001",
+      "rewardBits": "11111001",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11110011",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11110011",
+      "rewardBits": "11110011",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11011011",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11011011",
+      "rewardBits": "11011011",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-10111011",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-10111011",
+      "rewardBits": "10111011",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11101101",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11101101",
+      "rewardBits": "11101101",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11100111",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11100111",
+      "rewardBits": "11100111",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-11001111",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-11001111",
+      "rewardBits": "11001111",
+      "routeActive": "bias",
+      "routeTemplate": "contextual",
+      "correct": 0,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-10101111",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-10101111",
+      "rewardBits": "10101111",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-01111101",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-01111101",
+      "rewardBits": "01111101",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-01110111",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-01110111",
+      "rewardBits": "01110111",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-01011111",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-01011111",
+      "rewardBits": "01011111",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    },
+    {
+      "@id": "urn:hswm:upper-syntax-goal:v1:within-branch-00111111",
+      "@type": "FeedbackReplay",
+      "arm": "within-branch-00111111",
+      "rewardBits": "00111111",
+      "routeActive": "contextual",
+      "routeTemplate": "bias",
+      "correct": 15,
+      "cases": 15
+    }
+  ]
+}

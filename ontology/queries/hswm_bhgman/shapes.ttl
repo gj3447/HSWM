@@ -25,7 +25,10 @@ b:spirit a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-bhgma
     [ sh:path p:owner_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
 
 b:Program a sh:NodeShape ; sh:targetClass role:BHG_PROGRAM ;
-  sh:property [ sh:path r:EXECUTED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-father> ],
+  sh:property [ sh:path [ sh:inversePath r:HAS_PROGRAM ] ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> ],
+    [ sh:path p:program_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ],
+    [ sh:path p:reference_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path r:EXECUTED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-father> ],
     [ sh:path r:JUDGED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ],
     [ sh:path r:OBSERVED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ],
     [ sh:path r:USES_CONTRACT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_CONTRACT ],
@@ -34,8 +37,12 @@ b:Program a sh:NodeShape ; sh:targetClass role:BHG_PROGRAM ;
     [ sh:path (r:REQUIRES p:scope) ; sh:equals p:scope ],
     [ sh:path p:archive_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .
 
+b:ProgramName a sh:NodeShape ; sh:targetObjectsOf p:program_id ;
+  sh:property [ sh:path [ sh:inversePath p:program_id ] ; sh:maxCount 1 ] .
+
 b:Contract a sh:NodeShape ; sh:targetClass role:BHG_CONTRACT ;
-  sh:property [ sh:path r:CONTROLLER ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_CONTROLLER ],
+  sh:property [ sh:path p:observation_type ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "hswm-native-reward-intervention/v1" ],
+    [ sh:path r:CONTROLLER ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_CONTROLLER ],
     [ sh:path r:MONITOR ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:BHG_MONITOR ],
     [ sh:path p:effect ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "LOCAL_MEMORY_ONLY" ] .
 
@@ -53,7 +60,8 @@ b:Monitor a sh:NodeShape ; sh:targetClass role:BHG_MONITOR ;
     [ sh:path p:threshold ; sh:maxCount 0 ] .
 
 b:Criterion a sh:NodeShape ; sh:targetClass role:BHG_CRITERION ;
-  sh:property [ sh:path r:OWNED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ],
+  sh:property [ sh:path p:scope ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ],
+    [ sh:path r:OWNED_BY ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ],
     [ sh:path p:comparison ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("EQ" "GE" "LE") ],
     [ sh:path p:threshold ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 1000000 ],
     [ sh:path p:metric ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("cases" "changed" "restored") ] .

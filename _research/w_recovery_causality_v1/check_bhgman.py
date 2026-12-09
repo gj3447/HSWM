@@ -1,6 +1,7 @@
 """Run the installed HSWM command against isolated Son program revisions and one fixed W archive."""
 import argparse
 import copy
+import hashlib
 import json
 import shutil
 import subprocess
@@ -47,6 +48,11 @@ def check(runtime):
         assert changed["verdict"] == "HOLD" and changed["observation"] == original["observation"]
         assert changed["execution"]["outputSha256"] == original["execution"]["outputSha256"]
         assert changed["programSha256"] != original["programSha256"]
+        # All three REQUIRES edges still exist; missing scope must never silently remove one.
+        del criterion["scope"]
+        write(strict)
+        assert "invalid graph or role ownership" in run(2)
+
         write(bundle)
         restored = run(0)
         assert restored == original
@@ -58,12 +64,45 @@ def check(runtime):
             write(bad)
             assert "invalid graph or role ownership" in run(2)
 
+        # Two registered UIDs with one public program name cannot supply complementary rules.
+        collision = copy.deepcopy(bundle)
+        source = next(n for n in collision["nodes"] if n["properties"].get("program_id") == "native-choice")
+        variant = {**source, "uid": source["uid"] + "-second"}
+        collision["nodes"].append(variant)
+        extra = [{**e, "from_uid": variant["uid"]} for e in collision["relations"] if e["from_uid"] == source["uid"]]
+        root_edge = next(e for e in collision["relations"] if e["type"] == "HAS_PROGRAM" and e["to_uid"] == source["uid"])
+        collision["relations"].extend([*extra, {**root_edge, "to_uid": variant["uid"]}])
+        collision["expected_counts"].update(nodes=len(collision["nodes"]), relations=len(collision["relations"]))
+        write(collision)
+        assert "invalid graph or role ownership" in run(2)
+
+        # A valid graph can reference a different runtime. The monitor must return RECHECK after execution.
+        other = copy.deepcopy(bundle)
+        ref = next(n["properties"] for n in other["nodes"] if n["properties"].get("program_id") == "native-choice")
+        path = work / ref["basis"]
+        saved = path.read_bytes()
+        result = json.loads(saved)
+        result["kernel_sha256"]["semantic-context-domain.js"] = hashlib.sha256(b"different test revision").hexdigest()
+        path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        pin = hashlib.sha256(path.read_bytes()).hexdigest()
+        ref["reference_sha256"] = pin
+        for n in other["nodes"]:
+            if n["properties"].get("source_path") == ref["basis"]:
+                n["properties"]["source_sha256"] = pin
+        next(b for b in other["artifact_bindings"] if b["path"] == ref["basis"])["sha256"] = pin
+        write(other)
+        mismatch = run(1)
+        assert mismatch["verdict"] == "RECHECK" and mismatch["observation"] is None
+        assert mismatch["execution"]["exitCode"] == 0 and mismatch["reason"] == "native kernel revision differs from reference"
+        path.write_bytes(saved)
+
         write(bundle)
         missing = run(1, work / "missing-archive")
         assert missing["verdict"] == "RECHECK" and missing["observation"] is None
         assert missing["execution"]["exitCode"] != 0
         return {"original": original, "threshold_five": changed, "restored_program": restored["programSha256"],
-                "missing_observation": missing["verdict"], "refused_edges": ["JUDGED_BY", "OWNED_BY"]}
+                "missing_observation": missing["verdict"], "kernel_mismatch": mismatch["verdict"],
+                "refused_programs": ["missing criterion scope", "ambiguous program name"], "refused_edges": ["JUDGED_BY", "OWNED_BY"]}
 
 
 if __name__ == "__main__":

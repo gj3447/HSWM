@@ -7,14 +7,15 @@ import { Effect, Schema } from "effect"
 import { compileProgram, judge, observeChoices } from "./bhgman-program.js"
 import { BoundedSubprocess, PosixFileSystem } from "./effect-posix-services.js"
 import { refuse, runArgvProcessMain } from "./effect-process-main.js"
+import { decodeKgBundleSource } from "./native-kg-bundle-domain.js"
 import { runWorkspaceCli } from "./workspace-cli.js"
 
 const installed = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 const usage = "hswm-bhgman run PROGRAM [--checkout PROGRAM_CHECKOUT] [--hswm TRUSTED_LOCAL_HSWM]"
 const validation = Schema.Struct({ conforms: Schema.Literal(true), worktreeBindingsMatch: Schema.Literal(true),
-  selectedSources: Schema.Array(Schema.Struct({ id: Schema.String, sha256: Schema.String })) })
-const guard = <A>(f: () => A) => Effect.try({ try: f, catch: error => refuse(String(error)) })
+  selectedSources: Schema.Array(Schema.Struct({ id: Schema.String, bundle: Schema.String, sha256: Schema.String })) })
+const guard = <A>(f: () => A) => Effect.try({ try: f, catch: error => refuse(error instanceof Error ? error.message : String(error)) })
 const report = (body: unknown, exitCode: number) => ({ stdout: JSON.stringify(body, null, 2) + "\n", exitCode })
 
 export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
@@ -28,18 +29,23 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
   const verify = yield* runWorkspaceCli(["validate", "bhgman", "--checkout", checkout])
   if (verify.exitCode !== 0) return yield* Effect.fail(refuse("invalid graph or role ownership"))
   const checked = yield* guard(() => Schema.decodeUnknownSync(validation)(JSON.parse(verify.stdout)))
-  const query = yield* runWorkspaceCli(["query", "bhgman", "program", "--checkout", checkout])
-  const program = yield* guard(() => compileProgram(JSON.parse(query.stdout), name))
-  if (!checked.selectedSources.some(s => s.id === "bhgman" && s.sha256 === program.revision))
-    return yield* Effect.fail(refuse("program revision changed after validation"))
+  const primary = checked.selectedSources.find(s => s.id === "bhgman")
+  if (!primary) return yield* Effect.fail(refuse("missing validated program bundle"))
   const fs = yield* PosixFileSystem
-  const bounded = (path: string) => fs.readRegularBounded(path, { maximumBytes: 1_048_576, minimumBytes: 1, operation: "bhgman-local-read" })
+  const bounded = (path: string, maximumBytes = 1_048_576) =>
+    fs.readRegularBounded(path, { maximumBytes, minimumBytes: 1, operation: "bhgman-local-read" })
+  const raw = yield* bounded(join(checkout, primary.bundle), 16 * 1024 * 1024)
+  const source = yield* decodeKgBundleSource({ sourceId: primary.id, rawBytes: raw.bytes, sha256: primary.sha256 })
+  const query = yield* runWorkspaceCli(["query", "bhgman", "program", "--checkout", checkout])
+  const program = yield* guard(() => compileProgram(JSON.parse(query.stdout), name, source.bundle))
+  if (source.sha256 !== program.revision) return yield* Effect.fail(refuse("program revision changed after validation"))
   // The host owns the launcher. Graph values may select its capability, never a path or command.
   const folder = "_research/w_recovery_causality_v1"
   for (const file of ["native_replay.py", "native_reward.mjs"]) {
-    const bound = yield* bounded(join(checkout, folder, file))
-    const local = yield* bounded(join(installed, folder, file))
-    if (hash(local.bytes) !== hash(bound.bytes)) return yield* Effect.fail(refuse("installed controller differs from selected tool"))
+    const path = folder + "/" + file
+    const binding = source.bundle.artifact_bindings.find(b => b.path === path)
+    const local = yield* bounded(join(installed, path))
+    if (!binding || hash(local.bytes) !== binding.sha256) return yield* Effect.fail(refuse("installed controller differs from selected tool"))
   }
   const basis = yield* bounded(join(checkout, "evidence/hswm_w_causality_2026-12-09/native.json"))
   if (hash(basis.bytes) !== program.reference) return yield* Effect.fail(refuse("reference bytes differ from the program"))
@@ -49,7 +55,7 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
     timeoutMs: 30_000, maximumOutputBytes: 1_048_576, killProcessGroup: true })
   const execution = { capability: program.controller, exitCode: run.exitCode, timedOut: run.timedOut,
     truncated: run.outputTruncated, launchError: run.launchError, outputSha256: hash(run.stdout) }
-  const base = { schema: "hswm-bhgman-judgment/v1", program: program.name, programSha256: program.revision,
+  const base = { schema: "hswm-bhgman-judgment/v1", program: program.name, programUid: program.uid, programSha256: program.revision,
     scope: program.scope, executor: program.executor, judge: program.judge, observer: program.observer,
     archiveSha256: program.archive, referenceSha256: program.reference, execution, monitor: program.monitor }
   if (run.exitCode !== 0 || run.timedOut || run.outputTruncated || run.launchError !== null)

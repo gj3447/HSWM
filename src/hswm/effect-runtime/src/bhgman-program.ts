@@ -1,5 +1,7 @@
 /** Compile Son-owned criteria; the Spirit monitor emits measurements independently of them. */
+import { isDeepStrictEqual } from "node:util"
 import { Schema } from "effect"
+import type { KgBundle } from "./native-kg-bundle-domain.js"
 
 const hash = Schema.String.pipe(Schema.pattern(/^[0-9a-f]{64}$/))
 const choice = Schema.Literal("show", "validate", "bindings")
@@ -7,7 +9,23 @@ const Choice = Schema.Struct({
   case: Schema.NonEmptyString, plan_sha256: hash, trace_sha256: hash,
   observed: choice, masked: choice, rescued: choice, archived_choice: choice,
 })
+// Fixed inputs and intervention lineage. Choice outcomes stay outside this identity.
+const ReplayIdentity = Schema.Struct({
+  fingerprint_encoding: Schema.Literal("sha256(sorted-key UTF-8 JSON without whitespace)"),
+  kernel_sha256: Schema.Struct({
+    "semantic-context-activation-domain.js": hash, "semantic-context-domain.js": hash,
+    "canonical-atom-v2-schema.js": hash,
+  }),
+  initial_content: hash, observed_content: hash, initial_state: hash, observed_state: hash,
+  masked_state: hash, rescued_state: hash,
+  updates: Schema.NonEmptyArray(Schema.Struct({
+    step: Schema.Number.pipe(Schema.int(), Schema.positive()), candidate: choice, reward: Schema.Literal(0, 1),
+    observed_outcome: hash, masked_outcome: hash, observed_parent: hash, masked_parent: hash,
+    observed_state: hash, masked_state: hash,
+  })),
+})
 const Receipt = Schema.Struct({
+  ...ReplayIdentity.fields,
   schema: Schema.Literal("hswm-native-reward-intervention/v1"),
   mode: Schema.Literal("FIXED_ACTION_SEQUENCE_IN_MEMORY"), archive_sha256: hash,
   fresh_model_calls: Schema.Literal(0), canonical_writes: Schema.Literal(0), choices: Schema.Array(Choice),
@@ -25,14 +43,21 @@ const RuleRow = Schema.Struct({
     value: Schema.String.pipe(Schema.pattern(/^(0|[1-9][0-9]{0,6})$/)),
     datatype: Schema.Literal("http://www.w3.org/2001/XMLSchema#integer") }),
 })
-const Query = Schema.Struct({ bundleSha256: hash, result: Schema.Array(RuleRow) })
+const NamedRow = Schema.Struct({ program: text }, Schema.Record({ key: Schema.String, value: Schema.Unknown }))
+const Query = Schema.Struct({ bundleSha256: hash, result: Schema.Array(NamedRow) })
 type Metric = "cases" | "changed" | "restored"
 type Comparison = "GE" | "EQ" | "LE"
 type Requirement = { metric: Metric; comparison: Comparison; threshold: number }
 
-export function compileProgram(reply: unknown, name: string) {
+export function compileProgram(reply: unknown, name: string, bundle: KgBundle) {
   const { bundleSha256, result } = Schema.decodeUnknownSync(Query)(reply)
-  const rows = result.filter(row => row.program.value === name)
+  const registered = new Set(bundle.relations.filter(e => e.from_uid === bundle.bundle_uid && e.type === "HAS_PROGRAM")
+    .map(e => e.to_uid))
+  const matches = bundle.nodes.filter(n => registered.has(n.uid) && n.properties["program_id"] === name &&
+    n.properties["standard_graph_role"] === "BHG_PROGRAM")
+  const selected = matches[0]
+  if (!selected || matches.length !== 1) throw Error("missing or ambiguous registered program")
+  const rows = result.filter(row => row.program.value === name).map(row => Schema.decodeUnknownSync(RuleRow)(row))
   const first = rows[0]
   if (!first) throw Error("program missing")
   const rules: Requirement[] = []
@@ -44,22 +69,41 @@ export function compileProgram(reply: unknown, name: string) {
         rules.some(r => r.metric === metric)) throw Error("unbound or ambiguous program rule")
     rules.push({ metric, comparison, threshold: Number(row.threshold.value) })
   }
-  return { name, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
+  // A join can omit an incomplete criterion. Reconcile with the actual REQUIRES edges before dispatch.
+  const requirements = bundle.relations.filter(e => e.from_uid === selected.uid && e.type === "REQUIRES")
+  const nodes = new Map(bundle.nodes.map(n => [n.uid, n.properties]))
+  const pending = new Map<string, Requirement>(rules.map(rule => [rule.metric, rule]))
+  for (const edge of requirements) {
+    const fields = nodes.get(edge.to_uid)
+    const metric = fields?.["metric"]
+    const rule = typeof metric === "string" ? pending.get(metric) : undefined
+    if (!fields || !rule || fields["scope"] !== first.scope.value || fields["comparison"] !== rule.comparison ||
+        fields["threshold"] !== rule.threshold) throw Error("compiled criterion differs from the program graph")
+    pending.delete(rule.metric)
+  }
+  if (pending.size || first.scope.value !== selected.properties["scope"] ||
+      first.archive.value !== selected.properties["archive_sha256"] ||
+      first.reference.value !== selected.properties["reference_sha256"]) throw Error("query does not match the selected program")
+  return { name, uid: selected.uid, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
     reference: first.reference.value, executor: first.executor.value, judge: first.judge.value,
     observer: first.observer.value, controller: first.controller.value, monitor: first.monitor.value, rules }
 }
 
 export function observeChoices(value: unknown, basis: unknown, archive: string) {
-  const data = Schema.decodeUnknownSync(Receipt)(value)
-  const reference = Schema.decodeUnknownSync(Receipt)(basis)
-  const expected = new Map(reference.choices.map(row => [row.case, row]))
-  if (data.archive_sha256 !== archive || reference.archive_sha256 !== archive || !expected.size ||
-      reference.choices.length !== expected.size || data.choices.length !== expected.size) {
+  const { choices, ...identity } = Schema.decodeUnknownSync(Receipt)(value)
+  const { choices: archivedChoices, ...archivedIdentity } = Schema.decodeUnknownSync(Receipt)(basis)
+  if (!isDeepStrictEqual(identity.kernel_sha256, archivedIdentity.kernel_sha256)) {
+    throw Error("native kernel revision differs from reference")
+  }
+  if (!isDeepStrictEqual(identity, archivedIdentity)) throw Error("replay identity or W update lineage differs from reference")
+  const expected = new Map(archivedChoices.map(row => [row.case, row]))
+  if (identity.archive_sha256 !== archive || !expected.size ||
+      archivedChoices.length !== expected.size || choices.length !== expected.size) {
     throw Error("archive or observation cohort mismatch")
   }
   const seen = new Set<string>()
   let changed = 0, restored = 0
-  for (const row of data.choices) {
+  for (const row of choices) {
     const ref = expected.get(row.case)
     if (!ref || seen.has(row.case) || ref.plan_sha256 !== row.plan_sha256 ||
         ref.trace_sha256 !== row.trace_sha256 || ref.archived_choice !== row.archived_choice) {

@@ -3,6 +3,7 @@ PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
 PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
 SELECT ?program ?knowledge ?domain ?son ?sonRevision ?gyro ?action ?tool ?tip ?spirit ?spiritRevision ?effect
 WHERE {
+  <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> r:HAS_PROGRAM ?programNode .
   ?programNode a role:BHG_PROGRAM ; p:program_id ?program ; r:USES_KNOWLEDGE ?k ;
                r:JUDGED_BY ?judge ; r:OBSERVED_BY ?observer ; r:USES_CONTRACT ?contract .
   ?k r:OWNED_BY ?judge ; p:name ?knowledge ; p:scope ?domain .

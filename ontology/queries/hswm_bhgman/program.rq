@@ -3,6 +3,7 @@ PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
 PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
 SELECT ?program ?scope ?archive ?reference ?executor ?judge ?observer ?controller ?monitor ?receipt ?metric ?comparison ?threshold
 WHERE {
+  <urn:hswm:kg:node:sym:AbstractNode:hswm-bhgman-trinity> r:HAS_PROGRAM ?prog .
   ?prog a role:BHG_PROGRAM ; p:program_id ?program ; p:scope ?scope ; p:archive_sha256 ?archive ; p:reference_sha256 ?reference ;
         r:EXECUTED_BY/p:external_uid ?executor ; r:JUDGED_BY ?son ; r:OBSERVED_BY ?spirit ;
         r:REQUIRES ?rule ; r:USES_CONTRACT ?gyro ; r:USES_KNOWLEDGE ?knowledge .

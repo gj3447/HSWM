@@ -1,0 +1,5 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+SELECT ?partition ?inside (COUNT(?input) AS ?cases) (SUM(IF(?cjs,1,0)) AS ?commonjsPass)
+       (SUM(IF(?esm,1,0)) AS ?modulePass)
+WHERE { ?input p:adaptation_partition ?partition ; p:inside_template ?inside ; p:commonjs ?cjs ; p:module ?esm }
+GROUP BY ?partition ?inside ORDER BY ?partition ?inside

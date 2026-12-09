@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?goal ?control (COUNT(?input) AS ?cases) (SUM(IF(?tp = ?label,1,0)) AS ?newCorrect)
+       (SUM(IF(?cp = ?label,1,0)) AS ?controlCorrect)
+       (SUM(IF(?tp = ?label && ?cp != ?label,1,0)) AS ?gained)
+       (SUM(IF(?tp != ?label && ?cp = ?label,1,0)) AS ?lost)
+WHERE {
+  ?t r:AUDITED_INPUT ?input ; p:arm "new" ; p:predicts_pass ?tp .
+  ?c r:AUDITED_INPUT ?input ; p:arm ?control ; p:predicts_pass ?cp .
+  VALUES ?control { "legacy" "frozen" }
+  VALUES (?goal ?field) { ("module" p:module) ("commonjs" p:commonjs) }
+  ?input ?field ?label .
+} GROUP BY ?goal ?control ORDER BY ?goal ?control

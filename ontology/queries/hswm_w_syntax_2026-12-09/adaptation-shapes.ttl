@@ -1,0 +1,37 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix a: <urn:hswm:syntax-adaptation:workspace:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+
+a:Root a sh:NodeShape ; sh:targetClass role:ADAPT_ROOT ;
+ sh:property [ sh:path p:shared_writes ; sh:hasValue 0 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path p:model_calls ; sh:hasValue 0 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path r:HAS_FEEDBACK ; sh:minCount 40 ; sh:maxCount 40 ; sh:class role:ADAPT_UPDATE ] .
+a:Input a sh:NodeShape ; sh:targetClass role:ADAPT_INPUT ;
+ sh:property [ sh:path [ sh:inversePath r:AUDITED_INPUT ] ; sh:minCount 3 ; sh:maxCount 3 ] .
+a:Read a sh:NodeShape ; sh:targetClass role:ADAPT_READ ;
+ sh:property [ sh:path r:AUDITED_INPUT ; sh:class role:ADAPT_INPUT ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path (r:AUDITED_INPUT p:source_sha256) ; sh:equals p:source_sha256 ] ;
+ sh:property [ sh:path r:USED ; sh:class role:ADAPT_POLICY ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path (r:USED p:policy_sha256) ; sh:equals p:read_digest ] ;
+ sh:property [ sh:path (r:USED p:revision) ; sh:equals p:read_revision ] .
+a:Update a sh:NodeShape ; sh:targetClass role:ADAPT_UPDATE ;
+ sh:property [ sh:path r:USED ; sh:class role:ADAPT_POLICY ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path r:GENERATED ; sh:class role:ADAPT_POLICY ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path (r:USED p:policy_sha256) ; sh:equals p:read_digest ] ;
+ sh:property [ sh:path (r:GENERATED p:policy_sha256) ; sh:equals p:next_digest ] ;
+ sh:property [ sh:path (r:USED p:revision) ; sh:lessThan p:next_revision ] ;
+ sh:property [ sh:path (r:GENERATED p:revision) ; sh:equals p:next_revision ] ;
+ sh:or ( [ sh:property [ sh:path p:reward ; sh:hasValue 1 ], [ sh:path p:predicts_pass ; sh:equals p:observed_pass ] ]
+         [ sh:property [ sh:path p:reward ; sh:hasValue 0 ], [ sh:path p:predicts_pass ; sh:disjoint p:observed_pass ] ] ) .
+
+a:FeedbackSource a sh:NodeShape ; sh:targetClass role:ADAPT_UPDATE ;
+ sh:property [ sh:path r:TRAINED_INPUT ; sh:class role:ADAPT_TRAIN_INPUT ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path (r:TRAINED_INPUT p:source_sha256) ; sh:equals p:source_sha256 ] ;
+ sh:or ( [ sh:property [ sh:path p:arm ; sh:in ("base" "legacy") ],
+                       [ sh:path p:oracle ; sh:hasValue "commonjs" ],
+                       [ sh:path (r:TRAINED_INPUT p:commonjs) ; sh:equals p:observed_pass ] ]
+         [ sh:property [ sh:path p:arm ; sh:hasValue "new" ],
+                       [ sh:path p:oracle ; sh:hasValue "module" ],
+                       [ sh:path (r:TRAINED_INPUT p:module) ; sh:equals p:observed_pass ] ] ) .

@@ -1398,11 +1398,24 @@
         {
           "id": "feedback",
           "path": "ontology/queries/hswm_w_syntax_2026-12-09/feedback.rq"
+        },
+        {
+          "id": "adaptation",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation.rq"
+        },
+        {
+          "id": "adaptation-learning",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-learning.rq"
+        },
+        {
+          "id": "adaptation-support",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-support.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
-        "ontology/queries/hswm_w_syntax_2026-12-09/shapes.ttl"
+        "ontology/queries/hswm_w_syntax_2026-12-09/shapes.ttl",
+        "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-shapes.ttl"
       ],
       "anchor_routes": [
         {
@@ -1414,6 +1427,13 @@
           "uid": "sym:Concept:hswm-bhgman-spirit",
           "entry": "bhgman",
           "sha256": "2533b28dd0ddb26df2c54bec042569417d624289ce37df519f5003324ca2a369"
+        }
+      ],
+      "additional_sources": [
+        {
+          "id": "syntax-adaptation",
+          "bundle": "ontology/development/HSWM_W_SYNTAX_ADAPTATION_2026-12-09.v1.json",
+          "sha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72"
         }
       ]
     },

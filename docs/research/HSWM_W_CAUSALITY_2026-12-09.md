@@ -95,3 +95,26 @@ node _research/w_recovery_causality_v1/syntax-goal-native.mjs "$RECEIPT"
 ```
 
 HSWM 루트의 `hswm-workspace query w-syntax effects`는 네 정책의 짝지은 정답·회복·회귀를, `query w-syntax feedback`은 19개 보상 조건의 두 입력군별 위임과 정답을 돌려준다. `follow w-syntax --uid sym:Concept:hswm-bhgman-son`과 `follow w-syntax --uid sym:Concept:hswm-bhgman-spirit`은 비행기맨 프로그램의 판단·관측 소유자 판본을 가리킨다. 이 실험에서는 성자의 비교 기준을 SPARQL로 읽고 Python 관측기가 Node의 구문 검사 결과를 수집했다. [네이티브 그래프](../../ontology/development/HSWM_W_SYNTAX_2026-12-09.v1.json)
+
+## 새 검사 목표의 피드백을 받은 W의 회복 실험
+
+앞 표에서 ES 모듈 성적이 7/15로 떨어진 뒤, 이번에는 상위 W가 새 검사 결과로 실제 학습하게 했다. Test262 원본 4개의 코드·템플릿 쌍 8개로 공통 W r8을 만들고, 같은 내용 지문과 저널 머리를 가진 두 저장소로 분기했다. 다음 Test262 원본 8개의 쌍 16개에서 두 조건 모두 ES 모듈 요청과 같은 탐색 규칙을 사용했다. 기존 보상 조건은 CommonJS 구문 검사로, 새 보상 조건은 ES 모듈 구문 검사로 각자 선택한 행동을 채점해 매번 다음 판본을 반영했다. 마지막 평가는 학습 파일과 겹치지 않는 기존 Node.js 파일 15개에서 진행했다. [사전 계획](../../_research/w_recovery_causality_v1/syntax-adaptation-protocol.md)
+
+| 평가 조건 | 사용한 상위 W | CommonJS 정답 | ES 모듈 정답 | ES 모듈에서 r8 대비 회복 / 회귀 |
+|---|---:|---:|---:|---:|
+| 동결 | 공통 r8 | 15/15 | 7/15 | 기준 |
+| 기존 보상으로 추가 학습 | 기존 보상 r24 | 15/15 | 7/15 | 0 / 0 |
+| 새 보상으로 추가 학습 | 새 보상 r24 | 15/15 | 7/15 | 0 / 0 |
+
+**판본과 선택 점수는 바뀌었고 평가 위임은 15개 모두 같았다.** 추가 학습 중 두 조건의 보상은 4건, 선택은 1건에서 달랐다. 학습 보상 합은 각각 16/16과 12/16이었다. 서로 다른 r24를 새 프로세스가 15회씩 읽었다. 평가 코드 그룹의 네이티브 선택 점수 차이(`contextual − bias`)는 동결 +0.4167, 기존 보상 +0.5374, 새 보상 +0.3681이었다. 새 보상으로 격차가 줄었어도 세 조건 모두 `contextual`을 선택했다. 사전 기준인 ES 모듈 정답 1건 이상 순증·회귀 0건에 미달했다. [실제 정책·피드백·프로세스 관측 그래프](../../evidence/hswm_w_causality_2026-12-09/0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e.jsonld)
+
+왜 같은 선택이 유지됐는지 보려면 입력 특징과 정답 분포를 함께 봐야 한다. 추가 학습의 코드 그룹은 모두 같은 특징 벡터였지만 ES 모듈 구문 검사에서 **3/8**만 허용됐다. 평가의 코드 그룹은 같은 벡터에서 **8/8** 허용됐다. 템플릿 그룹은 각각 **8/8**, **7/7** 허용됐다. 요청에는 새 목표가 들어갔고 상위 W가 읽는 수치 특징은 기존 세 좌표로 고정했다. 같은 특징 안에서 구문 유효성을 가를 정보가 부족하다는 진단을 지지한다. 이 표본에서 정보 부족과 학습 분포의 기여를 각각 떼어 낸 실험은 아직 없다.
+
+하위 응답은 판본이 고정된 실제 보관 예측을 사용했다. 두 출처의 하위 정책 저널 머리와 근거 지문을 별도로 대조했다. 상위 선택·네이티브 반영·다음 프로세스의 읽기는 이번에 실행했다. 격리 저장소에서 정책을 40회 갱신했고(공통 8, 두 조건 각 16), 평가 프로세스 세 개에서 현재 정책을 45회 읽었다. 새 모델 호출과 공유 W 쓰기는 0회다. Node v24.20.0에서 서로 다른 입력 39개를 두 목표로 구문 검사했다. 원 요청·응답·측정·후속 정책 객체 40개의 내용과 수치를 독립 검산했다. 최초 저장소 복제는 하드링크를 보존하지 않아 네이티브 저널이 거부했다. 각 복사본 내부의 링크 관계를 보존하자 두 분기가 같은 r8에서 재개됐다. [실행기](../../_research/w_recovery_causality_v1/syntax_adaptation.py) · [원 객체 검산기](../../_research/w_recovery_causality_v1/check_syntax_adaptation.py)
+
+HSWM 루트에서 `hswm-workspace query w-syntax adaptation`은 네 짝대조, `adaptation-learning`은 행동·관측 보상·전후 W 40건, `adaptation-support`는 입력군별 구문 승인 수를 반환한다. 공개 근거의 재검산과 새 격리 실행에는 다음 명령을 사용한다. `WORK`는 POSIX 하드링크를 지원하는 실험 전용 디렉터리다. 새 실행은 자체 실행 ID와 내용 지문을 생성한다. 관리 실행의 원 저널 보관 파일 SHA-256은 `540a6b978e8581f9fff4df1bfc06790535725bc2bb1a01ad768bcb3bd0978086`이다.
+
+```sh
+python3 -B _research/w_recovery_causality_v1/check_syntax_adaptation.py --cache "$WORK/source-cache" --fetch
+python3 -B _research/w_recovery_causality_v1/syntax_adaptation.py --cache "$WORK/source-cache" --stores "$WORK/new-journals" > "$WORK/new-result.jsonld"
+```

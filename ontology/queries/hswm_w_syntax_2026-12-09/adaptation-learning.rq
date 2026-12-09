@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?arm ?case ?goal ?branch ?reward ?priorRevision ?nextRevision ?prior ?next ?outcome ?lowerTrace WHERE {
+  ?u p:arm ?arm ; p:source_sha256 ?case ; p:oracle ?goal ; p:branch ?branch ; p:reward ?reward ;
+     p:feedback_sha256 ?outcome ; p:lower_trace ?lowerTrace ; r:USED ?before ; r:GENERATED ?after .
+  ?before p:revision ?priorRevision ; p:policy_sha256 ?prior .
+  ?after p:revision ?nextRevision ; p:policy_sha256 ?next .
+} ORDER BY ?arm ?priorRevision

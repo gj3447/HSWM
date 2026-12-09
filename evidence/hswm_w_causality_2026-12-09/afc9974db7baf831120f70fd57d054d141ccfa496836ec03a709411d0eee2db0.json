@@ -1,0 +1,542 @@
+{
+  "report": "3d580d9a85507ffbb26d6c28e3a11656fa0cf4e1be34168f401c2643a1d5b421",
+  "manifest": "1c5c85098c2c63f3c515fd4daa091e80b5e99bf3f77e47742a3a9ed57475b753",
+  "bindings": {
+    "bias": {
+      "owner": "owner:context-test",
+      "policyKey": {
+        "schemaVersion": "context-test-v1",
+        "lineageId": "finite-loop",
+        "atomUid": "policy:coalition-outcomes",
+        "revisionId": 1
+      },
+      "head": "49a583c1e30cf0d2876fb91dcf9d78fac66ee6326ad5c15e71e193dc1effdb9e",
+      "evidenceSha256": "ab3bbda3a51320cd45a0c46316cff77c535532d4550c33f99611b47c17ae3efd"
+    },
+    "contextual": {
+      "owner": "owner:context-test",
+      "policyKey": {
+        "schemaVersion": "context-test-v1",
+        "lineageId": "finite-loop",
+        "atomUid": "policy:coalition-context",
+        "revisionId": 1
+      },
+      "head": "0ad3d1abff3215c273faa604ebaf4cdc5ee02e2eeda6515306aec1c54a22df67",
+      "evidenceSha256": "645f97742cc6d72528e7c69c8ca745e63a05bdc552cee5d523e92724609a7749"
+    }
+  },
+  "rows": [
+    {
+      "sha": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+      "size": 556,
+      "blob": "cc97904bc895af8280358c37013e5a2847b9a270",
+      "path": "test/language/module-code/export-default-function-declaration-binding-exists.js",
+      "origin": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+      "originSize": 556,
+      "originBlob": "cc97904bc895af8280358c37013e5a2847b9a270",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "d7f1af56ee5bbf52ac54a7bf91774221b007674bd73bffff5bb4c96cbf467d6e",
+          "upperTrace": "301b7025680d028ed1197f6ca495b7cdece3a51c60e70d3485f18f1dda237b3d"
+        }
+      }
+    },
+    {
+      "sha": "25e1e84d95c921dd1940d1708986b3a64175d7a228f55f017d7dab176c9eb3a5",
+      "size": 562,
+      "blob": "4481c08661a988d6e03409de5dfdc93f60e17a73",
+      "path": "test/language/module-code/export-default-function-declaration-binding-exists.js",
+      "origin": "bbe2acaa3668ea6b180f8da0ec42b303896a6e5cb6bcf2a61e954a8e0ab30d91",
+      "originSize": 556,
+      "originBlob": "cc97904bc895af8280358c37013e5a2847b9a270",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "contextual": {
+          "prediction": "0",
+          "trace": "c683ddf27505f48d09927f7e4c2e37ec30caf119389816b0d2a806f273a8cb4b",
+          "upperTrace": "c6be9e71b45a0c563e410bb7d3e35eaf74ed68e03d1d0207b5ba56fca8e136cc"
+        }
+      }
+    },
+    {
+      "sha": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+      "size": 420,
+      "blob": "ce8853ef9aae43636f4f8c0232f4658b069197b9",
+      "path": "test/language/module-code/early-dup-export-dflt.js",
+      "origin": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+      "originSize": 420,
+      "originBlob": "ce8853ef9aae43636f4f8c0232f4658b069197b9",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "contextual": {
+          "prediction": "0",
+          "trace": "db26cceaa673af7ae3f0278778e12863bd94c70341a99edbc1237e9a89374613",
+          "upperTrace": "bd0c3c9bf0f616ee6cd8175304af19b0f823e7b29385f7400879e4a22a1a178a"
+        }
+      }
+    },
+    {
+      "sha": "74b21129fa6baf467c06d2e3df18003cb1b3ffb424112e949d65219e5b152544",
+      "size": 426,
+      "blob": "06f8fbb69e647da4701317dd93a9d483d5ab8c39",
+      "path": "test/language/module-code/early-dup-export-dflt.js",
+      "origin": "4e3b96290553bee9582fcbb7f341f50aef504f8787a31d184b0cb97a1fb3f4e2",
+      "originSize": 420,
+      "originBlob": "ce8853ef9aae43636f4f8c0232f4658b069197b9",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "dd884df3f0b6867429cc3e1e63cec67ef2385a89e20e36acbd970ffa2bfe5f10",
+          "upperTrace": "4f09640bfc872ef38f360c2ec4d8f74afd30b47f82db4f2152dba94649aad635"
+        }
+      }
+    },
+    {
+      "sha": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+      "size": 933,
+      "blob": "6f40586228d286cb7fb8900474c7e1e36d1036b7",
+      "path": "test/language/module-code/instn-local-bndng-export-fun.js",
+      "origin": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+      "originSize": 933,
+      "originBlob": "6f40586228d286cb7fb8900474c7e1e36d1036b7",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "contextual": {
+          "prediction": "0",
+          "trace": "7af9100886156e2ca7504d9e655ee18b73be880943272708ae28f612f0457c52",
+          "upperTrace": "339f85008af2412d0fd57be1b06bc952c68a87748d5a192a7a9b32d1f638af2e"
+        }
+      }
+    },
+    {
+      "sha": "74ff8a6f08edbeb3b667fb98236a210b1a148b07ccb77a7b872bef82fd80ee4a",
+      "size": 941,
+      "blob": "e1fcc33b2145406d29ed212351edc135bc0db9e0",
+      "path": "test/language/module-code/instn-local-bndng-export-fun.js",
+      "origin": "be65219f980262e66b8dc796d9f86cb60700ec2ed2ad9082ca1b82cf30cdd9ee",
+      "originSize": 933,
+      "originBlob": "6f40586228d286cb7fb8900474c7e1e36d1036b7",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "e98206a791ab78b1dc0d93fc577474cea8f22af70c14a005b7ac70c384ebbdbe",
+          "upperTrace": "5fa628a8795caf36611b4f8cf45d45767658310c13e8605a6c8b46e55d680348"
+        }
+      }
+    },
+    {
+      "sha": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+      "size": 358,
+      "blob": "224811b4a8b3ab8b7a6b7e4de35641efe020df00",
+      "path": "test/language/module-code/parse-err-decl-pos-export-try-try.js",
+      "origin": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+      "originSize": 358,
+      "originBlob": "224811b4a8b3ab8b7a6b7e4de35641efe020df00",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "contextual": {
+          "prediction": "0",
+          "trace": "ff17cafec4e5aefc867fa6c12e2345737a82b38694d8e7580e8e696075df72e5",
+          "upperTrace": "e1c44c1a6dd66b8a2a230dc9754301a2646b9b3367c7252a71e7eb9577baf607"
+        }
+      }
+    },
+    {
+      "sha": "e8a7decda455cf4c005904d2d8ba630f2247697c049e22fd1320fe2084607a76",
+      "size": 366,
+      "blob": "2241a1aff3e784879de6430d060d1caa1afb24bc",
+      "path": "test/language/module-code/parse-err-decl-pos-export-try-try.js",
+      "origin": "3a568259eecfb0598f8c6305b7664e6ddae1af03fdfa1670b4c8e1b9e4828232",
+      "originSize": 358,
+      "originBlob": "224811b4a8b3ab8b7a6b7e4de35641efe020df00",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "5c6ddf3bd9683904ca811c1cbd56044abf1b606a73696f61dd569e5c4c3f063f",
+          "upperTrace": "d12d94f6c1dd29d99a5965081e8b6b4de868cf08b9990857833d0035c99fd492"
+        }
+      }
+    },
+    {
+      "sha": "65ebe620436c09c8be4d37528ffa9d367d3419852af2b3cf285533d855c9f1cc",
+      "size": 1012,
+      "blob": "b3293e0ea945e6638f5d54f7e888241256d691ab",
+      "path": "test/language/module-code/instn-iee-err-dflt-thru-star-as.js",
+      "origin": "65ebe620436c09c8be4d37528ffa9d367d3419852af2b3cf285533d855c9f1cc",
+      "originSize": 1012,
+      "originBlob": "b3293e0ea945e6638f5d54f7e888241256d691ab",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "44336ff3aacab06f60980a2e1bf2a37966391fa23f01d77a215e2a65f0c2998b",
+          "upperTrace": "864dc878829539c4235717d5e137aba88d28f656406706a5f25aefb418cd67d6"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "19ecff80bd3eda36ddab058a7d694ce8dfa3e0c0065b9f42704139b39c52ca98",
+          "upperTrace": "1ec4659574c71390dc4f7fefeb25e1ab9894d22479b81a2ebf616a7a9a47aabc"
+        }
+      }
+    },
+    {
+      "sha": "a458b3efc618479105021ecbd2436b23c45abffd127ff4ed3636dd4a20314c24",
+      "size": 1018,
+      "blob": "4b63c166df34d0ccd67242c8fde1262632050622",
+      "path": "test/language/module-code/instn-iee-err-dflt-thru-star-as.js",
+      "origin": "65ebe620436c09c8be4d37528ffa9d367d3419852af2b3cf285533d855c9f1cc",
+      "originSize": 1012,
+      "originBlob": "b3293e0ea945e6638f5d54f7e888241256d691ab",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "b0649c69a7e2bdb3a45528d96d580825641d193b017d55cdb61f74251c7e08b4",
+          "upperTrace": "7b3920ad0b2a2c9eb6efb2cc942f67113ece248ce52d67ef474ccd2df9986d3a"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "678b7399497dd4c99ebad4254092ad880a7f24a1a81c611d7e76261ba1e0804f",
+          "upperTrace": "7851b471c006414f85374dd04c2bc47325ceb3d637015d341463e88327f3df9b"
+        }
+      }
+    },
+    {
+      "sha": "741df6cfa5fb8914617c5f772dbe9d0b05195d321692183dc59f99433b44030d",
+      "size": 366,
+      "blob": "d2c5ccaedebd06657321351b1679f7660a1f6400",
+      "path": "test/language/module-code/parse-err-export-dflt-const.js",
+      "origin": "741df6cfa5fb8914617c5f772dbe9d0b05195d321692183dc59f99433b44030d",
+      "originSize": 366,
+      "originBlob": "d2c5ccaedebd06657321351b1679f7660a1f6400",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "d2d73a5bc6ddec92b2beab9c63d5bde037e9ecfee7705ca4ba92a72052fb591c",
+          "upperTrace": "2e45cb7ed9fd46b26445f27bff33ff212730841c89db35d8d136c2047f490171"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "d413495400f73319392ef063ce213f399b14735f4c840df1b91d80976b9ed8f5",
+          "upperTrace": "925bbd05769ef90d5ac1807b84479fe2e67f5e30bed98f05dee58541363b9317"
+        }
+      }
+    },
+    {
+      "sha": "7f7f0c8d3a175d982e9fa42f8ffe45d851a6e78e436a375107f3ba6c708221e9",
+      "size": 372,
+      "blob": "7983fce32013246cafa89d23952fd3a710147212",
+      "path": "test/language/module-code/parse-err-export-dflt-const.js",
+      "origin": "741df6cfa5fb8914617c5f772dbe9d0b05195d321692183dc59f99433b44030d",
+      "originSize": 366,
+      "originBlob": "d2c5ccaedebd06657321351b1679f7660a1f6400",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "cc80c75132ca3dc571641613e8c6e65f0f3210d92a1fa48c1bf723333cd8285b",
+          "upperTrace": "33c4fa50550dcb15f245d79d0653867874b005b87e2bfd6ead4d4251035137d2"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "9713c1558777a50ba48343bf3b7088b0506b17c5cc92f31174fabc5162ceb178",
+          "upperTrace": "4ed8d75f86699b8309a0089009a40d9412c3a526e63bf391d78a605569319970"
+        }
+      }
+    },
+    {
+      "sha": "cdbef6d4d8e357472675cb56b0f9799a32035a3ebd1551169b533d5330d4c1a7",
+      "size": 427,
+      "blob": "652b1cc76ff3144b8e9b11763f7c3b9ac97ac5b9",
+      "path": "test/language/module-code/eval-export-dflt-fun-named-semi.js",
+      "origin": "cdbef6d4d8e357472675cb56b0f9799a32035a3ebd1551169b533d5330d4c1a7",
+      "originSize": 427,
+      "originBlob": "652b1cc76ff3144b8e9b11763f7c3b9ac97ac5b9",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "14903c73c84b6bcf644f5128763197689835daf72000ee4a3626673f94e91b89",
+          "upperTrace": "145e3013e7a5fec2e82990729ef933f45012e2e8c3601fae7464b5698caf8f33"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "4059fb46a1dd4cf916f1da4325bfd4e1b401998334174107f7e9901f83f7215e",
+          "upperTrace": "eac56394e566536663cdc0d28ffb6e292766da458f8330b618175d7e9faf0ac2"
+        }
+      }
+    },
+    {
+      "sha": "b0235d0875bb294d0c9215247833bb633cb83082722c8c5d0fe87c61ac6f095b",
+      "size": 433,
+      "blob": "87c55469e5f8a8f252f83d2492ac4a15cfe8be8d",
+      "path": "test/language/module-code/eval-export-dflt-fun-named-semi.js",
+      "origin": "cdbef6d4d8e357472675cb56b0f9799a32035a3ebd1551169b533d5330d4c1a7",
+      "originSize": 427,
+      "originBlob": "652b1cc76ff3144b8e9b11763f7c3b9ac97ac5b9",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "7a49e3541a53e7b08e6669c980e9efdd9210c6618e8ac10c8cd9418cb03acae2",
+          "upperTrace": "fbde97eddb0b56280b32e7398b17a2a357decba13637568cc93529e6d06ce694"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "c08fa30268b73e6729fd747807f335b4de2ba10a74eac50340e968b981a21f38",
+          "upperTrace": "2f9e228505422e5de7eee73943aa9089d8d8e1eefe055366c2a6f3c4ad3822f1"
+        }
+      }
+    },
+    {
+      "sha": "ab8509b914794616ddbf8c86923d2378243c2f33f5ba28b96369139ee6052cf8",
+      "size": 559,
+      "blob": "5c21bd73b24e37dae3710e82646080b87b63e70d",
+      "path": "test/language/module-code/export-default-generator-declaration-binding-exists.js",
+      "origin": "ab8509b914794616ddbf8c86923d2378243c2f33f5ba28b96369139ee6052cf8",
+      "originSize": 559,
+      "originBlob": "5c21bd73b24e37dae3710e82646080b87b63e70d",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "e92de167086b67ff3701e0fc42e3e57434a8d980da02dbd6fb3bdddd497b96c7",
+          "upperTrace": "8b95a03057c51cd8b330ead195626613d8d2c58dc9940c27a469488939f24a46"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "2874ece87d286e2ead259d99904597fd410928bf5e360da7692ad3dee349fe9e",
+          "upperTrace": "9dcaec72e410125ed2175fe5b23a99ec0cebd71c0c5e06b04351d77f95f2b3a8"
+        }
+      }
+    },
+    {
+      "sha": "41f7a11d8dc5c2f75d85fa607440a303403f6741ca59838e32fdf49dd97c5800",
+      "size": 565,
+      "blob": "8adc17236feeb34fa624ae92a46a6da94423abe5",
+      "path": "test/language/module-code/export-default-generator-declaration-binding-exists.js",
+      "origin": "ab8509b914794616ddbf8c86923d2378243c2f33f5ba28b96369139ee6052cf8",
+      "originSize": 559,
+      "originBlob": "5c21bd73b24e37dae3710e82646080b87b63e70d",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "bd999f65336bac0e55a394dd49debfd17e3a3f566ae70d6a9768e88b2aeac30e",
+          "upperTrace": "7d6f9f3d870658d891ee91ee866458e1c7a66af2a633d74f96f9cb9f9f4dc0d0"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "08fed953dda0feb93ede8d9a9fed8918eb1e95c26305a5415da5977b8c16efc4",
+          "upperTrace": "301a5ee9f8ee3c6e4bd05bcdb77aa66f8b5151504639b02b8b7effa3cb1ee4a8"
+        }
+      }
+    },
+    {
+      "sha": "d450569ab7fff8376b2c4120d4aa9c3604e9488730d99b7dc49440c9d0880c99",
+      "size": 957,
+      "blob": "bcb10b78a2f909de6976ff0748766dd69bfc15f6",
+      "path": "test/language/module-code/instn-local-bndng-export-gen.js",
+      "origin": "d450569ab7fff8376b2c4120d4aa9c3604e9488730d99b7dc49440c9d0880c99",
+      "originSize": 957,
+      "originBlob": "bcb10b78a2f909de6976ff0748766dd69bfc15f6",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "ce3452356d6ffe98f8b3351e389a21f63d63e6cd8435a2c15a025ea32d232f77",
+          "upperTrace": "ec44b915f7016243c4407b01fd6c5580482672e3e9296a67ea4ef389db974339"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "d3809f6706df21558a79380349895c27c9321e0768ebb5ebaad16c338c583e08",
+          "upperTrace": "e8a7a45d5435e01077f57f9956f1f7bf08f97af7be8cc9756f0aecd55161c9e0"
+        }
+      }
+    },
+    {
+      "sha": "4550505836c6148c1b13a66146f76263530e88e46190bb7ef5a021f938de8e6b",
+      "size": 965,
+      "blob": "e9de6c13026467243efa59f50c5474beed4f653b",
+      "path": "test/language/module-code/instn-local-bndng-export-gen.js",
+      "origin": "d450569ab7fff8376b2c4120d4aa9c3604e9488730d99b7dc49440c9d0880c99",
+      "originSize": 957,
+      "originBlob": "bcb10b78a2f909de6976ff0748766dd69bfc15f6",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "8672442895f46db301095ef039e7704f350013dda32f95af2effdf1764ba0423",
+          "upperTrace": "f31218e23f76f6f074659f548fc70c632c583e5d4fdff7daf92f88e685ec618a"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "2905d8e08e7f72d3401836d00728d54051f0229828f786f9a587ddf830d281c3",
+          "upperTrace": "48ce23149cfc2205815d547e79512bd2ee0a74012824a8a0fd02c41fd6312899"
+        }
+      }
+    },
+    {
+      "sha": "7e4ca7c13a3c4707a4d1f8c1527f3a59c91a4b171aef7fb55aa47ce036076e82",
+      "size": 801,
+      "blob": "89f92c2df9352e9763a5b217fabbb5336ae37707",
+      "path": "test/language/module-code/parse-err-semi-dflt-expr.js",
+      "origin": "7e4ca7c13a3c4707a4d1f8c1527f3a59c91a4b171aef7fb55aa47ce036076e82",
+      "originSize": 801,
+      "originBlob": "89f92c2df9352e9763a5b217fabbb5336ae37707",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "550a2d66433d7f44c56c53447ccd57c86d052efb52b55644340dec6787a06b1d",
+          "upperTrace": "ebb76e0748dd2d435b6e9802babf3427fe5f5a639b8c2b6d8842748a77a4f2fa"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "59546b6b0e35c773ca80744937095ffa307a2b9af0250a4b570c03749215e8a0",
+          "upperTrace": "ee3b7bb2740d9917301a9c62694bde008d5f79037dc4c6d17eefc5f876a458ed"
+        }
+      }
+    },
+    {
+      "sha": "ddac9f41f678ff6126adc7e0e0b32e051b5fc5bf949dbfa14adff8e014205375",
+      "size": 807,
+      "blob": "1b16ca7e8b5ccbef08fd0de5c9ac86c5ddb965f4",
+      "path": "test/language/module-code/parse-err-semi-dflt-expr.js",
+      "origin": "7e4ca7c13a3c4707a4d1f8c1527f3a59c91a4b171aef7fb55aa47ce036076e82",
+      "originSize": 801,
+      "originBlob": "89f92c2df9352e9763a5b217fabbb5336ae37707",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "1ce28cfb1463600e856b6aee104b1dd912dde470a7b05038236e0f328e6f5706",
+          "upperTrace": "a53894d04ca52caf6f6ca964febe38861c5eaf278fe5b5cc8d81ab852c6163ee"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "4b6429c419e5b4e5f169ba20dd446369323a0025d4340f4b90f81b55de6d5310",
+          "upperTrace": "bd6f40a6f033505c0c0279f8483a37420f7e27acfb6a1e8f67d007ab6ca3d4c1"
+        }
+      }
+    },
+    {
+      "sha": "2d7f5a05304ba7dbfb66c6f811070ab1bc679066cc056269fb8825b58f545100",
+      "size": 370,
+      "blob": "7da10ffa4020f5393d0cbea8310dc284d2d5b962",
+      "path": "test/language/module-code/parse-err-decl-pos-export-try-catch-finally.js",
+      "origin": "2d7f5a05304ba7dbfb66c6f811070ab1bc679066cc056269fb8825b58f545100",
+      "originSize": 370,
+      "originBlob": "7da10ffa4020f5393d0cbea8310dc284d2d5b962",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "6023523909cf91c05c9fe028d4b58eaa0e5ab2643fb2445d6c15a320b142f7a5",
+          "upperTrace": "9d8f1fdd7891f45aa5983cb33116a1e6b088ceaeeaaf1cd3ab9787c9e7883c98"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "3f7a003e20f59983a32d6aa6e1e7e0238113c769ea78f0f89dc7dbfddc6170d3",
+          "upperTrace": "fb379840fdeca1400343a595425b994eb1cea6c60cc0e5dde83cc2dc3f896fd7"
+        }
+      }
+    },
+    {
+      "sha": "855adbd06f092636f9d746aabacb1df9ababcf3cc1fdb872a0100615ec1af8c2",
+      "size": 378,
+      "blob": "4c34157f2dd39cbe4760dfab45b9e2290a8b546a",
+      "path": "test/language/module-code/parse-err-decl-pos-export-try-catch-finally.js",
+      "origin": "2d7f5a05304ba7dbfb66c6f811070ab1bc679066cc056269fb8825b58f545100",
+      "originSize": 370,
+      "originBlob": "7da10ffa4020f5393d0cbea8310dc284d2d5b962",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "d7cf25820fa29cb85cbffb4e5720da94e070a4210f5444504f8f4fa8f66d74b0",
+          "upperTrace": "058d79008a837e550ae6ef28c5cbe9a9bb44ea9f6971f2a1117a0abf674d03c0"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "235f6ec4caca2334e295b2a8064b79505f8aa0aeefa93f7f4ff1cd33f31a66b2",
+          "upperTrace": "ae2444f253744faf7fb28fd0325413c71aaf66fd01af03f2654a14d09925db2e"
+        }
+      }
+    },
+    {
+      "sha": "d6e7393a6a22395ae2e425b72df80f9928db6155cdbf873e9b35d31ff3878161",
+      "size": 550,
+      "blob": "bbce1520bdb444f03f6404590e832e0c40b0d143",
+      "path": "test/language/module-code/export-expname-unpaired-surrogate.js",
+      "origin": "d6e7393a6a22395ae2e425b72df80f9928db6155cdbf873e9b35d31ff3878161",
+      "originSize": 550,
+      "originBlob": "bbce1520bdb444f03f6404590e832e0c40b0d143",
+      "inside": 0,
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "b398d67dcfad636922f20e6d26464005955431096a7274083d25c3db769038c8",
+          "upperTrace": "ca646c17f2955c65c984bbd6aa485199f2ce0a9b3328b085c230853ee455725a"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "77560d835417f5ace3791d52fbb12cdbe8024d3c9ab2a5fd820e0403121ec6a6",
+          "upperTrace": "88377b89715abad383532ee4114f17c8e4ef82a4bafdf7fbae7128541b6a9d33"
+        }
+      }
+    },
+    {
+      "sha": "2de585d1d7fcbd78502bb08e7f9158fd30c23d18567e20d3879b08b64734bdd4",
+      "size": 557,
+      "blob": "9d3b9b8aa1d2956f968564bc32f99c24da91ac85",
+      "path": "test/language/module-code/export-expname-unpaired-surrogate.js",
+      "origin": "d6e7393a6a22395ae2e425b72df80f9928db6155cdbf873e9b35d31ff3878161",
+      "originSize": 550,
+      "originBlob": "bbce1520bdb444f03f6404590e832e0c40b0d143",
+      "inside": 1,
+      "recordedExit": 0,
+      "forecasts": {
+        "bias": {
+          "prediction": "1",
+          "trace": "1faa005ad649817e2251deec4f6ef4c3bc3e3d4036feb8e36a46765a4488f274",
+          "upperTrace": "0fdfe284d0387ba58c75c0614474edf9c49c1bf4245403f942f70897e02d36fa"
+        },
+        "contextual": {
+          "prediction": "0",
+          "trace": "c150369bd06a13271b4b70f0a93653aa373a16048607e989498b2732e8d2ed15",
+          "upperTrace": "692477ec9c0cedb915c70e9a4cebc63718cc9ba932648a841e5b874a990a6c8b"
+        }
+      }
+    }
+  ]
+}

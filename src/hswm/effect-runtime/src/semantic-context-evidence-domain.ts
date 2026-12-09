@@ -5,6 +5,10 @@ import { ContextSpecSchema, contextError } from "./semantic-context-domain.js"
 
 const text = (maximum: number) => Schema.NonEmptyString.pipe(Schema.maxLength(maximum))
 const digest = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/))
+export const EvidencePresentationSchema = Schema.Literal("source_evidence_tail", "evidence_action_compact")
+export type EvidencePresentation = typeof EvidencePresentationSchema.Type
+export const EvidenceResourceScopeSchema = Schema.Array(text(512)).pipe(
+  Schema.minItems(1), Schema.maxItems(64), Schema.filter(resources => new Set(resources).size === resources.length))
 export const EvidenceStepSchema = Schema.Struct({
   contract: Schema.Literal("hswm-evidence-step/v1"),
   resource: text(512),
@@ -59,14 +63,18 @@ export interface VisitedEvidence {
   readonly sha256: string
   readonly text: string
 }
-export const inspectEvidenceAction = (prediction: string, step: EvidenceStep, visited: ReadonlyArray<VisitedEvidence>) => Either.gen(function* () {
+export const inspectEvidenceAction = (prediction: string, step: EvidenceStep, visited: ReadonlyArray<VisitedEvidence>, allowedResources?: ReadonlyArray<string>) => Either.gen(function* () {
   if (prediction.length > 16384) return yield* Either.left(contextError("ACTION_INVALID", "Bounded action JSON required"))
   const raw = yield* Either.try({ try: () => JSON.parse(prediction) as unknown,
     catch: () => contextError("ACTION_INVALID", "Prediction must contain one typed JSON action") })
   const action = yield* Schema.decodeUnknownEither(EvidenceActionSchema)(raw, { onExcessProperty: "error" })
     .pipe(Either.mapLeft(() => contextError("ACTION_INVALID", "Unknown action, extra fields or invalid citation shape")))
-  if (action.action === "FOLLOW" && !step.edges.some(e => e.id === action.edgeId))
-    return yield* Either.left(contextError("EDGE_NOT_LOCAL", "Only an exact outgoing edge of the visited step may be followed"))
+  if (action.action === "FOLLOW") {
+    const edge = step.edges.find(edge => edge.id === action.edgeId)
+    if (!edge) return yield* Either.left(contextError("EDGE_NOT_LOCAL", "Only an exact outgoing edge of the visited step may be followed"))
+    if (allowedResources !== undefined && !allowedResources.includes(edge.resource))
+      return yield* Either.left(contextError("RESOURCE_OUTSIDE_SCOPE", "The selected continuation is outside the caller's resource scope"))
+  }
   if (action.action === "ANSWER") {
     for (const c of action.citations) {
       const matches = visited.filter(v => v.sourceId === c.sourceId)

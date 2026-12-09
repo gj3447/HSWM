@@ -69,6 +69,7 @@ def summarize(root, verified):
         raise ValueError("wire, token or update total differs")
     return dict(schema="hswm-live-question-traversal/v1", scope=plan["claim"], model=plan["model"],
                 checkpoint=plan["checkpoint"], plan_sha256=pin, checker_output_sha256=sha(verified),
+                **({"presentation": plan["presentation"]} if "presentation" in plan else {}),
                 runner_sha256=plan["runnerSha256"], criterion_sha256=plan["terminalCriteria"]["sha256"],
                 calls=calls, tokens=tokens, process_evidence=check["processEvidence"], reuse=check["policyReuse"],
                 scalar=check["terminalEvidence"]["paired"]["scalar"], qualified=check["terminalEvidence"]["paired"]["qualified"],

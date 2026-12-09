@@ -225,3 +225,5 @@ node --test _research/multihop_activation_v1/terminal-native.test.mjs
 ## 2026-12-09 · 첫 질문별 실모델 실행
 
 훈련 두 건에서 진입 정책이 r0→r1→r2로 반영됐다. 새 평가 프로세스는 r2를 세 번 읽었고 동결·학습 조건은 모두 1/3이었다. 모든 생성이 진입점에서 보류로 끝났다. [실험 결과·원자료 지문·조회](../../docs/research/HSWM_LIVE_W_2026-12-09.md)
+
+새 행동 표시 `evidence_action_compact`는 현재 간선과 인용용 출처 ID를 마지막 판단 지시와 함께 제시한다. 예전 실모델 요청 8개의 바이트를 재현했고, 같은 프레임의 후보 요청이 연구 브랜치 판본과 일치했다. [공개 자료 조회와 비공개 원본 재현 명령](../../docs/research/HSWM_LIVE_W_2026-12-09.md#모든-보류를-원-요청과-대조한-결과) · [후속 실험 계획](action-presentation-protocol.md)

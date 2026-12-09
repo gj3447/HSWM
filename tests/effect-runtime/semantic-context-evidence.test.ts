@@ -137,3 +137,100 @@ it("rejects probability thresholds unsupported by the W selector before any call
   expect(Either.isLeft(result)).toBe(true); expect(calls).toHaveLength(0)
   expect((yield* runtime.snapshot).canonical.revision).toBe(before)
 }), s => ({ ...s, spec: { ...s.spec, minimumConfidence: 1, minimumMargin: 1 } })), 30000)
+it("binds the scoped local actions to each request and its complete native context", () => fixture(runtime => Effect.gen(function* () {
+  const allowedResources = ["root", "bridge"]
+  const follow = { action: "FOLLOW", edgeId: "left" }, abstain = { action: "ABSTAIN", reason: "no allowed continuation" }
+  const calls: string[] = []
+  const result = yield* executeEvidenceTraversal(runtime, { ...request("AUDIT"), allowedResources }, {
+    ...scripted(runtime, calls, id => id === "root" ? follow : abstain)
+  })
+  expect(result.status).toBe("ABSTAINED")
+  expect(result.allowedResources).toEqual(allowedResources)
+  expect(result.hops.map(hop => hop.stepKey.atomUid)).toEqual(["step:root", "step:bridge"])
+  expect(result.visited.map(visit => visit.sourceId)).toEqual(allowedResources)
+  for (const [index, hop] of result.hops.entries()) {
+    const wire = JSON.parse(calls[index]!)
+    const prompt = wire.messages[0].content as string
+    const trace = hop.result.execution.trace!
+    const captured = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(trace.requestContent)))
+    expect(captured.presentation).toBe("evidence_action_compact")
+    expect(captured.prompt).toBe(prompt)
+    const { sourceContract, rolePool, ...view } = JSON.parse(prompt.split("\n")[1]!)
+    const frames = view.frames.map((frame: { roles: number[] }) => ({
+      ...frame, roles: frame.roles.map(index => rolePool[index])
+    }))
+    expect({ ...view, frames, contract: sourceContract }).toEqual(captured.assembly.payload)
+    expect(JSON.parse(view.event).allowedResources).toEqual(allowedResources)
+    const lines = prompt.split("\n"), scope = JSON.parse(lines[lines.indexOf("CURRENT EVIDENCE STEP") + 1]!)
+    expect(scope).toEqual(index === 0
+      ? { resource: "root", edges: [{ edgeId: "left", resource: "bridge" }] }
+      : { resource: "bridge", edges: [] })
+    expect(prompt).not.toContain("UNVISITED_SECRET_SENTINEL")
+  }
+})), 30000)
+
+it("holds an excluded entry or follow before reading excluded evidence", () => fixture(runtime => Effect.gen(function* () {
+  const before = (yield* runtime.snapshot).canonical
+  const calls: string[] = [], reads: string[] = []
+  const tracked = { ...runtime, readContent: (c: Parameters<Runtime["readContent"]>[0]) => { reads.push(c.sha256); return runtime.readContent(c) } }
+  const scoped = { ...request("AUDIT"), allowedResources: ["root"] }
+  const ports = scripted(tracked, calls, () => ({ action: "FOLLOW", edgeId: "right" }))
+  const excluded = yield* executeEvidenceTraversal(tracked, { ...scoped, entry: evidenceExampleKey("step:decoy") }, ports)
+  expect(excluded.hops).toHaveLength(0)
+  expect(calls).toHaveLength(0)
+  const followed = yield* executeEvidenceTraversal(tracked, scoped, ports)
+  expect(followed.hops).toHaveLength(1)
+  expect(followed.hops[0]?.rejection).toBe("RESOURCE_OUTSIDE_SCOPE")
+  expect(followed.hops[0]?.result.assessment.reward).toBe(0)
+  expect(calls).toHaveLength(1)
+  for (const result of [excluded, followed]) {
+    const receipt = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(result.receiptContent)))
+    expect(receipt.status).toBe("HELD")
+    expect(receipt.allowedResources).toEqual(["root"])
+    expect(receipt.withheld).toEqual({ reason: "RESOURCE_OUTSIDE_SCOPE" })
+  }
+  expect(reads).not.toContain(before.atoms.find(atom => atom.key.atomUid === "source:decoy")!.content.sha256)
+  expect((yield* runtime.snapshot).canonical.revision).toBe(before.revision)
+})), 30000)
+
+
+it("rejects ambiguous resource scopes before transport", () => fixture(runtime => Effect.gen(function* () {
+  const calls: string[] = []
+  for (const input of [
+    { allowedResources: ["root", "root"] },
+    { allowedResources: ["root"], presentation: "source_evidence_tail" as const }
+  ]) {
+    const result = yield* Effect.either(executeEvidenceTraversal(runtime, { ...request("AUDIT"), ...input }, scripted(runtime, calls)))
+    expect(Either.isLeft(result)).toBe(true)
+  }
+  expect(calls).toHaveLength(0)
+})), 30000)
+
+it("offers all local edges with an explicit unscoped action presentation", () => fixture(runtime => Effect.gen(function* () {
+  const calls: string[] = []
+  const run = yield* executeEvidenceTraversal(runtime, { ...request("AUDIT"), presentation: "evidence_action_compact" }, scripted(runtime, calls))
+  expect(run.status).toBe("ANSWERED")
+  expect(run.answer).toBe("cyan")
+  const menus = calls.map(raw => {
+    const lines: string[] = JSON.parse(raw).messages[0].content.split("\n")
+    return JSON.parse(lines[lines.indexOf("CURRENT EVIDENCE STEP") + 1]!)
+  })
+  expect(menus).toEqual([
+    { resource: "root", edges: [{ edgeId: "left", resource: "bridge" }, { edgeId: "right", resource: "decoy" }] },
+    { resource: "bridge", edges: [{ edgeId: "left", resource: "leaf" }] },
+    { resource: "leaf", edges: [] }
+  ])
+})), 30000)
+it("refuses a candidate menu bound to an ancestor before presenting it as the current step", () => fixture(runtime => Effect.gen(function* () {
+  const calls: string[] = []
+  const run = yield* Effect.either(executeEvidenceTraversal(runtime, {
+    ...request("AUDIT"), presentation: "evidence_action_compact"
+  }, scripted(runtime, calls)))
+  expect(Either.isLeft(run)).toBe(true)
+  if (Either.isLeft(run)) expect(run.left).toMatchObject({ code: "EVIDENCE_TRAVERSAL_INVALID", detail: expect.stringContaining("Action menu context") })
+  expect(calls).toHaveLength(1)
+}), (s, node) => node.id === "bridge" ? {
+  ...s, spec: { ...s.spec, candidates: s.spec.candidates.map(candidate => ({
+    ...candidate, relationUids: [...candidate.relationUids, "rule:root:direct"]
+  })) }
+} : s), 30000)

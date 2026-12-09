@@ -14,7 +14,7 @@ import { fetchStudyBytes, studyModelRoot } from "./study-transport.mjs"
 import { verifiedTerminalAction, gradeTerminal, openTerminalCriteria, pairTerminalScores, terminalProfile } from "./terminal-evidence.mjs"
 import { checkPolicyReuse, checkWorker, studyEpisodes } from "./restart-evidence.mjs"
 
-const help = `node _research/multihop_activation_v1/evidence.mjs prepare NEW_PRIVATE_ROOT MODEL_ID USL_CHECKOUT
+const help = `node _research/multihop_activation_v1/evidence.mjs prepare NEW_PRIVATE_ROOT MODEL_ID USL_CHECKOUT [source_evidence_tail|evidence_action_compact]
 node _research/multihop_activation_v1/evidence.mjs run PRIVATE_ROOT
 node _research/multihop_activation_v1/evidence.mjs check PRIVATE_ROOT
 node _research/multihop_activation_v1/evidence.mjs inspect-usl USL_CHECKOUT
@@ -64,7 +64,8 @@ const buildCorpus = uslRoot => Effect.gen(function* () {
     navigation:unwrap(agentContext(plan,{focus:n.id,routes:[{meaning:"next",enter:"from",exit:"to"}],maxHops:1,maxResources:16,maxLinks:16,maxVisits:128})),
     edges:n.next.map((next,i)=>({id:i===0?"left":"right",link:`${n.id}_${next}`,resource:next,enteredRole:"from",exitedRole:"to",next}))}))
 })
-const prepare = (root, model, uslRoot) => Effect.gen(function* () {
+const prepare = (root, model, uslRoot, presentation = "source_evidence_tail") => Effect.gen(function* () {
+  yield* need(["source_evidence_tail","evidence_action_compact"].includes(presentation),"Unknown evidence presentation")
   yield* need(model && uslRoot && root.startsWith(resolve(".hswm-local")+"/"), "Explicit existing model, USL checkout and ignored private root required")
   const usl = resolve(uslRoot), nodes=yield* buildCorpus(usl)
   const pins = yield* io(()=>closurePins([join(dist,"semantic-context-evidence-runtime.js"),join(dist,"semantic-context-evidence-example.js"),join(usl,"dist/src/language/compiler.js"),join(usl,"dist/src/language/navigation.js")]))
@@ -74,6 +75,10 @@ const prepare = (root, model, uslRoot) => Effect.gen(function* () {
   }
   pins.push({path:resolve("src/hswm/effect-runtime/package-lock.json"),sha256:hash(yield* read("src/hswm/effect-runtime/package-lock.json"))},
     {path:join(usl,"package-lock.json"),sha256:hash(yield* read(join(usl,"package-lock.json")))})
+  if (presentation === "evidence_action_compact") {
+    const path = fileURLToPath(new URL("./action-presentation-protocol.md", import.meta.url))
+    pins.push({path, sha256:hash(yield* read(path))})
+  }
   const criterionBytes=yield* read(new URL("./terminal-criteria.v1.jsonld",import.meta.url))
   const evaluatorSha256=hash(yield* read(new URL("./terminal-evidence.mjs",import.meta.url)))
   const terminalCriteria={profile:terminalProfile,sha256:hash(criterionBytes),evaluatorSha256,
@@ -82,7 +87,7 @@ const prepare = (root, model, uslRoot) => Effect.gen(function* () {
   const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now()+7200000).toISOString()
   yield* io(()=>mkdir(root,{recursive:false,mode:0o700}))
   yield* save(join(root,"plan.json"),{contract:"hswm-evidence-study/v1",root,model,uslRoot:usl,createdAt,expiresAt,transport:studyModelRoot,
-    maximumCalls:24,maxTokens:512,maximumHops:3,nodes,cases,pins,terminalCriteria,restartEvidence:"parent-child/v1",runnerSha256:hash(yield* read(new URL(import.meta.url))),
+    maximumCalls:24,maxTokens:512,maximumHops:3,presentation,nodes,cases,pins,terminalCriteria,restartEvidence:"parent-child/v1",runnerSha256:hash(yield* read(new URL(import.meta.url))),
     checkpoint:"NOT_ATTESTED",claim:"AUTHORED_COMPOSITION_HOLDOUT_NOT_NATURAL_TASK_GENERALIZATION",programLearning:false})
   yield* save(join(root,"access.json"),{planSha256:hash(yield* read(join(root,"plan.json"))),approvalBasis:"CURRENT_USER_REQUEST",recipient:"designated gj3447 HSWM maintainer (current task)",
     visibility:"LOCAL_ONLY",purpose:"Bounded question-directed activation and native W integration",expiresAt,revoked:false,
@@ -130,6 +135,7 @@ const one = (root,p,r,arm,c,mode) => Effect.gen(function* () {
       return response
     }).pipe(Effect.mapError(e=>new r.AdaptiveExecutorError({code:"HTTP_FAILED",detail:String(e)})))}
     const result=yield* r.executeEvidenceTraversal(runtime,{entry:r.evidenceExampleKey("step:root"),question:c.question,mode,maximumHops:p.maximumHops,
+      presentation:p.presentation??"source_evidence_tail",
       maximumEvidenceBytes:8192,maximumWireBytes:393216,cell:{base_url:p.transport,model:p.model,max_tokens:p.maxTokens}}, {
       http,admit:proposal=>runtime.submit(proposal.candidate),target:key=>r.evidenceExampleTarget(key.atomUid,key.revisionId+1),
       features:(plan,step)=>Effect.succeed({encoderRevision:r.evidenceExampleConfig.encoderRevision,eventSha256:r.contextHash(plan.spec.event),
@@ -184,6 +190,8 @@ const check = root => Effect.gen(function* () {
   const evaluatorSha256=hash(yield* read(new URL("./terminal-evidence.mjs",import.meta.url)))
   const criteria=yield* checked(()=>openTerminalCriteria(p.terminalCriteria,p.cases,p.nodes,evaluatorSha256))
   const corpus=new Map(p.nodes.map(n=>[n.id,n.source]))
+  const presentation=p.presentation??"source_evidence_tail"
+  yield* need(["source_evidence_tail","evidence_action_compact"].includes(presentation),"Unknown recorded presentation")
   const rows=[...summary.rows,...summary.restart.rows], policyHops=[], terminalRows=[]
   const inventory=async directory=>{const rows=[];for(const e of await readdir(directory,{withFileTypes:true})){
     const path=join(directory,e.name)
@@ -205,6 +213,7 @@ const check = root => Effect.gen(function* () {
       const native=content=>runtime.readContent(content).pipe(Effect.map(b=>JSON.parse(new TextDecoder().decode(b))))
       const receipt=yield* native(saved.result.receiptContent)
       yield* need(receipt.answer===observed&&receipt.status===saved.result.status&&receipt.hops.length===saved.result.hops.length,"Native traversal mismatch")
+      yield* need((receipt.presentation??"source_evidence_tail")===presentation,"Traversal presentation differs from plan")
       yield* need(receipt.mode===saved.mode&&receipt.questionSha256===r.contextHash(c.question),"Traversal question or phase mismatch")
       let terminalAction=null, presented=new Map()
       for(const [hopIndex,h] of saved.result.hops.entries()){
@@ -225,8 +234,10 @@ const check = root => Effect.gen(function* () {
         yield* need(actualResponse.arm===row.arm&&actualResponse.caseId===row.caseId&&stored.prediction===trace.prediction&&r.contextHash(request.assembly)===r.contextHash(h.result.execution.assembly)&&
           request.prompt===wire.messages[0].content&&r.contextHash(wire)===r.contextHash(actualRequest)&&r.contextHash(reply)===r.contextHash(actualResponse.response)&&
           response.prediction===stored.prediction&&r.contextHash(JSON.parse(reply.choices[0].message.content))===r.contextHash(response),"Native execution differs from actual model wire")
+        yield* need(request.presentation===presentation,"Native request presentation differs from plan")
+        const rendered=yield* r.renderContextPrompt(request.assembly,presentation)
+        yield* need(rendered===request.prompt,"Native frames do not reproduce recorded wire prompt")
         if(criteria && hopIndex===saved.result.hops.length-1 && ["ANSWERED","ABSTAINED"].includes(receipt.status)){
-          const rendered=yield* r.renderContextPrompt(request.assembly,"source_evidence_tail")
           const terminal=yield* checked(()=>verifiedTerminalAction(receipt,request,response.prediction,rendered,corpus,
             id=>r.evidenceExampleKey("source:"+id)))
           terminalAction=terminal.action
@@ -264,10 +275,10 @@ const check = root => Effect.gen(function* () {
 })
 const main=args=>{
   if(args.length===0||args[0]==="--help")return Effect.succeed(help)
-  const [command,raw,model,usl]=args,root=resolve(raw??"")
+  const [command,raw,model,usl,presentation]=args,root=resolve(raw??"")
   if(command==="inspect-usl")return buildCorpus(root).pipe(Effect.map(nodes=>({status:"LOCAL_CONTEXT_BUILT_NOT_EXECUTED",nodes:nodes.length,
     edges:nodes.reduce((n,x)=>n+x.edges.length,0),contextBytes:nodes.map(n=>({id:n.id,bytes:Buffer.byteLength(JSON.stringify(n.navigation)),roles:n.navigation.links.map(l=>l.participants.map(p=>p.role)),limitsReached:n.navigation.coverage.limitsReached}))})))
-  if(command==="prepare")return prepare(root,model,usl)
+  if(command==="prepare")return args.length>5?Effect.fail(new Error(help)):prepare(root,model,usl,presentation)
   if(command==="run")return run(root)
   if(command==="audit")return audit(root)
   if(command==="check")return check(root)

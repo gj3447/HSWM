@@ -37,3 +37,26 @@ node _research/multihop_activation_v1/evidence.mjs check "$RUN" > "$TMPDIR/check
 python3 -B _research/multihop_activation_v1/live-summary.py "$RUN" "$TMPDIR/check.json" > "$TMPDIR/portable.json"
 cmp "$TMPDIR/portable.json" evidence/hswm_live_w_2026-12-09/57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66.json
 ```
+
+## 모든 보류를 원 요청과 대조한 결과
+
+훈련과 평가를 합한 8회 중 **6회**는 제작자가 명시돼 있어 다음 문서로 이동해야 했고, **2회**는 같은 미등록 물체 질문이므로 보류가 맞았다. 여섯 번 모두 정답 경로의 첫 간선이 당시 요청에 들어 있었다. 여덟 요청의 마지막 문장은 원문 복사를 지시했다. 보류 원인의 후보로 이 지시와 현재 간선의 가시성을 함께 추적한다.
+
+| 보관된 실제 요청 8건에 같은 W와 근거를 고정한 재현 | 결과 |
+|---|---:|
+| 기존 표현으로 생성했던 HTTP 본문 전체를 바이트 단위로 복원 | 8/8 |
+| 후보 표현에서 원래 역할, 순서, 규칙, 예외, 근거를 모두 복원 | 8/8 |
+| 진입점에서 명시적으로 제시한 간선 | 요청마다 `left → iven`, `right → varo` |
+| 요청 본문 총크기 | 141,614 → 95,686바이트 (32.4% 감소) |
+| 실제 후보 모델 응답 또는 공유 W 갱신 | 각 0회 |
+
+후보는 HSWM 연구 브랜치에 공개됐던 구현을 사용한다. 연구 브랜치 판본과 현재 판본을 각각 빌드해 8개의 후보 요청 지문이 전부 일치함을 확인했다. 새 표현은 순회 실행에 선택해서 넣을 수 있다. 실제 탐색에서는 현재 지점과 표시할 간선이 결속돼야 하며, 허용 목록 밖으로의 이동을 요청하면 해당 문서의 근거를 읽기 전에 보류한다. [최초 공개된 코드](https://github.com/gj3447/HSWM/commit/32401569b5a92298e0ee49cd9e43e5a0d7101bfa) · [관측 그래프](../../evidence/hswm_live_w_2026-12-09/a88338892b100ec99860d4c9e0c598c46fb4fbf740dc7b95378ca62722000b4e.jsonld)
+
+아래 첫 명령은 네이티브 패키지를 빌드한 후 공개 자료만으로 실행할 수 있다. Python 환경에 RDFLib 7과 pySHACL이 필요하다. `w-live` 그래프의 여섯 평가 단계와 두 훈련 갱신을 실제 추적 지문으로 대조한다. 두 번째 명령은 원 실험의 관리자가 비공개 보관본에서 바이트를 다시 생성할 때 쓴다.
+
+```sh
+python3 -B _research/multihop_activation_v1/presentation-check.py
+node _research/multihop_activation_v1/presentation-audit.mjs "$RUN" | cmp - evidence/hswm_live_w_2026-12-09/a88338892b100ec99860d4c9e0c598c46fb4fbf740dc7b95378ca62722000b4e.jsonld
+```
+
+새 표현의 모델 성적은 아직 미측정이다. 다음 실험은 올바른 첫 이동, 세 전제가 갖춰진 답, 미등록 물체에 대한 적절한 보류를 각각 센다. [실행 전에 고정할 대조와 판정 기준](../../_research/multihop_activation_v1/action-presentation-protocol.md) · [SPARQL 질의](../../_research/multihop_activation_v1/presentation.rq) · [SHACL 제약](../../_research/multihop_activation_v1/presentation-shapes.ttl)

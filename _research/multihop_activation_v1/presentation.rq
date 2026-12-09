@@ -1,0 +1,13 @@
+PREFIX a: <urn:hswm:evidence-presentation-audit:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+
+SELECT ?caseId ?phase ?arm ?revision ?expected ?edge ?observed ?originalBytes ?candidateBytes ?originalRequest ?candidateRequest ?trace WHERE {
+  a:20261209-root a:rows ?row ; a:newModelCalls 0 .
+  ?row a:caseId ?caseId ; a:mode ?phase ; a:arm ?arm ; a:policyRevision ?revision ;
+       a:expectedRootAction ?expected ; a:observedAction ?observed ;
+       a:observedBytes ?originalBytes ; a:candidateBytes ?candidateBytes ;
+       a:observedRequest ?originalRequest ; a:candidateRequest ?candidateRequest ;
+       a:archivedTrace ?trace ; prov:wasDerivedFrom/p:trace_sha256 ?trace .
+  OPTIONAL { ?row a:expectedEdge ?edge }
+} ORDER BY ?phase ?arm ?caseId

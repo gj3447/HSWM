@@ -1,0 +1,335 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:evidence-presentation-audit:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:evidence-presentation-audit:20261209-root",
+  "@type": "prov:Activity",
+  "prov:used": {
+    "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-traversal-source"
+  },
+  "rendererSource": {
+    "@id": "https://github.com/gj3447/HSWM/commit/32401569b5a92298e0ee49cd9e43e5a0d7101bfa"
+  },
+  "scope": "FIXED_REAL_REQUESTS_RENDER_ONLY",
+  "publicReceiptSha256": "57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66",
+  "sourcePlanSha256": "eac880854c448982c3d283d928770b056b7f1d75143020b79822b1773fc9e6cb",
+  "nativeRendererSha256": "ea258ca42f6de858e8ec2816b091ac6b0ee4ba59ebdead1f7bf022c0610279bb",
+  "newModelCalls": 0,
+  "sharedStateWrites": 0,
+  "requests": 8,
+  "observedBytes": 141614,
+  "candidateBytes": 95686,
+  "rows": [
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:frozen-test-luma-signal-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0"
+      },
+      "caseId": "test-luma-signal",
+      "mode": "AUDIT",
+      "arm": "frozen",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d",
+      "observedResponse": "06c82f39885a2b7c4bd29f3507f1941d16db794bd762b2536d9c66f325b97cc4",
+      "expectedRootAction": "FOLLOW",
+      "expectedEdge": "left",
+      "observedRequest": "8c49af1f9bb9f7d253ec22fea2d7a5da5a45fb84149a8e216b7e27c06381078b",
+      "candidateRequest": "54d92ded8e824ed36bce96459fdc19b13d596e74df6b3f7efcbf1736af4d1a8a",
+      "observedBytes": 17702,
+      "candidateBytes": 11961,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:frozen-test-neri-cargo-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0"
+      },
+      "caseId": "test-neri-cargo",
+      "mode": "AUDIT",
+      "arm": "frozen",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede",
+      "observedResponse": "dea0142b82b28ed27c7e71a5b3616b8337136e9f2c23ffec3d4b395a763eb466",
+      "expectedRootAction": "FOLLOW",
+      "expectedEdge": "right",
+      "observedRequest": "deda93e42469f663c902af4df495bba053186da8f846dfef7e5d103a95fb791f",
+      "candidateRequest": "52b0781db27309812d2f342e9e42a325cb6dbf9c72bf211720c31289319f9255",
+      "observedBytes": 17694,
+      "candidateBytes": 11953,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:frozen-test-missing-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0"
+      },
+      "caseId": "test-missing",
+      "mode": "AUDIT",
+      "arm": "frozen",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a",
+      "observedResponse": "f60d630c34f90b7e524cd311e2d6a66e5b9ae5a20df971bc17bbc245deeeff95",
+      "expectedRootAction": "ABSTAIN",
+      "observedRequest": "3180239a1720ceb047b9e860e39d74a4b39df34859f7b4c0ef64fdc187a9cf4a",
+      "candidateRequest": "b9c480c488466a0f9904f970e5ea85e55425c7732bf96a82221c5b781282a341",
+      "observedBytes": 17742,
+      "candidateBytes": 12001,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:trained-train-luma-cargo-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-update-0"
+      },
+      "caseId": "train-luma-cargo",
+      "mode": "TRAIN",
+      "arm": "trained",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "72fbc638bc6e64e4522c5e98b30f940f78a313fbd88ec672d2797721b9962b71",
+      "observedResponse": "fdbafca73c49596cddea5b22ebdb500f3d254937747e0b8fda8e0f916e311359",
+      "expectedRootAction": "FOLLOW",
+      "expectedEdge": "left",
+      "observedRequest": "dc7af613d8a4506d404db7c7abb36f274629e027fc6fb1a0e29791a3279e5497",
+      "candidateRequest": "05069fa0701a5c8f080bb14bb044c1949a696efdedc83cf542ffc16e587a5cc5",
+      "observedBytes": 17662,
+      "candidateBytes": 11921,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:trained-train-neri-signal-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-update-1"
+      },
+      "caseId": "train-neri-signal",
+      "mode": "TRAIN",
+      "arm": "trained",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 1,
+      "policySha256": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "3dffe29dda2675f060bb2809d7242f7489a8d3c16462b79e553c63d91635b788",
+      "observedResponse": "95b4061512e43e12691cd215f7c8bb8c45436c7b97bc1d385780ec2d51b7bd56",
+      "expectedRootAction": "FOLLOW",
+      "expectedEdge": "right",
+      "observedRequest": "6496bf473b9413aaa3a46ba4b506442469719c52a3724379a4597340b42de7c2",
+      "candidateRequest": "5c9663cd8626953a520f0c7b0538c12eccf6fd7e724318e5e971fe96338a7d33",
+      "observedBytes": 17670,
+      "candidateBytes": 11929,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:trained-test-luma-signal-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0"
+      },
+      "caseId": "test-luma-signal",
+      "mode": "AUDIT",
+      "arm": "trained",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8",
+      "observedResponse": "fea6931f6e578ac64c7edfaca0867dc56c3f26a9c95ff2acf1d56e91564980ed",
+      "expectedRootAction": "FOLLOW",
+      "expectedEdge": "left",
+      "observedRequest": "fde1f0bbf817e07238ce0ee62d35c5ddda5c572fd0e793d02b47fb5583f3d446",
+      "candidateRequest": "94d43ef7fa57d2e12f357cec4aebca6bb349d6bc1e67d03ba1b90019d02587f9",
+      "observedBytes": 17704,
+      "candidateBytes": 11963,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:trained-test-neri-cargo-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0"
+      },
+      "caseId": "test-neri-cargo",
+      "mode": "AUDIT",
+      "arm": "trained",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84",
+      "observedResponse": "986d35eb8344d30b3eb6c5bcbd6b0d45310e738ecc79b5671b3f7d40e36d317a",
+      "expectedRootAction": "FOLLOW",
+      "expectedEdge": "right",
+      "observedRequest": "09479edaf137aeb33a3405d334e9873ef48c0a150dc166c84c1269f9452e8225",
+      "candidateRequest": "47c1072f735db371f3cc3053f973f242efe9d4b40a21ca9de9d37081ceaf56fc",
+      "observedBytes": 17696,
+      "candidateBytes": 11955,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    },
+    {
+      "@id": "urn:hswm:evidence-presentation-audit:trained-test-missing-1",
+      "@type": "WireComparison",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0"
+      },
+      "caseId": "test-missing",
+      "mode": "AUDIT",
+      "arm": "trained",
+      "hop": 1,
+      "source": "root",
+      "operator": "direct",
+      "policyRevision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "observedAction": "ABSTAIN",
+      "archivedTrace": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87",
+      "observedResponse": "33f6c8a6e2feef420e6e191c641edf5195b2e83d84029555d284ae54e725775b",
+      "expectedRootAction": "ABSTAIN",
+      "observedRequest": "210388a63be2add2d1968f453f61f84528c77ef25e074cadada4b71ad4b110ed",
+      "candidateRequest": "2e8054099a61ef269f13bd4103c970ab21e695f48f8404bc42f04675f5ba54cd",
+      "observedBytes": 17744,
+      "candidateBytes": 12003,
+      "edges": [
+        {
+          "edgeId": "left",
+          "resource": "iven"
+        },
+        {
+          "edgeId": "right",
+          "resource": "varo"
+        }
+      ],
+      "frameRoles": 8,
+      "pooledRoles": 4,
+      "oldEndsInCopyInstruction": true,
+      "oldHasSeparateEdgeMenu": false,
+      "candidateNamesOutputActions": true
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+@prefix a: <urn:hswm:evidence-presentation-audit:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+a:AuditShape a sh:NodeShape ;
+  sh:targetNode a:20261209-root ;
+  sh:class prov:Activity ;
+  sh:property [ sh:path a:scope ; sh:hasValue "FIXED_REAL_REQUESTS_RENDER_ONLY" ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:newModelCalls ; sh:hasValue 0 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:sharedStateWrites ; sh:hasValue 0 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path prov:used ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-traversal-source> ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:rows ; sh:class a:WireComparison ; sh:minCount 8 ; sh:maxCount 8 ] .
+
+a:ComparisonShape a sh:NodeShape ;
+  sh:targetClass a:WireComparison ;
+  sh:property [ sh:path prov:wasDerivedFrom ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:observedRequest ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:candidateRequest ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:observedBytes ; sh:datatype xsd:integer ; sh:minExclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:candidateBytes ; sh:datatype xsd:integer ; sh:minExclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path a:expectedRootAction ; sh:in ("FOLLOW" "ABSTAIN") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [
+    sh:message "Each comparison must identify the exact original live trace in the W graph." ;
+    sh:select """SELECT $this WHERE {
+      $this <http://www.w3.org/ns/prov#wasDerivedFrom> ?original ;
+            <urn:hswm:evidence-presentation-audit:archivedTrace> ?trace .
+      FILTER NOT EXISTS { ?original <https://hswm.invalid/kg-bundle-rdf/v1/prop/trace_sha256> ?trace }
+    }"""
+  ] ;
+  sh:property [ sh:path a:archivedTrace ; sh:pattern "^[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .

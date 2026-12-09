@@ -116,16 +116,24 @@ def wait_properties(step: dict, seen: dict | None) -> dict:
             'probe_state': seen['state'], 'ready': 'true' if seen['ready'] else 'false', 'observed_at': seen['observed_at']}
 
 
-def git_clean(repository: str, paths: list[str]) -> tuple[bool, str]:
-    repo = ROOT.parent / repository
+def primary_checkout() -> Path:
+    entries = subprocess.check_output(['git', '-C', str(ROOT), 'worktree', 'list', '--porcelain', '-z'])
+    first = entries.split(b'\0', 1)[0]
+    if not first.startswith(b'worktree '):
+        raise ValueError('cannot locate primary HSWM checkout')
+    return Path(os.fsdecode(first.removeprefix(b'worktree ')))
+
+
+def git_clean(hswm: Path, repository: str, paths: list[str]) -> tuple[bool, str]:
+    repo = hswm if repository == 'HSWM' else hswm.parent / repository
     run = lambda *a: subprocess.run(['git', '-C', str(repo), *a, '--', *paths], capture_output=True, text=True, check=True).stdout
     tracked, dirty = len(run('ls-files').splitlines()), len(run('status', '--porcelain', '--untracked-files=all').splitlines())
     return tracked > 0 and dirty == 0, f'{repository}: tracked {tracked}, uncommitted or untracked {dirty}'
 
 
-def live_approval(key: str, now: datetime) -> tuple[bool, str]:
+def live_approval(hswm: Path, key: str, now: datetime) -> tuple[bool, str]:
     names = []
-    for f in sorted((ROOT / APPROVALS).glob('*.json')):
+    for f in sorted((hswm / APPROVALS).glob('*.json')):
         a = json.loads(f.read_bytes())
         if key in a.get('perExperimentCaps', {}) and datetime.fromisoformat(a['expiresAt'].replace('Z', '+00:00')) > now:
             names.append(f.name)
@@ -136,14 +144,15 @@ def observe() -> dict:
     d, now = data(), datetime.now(timezone.utc).replace(microsecond=0)
     state = {k['id']: k['state'] for k in d['steps']}
     steps = []
+    hswm = primary_checkout()
     for k in d['steps']:
         if k['wait'] is None:
             continue
         probe = k['wait']['probe']
         if probe['type'] == 'git_clean':
-            met, detail = git_clean(probe['repository'], probe['paths'])
+            met, detail = git_clean(hswm, probe['repository'], probe['paths'])
         elif probe['type'] == 'approval':
-            met, detail = live_approval(probe['key'], now)
+            met, detail = live_approval(hswm, probe['key'], now)
         else:
             met, detail = bool(k['approval']), 'user words recorded' if k['approval'] else 'no user decision recorded'
         deps = all(state[x] == 'DONE' for x in k['depends_on'])
@@ -273,7 +282,7 @@ def make_bundle() -> dict:
     return {'schema_version': 'hswm-weak-link/v1', 'bundle_uid': ROOT_UID, 'status': 'MEASURED_DIAGNOSIS_WITH_PROPOSED_REMEDIES',
             'nonclaim': 'NOT_CANON_NOT_RUNTIME_CHANGE_NOT_HSWM_EFFICACY',
             'authority_boundary': 'User words are USER_PRIMARY; measurements, causal readings and remedies are AI-authored and remain distinct.',
-            'source_accessed_on': '2026-12-03',
+            'source_accessed_on': d.get('updated_on', d['recorded_on']),
             'artifact_bindings': [{'path': p, 'sha256': h} for p, h in sorted(bindings.items())],
             'expected_counts': {'nodes': len(nodes), 'anchors': len(anchor_list), 'relations': len(relations)},
             'anchors': anchor_list, 'nodes': nodes, 'relations': relations}

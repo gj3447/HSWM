@@ -1,6 +1,7 @@
 {
   "schema": "hswm-weak-link/v1",
   "recorded_on": "2026-12-03",
+  "updated_on": "2026-12-09",
   "authority": "SECONDARY_AI",
   "question": "Where does an LLM output fail to become a correct, learnable HSWM prediction, what measured evidence shows it, why, what fixes it, and how will each fix be accepted?",
   "stages": [
@@ -783,10 +784,10 @@
       "id": "B4",
       "name": "새 workspace 항목이 constitution 에서 연결되지 않음",
       "kind": "OTHER_SESSION_UNCOMMITTED",
-      "state": "OPEN",
+      "state": "PARTIAL",
       "blocks": [],
-      "detail": "ontology/workspace/constitution/*.v1.json 6개 수정과 v5 파일 2개가 다른 세션의 미커밋 작업이다. workspace-navigation 테스트의 도달성 검사가 실패한다.",
-      "resolution": "그 세션의 v5 이전이 커밋된 뒤 새 항목(category-theory, abstract-algebra, weak-link 등)의 라우팅을 추가한다.",
+      "detail": "12월 3일 탐색 검사는 새 주제 연결 누락으로 실패했다. 12월 9일 원격 v4 탐색판의 전 주제 검사는 통과했고, 기본 체크아웃의 다른 세션 v5는 아직 반영되지 않았다.",
+      "resolution": "원격 main의 v4 탐색판에서 등록 주제 전체 도달성 검사를 통과했다. K8이 원래 요구한 타 세션의 v5 이전은 별개이며 아직 확인되지 않았다.",
       "impact": "workspace-navigation 테스트의 constitution 도달성"
     },
     {
@@ -805,10 +806,10 @@
       "id": "B6",
       "name": "workspace 목록 파일이 다른 세션의 미커밋 수정 중",
       "kind": "OTHER_SESSION_UNCOMMITTED",
-      "state": "OPEN",
+      "state": "RESOLVED",
       "blocks": [],
-      "detail": "ontology/workspace/HSWM_WORKSPACE.v1.json 에 다른 세션의 staged·unstaged 수정이 있어, 약한 고리 그래프의 unblock·causal·remaining 질의를 workspace CLI에 등록하면 그 작업이 섞인다.",
-      "resolution": "그 세션이 목록 파일을 커밋한 뒤 세 질의를 등록하고 workspace 질의 테스트를 돌린다.",
+      "detail": "12월 3일에는 공유 체크아웃의 미커밋 목록 변경과 겹쳐 질의 등록을 남겨 두었다.",
+      "resolution": "별도 작업트리에서 원격 main에 등록하고 네 SPARQL 질의와 도달성 검사를 실제 실행했다. K14 결과 파일에 해당 판본과 각 질의의 행 수·지문을 보관했다.",
       "impact": "workspace CLI에서 unblock·causal·remaining 질의 실행"
     }
   ],
@@ -1197,8 +1198,8 @@
       "id": "K14",
       "order": 14,
       "name": "workspace CLI에 unblock·causal·remaining 질의 등록",
-      "executor": "OTHER_SESSION",
-      "state": "WAITING",
+      "executor": "SELF",
+      "state": "DONE",
       "resolves": [
         "B6"
       ],
@@ -1209,22 +1210,10 @@
         "ontology/workspace/HSWM_WORKSPACE.v1.json"
       ],
       "done_when": "목록 파일에 세 질의를 등록하고 workspace 질의 테스트가 통과한다.",
-      "result_path": null,
+      "result_path": "_research/hswm_weak_link_v1/workspace-queries.result.v1.json",
       "approval": "",
       "tests": [],
-      "wait": {
-        "kind": "OTHER_SESSION_COMMIT",
-        "decider": "workspace 목록을 수정 중인 세션",
-        "condition": "ontology/workspace/HSWM_WORKSPACE.v1.json 에 미커밋 수정이 없다",
-        "probe": {
-          "type": "git_clean",
-          "repository": "HSWM",
-          "paths": [
-            "ontology/workspace/HSWM_WORKSPACE.v1.json"
-          ]
-        },
-        "next_action": "세 질의를 목록에 등록하고 workspace 질의 테스트를 돌린다"
-      }
+      "wait": null
     }
   ],
   "causal_links": [

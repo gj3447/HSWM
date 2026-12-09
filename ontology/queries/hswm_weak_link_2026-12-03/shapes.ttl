@@ -283,9 +283,9 @@ h:L7Status a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-wea
 h:B1State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B1> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B2State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B2> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B3State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B3> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
-h:B4State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B4> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "OPEN" ] .
+h:B4State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B4> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "PARTIAL" ] .
 h:B5State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B5> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "OPEN" ] .
-h:B6State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B6> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "OPEN" ] .
+h:B6State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-blocker-B6> ; sh:property [ sh:path p:blocker_state ; sh:hasValue "RESOLVED" ] .
 h:K1State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K1> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K2State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K2> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K3State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K3> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
@@ -299,7 +299,7 @@ h:K10State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-wea
 h:K11State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K11> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:K12State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K12> ; sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] .
 h:K13State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K13> ; sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] .
-h:K14State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K14> ; sh:property [ sh:path p:step_state ; sh:hasValue "WAITING" ] .
+h:K14State a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-step-K14> ; sh:property [ sh:path p:step_state ; sh:hasValue "DONE" ] .
 h:W1Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W1> ; sh:property [ sh:path p:severity ; sh:hasValue "HIGH" ] .
 h:W2Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W2> ; sh:property [ sh:path p:severity ; sh:hasValue "MEDIUM" ] .
 h:W3Severity a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:Concept:hswm-weak-link-20261203-weakness-W3> ; sh:property [ sh:path p:severity ; sh:hasValue "MEDIUM" ] .

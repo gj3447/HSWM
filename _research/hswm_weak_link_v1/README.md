@@ -303,3 +303,9 @@ python3 _research/hswm_weak_link_v1/graph.py probe          # 지금 상태 관�
 python3 _research/hswm_weak_link_v1/graph.py probe --check  # 스냅숏 뒤 바뀐 단계 보고
 python3 _research/hswm_weak_link_v1/graph.py build
 ```
+
+## 2026-12-09 · 작업공간에서 현재 남은 단계 조회
+
+원격 main [9363345](https://github.com/gj3447/HSWM/commit/936334515a9be9e712ac02daee53a3cbbe30454c)에서 헌법 모듈 6개를 제외한 등록 주제 53개가 탐색 경로 또는 명시적인 역사 항목으로 조회됐다. v4 탐색판에 새 주제 10개를 연결하고, 원문이 보강된 다단계 문서는 앞선 내용과 비교해 새 지문을 연결했다. 다른 세션의 v5가 반영됐는지는 K8에 따로 남겨 뒀다.
+
+`hswm-workspace query weak-link remaining`은 미완료 단계, `unblock`은 완료를 포함한 단계와 막힘, `causal`은 실패한 기준의 원인·근거, `hypotheses`는 아직 가설인 설명을 반환한다. K14 등록을 완료하기 직전에 4개 질의를 실행한 값은 [검사 판본·행 수·결과 지문](workspace-queries.result.v1.json)에 있다. 이후 조회에서는 완료된 K14가 `remaining`에서 빠진다. 별도 작업트리에서 `graph.py probe`를 실행해도 다른 작업자의 미커밋 변경과 로컬 승인 파일은 기본 체크아웃에서 확인한다.

@@ -1,0 +1,92 @@
+{
+  "schema": "hswm-weak-link-workspace-check/v1",
+  "observed_at": "2026-12-09T05:11:55+00:00",
+  "revision": "936334515a9be9e712ac02daee53a3cbbe30454c",
+  "manifest_sha256": "153ce62de83d1f0259098eb3a7f416601140ad0beb0689e29dc4c2da853e9501",
+  "bundle_sha256": "6100ff864917ab0a16f5c63185552626015149a148042e79e9a8cce52b20536a",
+  "result_encoding": "UTF-8; sorted object keys; no whitespace; preserve SELECT row order",
+  "binding_summary": {
+    "MATCH": 37
+  },
+  "queries": [
+    {
+      "alias": "causal",
+      "query_sha256": "341132be38be1c97f370acd0cf6cb0ec2846ccc95cc4f1e7afae7f9e12f332f8",
+      "rows": 5,
+      "columns": [
+        "acceptance",
+        "depth",
+        "link",
+        "linkStatus",
+        "test",
+        "cause",
+        "causeStatus",
+        "effect",
+        "mechanism",
+        "evidence",
+        "remedies"
+      ],
+      "result_sha256": "74f853dcf5bf178f1af0444eedf8f79f1a189e0d4d014f2cbe98c72ef58e4045"
+    },
+    {
+      "alias": "unblock",
+      "query_sha256": "ec22eb239a6d97b83342aeec56d13f04001de8905fd88c0fb7c9a5610829b751",
+      "rows": 14,
+      "columns": [
+        "order",
+        "step",
+        "name",
+        "executor",
+        "state",
+        "repository",
+        "targets",
+        "doneWhen",
+        "result",
+        "resultSha",
+        "blocker",
+        "blockerState",
+        "resolution",
+        "dependsOn",
+        "advances"
+      ],
+      "result_sha256": "88104fea9aefc7f19b447fe395c121943b8ad420bac4ef4af96a90b1a48f72fe"
+    },
+    {
+      "alias": "remaining",
+      "query_sha256": "c73b3a8c511178bcb06b2cba8b16bb5e6c071edf7def64f6ade9e8d93ed86dbd",
+      "rows": 7,
+      "columns": [
+        "order",
+        "step",
+        "name",
+        "state",
+        "waitKind",
+        "condition",
+        "decider",
+        "probeState",
+        "ready",
+        "observedAt",
+        "nextAction",
+        "blockers",
+        "dependsOn",
+        "advances",
+        "tests"
+      ],
+      "result_sha256": "6adce1e68aae51ffefe242b7365845390c6c6e16625afa502ab16e24f28345f3"
+    },
+    {
+      "alias": "hypotheses",
+      "query_sha256": "c4ed8dcec444e391b13f4733f5e76a357645d695d6625d86f0e913dcf3456767",
+      "rows": 3,
+      "columns": [
+        "cause",
+        "statement",
+        "untestedReason",
+        "testedBy"
+      ],
+      "result_sha256": "cb6fdd11d31d00af023179d70dee400193fc1fc41ab2c549abf07f76ab620bca"
+    }
+  ],
+  "navigation_validation": "35 related tests passed at this revision",
+  "scope": "CLI registration and source navigation; snapshot precedes marking K14 done. No learning or performance measurement."
+}

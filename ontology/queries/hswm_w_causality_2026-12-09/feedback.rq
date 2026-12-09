@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?step ?action ?reward ?maskedReward ?outcome ?observedParent ?observedState ?maskedParent ?maskedState WHERE {
+  ?update a role:NATIVE_UPDATE_PAIR ; p:step ?step ; r:USED ?f ; r:PREVIOUS_STEP ?parent ;
+    p:observed_parent ?observedParent ; p:observed_state ?observedState ;
+    p:masked_parent ?maskedParent ; p:masked_state ?maskedState ; p:masked_reward ?maskedReward .
+  ?f p:candidate ?action ; p:reward ?reward ; p:outcome_sha256 ?outcome .
+} ORDER BY ?step

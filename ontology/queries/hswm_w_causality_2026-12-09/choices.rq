@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?caseId ?plan ?actual ?zero ?restored ?observedState ?maskedState ?historicalState WHERE {
+  ?case a role:CAUSAL_CASE ; p:case_id ?caseId ; p:plan_sha256 ?plan .
+  ?oa r:ON_CASE ?case ; r:USES_ARM/r:USES_STATE ?w ; p:candidate_id ?actual .
+  ?ma r:ON_CASE ?case ; r:USES_ARM/r:USES_STATE ?z ; p:candidate_id ?zero .
+  ?ra r:ON_CASE ?case ; r:USES_ARM/r:USES_STATE ?s ; p:candidate_id ?restored .
+  ?s r:RESTORED_COEFFICIENTS_FROM ?w ; r:PRESERVED_LINEAGE_FROM ?z .
+  ?w p:state_sha256 ?observedState ; r:REFERENCES ?historicalState . ?z p:state_sha256 ?maskedState .
+} ORDER BY ?caseId

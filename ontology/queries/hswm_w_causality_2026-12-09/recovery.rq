@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?study ?treatment ?control (COUNT(?case) AS ?paired)
+  (SUM(IF(?after,1,0)) AS ?treatmentCorrect) (SUM(IF(?before,1,0)) AS ?controlCorrect)
+  (SUM(IF(?after && !?before,1,0)) AS ?gained) (SUM(IF(!?after && ?before,1,0)) AS ?lost)
+WHERE {
+  ?contrast a role:CAUSAL_CONTRAST ; r:IN_STUDY ?s ; r:HAS_TREATMENT ?t ; r:HAS_CONTROL ?c .
+  ?s p:study_id ?study ; p:endpoint "correct" . ?t p:arm ?treatment . ?c p:arm ?control .
+  ?case a role:CAUSAL_CASE ; r:IN_STUDY ?s .
+  ?a r:ON_CASE ?case ; r:USES_ARM ?t ; p:correct ?after .
+  ?b r:ON_CASE ?case ; r:USES_ARM ?c ; p:correct ?before .
+} GROUP BY ?study ?treatment ?control ORDER BY ?study ?treatment ?control

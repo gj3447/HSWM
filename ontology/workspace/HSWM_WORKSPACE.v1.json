@@ -1313,6 +1313,43 @@
       ]
     },
     {
+      "id": "w-causality",
+      "title": "HSWM 보상→W→선택과 문헌 응답의 개입 효과",
+      "lane": "ENGINEERING",
+      "reading": "Measured conditional readouts on frozen inputs. Reward interventions run in memory.",
+      "bundle": "ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json",
+      "document": "docs/research/HSWM_W_CAUSALITY_2026-12-09.md",
+      "queries": [
+        {
+          "id": "recovery",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/recovery.rq"
+        },
+        {
+          "id": "cases",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/cases.rq"
+        },
+        {
+          "id": "feedback",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/feedback.rq"
+        },
+        {
+          "id": "choices",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/choices.rq"
+        }
+      ],
+      "shapes": [
+        "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
+        "ontology/queries/hswm_w_causality_2026-12-09/shapes.ttl"
+      ],
+      "anchor_routes": [
+        {
+          "uid": "sym:Concept:hswm-w-effect-20261208-tools-learned-state",
+          "entry": "w-effect",
+          "sha256": "156e898a6d1c417b493489d425ee67683d478d184c745cb5ae2190ca17befce5"
+        }
+      ]
+    },
+    {
       "id": "constitution",
       "title": "HSWM 현재 통합 헌법",
       "lane": "IDENTITY",

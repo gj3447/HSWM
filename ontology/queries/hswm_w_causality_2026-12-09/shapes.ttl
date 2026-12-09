@@ -1,0 +1,77 @@
+@prefix w: <urn:hswm:w-causality:shapes:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+
+w:Root a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-causality-20261209> ; sh:class role:CAUSAL_ROOT ; sh:property [ sh:path r:HAS_CONCEPT ; sh:minCount 3 ; sh:maxCount 3 ; sh:class role:CAUSAL_COHORT ] .
+
+w:Source a sh:NodeShape ; sh:targetClass role:CAUSAL_SOURCE ;
+  sh:property [ sh:path p:source_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:source_path ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+w:Cohort a sh:NodeShape ; sh:targetClass role:CAUSAL_COHORT ;
+  sh:property [ sh:path r:HAS_SOURCE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_SOURCE ],
+    [ sh:path p:study_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("judgment" "availability" "native") ],
+    [ sh:path p:w_intervention ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+  sh:or ( [ sh:property [ sh:path p:study_id ; sh:hasValue "native" ], [ sh:path p:w_intervention ; sh:hasValue true ], [ sh:path p:endpoint ; sh:hasValue "candidate_id" ] ]
+          [ sh:property [ sh:path p:study_id ; sh:in ("judgment" "availability") ], [ sh:path p:w_intervention ; sh:hasValue false ], [ sh:path p:endpoint ; sh:hasValue "correct" ] ] ) .
+
+w:Case a sh:NodeShape ; sh:targetClass role:CAUSAL_CASE ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_COHORT ],
+    [ sh:path p:case_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+w:Arm a sh:NodeShape ; sh:targetClass role:CAUSAL_ARM ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_COHORT ],
+    [ sh:path p:arm ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+w:Contrast a sh:NodeShape ; sh:targetClass role:CAUSAL_CONTRAST ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_COHORT ],
+    [ sh:path r:HAS_TREATMENT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_ARM ],
+    [ sh:path r:HAS_CONTROL ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_ARM ],
+    [ sh:path (r:HAS_TREATMENT r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path (r:HAS_CONTROL r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path (r:HAS_TREATMENT p:arm) ; sh:equals p:treatment ],
+    [ sh:path (r:HAS_CONTROL p:arm) ; sh:equals p:control ] .
+
+w:Readout a sh:NodeShape ; sh:targetClass role:CAUSAL_READOUT ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_COHORT ],
+    [ sh:path r:ON_CASE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_CASE ],
+    [ sh:path r:USES_ARM ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_ARM ],
+    [ sh:path (r:ON_CASE r:IN_STUDY) ; sh:equals r:IN_STUDY ],
+    [ sh:path (r:USES_ARM r:IN_STUDY) ; sh:equals r:IN_STUDY ] ;
+  sh:nodeKind sh:IRI ;
+  sh:xone ( [ sh:property [ sh:path p:candidate_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("show" "validate" "bindings") ] ; sh:property [ sh:path (r:IN_STUDY p:endpoint) ; sh:hasValue "candidate_id" ] ; sh:property [ sh:path p:correct ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path p:correct ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ; sh:property [ sh:path (r:IN_STUDY p:endpoint) ; sh:hasValue "correct" ] ; sh:property [ sh:path p:output_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ; sh:property [ sh:path p:candidate_id ; sh:maxCount 0 ] ] ) .
+
+w:Feedback a sh:NodeShape ; sh:targetClass role:NATIVE_FEEDBACK ;
+  sh:property [ sh:path r:DERIVED_FROM ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_SOURCE ],
+    [ sh:path p:outcome_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:reward ; sh:minCount 1 ; sh:maxCount 1 ; sh:in (0 1) ] .
+
+w:Update a sh:NodeShape ; sh:targetClass role:NATIVE_UPDATE_PAIR ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_COHORT ],
+    [ sh:path r:USED ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:NATIVE_FEEDBACK ],
+    [ sh:path r:PREVIOUS_STEP ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ],
+    [ sh:path p:step ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ; sh:maxInclusive 18 ],
+    [ sh:path p:masked_reward ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue 0 ],
+    [ sh:path p:observed_parent ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:observed_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:masked_parent ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ],
+    [ sh:path p:masked_state ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ;
+  sh:property [ sh:path (r:PREVIOUS_STEP p:observed_state) ; sh:equals p:observed_parent ],
+    [ sh:path (r:PREVIOUS_STEP p:masked_state) ; sh:equals p:masked_parent ],
+    [ sh:path (r:PREVIOUS_STEP p:step) ; sh:equals p:parent_step ],
+    [ sh:path p:parent_step ; sh:minCount 1 ; sh:maxCount 1 ; sh:lessThan p:step ] .
+
+w:State a sh:NodeShape ; sh:targetClass role:NATIVE_STATE ;
+  sh:property [ sh:path r:IN_STUDY ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:CAUSAL_COHORT ],
+    [ sh:path p:arm ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("observed" "masked" "rescued") ],
+    [ sh:path p:state_sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ;
+  sh:or ( [ sh:property [ sh:path p:arm ; sh:hasValue "rescued" ],
+                        [ sh:path (r:RESTORED_COEFFICIENTS_FROM p:arm) ; sh:hasValue "observed" ],
+                        [ sh:path (r:PRESERVED_LINEAGE_FROM p:arm) ; sh:hasValue "masked" ] ]
+             [ sh:property [ sh:path p:arm ; sh:in ("observed" "masked") ],
+                        [ sh:path (r:WAS_GENERATED_BY p:step) ; sh:hasValue 18 ] ] ) .

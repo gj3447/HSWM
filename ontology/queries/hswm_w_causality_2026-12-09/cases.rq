@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?study ?caseId ?arm ?branch ?correct ?reason ?view ?output WHERE {
+  ?obs a role:CAUSAL_READOUT ; r:IN_STUDY/p:study_id ?study ; r:USES_ARM/p:arm ?arm ;
+       r:ON_CASE ?case ; p:branch ?branch ; p:correct ?correct ; p:reason ?reason ; p:output_sha256 ?output .
+  ?case p:case_id ?caseId ; p:view_sha256 ?view .
+} ORDER BY ?study ?caseId ?arm

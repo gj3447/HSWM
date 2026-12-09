@@ -201,3 +201,7 @@ passed. These checks establish the bounded implementation contract, not general 
 12월 9일 관리 실행에서 질문별 근거 탐색의 메모리 검사 9개가 통과했다. 파일 기반 순회 검사 9개는 기본 bulk 임시 경로에서 저장소 오류를 냈고, 같은 커밋에서 관리자가 제공하는 64 MiB tmpfs를 `TMPDIR`로 지정하자 9개 모두 통과했다. 이는 한 작업 수명 안의 파일 재개방 검사다. 전원 장애 뒤의 보존이나 새 실모델 성능을 나타내지는 않는다.
 
 같은 날 원격 [6f2c7b2](https://github.com/gj3447/HSWM/commit/6f2c7b21e2a7d7e7d67380f7d72d09af6c54b1f3)의 소스만 새 관리 작업 공간에 펼쳐 기존 설치 의존성으로 `npm --offline run build`를 실행했다. 기본·Temporal TypeScript 빌드와 `executeEvidenceTraversal`·`seedEvidenceExample` 로드가 성공했다. 생성된 근거 탐색 런타임 JS의 SHA-256은 `a4937b761a1f25cc9abcd37d783e00b295154f3fa97a88bea7608e4c8dd8676c`다. 질문별 실모델의 동결·학습 비교와 실제 새 프로세스의 W 사용은 아직 미측정이다.
+
+## 지점별 정책 교체 대조
+
+다섯 W 판본의 조합을 분리해 같은 신호의 연산자 경로를 재생했다. 음수 신호에서 진입점 W 교체의 효과는 다른 지점의 학습 여부에 따라 −1…+3건이었다. 양수 신호에서는 선택이 같았다. [설계](path-policy-protocol.md) · [결과와 실제 조회](../../docs/research/HSWM_W_CAUSALITY_2026-12-09.md#다단계-선택에서-각-지점의-w-기여)

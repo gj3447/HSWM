@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?caseId ?vertex ?phase ?plan ?step ?trace ?initial ?initialRevision ?initialContent ?learned ?learnedRevision ?learnedContent ?restartEvidence
+WHERE {
+  ?support a role:PATH_SUPPORT ; r:ON_CASE/p:case_id ?caseId ; r:AT_VERTEX ?v ;
+    p:archive_phase ?phase ; p:plan_sha256 ?plan ; p:step_sha256 ?step ; p:trace_sha256 ?trace ;
+    p:initial_choice ?initial ; p:learned_choice ?learned .
+  ?v p:name ?vertex ; p:initial_revision ?initialRevision ; p:initial_sha256 ?initialContent ;
+     p:learned_revision ?learnedRevision ; p:learned_sha256 ?learnedContent .
+  OPTIONAL { ?v r:READ_BACK_IN/p:source_path ?restartEvidence }
+} ORDER BY ?caseId ?phase ?vertex

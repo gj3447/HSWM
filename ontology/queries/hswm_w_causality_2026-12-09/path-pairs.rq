@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?caseId ?signal ?vertex ?control ?treatment ?oldRoute ?newRoute ?oldPicks ?newPicks ?before ?after ?delta WHERE {
+  ?pair a role:CAUSAL_CONTRAST ; r:CHANGES_VERTEX ?v ; r:HAS_TREATMENT ?t ; r:HAS_CONTROL ?c ; r:IN_STUDY ?study .
+  ?v p:name ?vertex ; p:bit_value ?bit . ?study p:endpoint "operator_alignment" .
+  ?t p:arm ?treatment . ?c p:arm ?control .
+  ?a r:USES_ARM ?t ; r:ON_CASE ?case ; p:aligned ?after ; p:visited_vertices ?newRoute ; p:selected_operators ?newPicks .
+  ?b r:USES_ARM ?c ; r:ON_CASE ?case ; p:aligned ?before ; p:visited_vertices ?oldRoute ; p:selected_operators ?oldPicks .
+  ?case p:case_id ?caseId ; p:signal ?signal ; r:IN_STUDY ?study .
+  BIND(?after - ?before AS ?delta)
+} ORDER BY ?signal ?bit ?control

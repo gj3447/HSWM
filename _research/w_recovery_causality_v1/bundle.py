@@ -1,10 +1,12 @@
-"""Project the two bounded intervention receipts into the native HSWM workspace format."""
+"""Project the bounded intervention receipts into the native HSWM workspace format."""
 import hashlib
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BUNDLE = "ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json"
+PATH_RECEIPT = "evidence/hswm_w_causality_2026-12-09/f0ca05510074e1030b3702d086b7f40ac7ef3c9af7d02824abffb88787321b26.json"
+PREDECESSOR = "ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json"
+BUNDLE = "ontology/development/HSWM_W_CAUSALITY_2026-12-09.v2.json"
 PREVIOUS = "ontology/development/HSWM_W_EFFECT_2026-12-08.v1.json"
 EVIDENCE = "evidence/hswm_w_causality_2026-12-09"
 BASE = "sym:Concept:hswm-causality-20261209-"
@@ -27,6 +29,8 @@ def project():
                  "NATIVE_START": "보상 개입 전 두 경로의 공통 정책",
                  "NATIVE_FEEDBACK": "네이티브 실행에서 실제 관측한 행동과 보상",
                  "NATIVE_UPDATE_PAIR": "행동과 특징을 고정하고 관측 보상 또는 0을 적용한 갱신",
+                 "PATH_VERTEX": "이 지점에서 선택 가능한 초기·학습 W의 반영 판본과 내용 지문",
+                 "PATH_SUPPORT": "실제로 방문한 평가 문맥에서 초기·학습 W로 계산한 네이티브 선택",
                  "NATIVE_STATE": "네이티브 선택 함수가 소비한 종단 정책"}
         props.setdefault("claim_boundary", "FIXED_INPUT_CONTROLLED_REPLAY")
         nodes.append(dict(uid=uid, labels=["Concept", "AbstractNode"] if uid == ROOT_ID else ["Concept"],
@@ -39,15 +43,16 @@ def project():
         relations.append(dict(from_uid=src, type=rel, to_uid=dest, scope="WITHIN_RECORDED_INPUTS",
                               authority_class="SECONDARY_AI", status="RECORDED"))
 
-    def source(key, name):
-        path = f"{EVIDENCE}/{name}.json"
+    def source(key, name, path=None):
+        path = path or f"{EVIDENCE}/{name}.json"
         raw = (ROOT / path).read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         files.append(dict(path=path, sha256=sha))
         return node(key, "CAUSAL_SOURCE", name, source_path=path, source_sha256=sha), json.loads(raw)
 
     root = node("", "CAUSAL_ROOT", "HSWM의 국소 개입과 결과", recorded_on="2026-12-09",
-                claim_boundary="FIXED_INPUT_CONTROLLED_REPLAY")
+                claim_boundary="FIXED_INPUT_CONTROLLED_REPLAY", predecessor_bundle_path=PREDECESSOR,
+                predecessor_bundle_sha256=hashlib.sha256((ROOT / PREDECESSOR).read_bytes()).hexdigest())
     rs, recovery = source("recovery-source", "recovery")
     ns, native = source("native-source", "native")
     arms_by_study = {}
@@ -73,11 +78,14 @@ def project():
         return uid
 
     def observe(study, case_uid, key, rows):
+        observations = {}
         for arm, props in rows:
             obs = node(f"{key}-{arm}", "CAUSAL_READOUT", arm, **props)
             edge(obs, "IN_STUDY", study)
             edge(obs, "USES_ARM", arms_by_study[study][arm])
             edge(obs, "ON_CASE", case_uid)
+            observations[arm] = obs
+        return observations
 
     for key, title, values, case_field in [
         ("judgment", "고정 응답의 개발 9문항", recovery["rows"], "case"),
@@ -144,14 +152,75 @@ def project():
                         plan_sha256=r["plan_sha256"], archive_trace=r["trace_sha256"])
         edge(case_uid, "IN_STUDY", study)
         observe(study, case_uid, name, [(a, dict(candidate_id=r[a])) for a in arms_by_study[study]])
+    path_source, trial = source("multihop-path-source", "multihop-path", PATH_RECEIPT)
+    if files[-1]["sha256"] != Path(PATH_RECEIPT).stem:
+        raise ValueError("multihop path receipt digest mismatch")
+    study_dir = Path("_research/multihop_activation_v1")
+    for filename, pin in {**trial["analysis_sources"], "path-policy-protocol.md": trial["protocol_sha256"]}.items():
+        if filename not in ("path-policy.py", "path-policy.mjs", "path-policy-protocol.md"):
+            raise ValueError("unknown intervention artifact")
+        path = study_dir / filename
+        if hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != pin:
+            raise ValueError(f"intervention artifact changed: {path}")
+        files.append(dict(path=str(path), sha256=pin))
+    path_study = cohort("multihop-path", "다섯 W 판본과 세 단계 연산자 선택", path_source,
+                        [str(m) for m in range(32)], w_intervention=True, endpoint="operator_alignment",
+                        protocol_commit=trial["protocol_commit"], selector_sha256=trial["selector_sha256"],
+                        scope=trial["case_scope"])
+    restart_source, restart = source("multihop-restart-source", "다단계 W 재개 기록",
+                                     "_research/multihop_activation_v1/restart-audit.2026-12-09.jsonld")
+    edge(path_source, "REFERENCES", restart_source)
+    reused = {r["audit:atomUid"]: r for r in restart["audit:policyReads"]}
+    arms = arms_by_study[path_study]
+    vertices = {}
+    for policy in trial["policies"]:
+        name, bit = policy["vertex"], 1 << policy["bit"]
+        vertex = node("path-vertex-" + name, "PATH_VERTEX", name, bit_value=bit,
+                      initial_revision=policy["initial_revision"], initial_sha256=policy["initial_sha256"],
+                      learned_revision=policy["learned_revision"], learned_sha256=policy["learned_sha256"])
+        vertices[name] = vertex
+        reopened = reused.get("policy:" + name)
+        if reopened:
+            if (reopened["audit:revision"], reopened["audit:contentSha256"]) != (policy["learned_revision"], policy["learned_sha256"]):
+                raise ValueError("historical policy readback differs from intervention state")
+            edge(vertex, "READ_BACK_IN", restart_source)
+        edge(vertex, "IN_STUDY", path_study)
+        for mask in range(32):
+            if mask & bit:
+                edge(arms[str(mask)], "LEARNED_AT", vertex)
+            else:
+                pair = contrast(path_study, f"path-pair-{mask}-to-{mask + bit}", str(mask + bit), str(mask))
+                edge(pair, "CHANGES_VERTEX", vertex)
+    for case in trial["cases"]:
+        label = case["id"]
+        case_id = node("path-case-" + label, "CAUSAL_CASE", label, case_id=label, signal=case["signal"],
+                       target_operator=case["target"])
+        edge(case_id, "IN_STUDY", path_study)
+        for sup in (s for s in trial["supports"] if s["case"] == label):
+            support = node(f"path-support-{label}-{sup['vertex']}-{sup['phase']}", "PATH_SUPPORT", sup["vertex"],
+                           archive_phase=sup["phase"], plan_sha256=sup["plan_sha256"], step_sha256=sup["step_sha256"],
+                           trace_sha256=sup["trace_sha256"], initial_choice=sup["initial"], learned_choice=sup["learned"])
+            edge(support, "ON_CASE", case_id)
+            edge(support, "AT_VERTEX", vertices[sup["vertex"]])
+            edge(support, "DERIVED_FROM", path_source)
+        paths = [r for r in trial["paths"] if r["case"] == label]
+        if sorted(r["mask"] for r in paths) != list(range(32)):
+            raise ValueError("incomplete factorial")
+        observations = observe(path_study, case_id, "path-" + label, [
+            (str(r["mask"]), dict(visited_vertices=" / ".join(r["vertices"]), selected_operators=" / ".join(r["choices"]),
+                                  aligned=r["aligned"])) for r in paths])
+        for r in paths:
+            for rel, vertex_name in zip(("ENTRY_VERTEX", "MIDDLE_VERTEX", "LEAF_VERTEX"), r["vertices"], strict=True):
+                edge(observations[str(r["mask"])], rel, vertices[vertex_name])
+
     previous = json.loads((ROOT / PREVIOUS).read_bytes())
     old = next(n for n in previous["nodes"] if n["uid"] == W_STATE)
     if old["properties"]["policy_sha256"] != native["observed_content"]:
         raise ValueError("previous W-effect anchor differs from observed policy")
     anchors = [dict(uid=W_STATE, name=old["properties"]["name"], required_labels=["Concept"])]
-    return dict(schema_version="hswm-w-causality/v1", bundle_uid=root, status="MEASURED_LOCAL_INTERVENTIONS",
+    return dict(schema_version="hswm-w-causality/v2", bundle_uid=root, status="MEASURED_LOCAL_INTERVENTIONS",
                 nonclaim="NO_GENERALIZATION_OR_SHARED_CANON_WRITE", source_accessed_on="2026-12-09",
-                authority_boundary="SECONDARY_AI. Fixed-action replay and fixed-output interventions.",
+                authority_boundary="SECONDARY_AI. Fixed-action, fixed-output and scoped routing interventions.",
                 artifact_bindings=files, expected_counts=dict(nodes=len(nodes), relations=len(relations), anchors=1),
                 anchors=anchors, nodes=nodes, relations=relations)
 

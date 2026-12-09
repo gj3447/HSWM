@@ -1,6 +1,6 @@
 # HSWM에서 원인이 바뀌면 어떤 결과가 바뀌는가
 
-HSWM 도구 선택에서 **같은 행동에 주는 보상**을 바꾸자 이후 6개 입력 중 4개에서 도구 선택이 달라졌다. 문헌 판단에서는 **같은 모델 출력에 적용하는 처리 단계**를 바꾸자 개발 정답이 6/9에서 7/9로 변했다. 두 실험은 서로 다른 결과를 측정한다. 그래프의 `w_intervention`과 `endpoint`에 이 차이를 기록했다.
+HSWM 도구 선택에서 **같은 행동에 주는 보상**을 바꾸자 이후 6개 입력 중 4개에서 도구 선택이 달라졌다. 문헌 판단에서는 **같은 모델 출력에 적용하는 처리 단계**를 바꾸자 개발 정답이 6/9에서 7/9로 변했다. 다단계 경로에서는 진입점의 학습 W가 다음 분기를 바꾸면서, 다른 지점의 판본에 따라 기준 방향과 맞는 선택 수를 줄이기도 하고 늘리기도 했다. 각 실험의 처치와 종점은 `w_intervention`과 `endpoint`로 조회한다.
 
 ## HSWM 내부의 보상 → W 갱신 → 선택
 
@@ -22,6 +22,29 @@ HSWM 도구 선택에서 **같은 행동에 주는 보상**을 바꾸자 이후 
 
 별도의 합성 짝에서는 질문과 기존 응답을 고정하고 같은 숫자 32가 담긴 실행 기록에서 대상 실행을 가리키는 수식어만 바꿨다. 관측 확인을 켠 조건은 다른 실행에서 보류하고 대상 실행에서 근거를 붙여 지지했다. 문자 일치에 의존하는 이 경로는 바꿔 쓴 관측, 새로운 문서와 자유 생성에 대한 증거가 더 필요하다. [사전 고정한 조건](https://github.com/gj3447/HOW_TO_HSWM_SHARED_ERROR_RECOVERY/blob/516e9114866bba80578fd38223ff2b79d8d7b315/RECOVERY_PROTOCOL.md) · [연구 레포 결과](https://github.com/gj3447/HOW_TO_HSWM_SHARED_ERROR_RECOVERY/blob/5194ce39d43506c6942e43104574c6660fc86bce/RECOVERY_RESULTS.md) · [HSWM의 동일 바이트 결과](../../evidence/hswm_w_causality_2026-12-09/recovery.json)
 
+## 다단계 선택에서 각 지점의 W 기여
+
+10월 24일에 같은 평가 신호를 초기 W와 학습 W로 실행한 기록이 있다. 다섯 지점의 정책을 초기판·학습판 중 하나로 놓아 **32개 조합 × 2개 신호 = 64개 경로**를 계산했다. 최초 선택기는 당시 실행 코드와 바이트 지문이 같았고, 실제로 방문한 평가 계획 12개에서 원 선택과 후보별 점수가 모두 재현됐다. 중간 조합에는 해당 신호에서 실제로 방문한 지점의 문맥만 사용했다. 두 원 평가에 공통으로 나타난 문맥에서는 각 정책판의 선택도 일치했다. [계산 전 고정한 연구 설계](../../_research/multihop_activation_v1/path-policy-protocol.md)
+
+한 번에 한 지점만 초기판에서 학습판으로 바꾸고, 나머지 네 지점의 16개 조합을 각각 대조했다. 표의 차이는 음수 신호에서 세 단계 중 기준 연산자 `right`를 고른 횟수의 증감이다.
+
+| 바꾼 W | 다른 지점 모두 초기 | 다른 지점 모두 학습 | 16쌍의 최소…최대 | 방문 경로가 바뀐 쌍 |
+|---|---:|---:|---:|---:|
+| 진입점 | +1 | +1 | −1…+3 | 16/16 |
+| 왼쪽 중간 / 왼쪽 말단 · 각각 | +1 | 0 | 0…+1 | 0/16 |
+| 오른쪽 중간 / 오른쪽 말단 · 각각 | 0 | +1 | 0…+1 | 0/16 |
+
+**같은 진입점 갱신이 반대 결과를 낸 두 사례**가 있다. 왼쪽 중간과 말단만 학습한 조합(10)에서 진입점까지 학습판으로 바꾸면(11), 세 선택은 `left/right/right → right/left/left`가 된다. 방문 분기가 바뀌어 일치 수는 **2→1**로 줄었다. 반대로 오른쪽 중간과 말단만 학습한 조합(20)에서는 진입점을 바꾸자(21) **0→3**이 됐다. 음수 신호의 진입점 대조는 개선 11쌍, 동률 4쌍, 회귀 1쌍이었다. 양수 신호에서는 모든 조합에서 `left/left/left`를 선택했다.
+
+32개 조합은 같은 두 입력에서 구성한 처치다. 이 그래프의 종점 `operator_alignment`는 선언된 신호와 맞는 연산자 선택 수다. 혼합 판본에서 모델 답변과 중간 보류는 생성하지 않았다. 세 단계가 계속 진행된다는 조건의 경로이며, 새 모델의 의미 정확도와 일반화는 미측정이다. `path-support`의 재개 근거는 별도 재검산에서 실제로 읽힌 세 학습판(entry·right·right-leaf)에만 붙였다. Python 3.12 이상, 당시 고정 Git 이력과 동일한 잠금 의존성을 가진 신뢰된 HSWM 설치, 소유자 로컬 원자료로 다음 명령을 실행하면 결과 바이트를 다시 계산한다. 실행기는 임시 디렉터리에서 필요한 역사 모듈을 빌드하고 원 실험의 선택기 지문을 확인한다.
+
+```sh
+python3 -B _research/multihop_activation_v1/path-policy.py --hswm "$HSWM" > "$TMPDIR/path-result.json"
+cmp "$TMPDIR/path-result.json" evidence/hswm_w_causality_2026-12-09/f0ca05510074e1030b3702d086b7f40ac7ef3c9af7d02824abffb88787321b26.json
+```
+
+[판본·실제 평가 문맥·64경로 원자료](../../evidence/hswm_w_causality_2026-12-09/f0ca05510074e1030b3702d086b7f40ac7ef3c9af7d02824abffb88787321b26.json) · [네이티브 선택기 실행 코드](../../_research/multihop_activation_v1/path-policy.mjs)
+
 ## 작업공간에서 확인하기
 
 | 알고 싶은 내용 | `hswm-workspace query w-causality`의 마지막 인자 |
@@ -30,6 +53,9 @@ HSWM 도구 선택에서 **같은 행동에 주는 보상**을 바꾸자 이후 
 | 동일 평가 계획에서 영 보상, 관측 보상, 계수 복원의 실제 선택은 각각 무엇인가 | `choices` |
 | 문헌의 각 단계를 켜고 껐을 때 같은 사례에서 몇 건을 얻고 잃었나 | `recovery` |
 | 문항별로 어느 분기가 실행됐고 채점기는 무슨 이유를 냈나 | `cases` |
+| 다섯 지점별 처치 16쌍에서 얼마나 개선·회귀했나 | `path-effects` |
+| 어느 W 하나를 바꾸자 어떤 경로와 연산자 선택이 나왔나 | `path-pairs` |
+| 각 선택을 재생한 실제 평가 계획·원 추적·정책 판본은 무엇인가 | `path-support` |
 
 ```sh
 src/hswm/effect-runtime/bin/hswm-workspace query w-causality choices
@@ -38,4 +64,4 @@ python3 -B _research/w_recovery_causality_v1/native_replay.py --hswm "$HSWM" > "
 cmp "$TMPDIR/native-result.json" evidence/hswm_w_causality_2026-12-09/native.json
 ```
 
-각 대조는 `HAS_TREATMENT`, `HAS_CONTROL`, `IN_STUDY`로 방향과 모집단을 묶는다. 관측은 `ON_CASE`와 `USES_ARM`을 모두 거쳐 짝짓는다. 네이티브 갱신은 `USED`로 당시 피드백을, `PREVIOUS_STEP`으로 바로 앞 판본 쌍을 잇는다. 마지막 관측 W의 `REFERENCES`는 기존 `w-effect`의 학습 W 내용 해시와 대조한 연결이다. `source_sha256`은 Git 파일 바이트, `state_sha256`은 이 실험의 정렬 JSON 지문으로 계산 방식이 다르다. [번들](../../ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json) · [SPARQL·SHACL](../../ontology/queries/hswm_w_causality_2026-12-09/)
+각 대조는 `HAS_TREATMENT`, `HAS_CONTROL`, `IN_STUDY`로 방향과 모집단을 묶는다. 관측은 `ON_CASE`와 `USES_ARM`을 모두 거쳐 짝짓는다. 네이티브 갱신은 `USED`로 당시 피드백을, `PREVIOUS_STEP`으로 바로 앞 판본 쌍을 잇는다. 마지막 관측 W의 `REFERENCES`는 기존 `w-effect`의 학습 W 내용 해시와 대조한 연결이다. `source_sha256`은 Git 파일 바이트, `state_sha256`은 이 실험의 정렬 JSON 지문으로 계산 방식이 다르다. [현재 번들](../../ontology/development/HSWM_W_CAUSALITY_2026-12-09.v2.json) · [앞선 번들](../../ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json) · [SPARQL·SHACL](../../ontology/queries/hswm_w_causality_2026-12-09/)

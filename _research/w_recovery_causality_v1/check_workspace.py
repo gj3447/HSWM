@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from bundle import BASE, BUNDLE, EVIDENCE, ROOT
+from bundle import BASE, BUNDLE, EVIDENCE, PATH_RECEIPT, ROOT
 
 
 def invoke(cli, checkout, *args, status=0):
@@ -20,7 +20,7 @@ def invoke(cli, checkout, *args, status=0):
 def check(cli):
     def rows(name):
         result = invoke(cli, ROOT, "query", "w-causality", name)["result"]
-        return [{k: v["value"] for k, v in r.items()} for r in result]
+        return [{k: v["value"] for k, v in r.items() if v is not None} for r in result]
 
     report = invoke(cli, ROOT, "validate", "w-causality")
     assert report["conforms"] and report["worktreeBindingsMatch"]
@@ -52,6 +52,49 @@ def check(cli):
         assert (int(projected["step"]), projected["outcome"], projected["observedState"], projected["maskedState"]) == (
             original["step"], original["observed_outcome"], original["observed_state"], original["masked_state"])
 
+    trial = json.loads((ROOT / PATH_RECEIPT).read_bytes())
+    path_rows = {(r["case"], r["mask"]): r for r in trial["paths"]}
+    policies = {p["vertex"]: p for p in trial["policies"]}
+    compared = rows("path-pairs")
+    assert len(compared) == 160
+    seen = set()
+    for r in compared:
+        label, v = r["caseId"], r["vertex"]
+        a, b = int(r["treatment"]), int(r["control"])
+        bit = 1 << policies[v]["bit"]
+        assert a ^ b == bit and a & bit
+        assert (label, v, b) not in seen
+        seen.add((label, v, b))
+        treatment, control = path_rows[label, a], path_rows[label, b]
+        assert (r["newRoute"], r["oldRoute"], r["newPicks"], r["oldPicks"]) == (
+            " / ".join(treatment["vertices"]), " / ".join(control["vertices"]),
+            " / ".join(treatment["choices"]), " / ".join(control["choices"]))
+        assert (int(r["after"]), int(r["before"]), int(r["delta"])) == (
+            treatment["aligned"], control["aligned"], treatment["aligned"] - control["aligned"])
+    summaries = rows("path-effects")
+    assert len(summaries) == len({(r["caseId"], r["vertex"]) for r in summaries}) == 10
+    for r in summaries:
+        pairs = [c for c in compared if (c["caseId"], c["vertex"]) == (r["caseId"], r["vertex"])]
+        deltas = [int(c["delta"]) for c in pairs]
+        assert [int(r[k]) for k in ("pairs", "othersInitial", "othersLearned", "minDelta", "maxDelta",
+                                     "improved", "regressed", "routeChanged", "choicesChanged")] == [
+            len(pairs), next(int(c["delta"]) for c in pairs if c["control"] == "0"),
+            next(int(c["delta"]) for c in pairs if c["treatment"] == "31"), min(deltas), max(deltas),
+            sum(d > 0 for d in deltas), sum(d < 0 for d in deltas),
+            sum(c["oldRoute"] != c["newRoute"] for c in pairs), sum(c["oldPicks"] != c["newPicks"] for c in pairs)]
+    support = rows("path-support")
+    assert len(support) == len(trial["supports"]) == 12
+    archive_evidence = "_research/multihop_activation_v1/restart-audit.2026-12-09.jsonld"
+    audited = json.loads((ROOT / archive_evidence).read_bytes())["audit:policyReads"]
+    reopened = {r["audit:atomUid"] for r in audited}
+    for r in support:
+        assert r.get("restartEvidence") == (archive_evidence if "policy:" + r["vertex"] in reopened else None)
+    assert {(r["caseId"], r["vertex"], r["phase"], r["plan"], r["step"], r["trace"], r["initial"], r["learned"],
+             r["initialContent"], r["learnedContent"]) for r in support} == {
+        (r["case"], r["vertex"], r["phase"], r["plan_sha256"], r["step_sha256"], r["trace_sha256"], r["initial"],
+         r["learned"], policies[r["vertex"]]["initial_sha256"], policies[r["vertex"]]["learned_sha256"])
+        for r in trial["supports"]}
+
     manifest_path = "ontology/workspace/HSWM_WORKSPACE.v1.json"
     entry = next(e for e in json.loads((ROOT / manifest_path).read_bytes())["entries"] if e["id"] == "w-causality")
     bundle = json.loads((ROOT / BUNDLE).read_bytes())
@@ -70,6 +113,8 @@ def check(cli):
             ("다른 실험 조건 혼입", "judgment-S21-outside-both", "USES_ARM", "availability-both"),
             ("과거 갱신 건너뛰기", "update-5", "PREVIOUS_STEP", "update-3"),
             ("계수 복원 방향 뒤집기", "state-rescued", "RESTORED_COEFFICIENTS_FROM", "state-masked"),
+            ("처치 대상을 대조에서 이미 학습한 지점으로 교체", "path-pair-1-to-3", "CHANGES_VERTEX", "path-vertex-entry"),
+            ("경로의 첫 지점을 말단으로 교체", "path-negative-0", "ENTRY_VERTEX", "path-vertex-left-leaf"),
             ("문헌 실험을 W 처치로 승격", "judgment", "w_intervention", True),
         ]:
             bad = copy.deepcopy(bundle)

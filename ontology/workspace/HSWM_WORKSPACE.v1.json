@@ -1336,10 +1336,10 @@
     },
     {
       "id": "w-causality",
-      "title": "HSWM 보상→W→선택과 문헌 응답의 개입 효과",
+      "title": "HSWM 보상·지점별 W·문헌 판단의 인과 대조",
       "lane": "ENGINEERING",
-      "reading": "Measured conditional readouts on frozen inputs. Reward interventions run in memory.",
-      "bundle": "ontology/development/HSWM_W_CAUSALITY_2026-12-09.v1.json",
+      "reading": "Source-bound W and response interventions, including operator paths under single-vertex substitutions.",
+      "bundle": "ontology/development/HSWM_W_CAUSALITY_2026-12-09.v2.json",
       "document": "docs/research/HSWM_W_CAUSALITY_2026-12-09.md",
       "queries": [
         {
@@ -1357,11 +1357,23 @@
         {
           "id": "choices",
           "path": "ontology/queries/hswm_w_causality_2026-12-09/choices.rq"
+        },
+        {
+          "id": "path-effects",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/path-effects.rq"
+        },
+        {
+          "id": "path-pairs",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/path-pairs.rq"
+        },
+        {
+          "id": "path-support",
+          "path": "ontology/queries/hswm_w_causality_2026-12-09/path-support.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
-        "ontology/queries/hswm_w_causality_2026-12-09/shapes.ttl"
+        "ontology/queries/hswm_w_causality_2026-12-09/shapes.v2.ttl"
       ],
       "anchor_routes": [
         {
@@ -1619,7 +1631,7 @@
         {
           "uid": "sym:AbstractNode:hswm-causality-20261209",
           "entry": "w-causality",
-          "sha256": "569f5b0950f8d7d03f712c51f740e30447392eedbd5e8bca0aaa7e87399ac180"
+          "sha256": "57c3c644fcf63e1db79a68fe5baf81255960b69f21c9559e5736ef914c6205af"
         },
         {
           "uid": "sym:AbstractNode:hswm-world-model-continuity-2026-10-26",

@@ -41,6 +41,31 @@ class CausalProjectionTest(unittest.TestCase):
         self.assertEqual(sum(c["observed"] != c["masked"] for c in r["choices"]), 4)
         self.assertEqual(r["canonical_writes"], 0)
 
+    def test_factorial_paths_use_the_supported_choice_at_each_visited_vertex(self):
+        receipt = json.loads((ROOT / model.PATH_RECEIPT).read_bytes())
+        self.assertEqual(receipt["new_model_calls"], 0)
+        self.assertEqual(receipt["canonical_writes"], 0)
+        bits = {p["vertex"]: p["bit"] for p in receipt["policies"]}
+        choices = {}
+        for row in receipt["supports"]:
+            pair = (row["initial"], row["learned"])
+            self.assertEqual(choices.setdefault((row["case"], row["vertex"]), pair), pair)
+        goals = {c["id"]: c["target"] for c in receipt["cases"]}
+        self.assertEqual({(r["case"], r["mask"]) for r in receipt["paths"]},
+                         {(k, m) for k in goals for m in range(32)})
+        self.assertEqual(len(receipt["paths"]), 64)
+        graph = model.project()
+        learned = {(e["from_uid"], e["to_uid"]) for e in graph["relations"] if e["type"] == "LEARNED_AT"}
+        for r in receipt["paths"]:
+            route, picks = r["vertices"], r["choices"]
+            self.assertEqual(route, ["entry", picks[0], picks[0] + "-leaf"])
+            for site, pick in zip(route, picks, strict=True):
+                selected = int(bool(r["mask"] & (1 << bits[site])))
+                self.assertEqual(pick, choices[r["case"], site][selected])
+                self.assertEqual(bool(selected), (model.BASE + f"multihop-path-{r['mask']}",
+                                 model.BASE + "path-vertex-" + site) in learned)
+            self.assertEqual(r["aligned"], picks.count(goals[r["case"]]))
+
     def test_paired_outcomes_and_failed_decision(self):
         r = json.loads((ROOT / model.EVIDENCE / "recovery.json").read_bytes())
         for key, values, count in [("case", r["rows"], 9), ("member", r["observation_pair"], 2)]:

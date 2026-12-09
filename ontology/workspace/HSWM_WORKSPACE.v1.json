@@ -1387,27 +1387,27 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-activation",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "64dc9582457e9f4b869ed50ff9bdda8c7c110d2592f9208f095e58c190803ee5"
+          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
           "entry": "constitution-composition",
-          "sha256": "11e1eb67056187889275b9ad0e81784d27a07829583ccd34ab995bdd06cb0f39"
+          "sha256": "e64cb2df3a9a5351b6f912ffcc060ba693806d2649ef4e861f6a39cfc0fe71e5"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-assurance",
           "entry": "constitution-assurance",
-          "sha256": "162c0e246d7e4f0de30aab4c0078853b81fd59de54ea6d477e235c5dd77a818f"
+          "sha256": "5f6d32f5ab69c1d9b24b67edf8e1665722251e9ddd9890046f7394756922aa93"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-evidence-acquisition-2026-10-24",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
         }
       ],
       "queries": [
@@ -1456,12 +1456,12 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "64dc9582457e9f4b869ed50ff9bdda8c7c110d2592f9208f095e58c190803ee5"
+          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
           "entry": "constitution-composition",
-          "sha256": "11e1eb67056187889275b9ad0e81784d27a07829583ccd34ab995bdd06cb0f39"
+          "sha256": "e64cb2df3a9a5351b6f912ffcc060ba693806d2649ef4e861f6a39cfc0fe71e5"
         }
       ],
       "queries": [
@@ -1479,7 +1479,7 @@
       "title": "국소 활성화·다단계 Map·원문",
       "lane": "ENGINEERING",
       "reading": "Current source-bound synthesis. Navigate one neighborhood, follow explicit pinned anchors, and preserve original authority and negative evidence.",
-      "bundle": "ontology/workspace/constitution/activation.v3.json",
+      "bundle": "ontology/workspace/constitution/activation.v4.json",
       "document": "docs/canon/hswm/activation.md",
       "anchor_routes": [
         {
@@ -1535,7 +1535,7 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "64dc9582457e9f4b869ed50ff9bdda8c7c110d2592f9208f095e58c190803ee5"
+          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
         }
       ],
       "queries": [
@@ -1553,7 +1553,7 @@
       "title": "월드모델·실행·지속학습",
       "lane": "ENGINEERING",
       "reading": "Current source-bound synthesis. Navigate one neighborhood, follow explicit pinned anchors, and preserve original authority and negative evidence.",
-      "bundle": "ontology/workspace/constitution/learning.v3.json",
+      "bundle": "ontology/workspace/constitution/learning.v4.json",
       "document": "docs/canon/hswm/learning.md",
       "anchor_routes": [
         {
@@ -1599,17 +1599,37 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-activation",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-assurance",
           "entry": "constitution-assurance",
-          "sha256": "162c0e246d7e4f0de30aab4c0078853b81fd59de54ea6d477e235c5dd77a818f"
+          "sha256": "5f6d32f5ab69c1d9b24b67edf8e1665722251e9ddd9890046f7394756922aa93"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-evidence-acquisition-2026-10-24",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-w-effect-20261208",
+          "entry": "w-effect",
+          "sha256": "156e898a6d1c417b493489d425ee67683d478d184c745cb5ae2190ca17befce5"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-causality-20261209",
+          "entry": "w-causality",
+          "sha256": "569f5b0950f8d7d03f712c51f740e30447392eedbd5e8bca0aaa7e87399ac180"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-world-model-continuity-2026-10-26",
+          "entry": "world-model",
+          "sha256": "48a33e098b5ebcbab7b525995f50726b9611a247a7bf601604f690d2d6cd65d9"
+        },
+        {
+          "uid": "sym:AbstractNode:chu-os-indexing-wolfram-2026-10-20",
+          "entry": "wolfram-engine-review",
+          "sha256": "d526db07269595bcb0a2ed1027ee898b4c12804974240f31b721cebaea4e55e8"
         }
       ],
       "queries": [
@@ -1627,7 +1647,7 @@
       "title": "프랙탈 합성·CHU·철학",
       "lane": "ENGINEERING",
       "reading": "Current source-bound synthesis. Navigate one neighborhood, follow explicit pinned anchors, and preserve original authority and negative evidence.",
-      "bundle": "ontology/workspace/constitution/composition.v3.json",
+      "bundle": "ontology/workspace/constitution/composition.v4.json",
       "document": "docs/canon/hswm/composition.md",
       "anchor_routes": [
         {
@@ -1653,17 +1673,32 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-assurance",
           "entry": "constitution-assurance",
-          "sha256": "162c0e246d7e4f0de30aab4c0078853b81fd59de54ea6d477e235c5dd77a818f"
+          "sha256": "5f6d32f5ab69c1d9b24b67edf8e1665722251e9ddd9890046f7394756922aa93"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-evidence-acquisition-2026-10-24",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-native-user-source-2026-10-24",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-category-theory-world-model-20261201",
+          "entry": "category-theory",
+          "sha256": "7f15d846195ad2642fc90138035943cfe23d1cbb4b1ed87e963896efd3d6d07b"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-category-theory-findings-20261201",
+          "entry": "category-theory-findings",
+          "sha256": "7331b898109fd950ae1c11431e5bbf2b4f8fb58e99ed42607de96711d2b53b3f"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-abstract-algebra-20261203",
+          "entry": "abstract-algebra",
+          "sha256": "49ba0de5cdb15e288072b3b4236145cb3d60e6337733fbf6a198032cc3562d3c"
         }
       ],
       "queries": [
@@ -1681,7 +1716,7 @@
       "title": "평가·실현 범위·개정",
       "lane": "ENGINEERING",
       "reading": "Current source-bound synthesis. Navigate one neighborhood, follow explicit pinned anchors, and preserve original authority and negative evidence.",
-      "bundle": "ontology/workspace/constitution/assurance.v3.json",
+      "bundle": "ontology/workspace/constitution/assurance.v4.json",
       "document": "docs/canon/hswm/assurance.md",
       "anchor_routes": [
         {
@@ -1772,17 +1807,32 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-activation",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "64dc9582457e9f4b869ed50ff9bdda8c7c110d2592f9208f095e58c190803ee5"
+          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
         },
         {
           "uid": "sym:AbstractNode:hswm-internet-evidence-acquisition-2026-10-24",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-bhgman-trinity",
+          "entry": "bhgman",
+          "sha256": "96ba0ef1be92250ca318dd80c58d114bd2a6bab79a108bb098ea5d32e2d36d68"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-weak-link-20261203",
+          "entry": "weak-link",
+          "sha256": "6100ff864917ab0a16f5c63185552626015149a148042e79e9a8cce52b20536a"
+        },
+        {
+          "uid": "sym:AbstractNode:hswm-seminar-research-evidence-20261119",
+          "entry": "seminar-evidence",
+          "sha256": "ad6a57d0f4673ef2e1677f0e38b713f276e4b6e79c53c6e95910833bf182eb8f"
         }
       ],
       "queries": [
@@ -1833,22 +1883,22 @@
         {
           "uid": "sym:AbstractNode:hswm-constitution-activation",
           "entry": "constitution-activation",
-          "sha256": "876df63afebced3fcf8846ca949e5db690eab84660735377e147a979d351becc"
+          "sha256": "0f2538ef6bf12bddabde5d49546b73c6d43662bd8f576319c41c8bd715923337"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-learning",
           "entry": "constitution-learning",
-          "sha256": "64dc9582457e9f4b869ed50ff9bdda8c7c110d2592f9208f095e58c190803ee5"
+          "sha256": "d96bf7d8c70281761ab4e24424dc73b5ef9d0268ebbad2b19682ed6bb9d92088"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-composition",
           "entry": "constitution-composition",
-          "sha256": "11e1eb67056187889275b9ad0e81784d27a07829583ccd34ab995bdd06cb0f39"
+          "sha256": "e64cb2df3a9a5351b6f912ffcc060ba693806d2649ef4e861f6a39cfc0fe71e5"
         },
         {
           "uid": "sym:AbstractNode:hswm-constitution-assurance",
           "entry": "constitution-assurance",
-          "sha256": "162c0e246d7e4f0de30aab4c0078853b81fd59de54ea6d477e235c5dd77a818f"
+          "sha256": "5f6d32f5ab69c1d9b24b67edf8e1665722251e9ddd9890046f7394756922aa93"
         },
         {
           "uid": "sym:AbstractNode:hswm-operational-quotient-2026-10-04",
@@ -2555,6 +2605,22 @@
         {
           "id": "identity",
           "path": "ontology/queries/hswm_weak_link_2026-12-03/identity.rq"
+        },
+        {
+          "id": "causal",
+          "path": "ontology/queries/hswm_weak_link_2026-12-03/causal.rq"
+        },
+        {
+          "id": "unblock",
+          "path": "ontology/queries/hswm_weak_link_2026-12-03/unblock.rq"
+        },
+        {
+          "id": "remaining",
+          "path": "ontology/queries/hswm_weak_link_2026-12-03/remaining.rq"
+        },
+        {
+          "id": "hypotheses",
+          "path": "ontology/queries/hswm_weak_link_2026-12-03/hypotheses.rq"
         }
       ],
       "shapes": [

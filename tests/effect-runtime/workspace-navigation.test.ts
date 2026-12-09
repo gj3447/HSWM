@@ -189,6 +189,9 @@ describe("current HSWM constitution graph", () => {
     ["What changes after an outcome?", "constitution-learning", "semantic-topology"],
     ["How do CHU and HSWM differ?", "constitution-composition", "chu-being"],
     ["What supports the W claims?", "constitution-assurance", "w1-reference"],
+    ["Which intervention changed a tool choice?", "constitution-learning", "w-causality"],
+    ["How does the domain program judge tool observations?", "constitution-assurance", "bhgman"],
+    ["Which mathematical comparisons have been examined?", "constitution-composition", "abstract-algebra"],
   ])("answers %s through explicit source-scoped hops", async (_question, moduleId, targetId) => {
     const rootRoute = manifest.entries.find(entry => entry.id === "constitution")?.anchor_routes?.find(route => route.entry === moduleId)
     const targetRoute = manifest.entries.find(entry => entry.id === moduleId)?.anchor_routes?.find(route => route.entry === targetId)
@@ -198,6 +201,20 @@ describe("current HSWM constitution graph", () => {
     expect(second.next.entry).toBe(targetId)
     expect(second.neighborhood.node.uid).toBe(targetRoute.uid)
   })
+
+  it("reads the current diagnosis and pending work from the registered weak-link queries", async () => {
+    const select = async (query: string) => {
+      const reply = await cli(["query", "weak-link", query])
+      expect(reply.exitCode).toBe(0)
+      return JSON.parse(reply.stdout).result as Record<string, { value: string } | null>[]
+    }
+    const actions = await select("unblock"), pending = await select("remaining")
+    const unfinished = new Set(actions.filter(r => r["state"]?.value !== "DONE").map(r => r["step"]?.value))
+    expect(new Set(pending.map(r => r["step"]?.value))).toEqual(unfinished)
+    expect(actions.find(r => r["step"]?.value === "K14")?.["blocker"]?.value).toBe("B6")
+    expect((await select("causal")).some(r => r["acceptance"]?.value === "A1" && r["linkStatus"]?.value === "SUPPORTED")).toBe(true)
+    expect((await select("hypotheses")).some(r => r["cause"]?.value === "C9")).toBe(true)
+  }, 30_000)
 
   it("reads the actual two user messages without treating assistant interpretation as user words", async () => {
     const result = JSON.parse((await cli(["read", "constitution-activation", "--uid", uid("hswm-multihop-user-source-2026-10-24")])).stdout)

@@ -1,0 +1,85 @@
+{
+  "@context": {
+    "prov": "http://www.w3.org/ns/prov#",
+    "audit": "urn:hswm:multihop-audit:20261209:",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+  },
+  "@id": "urn:hswm:multihop-audit:20261209:verification",
+  "@type": "prov:Activity",
+  "rdfs:label": {
+    "@value": "10월 다단계 실험의 실제 정책 재사용 재검산",
+    "@language": "ko"
+  },
+  "audit:scope": "READ_ONLY_HISTORICAL_AUTHORED_TRAVERSAL",
+  "audit:newModelCalls": 0,
+  "audit:sharedPolicyWrites": 0,
+  "audit:processEvidence": "LEGACY_NO_PROCESS_WITNESS",
+  "audit:policyReuseStatus": "MATCH_WITHOUT_PROCESS_WITNESS",
+  "audit:admittedUpdates": 24,
+  "audit:successorReads": 3,
+  "audit:untouchedReads": 0,
+  "audit:originalModelCalls": 42,
+  "audit:scoreUnit": "Per-hop authored reward",
+  "audit:originalBaseline": "3/6",
+  "audit:originalFinal": "6/6",
+  "audit:originalRestart": "3/3",
+  "audit:predecessorCheck": {
+    "@id": "https://github.com/gj3447/HSWM/blob/5edffc984337050b63afe8093c88115886324a1a/_research/multihop_activation_v1/check.mjs"
+  },
+  "audit:runner": {
+    "@id": "https://github.com/gj3447/HSWM/blob/5edffc984337050b63afe8093c88115886324a1a/_research/multihop_activation_v1/run.mjs"
+  },
+  "prov:used": [
+    {
+      "@id": "urn:hswm:multihop-audit:20261209:plan",
+      "@type": "prov:Entity",
+      "audit:sha256": "bdc4fa0381cc6c15d344c95779b15c67f4a397fd456bc330061a8cbffbf9f406",
+      "audit:pinnedRuntimeFiles": 10
+    },
+    {
+      "@id": "urn:hswm:multihop-audit:20261209:reopen",
+      "@type": "prov:Entity",
+      "audit:sha256": "b1d6d7820a2b7bfd95b5d69760474f1bd593556a15af6cd8440d047e4341cb67"
+    }
+  ],
+  "audit:policyReads": [
+    {
+      "@id": "urn:hswm:multihop-audit:20261209:policy:entry-r8",
+      "@type": "prov:Entity",
+      "audit:atomUid": "policy:entry",
+      "audit:lineageId": "example",
+      "audit:schemaVersion": "traversal-example-v1",
+      "audit:revision": 8,
+      "audit:contentSha256": "4f22388e158deb3088a7b5b6c9dc0519a3051f8d80862144ab685fe2b4bb4937"
+    },
+    {
+      "@id": "urn:hswm:multihop-audit:20261209:policy:right-r4",
+      "@type": "prov:Entity",
+      "audit:atomUid": "policy:right",
+      "audit:lineageId": "example",
+      "audit:schemaVersion": "traversal-example-v1",
+      "audit:revision": 4,
+      "audit:contentSha256": "cf8ba8d880622c97a161a9a48f04c70238c62ba0e935b2c1e8d3dcf07d03caac"
+    },
+    {
+      "@id": "urn:hswm:multihop-audit:20261209:policy:right-leaf-r4",
+      "@type": "prov:Entity",
+      "audit:atomUid": "policy:right-leaf",
+      "audit:lineageId": "example",
+      "audit:schemaVersion": "traversal-example-v1",
+      "audit:revision": 4,
+      "audit:contentSha256": "986a3f78aaaeb71024c574bee8a0ae1157e9e29c545368f35df5cc982868aa4a"
+    }
+  ],
+  "audit:reconstructionNote": "Ten archived JavaScript file digests matched. The full historical dependency closure was not pinned.",
+  "audit:localDependencyOverlay": [
+    {
+      "audit:path": "src/hswm/effect-runtime/dist/canonical-atom-v2-state-journal-file.js",
+      "audit:sha256": "4d38b7db83028602127e3995bf061d76dd035cb60108f5de5ebfc4708ca67e95"
+    },
+    {
+      "audit:path": "src/hswm/effect-runtime/dist/canonical-atom-v2-content-file.js",
+      "audit:sha256": "a055e4485be2e61e12958ada9d005cdc6d5e1396d58dd81c4d00a0b6a19236be"
+    }
+  ]
+}

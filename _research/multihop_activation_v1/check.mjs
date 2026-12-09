@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Independent arithmetic and outcome checker. No provider calls or policy writes. */
 import assert from "node:assert/strict"
+import { checkPolicyReuse } from "./restart-evidence.mjs"
 import { readFile, readdir } from "node:fs/promises"
 import { resolve, join } from "node:path"
 import { createHash } from "node:crypto"
@@ -142,7 +143,17 @@ const main = root => Effect.gen(function* () {
     row => { row.result.hops[0].result.execution.selection.policyKey.revisionId = 99 }]
   for (const mutate of mutations) yield* checked(() => { const changed = structuredClone(rows[0]); mutate(changed); assert.throws(() => inspectRow(changed, {})) })
   const phase = name => { const hops = rows.filter(r => r.phase === name).flatMap(r => r.result.hops); return { correct: hops.filter(h => h.result.assessment.reward === 1).length, total: hops.length } }
-  return { status: "PASS", ...evidence, baseline: phase("baseline"), final: phase("final"), restart: phase("restart"), exception: phase("exception"),
+  // The 10/24 archive records a reopen result but no independently recorded parent/child PIDs.
+  const policyHops = rows.filter(row => ["baseline", "train", "restart"].includes(row.phase)).flatMap(row =>
+    row.result.hops.map(({ result }) => {
+      const { selection } = result.execution
+      const atom = result.readback?.atom
+      return { arm: row.phase === "baseline" ? "frozen" : "trained", mode: row.phase === "train" ? "TRAIN" : "AUDIT",
+        selected: { key: selection.policyKey, sha256: selection.policyContent.sha256 },
+        successor: atom ? { key: atom.key, sha256: atom.content.sha256 } : null }
+    }))
+  const policyReuse = yield* checked(() => checkPolicyReuse(policyHops, "LEGACY_NO_PROCESS_WITNESS"))
+  return { status: "PASS", ...evidence, policyReuse, baseline: phase("baseline"), final: phase("final"), restart: phase("restart"), exception: phase("exception"),
     nativeUpdates: final.revision-initial.revision, rootPolicyRevision: policies.entry.revision, separateProcessReused: reopened.policyRevisions,
     duplicateFeedback: "COVERED_BY_RUNTIME_TEST", mutationChecks: mutations.length, rulesPreserved: true,
     scope: "AUTHORED_INTEGRATION_ONLY", modelWeightTraining: false, physicalStoreLocality: false }

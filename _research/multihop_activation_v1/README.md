@@ -189,3 +189,11 @@ combined run retained one source-hash mismatch during that edit. The checker ind
 passed with all 398 native-store files byte-identical before and after its readback.
 Strict TypeScript/Effect checks, the native build, and portable Markdown compilation also
 passed. These checks establish the bounded implementation contract, not general efficacy.
+
+## 2026-12-09 · 새 프로세스의 W 재사용 검사
+
+질문별 근거 탐색 실행기는 동결 조건의 평가 3개, 학습 조건의 훈련 2개, 자식 프로세스의 평가 3개를 계획의 문항·조건·순서와 대조한다. 실제 요청에 담긴 정책 키·내용 지문을 네이티브 저널과 대조하고, 훈련이 반영한 마지막 판본을 이후 평가가 읽었을 때만 재사용으로 센다. 해당 계보를 다시 방문하지 않은 경우, 유효한 갱신이 없었던 경우, 부모·자식 PID를 기록하지 않은 경우에는 각각의 상태를 반환한다. 새 실험은 등록된 루프백 경로에서만 모델 조회·토큰화·생성을 허용하며, 토큰화가 끝난 뒤 생성 요청 직전에 승인 유효성을 다시 읽는다. PID 대조는 해당 호스트에서 생성·보고된 실행 기록을 확인하는 범위다. [검사 코드](restart-evidence.mjs) · [양성 및 반례 검사](restart-evidence.test.mjs)
+
+10월 24일의 다단계 실험 보관 자료로도 판본 대조를 재검산했다. 당시 42회 호출에서 반영한 **24개 갱신**이 원 검사기와 일치했고, 재개 기록에 들어 있는 세 선택은 **entry r8, right r4, right-leaf r4**의 마지막 반영 바이트와 일치했다. 이 보관본에는 부모가 관측한 자식 PID와 자식이 보고한 부모 PID 쌍이 없다. 따라서 새 검사기의 결과는 `MATCH_WITHOUT_PROCESS_WITNESS`다. 이번 재검산의 새 모델 호출과 공유 W 쓰기는 0회다. 이 결과는 10월 26일의 질문별 근거 탐색 실험과 모집단이 다르다. [표준 그래프와 정책별 지문](restart-audit.2026-12-09.jsonld)
+
+재구성에는 `5edffc9` 소스와 당시 lockfile에 지정된 TypeScript 5.9.3을 사용했다. 저장소의 현재 빌드는 판본 검사에서 거부됐다. 격리된 사본에서 역사 소스를 빌드해 지정된 열 개 모듈 중 여덟 개를 복원했고, 나머지 두 개는 로컬 설치본에서 보관 지문과 일치하는 바이트를 사용했다. 함께 필요했던 종속 모듈 두 개의 재검산 시점 지문도 그래프에 남겼다. 당시 전체 종속성의 바이트 동일성은 미확인이다.

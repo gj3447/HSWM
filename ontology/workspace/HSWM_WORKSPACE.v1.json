@@ -1422,12 +1422,37 @@
         {
           "id": "feature-inputs",
           "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-inputs.rq"
+        },
+        {
+          "id": "feature-effects",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-effects.rq"
+        },
+        {
+          "id": "feature-decision",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-decision.rq"
+        },
+        {
+          "id": "feature-choices",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-choices.rq"
+        },
+        {
+          "id": "feature-learning",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-learning.rq"
+        },
+        {
+          "id": "feature-opportunity",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-opportunity.rq"
+        },
+        {
+          "id": "feature-exposure",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-exposure.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/shapes.ttl",
-        "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-shapes.ttl"
+        "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-shapes.ttl",
+        "ontology/queries/hswm_w_syntax_2026-12-09/export-feature-shapes.ttl"
       ],
       "anchor_routes": [
         {
@@ -1446,6 +1471,11 @@
           "id": "syntax-adaptation",
           "bundle": "ontology/development/HSWM_W_SYNTAX_ADAPTATION_2026-12-09.v1.json",
           "sha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72"
+        },
+        {
+          "id": "export-function",
+          "bundle": "ontology/development/HSWM_W_EXPORT_FEATURE_2026-12-09.v1.json",
+          "sha256": "0e7962a6df14c3f3a43f98ffc77f44be1c39aab0e1b1cee065e59c190009e46b"
         }
       ]
     },

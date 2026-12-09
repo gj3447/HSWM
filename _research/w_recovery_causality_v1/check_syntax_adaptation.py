@@ -46,6 +46,39 @@ def verify_receipt(data, warm, adapt, audit, truth):
          "Counts or execution scope differ")
 
 
+def verify_trace(content, h):
+    trace = content(h["upperTrace"])
+    request = content(h["request"])
+    response = content(trace["responseContent"]["sha256"])
+    policy = content(h["policy"])
+    selected = request["assembly"]["selection"]
+    event = json.loads(request["assembly"]["payload"]["event"])
+    need(trace["requestContent"]["sha256"] == h["request"] and trace["prediction"] == response["prediction"] == h["prediction"]
+         and event["sourceSha256"] == h["sha"] and selected["candidateId"] == h["branch"]
+         and selected["policyContent"]["sha256"] == h["policy"] and selected["policyKey"]["revisionId"] == h["revision"]
+         and response["uncertainty"] == "recorded lower:"+h["lowerTrace"], "Trace or native policy mismatch")
+    return selected, event, policy
+
+
+def verify_successor(content, h, selected, event, policy):
+    feedback, measurement, successor = map(content,(h["feedback"],h["measurement"],h["successor"]))
+    need(feedback["source"] == "node:--check:sha256:"+h["measurement"] and feedback["reward"] == h["reward"]
+         and feedback["policyKey"] == selected["policyKey"] and feedback["traceContent"]["sha256"] == h["upperTrace"]
+         and measurement == dict(sha=h["sha"],goal=h["oracle"],**{"pass":h["observedPass"]},
+                                 lowerTrace=h["lowerTrace"],recording=event["recording"],upperTrace=h["upperTrace"]),
+         "Unbound feedback")
+    expected = copy.deepcopy(policy)
+    expected["feedbackSha256"] = h["feedback"]
+    chosen = next(a for a in expected["arms"] if a["candidateId"] == h["branch"])
+    x = selected["features"]["values"]
+    for i,v in enumerate(x):
+        chosen["b"][i] += h["reward"]*v
+        for j,w in enumerate(x):
+            chosen["a"][i][j] += v*w
+    chosen["observations"] += 1
+    need(successor == expected, "Successor contents differ from independently computed update")
+
+
 def verify_objects(data, root):
     witnesses, parents, margins = set(), set(), {}
     for run in data["workers"]:
@@ -60,16 +93,7 @@ def verify_objects(data, root):
             need(re.fullmatch(r"[0-9a-f]{64}",pin), "Invalid native object identity")
             return pinned(path/"objects"/pin,pin)
         for h in run["rows"]:
-            trace = content(h["upperTrace"])
-            request = content(h["request"])
-            response = content(trace["responseContent"]["sha256"])
-            policy = content(h["policy"])
-            selected = request["assembly"]["selection"]
-            event = json.loads(request["assembly"]["payload"]["event"])
-            need(trace["requestContent"]["sha256"] == h["request"] and trace["prediction"] == response["prediction"] == h["prediction"]
-                 and event["sourceSha256"] == h["sha"] and selected["candidateId"] == h["branch"]
-                 and selected["policyContent"]["sha256"] == h["policy"] and selected["policyKey"]["revisionId"] == h["revision"]
-                 and response["uncertainty"] == "recorded lower:"+h["lowerTrace"], "Trace or native policy mismatch")
+            selected,event,policy = verify_trace(content,h)
             if run["phase"] == "audit":
                 candidates = {s["candidateId"]:s["score"] for s in selected["scores"]}
                 margin = candidates["contextual"] - candidates["bias"]
@@ -77,22 +101,7 @@ def verify_objects(data, root):
                 need(margins.setdefault(group,margin) == margin
                      and ("contextual" if margin>0 else "bias")==h["branch"], "Held-out score or choice differs")
                 continue
-            feedback, measurement, successor = map(content,(h["feedback"],h["measurement"],h["successor"]))
-            need(feedback["source"] == "node:--check:sha256:"+h["measurement"] and feedback["reward"] == h["reward"]
-                 and feedback["policyKey"] == selected["policyKey"] and feedback["traceContent"]["sha256"] == h["upperTrace"]
-                 and measurement == dict(sha=h["sha"],goal=h["oracle"],**{"pass":h["observedPass"]},
-                                         lowerTrace=h["lowerTrace"],recording=event["recording"],upperTrace=h["upperTrace"]),
-                 "Unbound feedback")
-            expected = copy.deepcopy(policy)
-            expected["feedbackSha256"] = h["feedback"]
-            chosen = next(a for a in expected["arms"] if a["candidateId"] == h["branch"])
-            x = selected["features"]["values"]
-            for i,v in enumerate(x):
-                chosen["b"][i] += h["reward"]*v
-                for j,w in enumerate(x):
-                    chosen["a"][i][j] += v*w
-            chosen["observations"] += 1
-            need(successor == expected, "Successor contents differ from independently computed update")
+            verify_successor(content,h,selected,event,policy)
     need(len(witnesses)==6 and len(parents)==1 and witnesses.isdisjoint(parents),"Archived process witnesses differ")
     print("평가 선택 점수 차이 (contextual − bias)", {str(k):round(v,6) for k,v in sorted(margins.items())})
 

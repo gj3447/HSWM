@@ -1,0 +1,6 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?extended ?mapping ?fitCorrect ?primaryCorrect ?nodeCorrect WHERE {
+  ?map a role:EXPORT_FULL_INFORMATION ; p:extended ?extended ; p:mapping ?mapping ;
+       p:fit_correct ?fitCorrect ; p:primary_correct ?primaryCorrect ; p:node_correct ?nodeCorrect .
+} ORDER BY ?extended DESC(?fitCorrect) ?mapping

@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cell ?functionBit (COUNT(?input) AS ?visits) (SUM(?reward) AS ?selectedCorrect)
+       (SUM(IF(?other = ?label,1,0)) AS ?otherCorrect) WHERE {
+  ?u r:ON_EXPORT_TRAINING ?input ; p:feature_cell ?cell ; p:reward ?reward ; p:branch ?branch .
+  ?input p:partition "fit" ; p:direct_function ?functionBit ; p:module ?label ;
+         p:bias_forecast ?bias ; p:contextual_forecast ?contextual .
+  BIND(IF(?branch = "bias",?contextual,?bias) AS ?other)
+} GROUP BY ?cell ?functionBit ORDER BY ?cell ?functionBit

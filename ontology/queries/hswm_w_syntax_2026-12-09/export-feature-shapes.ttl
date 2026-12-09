@@ -1,0 +1,31 @@
+@prefix f: <urn:hswm:export-function:shapes:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+
+f:Root a sh:NodeShape ; sh:targetClass role:EXPORT_ROOT ;
+  sh:property [ sh:path r:HAS_EXPORT_UPDATE ; sh:minCount 40 ; sh:maxCount 40 ; sh:class role:EXPORT_UPDATE ],
+              [ sh:path r:HAS_EXPORT_READ ; sh:minCount 100 ; sh:maxCount 100 ; sh:class role:EXPORT_READ ],
+              [ sh:path r:USES_CRITERION ; sh:class role:EXPORT_CRITERION ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path p:model_calls ; sh:hasValue 0 ], [ sh:path p:shared_writes ; sh:hasValue 0 ] .
+f:PolicyUse a sh:NodeShape ; sh:targetClass role:EXPORT_READ, role:EXPORT_UPDATE ;
+  sh:property [ sh:path r:READ_UPPER ; sh:class role:EXPORT_POLICY ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path (r:READ_UPPER p:policy_sha256) ; sh:equals p:read_digest ],
+              [ sh:path (r:READ_UPPER p:revision) ; sh:equals p:read_revision ] ;
+  sh:or ( [ sh:property [ sh:path p:visible ; sh:hasValue false ], [ sh:path p:used_bit ; sh:hasValue 0 ] ]
+          [ sh:property [ sh:path p:visible ; sh:hasValue true ], [ sh:path p:used_bit ; sh:equals p:measured_bit ] ] ) .
+f:Read a sh:NodeShape ; sh:targetClass role:EXPORT_READ ;
+  sh:property [ sh:path r:ON_EXPORT_INPUT ; sh:class role:EXPORT_EVALUATION_INPUT ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path (r:ON_EXPORT_INPUT p:source_sha256) ; sh:equals p:source_sha256 ],
+              [ sh:path (r:ON_EXPORT_INPUT p:direct_function) ; sh:equals p:measured_bit ] .
+f:Audit a sh:NodeShape ; sh:targetClass role:EXPORT_EVALUATION_INPUT ;
+  sh:property [ sh:path [ sh:inversePath r:ON_EXPORT_INPUT ] ; sh:minCount 4 ; sh:maxCount 4 ] .
+f:Update a sh:NodeShape ; sh:targetClass role:EXPORT_UPDATE ;
+  sh:property [ sh:path r:ON_EXPORT_TRAINING ; sh:class role:EXPORT_TRAIN_INPUT ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path (r:ON_EXPORT_TRAINING p:source_sha256) ; sh:equals p:source_sha256 ],
+              [ sh:path (r:ON_EXPORT_TRAINING p:direct_function) ; sh:equals p:measured_bit ],
+              [ sh:path (r:GENERATED_UPPER p:policy_sha256) ; sh:equals p:successor_digest ] .
+f:Criterion a sh:NodeShape ; sh:targetClass role:EXPORT_CRITERION ;
+  sh:property [ sh:path r:OWNED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1 ],
+              [ sh:path r:ON_COHORT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:EXPORT_COHORT ] .

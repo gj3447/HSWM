@@ -14,8 +14,10 @@ TRAINING = "afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0"
 NS = "urn:hswm:syntax-adaptation:v1:"
 
 
-def worker(phase, directory, rows, bindings, start=None):
+def worker(phase, directory, rows, bindings, start=None, *, feature_visible=None):
     packet = dict(rows=rows, bindings=bindings, start=start)
+    if feature_visible is not None:
+        packet.update(profile="export-function/v1", exposeFeature=feature_visible)
     with subprocess.Popen(["node", HERE/"syntax-adaptation-worker.mjs", phase, directory], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, env={k: v for k, v in os.environ.items() if k == "PATH"}) as p:
         try:
@@ -40,8 +42,9 @@ def checked_rows(run, expected, truth, oracle=None):
         sha, branch = row["sha"], row["branch"]
         need(sha == item["sha"] and (row["revision"], row["policy"]) == (revision, pin), "Wrong source or W read")
         observed = item["forecasts"][branch]
-        need((row["prediction"], row["lowerTrace"], row["inputTrace"]) ==
-             (observed["prediction"], observed["trace"], observed["upperTrace"]), "Delegate identity differs")
+        need(("inputTrace" in row) == ("upperTrace" in observed) and
+             (row["prediction"], row["lowerTrace"], row.get("inputTrace")) ==
+             (observed["prediction"], observed["trace"], observed.get("upperTrace")), "Delegate identity differs")
         if oracle:
             label = truth[sha][oracle]
             need(row["oracle"] == oracle and row["observedPass"] == label and

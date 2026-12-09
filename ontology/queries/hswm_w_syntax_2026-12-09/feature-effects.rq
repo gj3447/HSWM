@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort ?goal ?treatment ?control (COUNT(?input) AS ?cases)
+       (SUM(IF(?t = ?label,1,0)) AS ?treatmentCorrect) (SUM(IF(?c = ?label,1,0)) AS ?controlCorrect)
+       (SUM(IF(?t = ?label && ?c != ?label,1,0)) AS ?gained) (SUM(IF(?t != ?label && ?c = ?label,1,0)) AS ?lost)
+WHERE {
+  VALUES (?treatment ?control) { ("11" "00") ("10" "00") ("01" "00") ("11" "01") ("11" "10") }
+  VALUES (?goal ?predicate) { ("module" p:module) ("commonjs" p:commonjs) }
+  ?tread r:ON_EXPORT_INPUT ?input ; p:feature_cell ?treatment ; p:predicts_pass ?t .
+  ?cread r:ON_EXPORT_INPUT ?input ; p:feature_cell ?control ; p:predicts_pass ?c .
+  ?input r:IN_EXPORT_COHORT/p:cohort ?cohort ; ?predicate ?label .
+} GROUP BY ?cohort ?goal ?treatment ?control ORDER BY ?cohort ?goal ?treatment ?control

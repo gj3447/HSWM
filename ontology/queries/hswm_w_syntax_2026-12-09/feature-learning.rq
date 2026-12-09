@@ -1,0 +1,7 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cell ?sha ?usedBit ?reward ?revision ?prior ?next ?feedback WHERE {
+  ?update r:ON_EXPORT_TRAINING ?source ; r:READ_UPPER ?before ; r:GENERATED_UPPER ?after ;
+          p:feature_cell ?cell ; p:used_bit ?usedBit ; p:reward ?reward ; p:feedback_sha256 ?feedback .
+  ?source p:source_sha256 ?sha . ?before p:revision ?revision ; p:policy_sha256 ?prior . ?after p:policy_sha256 ?next .
+} ORDER BY ?cell ?revision

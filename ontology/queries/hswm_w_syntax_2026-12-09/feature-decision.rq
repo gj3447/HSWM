@@ -1,0 +1,17 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?cohort ?treatment ?control ?cases ?gained ?lost ?minimumGains ?maximumLosses
+       (IF(?cases = ?expected && ?gained >= ?minimumGains && ?lost <= ?maximumLosses, "PROCEED", "HOLD") AS ?verdict)
+WHERE {
+  { SELECT ?gate ?cohort ?treatment ?control (COUNT(?input) AS ?cases)
+           (SUM(IF(?tp = ?label && ?cp != ?label,1,0)) AS ?gained) (SUM(IF(?tp != ?label && ?cp = ?label,1,0)) AS ?lost)
+    WHERE {
+      ?gate a role:EXPORT_CRITERION ; p:treatment ?treatment ; p:control ?control ; r:ON_COHORT ?group ; p:goal ?goal .
+      VALUES (?goal ?predicate) { ("module" p:module) ("commonjs" p:commonjs) }
+      ?group p:cohort ?cohort . ?input r:IN_EXPORT_COHORT ?group ; ?predicate ?label .
+      ?t r:ON_EXPORT_INPUT ?input ; p:feature_cell ?treatment ; p:predicts_pass ?tp .
+      ?c r:ON_EXPORT_INPUT ?input ; p:feature_cell ?control ; p:predicts_pass ?cp .
+    } GROUP BY ?gate ?cohort ?treatment ?control }
+  ?gate p:expected_cases ?expected ; p:minimum_gains ?minimumGains ; p:maximum_losses ?maximumLosses .
+}

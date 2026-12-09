@@ -89,3 +89,5 @@ src/hswm/effect-runtime/bin/hswm-workspace read bhgman --uid sym:Concept:hswm-bh
 src/hswm/effect-runtime/bin/hswm-bhgman run syntax-recovery --checkout .
 python3 -B _research/w_recovery_causality_v1/check_bhgman.py --recovery-receipt | cmp - evidence/hswm_w_causality_2026-12-09/9cf6f9310c298d715c41e43ace5c52105e6c3b37a843fda0756fcdfa9f1755f1.jsonld
 ```
+
+이 진단의 후속 실험에서는 최상위 export 함수 특징을 추가하고 학습·평가 노출을 교차했다. 성자의 사전 기준을 사용하는 `hswm-workspace query w-syntax feature-decision`의 실측 결과는 독립 파일 10개에서 회복 0·회귀 0인 `HOLD`다. [독립 평가와 소스별 실제 하위 피드백](../research/HSWM_W_CAUSALITY_2026-12-09.md#새-원문-특징을-학습과-평가에서-따로-켠-실험)

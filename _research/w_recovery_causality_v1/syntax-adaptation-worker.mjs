@@ -13,12 +13,16 @@ import { contextHash } from "../../src/hswm/effect-runtime/dist/semantic-context
 const [phase, directory] = process.argv.slice(2)
 assert.ok(["warm", "fit", "audit"].includes(phase) && directory && process.argv.length === 4)
 const packet = JSON.parse(readFileSync(0, "utf8"))
+const extended = packet.profile === "export-function/v1"
+assert.ok(extended || packet.profile === undefined)
+const extract = extended ? (await import("./export-function-feature.mjs")).exportFeatures : null
+if (extended) assert.equal(typeof packet.exposeFeature, "boolean")
 const audit = phase === "audit"
-assert.equal(packet.rows.length, {warm:8, fit:16, audit:15}[phase])
+assert.equal(packet.rows.length, {warm:8, fit:16, audit:extended ? 25 : 15}[phase])
 assert.equal(new Set(packet.rows.map(row => row.sha)).size, packet.rows.length)
 const branches = ["bias", "contextual"]
 const scope = "isolated-syntax-adaptation", owner = "owner:syntax-adaptation"
-const authorizationRef = "syntax-adaptation-research", schemaVersion = "syntax-adaptation-v1"
+const authorizationRef = "syntax-adaptation-research", schemaVersion = extended ? "syntax-export-function-v1" : "syntax-adaptation-v1"
 const roleRef = "hswm:semantic:role"
 const bytes = x => Buffer.from(JSON.stringify(x))
 const parse = b => JSON.parse(Buffer.from(b).toString("utf8"))
@@ -43,7 +47,8 @@ const schema = {
 }
 const schemaBytes = Either.getOrThrow(canonicalAtomV2SchemaContentBytes(schema))
 const grant = {authorizationRef, schemaVersion, schemaContentSha256:sha(schemaBytes), scopes:[scope]}
-const config = {encoderRevision:"scaled/node-export-template-delegation/v1",featureNames:["bias","exportInCjs","exportInsideTemplate"],alpha:1}
+const config = {encoderRevision:extended ? "scaled/node-export-function/v1" : "scaled/node-export-template-delegation/v1",
+  featureNames:["bias","exportInCjs","exportInsideTemplate", ...(extended ? ["directExportFunction"] : [])], alpha:1}
 const spec = event => ({contract:"hswm-semantic-context-spec/v1",event,mandatoryRelationUids:[],
   candidates:branches.map(id=>({id,summary:"Delegate to "+id,relationUids:["delegate:"+id]})),
   maximumContextBytes:65536,minimumConfidence:0,minimumMargin:0})
@@ -102,7 +107,19 @@ const task = Effect.gen(function* () {
   for (const row of packet.rows) {
     assert.equal(Object.hasOwn(row,"observation"),!audit)
     const goal = phase === "warm" ? "commonjs" : "module"
-    const event = JSON.stringify({sourceSha256:row.sha,goal,exportInCjs:1,exportInsideTemplate:row.inside,recording:row.recording})
+    let feature = null, exposed = 0
+    if (extract) {
+      assert.equal(sha(Buffer.from(row.source,"utf8")),row.sha)
+      feature = extract(row.source)
+      assert.equal(feature.exportInCjs,1)
+      assert.equal(feature.inside,row.inside)
+      assert.equal(feature.directFunction,row.directFunction)
+      exposed = packet.exposeFeature ? feature.directFunction : 0
+      if (phase === "warm") assert.equal(packet.exposeFeature,false)
+    }
+    const values = [1,1,row.inside, ...(feature ? [exposed] : [])]
+    const event = JSON.stringify({sourceSha256:row.sha,goal,exportInCjs:1,exportInsideTemplate:row.inside,
+      ...(feature ? {directExportFunction:exposed} : {}),recording:row.recording})
     const plan = yield* prepareSemanticContext(runtime,spec(event))
     let used, calls = 0
     const http = {postJson: request => Effect.sync(()=>{
@@ -120,7 +137,7 @@ const task = Effect.gen(function* () {
       return bytes({choices:[{message:{content:JSON.stringify({prediction:used.prediction,uncertainty:"recorded lower:"+used.trace})}}]})
     })}
     const selection = {policyKey:key("policy:upper",revision),mode:audit?"EXPLOIT":"EXPLORE",
-      features:{encoderRevision:config.encoderRevision,eventSha256:contextHash(event),values:[1,1,row.inside]}}
+      features:{encoderRevision:config.encoderRevision,eventSha256:contextHash(event),values}}
     const execution = yield* executeContextActivation(runtime,plan,selection,{
       base_url:"https://fixture.invalid/v1",model:"ARCHIVED_DELEGATE",max_tokens:128},http)
     const trace = execution.trace
@@ -132,7 +149,9 @@ const task = Effect.gen(function* () {
     assert.equal(originalRequest.assembly.selection.policyContent.sha256,execution.selection.policyContent.sha256)
     const result = {sha:row.sha,revision,policy:execution.selection.policyContent.sha256,
       branch:execution.selection.candidateId,prediction:trace.prediction,lowerTrace:used.trace,
-      inputTrace:used.upperTrace,upperTrace:trace.traceContent.sha256,request:stored.requestContent.sha256}
+      inputTrace:used.upperTrace,upperTrace:trace.traceContent.sha256,request:stored.requestContent.sha256,
+      ...(feature ? {values,measuredFunction:feature.directFunction,
+        scores:execution.selection.scores.map(({candidateId,score})=>({candidateId,score}))} : {})}
     if (!audit) {
       const reward = Number((trace.prediction === "1") === row.observation.pass)
       const observation = yield* runtime.stageContent("application/json",bytes({sha:row.sha,goal:row.observation.goal,

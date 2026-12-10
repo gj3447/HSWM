@@ -191,12 +191,34 @@ def verify_rdf(raw, d):
     return {"triples":len(g),"comparisons":len(rows),"refusedMutations":3}
 
 
+def replay_signature(d):
+    # Execution IDs, observation timestamps in traces, and learned content addresses change on a fresh run.
+    # Keep allocation, reward, features, scores, complete source/rank/cost records and evaluation labels.
+    updates=[{k:u[k] for k in ("caseId","arm","nextRevision","features","scores","required","references","reward")} for u in d["updates"]]
+    cases=[]
+    for c in d["auditCases"]:
+        reads=[{k:v for k,v in r.items() if k not in ("policySha256","usedPolicy","traceSha256","wireSha256")} for r in c["reads"]]
+        cases.append({**c,"reads":reads})
+    public={"protocol":d["protocolSha256"],"cohort":d["cohortSha256"],"initialW":d["nativeStarts"]["frozen"]["policySha256"],
+            "updates":updates,"auditCases":cases,"totals":d["totals"],"contrasts":d["contrasts"],"postHocTraining":d["postHocTraining"],
+            "mapGate":d["mapGate"],"wGate":d["wGate"]}
+    return digest(json.dumps(public,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode())
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("packet",type=Path);p.add_argument("--parquet",type=Path)
+    p.add_argument("--other-runs",type=Path,nargs="+",help="fresh grade.py reports to compare by case, action, score, reward and cost")
     args=p.parse_args()
     raw=args.packet.read_bytes();need(digest(raw)==args.packet.stem,"public receipt hash mismatch")
     data=json.loads(raw);groups=check_public(data)
-    result={"auditCases":len(groups),"reads":sum(map(len,groups.values()))}
+    result={"receiptSha256":args.packet.stem,"protocolSha256":data["protocolSha256"],"auditCases":len(groups),"reads":sum(map(len,groups.values()))}
+    if args.other_runs:
+        sig=replay_signature(data)
+        all_runs=[data,*[json.loads(path.read_bytes()) for path in args.other_runs]]
+        need(all(replay_signature(d)==sig for d in all_runs),"repeated case choice, numerical or cost result differs")
+        keys=[d["updates"][0]["traceSha256"] for d in all_runs]
+        need(len(set(keys))==len(keys),"duplicate run used as replication")
+        result.update(runCount=len(keys),functionalResultSha256=sig,firstTrainingTraceSha256=keys)
     if args.parquet:result["upstreamCasesVerified"]=verify_source(data,args.parquet)
     else:result.update(verify_rdf(raw,data))
     print(json.dumps(result,indent=2))

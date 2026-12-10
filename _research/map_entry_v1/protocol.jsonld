@@ -1,0 +1,67 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:map-entry:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:map-entry:v1:protocol",
+  "@type": "EntryLearningProgram",
+  "criteriaOwner": {
+    "@id": "bhgman:trinity:son"
+  },
+  "observationRole": {
+    "@id": "bhgman:trinity:spirit"
+  },
+  "prov:wasDerivedFrom": {
+    "@id": "urn:sha256:7ed5f30e1413d10424ecb472962516129d13cde23c3dd2844bc8a9db7b045c36"
+  },
+  "datasetSha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+  "priorCohortSha256": "10fae10cca4e23740b8d8d2a7d6798cc3af76b548e10ae260b6a44220f506643",
+  "caseSalt": "hswm-first-entry-v1",
+  "filmPattern": "\\b(?:films?|movies?)\\b",
+  "sportPattern": "\\b(?:sports?|athletes?|olympics?|basketball|football|soccer|baseball|hockey|tennis|rugby|cricket|golf|volleyball|handball|badminton|athletics|swimming|skiing|gymnastics|cycling|NBA|NFL|MLB|NHL|FIFA|NCAA)\\b",
+  "domains": [
+    "film",
+    "sport"
+  ],
+  "perDomain": 128,
+  "trainPool": 128,
+  "trainOpportunities": 41,
+  "candidates": 10,
+  "openBudget": 2,
+  "sentenceBudget": 3,
+  "maximumReadBytes": 65536,
+  "controls": [
+    "rank",
+    "full-name",
+    "named",
+    "rotated"
+  ],
+  "secondModes": [
+    "static",
+    "body-cue"
+  ],
+  "policyArms": [
+    "rank",
+    "named"
+  ],
+  "wConditions": [
+    "initial",
+    "first-credit",
+    "terminal-credit"
+  ],
+  "features": [
+    "bias",
+    "proposed_original_rank_zero_based_over_9",
+    "matched_alias_tokens_over_6_clipped",
+    "named_candidates_over_3_clipped"
+  ],
+  "alpha": 1,
+  "feedback": {
+    "first": "FIRST_OPENED_DOCUMENT_IN_REQUIRED_SET",
+    "terminal": "ALL_REQUIRED_SENTENCES_RETURNED"
+  },
+  "minimumEntryNet": 8,
+  "minimumWNet": 4,
+  "modelCalls": 0,
+  "sharedWrites": 0
+}

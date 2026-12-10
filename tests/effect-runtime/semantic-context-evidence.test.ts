@@ -102,6 +102,18 @@ it("chooses each next step from model output, carries source roles, learns nativ
   expect(audit.hops.every(h => h.result.execution.selection.policyKey.revisionId === 1)).toBe(true)
   expect((yield* runtime.snapshot).canonical.revision).toBe(revision)
 })), 30000)
+it("audits the entry in exploration mode and follows subsequent edges in exploitation mode without updating W", () => fixture(runtime => Effect.gen(function* () {
+  const start = (yield* runtime.snapshot).canonical.revision
+  const result = yield* executeEvidenceTraversal(runtime, { ...request("AUDIT"), auditEntryMode: "EXPLORE" }, scripted(runtime))
+  expect(result.hops.map(h => h.result.execution.selection.mode)).toEqual(["EXPLORE", "EXPLOIT", "EXPLOIT"])
+  expect(result.hops.every(h => h.result.proposal === null && h.result.readback === null)).toBe(true)
+  expect(result.auditEntryMode).toBe("EXPLORE")
+  expect((yield* runtime.snapshot).canonical.revision).toBe(start)
+  const calls: string[] = []
+  const bad = yield* Effect.either(executeEvidenceTraversal(runtime, { ...request("TRAIN"), auditEntryMode: "EXPLORE" }, scripted(runtime, calls)))
+  expect(Either.isLeft(bad)).toBe(true)
+  expect(calls).toHaveLength(0)
+})), 30000)
 it("clamps fabricated citations to zero despite positive external reward", () => fixture(runtime => Effect.gen(function* () {
   const result = yield* executeEvidenceTraversal(runtime, request(), scripted(runtime, [], () => answer("decoy", "unread")))
   expect(result.status).toBe("INVALID_ACTION"); expect(result.hops[0]?.result.assessment.reward).toBe(0)

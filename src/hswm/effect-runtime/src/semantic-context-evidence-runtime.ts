@@ -6,7 +6,7 @@ import { contextError, contextHash, contextJson, type ContextPlan } from "./sema
 import { parseJson } from "./adaptive-domain.js"
 import { prepareSemanticContext } from "./semantic-context-runtime.js"
 import { executeActivationLoop, ActivationAssessmentSchema, type ActivationLoopPorts } from "./semantic-context-loop-runtime.js"
-import { ActivationFeaturesSchema, type ActivationFeatures } from "./semantic-context-activation-domain.js"
+import { ActivationFeaturesSchema, ActivationModeSchema, type ActivationFeatures } from "./semantic-context-activation-domain.js"
 import { EvidencePresentationSchema, type EvidencePresentation, EvidenceResourceScopeSchema, EvidenceStepSchema, inspectEvidenceAction, validateEvidenceNavigation, type EvidenceStep, type EvidenceAction, type VisitedEvidence } from "./semantic-context-evidence-domain.js"
 import { AdaptiveExecutorError } from "./adaptive-executor.js"
 
@@ -40,8 +40,15 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
   readonly entry: CanonicalAtomV2Key; readonly question: string; readonly mode: "TRAIN" | "AUDIT"; readonly cell: unknown
   readonly maximumHops: number; readonly maximumEvidenceBytes: number; readonly maximumWireBytes: number
   readonly allowedResources?: ReadonlyArray<string>
+  readonly auditEntryMode?: typeof ActivationModeSchema.Type
   readonly presentation?: EvidencePresentation
 }, ports: EvidenceTraversalPorts<E, R>) => Effect.gen(function* () {
+  const mode = yield* Schema.decodeUnknown(Schema.Literal("TRAIN", "AUDIT"))(request.mode)
+  const auditEntryMode = request.auditEntryMode === undefined ? undefined :
+    yield* Schema.decodeUnknown(ActivationModeSchema)(request.auditEntryMode)
+  if (auditEntryMode !== undefined && mode !== "AUDIT")
+    return yield* Effect.fail(invalid("An explicit first selection mode requires an AUDIT traversal"))
+  const defaultSelectionMode = mode === "TRAIN" ? "EXPLORE" : "EXPLOIT"
   const allowedResources = request.allowedResources === undefined ? undefined :
     yield* Schema.decodeUnknown(EvidenceResourceScopeSchema)(request.allowedResources)
   const resourceScope = allowedResources === undefined ? {} : { allowedResources }
@@ -66,6 +73,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     const record = { contract: "hswm-evidence-traversal/v1", questionSha256: contextHash(request.question), mode: request.mode,
       status, answer, evidenceBytes, wireBytes, maximumHops: request.maximumHops, ...resourceScope,
       ...(presentation === "source_evidence_tail" ? {} : { presentation }),
+      ...(auditEntryMode === undefined ? {} : { auditEntryMode }),
       ...(withheld ? { withheld: { reason: "RESOURCE_OUTSIDE_SCOPE" as const } } : {}),
       visited: visited.map(({ text: _text, ...v }) => v),
       hops: hops.map(h => ({ stepKey: h.stepKey, decision: h.decision, rejection: h.rejection, trace: h.result.execution.trace?.traceContent ?? null,
@@ -134,7 +142,7 @@ export const executeEvidenceTraversal = <E, R>(runtime: Runtime, request: {
     const policy = policies.reduce((a, b) => a.key.revisionId > b.key.revisionId ? a : b)
     const features = yield* Schema.decodeUnknown(ActivationFeaturesSchema)(yield* ports.features(plan, step), { onExcessProperty: "error" })
     let decision: EvidenceAction | null = null, rejection: string | null = null
-    const result = yield* executeActivationLoop(runtime, plan, { decision: { policyKey: policy.key, features, mode: request.mode === "TRAIN" ? "EXPLORE" : "EXPLOIT" },
+    const result = yield* executeActivationLoop(runtime, plan, { decision: { policyKey: policy.key, features, mode: index === 0 && auditEntryMode !== undefined ? auditEntryMode : defaultSelectionMode },
       mode: request.mode, target: ports.target(policy.key), cell: request.cell, presentation }, {
       ...ports,
       http: { postJson: call => Effect.gen(function* () {

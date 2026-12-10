@@ -98,8 +98,26 @@ def check(cli):
         fields = ("toChain","toDirect","same")
         assert int(row["paired"]) == len(ids) == 3
         assert counts == tuple(int(row[k]) for k in fields) == tuple(registered[key][k] for k in fields)
+    readiness = next(s for s in entry["additional_sources"] if s["id"] == "entry-action")
+    rehearsal = json.loads((ROOT / readiness["bundle"]).read_bytes())
+    packet_binding = next(b for b in rehearsal["artifact_bindings"] if b["path"].startswith("evidence/"))
+    packet = (ROOT / packet_binding["path"]).read_bytes()
+    assert hashlib.sha256(packet).hexdigest() == packet_binding["sha256"]
+    expected_groups = {}
+    for run in json.loads(packet)["@graph"]:
+        assert run["decision"] == "OFFLINE_NO_FRESH_PAIRED_RESULT" and run["freshModelCalls"] == 0
+        for total in run["totals"]:
+            episodes = [r for r in run["rows"] if r["entryMode"] == total["mode"]]
+            expected_groups[run["kind"],total["mode"],run["decision"]] = (
+                len(episodes),sum(len(r["reads"]) for r in episodes),total["firstMoves"],total["qualifiedAnswers"],total["appropriateAbstentions"])
+    result = query("entry-action")
+    assert len(result) == len(expected_groups) == 3
+    assert {(r["origin"],r["mode"],r["decision"]):tuple(int(r[k]) for k in
+            ("cases","visitsTotal","firstMoves","qualifiedAnswers","appropriateAbstentions")) for r in result} == expected_groups
     paths=[mp,BUNDLE,entry["document"],*entry["shapes"],*(q["path"] for q in entry["queries"]),*(b["path"] for b in bundle["artifact_bindings"])]
-    paths.extend([selected["bundle"], *(b["path"] for b in selection_bundle["artifact_bindings"])])
+    for additional in entry["additional_sources"]:
+        other = json.loads((ROOT/additional["bundle"]).read_bytes())
+        paths.extend([additional["bundle"], *(b["path"] for b in other["artifact_bindings"])])
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
         for path in paths:

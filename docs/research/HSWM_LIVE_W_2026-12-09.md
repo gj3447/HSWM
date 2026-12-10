@@ -86,3 +86,22 @@ python3 -B _research/w_recovery_causality_v1/check_live.py
 첫 명령은 네 짝 대조를 현재 그래프에서 계산한다. 둘째 명령은 공개 영수증·원 실험과 대조하고, 다른 질문의 관측을 붙이거나 두 요인을 동시에 바꾼 변형이 거부되는지 확인한다. 원 실험의 비공개 보관소가 있는 환경에서는 `python3 -B _research/multihop_activation_v1/evidence-selection.py "$RUN"`으로 당시 커널을 빌드해 위 JSON-LD 전체를 재생성할 수 있다.
 
 W 연구 홈에서도 `python3 w-effect/read.py entry-results --hswm "$HSWM"`으로 JSON-LD의 문항별 선택을 독립 집계할 수 있다. 두 조회기의 네 짝 대조가 일치했다. [W 연구 홈](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/4ab7bba28a561710888725e7cb269c73eca22f68) · [연구 기록](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/4ab7bba28a561710888725e7cb269c73eca22f68/.research/records/hswm-w-entry-selection-20261210/WHAT_IS.source)
+
+## 첫 선택 뒤 실제 문서 이동과 인용을 확인하는 실험 · 2026-12-10
+
+HSWM 순회 실행기에 AUDIT의 첫 방문만 `EXPLORE`로 읽는 선택지를 추가했다. 같은 학습 W r2에서 첫 연산자는 대조 `direct`와 처치 `chain`으로 갈리고, 다음 방문부터는 두 조건 모두 `EXPLOIT`를 사용한다. 첫 프롬프트는 모델에 전달하기 전에 직전 선택 실험의 정확한 바이트 지문과 대조한다. 성자가 소유한 근거 기준은 제작자·항구·색 인용을 요구하고, 성령의 관측 경로는 선택·응답·실제 방문·W 판본을 그 기준에 전달한다. [사전 실험 프로그램](../../_research/multihop_activation_v1/entry-action-protocol.jsonld) · [처치·대조·중단 범위](../../_research/multihop_activation_v1/entry-action-protocol.md)
+
+| 응답의 출처 | 첫 선택 | 사례 | 실제 방문 합계 | 올바른 첫 이동 | 세 근거가 맞는 답 | 적절한 보류 |
+|---|---|---:|---:|---:|---:|---:|
+| 기존 실모델의 정확한 요청·응답 재생 | `direct` | 3 | 3 | 0/2 | 0/2 | 1/1 |
+| 정답 경로를 지정한 스크립트 | `direct` | 3 | 7 | 2/2 | 2/2 | 1/1 |
+| 같은 스크립트 | `chain` | 3 | 7 | 2/2 | 2/2 | 1/1 |
+
+재생한 세 응답은 보관된 실제 모델 바이트에서 읽었다. 스크립트의 두 조건은 정답 경로를 따라가도록 작성해 3단계 순회와 인용 검증기를 시험했다. 위 세 행의 판정은 모두 `OFFLINE_NO_FRESH_PAIRED_RESULT`다. 두 조건에서 실제 응답을 새로 받은 뒤에만 주 종점의 회복·회귀와 필요한 보류를 함께 판정한다. 이번 점검의 신규 모델 호출과 공유 W 쓰기는 0회였다. [문항·방문·실행 출처별 공개 영수증](../../evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld)
+
+```sh
+src/hswm/effect-runtime/bin/hswm-workspace query w-live entry-action
+python3 -B _research/multihop_activation_v1/check-entry-action.py evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld
+```
+
+두 번째 명령은 RDFLib와 pySHACL이 설치된 환경에서 실행한다. 보관 응답의 요청·응답 지문, 첫 프롬프트, 질문·모드별 합계를 대조한다. 오프라인 결과를 새 실험의 채택으로 바꾸거나, 다른 질문·프롬프트를 연결하거나, 후속 모드를 탐색으로 바꾼 변형은 거부됐다. [네이티브 조회](../../ontology/queries/hswm_live_w_2026-12-09/entry-action.rq) · [독립 SHACL 제약](../../_research/multihop_activation_v1/entry-action-shapes.ttl)

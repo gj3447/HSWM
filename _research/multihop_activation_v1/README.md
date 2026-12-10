@@ -227,3 +227,18 @@ node --test _research/multihop_activation_v1/terminal-native.test.mjs
 훈련 두 건에서 진입 정책이 r0→r1→r2로 반영됐다. 새 평가 프로세스는 r2를 세 번 읽었고 동결·학습 조건은 모두 1/3이었다. 모든 생성이 진입점에서 보류로 끝났다. [실험 결과·원자료 지문·조회](../../docs/research/HSWM_LIVE_W_2026-12-09.md)
 
 새 행동 표시 `evidence_action_compact`는 현재 간선과 인용용 출처 ID를 마지막 판단 지시와 함께 제시한다. 예전 실모델 요청 8개의 바이트를 재현했고, 같은 프레임의 후보 요청이 연구 브랜치 판본과 일치했다. [공개 자료 조회와 비공개 원본 재현 명령](../../docs/research/HSWM_LIVE_W_2026-12-09.md#모든-보류를-원-요청과-대조한-결과) · [후속 실험 계획](action-presentation-protocol.md)
+
+### 학습 W의 첫 연산자만 바꾸는 짝 실험
+
+`entry-action.mjs`는 고정한 학습 저장소를 격리 복사해 AUDIT로 연다. `RUN`은 원 실험의 운영자 보관본이고, 새 폴더는 현재 체크아웃의 `.hswm-local/` 바로 아래에 둔다. `replay`는 원래 실모델 대조 응답 3개를 정확한 요청에 다시 연결한다. `scripted`는 두 조건의 선언된 문서 이동과 세 인용, 미등록 물체 보류를 오프라인으로 검증한다.
+
+```sh
+study=_research/multihop_activation_v1/entry-action.mjs
+node "$study" prepare replay "$PWD/.hswm-local/entry-replay" "$RUN"
+node "$study" run "$PWD/.hswm-local/entry-replay"
+node "$study" prepare scripted "$PWD/.hswm-local/entry-scripted" "$RUN"
+node "$study" run "$PWD/.hswm-local/entry-scripted"
+python3 -B _research/multihop_activation_v1/check-entry-action.py --from-runs "$PWD/.hswm-local/entry-replay" "$PWD/.hswm-local/entry-scripted"
+```
+
+`live`는 [등록된 단일 실험 목적·수신자·전송 범위](entry-action-protocol.md)에 대한 실제 운영자 승인 참조를 `prepare live NEW_PRIVATE_ROOT ARCHIVE APPROVAL_REF`에 전달해 등록한다. 승인 후에만 `run NEW_PRIVATE_ROOT`를 시작하며, 원시 요청과 응답은 이 폴더에 저장한다. `access.json`의 `revoked`를 참으로 설정하면 다음 원격 호출 전에 중단한다. 이미 시작한 실행은 중복 시작을 거부한다. `check ROOT`는 네트워크 없이 읽으며 완결되지 않은 순회는 `RECHECK`로 보고한다. [공개 원문과 검사 결과](../../docs/research/HSWM_LIVE_W_2026-12-09.md#첫-선택-뒤-실제-문서-이동과-인용을-확인하는-실험--2026-12-10)

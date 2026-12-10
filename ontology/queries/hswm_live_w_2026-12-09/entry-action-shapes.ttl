@@ -1,0 +1,27 @@
+@prefix a: <urn:hswm:entry-rehearsal:shape:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+a:Program a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-entry-action-rehearsal> ;
+  sh:class role:ENTRY_AUDIT_PROGRAM ;
+  sh:property [sh:path r:JUDGED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1],
+    [sh:path r:OBSERVED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ; sh:maxCount 1],
+    [sh:path r:HAS_RUN ; sh:class role:ENTRY_AUDIT_RUN ; sh:minCount 2 ; sh:maxCount 2],
+    [sh:path (r:HAS_RUN p:origin) ; sh:hasValue "replay"], [sh:path (r:HAS_RUN p:origin) ; sh:hasValue "scripted"] .
+a:Run a sh:NodeShape ; sh:targetClass role:ENTRY_AUDIT_RUN ;
+  sh:property [sh:path p:origin ; sh:in ("replay" "scripted") ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path p:fresh_model_calls ; sh:hasValue 0 ; sh:maxCount 1],
+    [sh:path p:decision ; sh:hasValue "OFFLINE_NO_FRESH_PAIRED_RESULT" ; sh:maxCount 1] ;
+  sh:or ( [sh:property [sh:path p:origin ; sh:hasValue "replay"], [sh:path r:HAS_EPISODE ; sh:class role:ENTRY_AUDIT_EPISODE ; sh:minCount 3 ; sh:maxCount 3],
+                       [sh:path (r:HAS_EPISODE p:entry_mode) ; sh:hasValue "EXPLOIT" ; sh:maxCount 1]]
+          [sh:property [sh:path p:origin ; sh:hasValue "scripted"], [sh:path r:HAS_EPISODE ; sh:class role:ENTRY_AUDIT_EPISODE ; sh:minCount 6 ; sh:maxCount 6]] ) .
+a:Episode a sh:NodeShape ; sh:targetClass role:ENTRY_AUDIT_EPISODE ;
+  sh:property [sh:path r:FROM_SELECTION ; sh:class role:ENTRY_SELECTION ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (r:FROM_SELECTION p:candidate) ; sh:equals p:candidate],
+    [sh:path (r:FROM_SELECTION p:case_id) ; sh:equals p:case_id],
+    [sh:path (r:FROM_SELECTION p:policy_digest) ; sh:equals p:policy_digest],
+    [sh:path (r:FROM_SELECTION p:prompt_sha256) ; sh:equals p:prompt_sha256],
+    [sh:path (r:FROM_SELECTION r:IN_CONDITION p:selection_mode) ; sh:equals p:entry_mode],
+    [sh:path (r:FROM_SELECTION r:IN_CONDITION p:policy_arm) ; sh:hasValue "trained"] .

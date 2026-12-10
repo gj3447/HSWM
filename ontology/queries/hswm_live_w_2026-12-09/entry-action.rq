@@ -1,0 +1,15 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?origin ?mode ?decision (COUNT(?case) AS ?cases) (SUM(?visits) AS ?visitsTotal)
+       (SUM(IF(?followedFirst,1,0)) AS ?firstMoves) (SUM(IF(?answerable && ?qualified,1,0)) AS ?qualifiedAnswers)
+       (SUM(IF(?reason="APPROPRIATE_ABSTENTION",1,0)) AS ?appropriateAbstentions)
+WHERE {
+  ?program a role:ENTRY_AUDIT_PROGRAM ; r:HAS_RUN ?run .
+  ?run p:origin ?origin ; p:decision ?decision ; r:HAS_EPISODE ?ep .
+  ?ep p:case_id ?case ; p:entry_mode ?mode ; p:visits ?visits ; p:first_move ?followedFirst ;
+      p:answerable ?answerable ; p:qualified ?qualified ; p:reason ?reason ; p:prompt_sha256 ?prompt ;
+      r:FROM_SELECTION ?selection .
+  ?selection a role:ENTRY_SELECTION ; p:prompt_sha256 ?prompt ; p:case_id ?case ;
+             r:IN_CONDITION/p:selection_mode ?mode .
+} GROUP BY ?origin ?mode ?decision ORDER BY ?origin ?mode

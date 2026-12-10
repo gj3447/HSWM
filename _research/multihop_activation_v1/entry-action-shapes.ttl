@@ -1,0 +1,56 @@
+@prefix a: <urn:hswm:entry-action:v1:> .
+@prefix s: <urn:hswm:evidence-selection:v1:> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+a:ProgramShape a sh:NodeShape ; sh:targetNode a:paired-audit ; sh:class a:PairedAuditProgram ;
+  sh:property [ sh:path a:criteriaOwner ; sh:hasValue <bhgman:trinity:son> ; sh:maxCount 1 ],
+    [ sh:path a:observationRole ; sh:hasValue <bhgman:trinity:spirit> ; sh:maxCount 1 ],
+    [ sh:path a:laterMode ; sh:hasValue "EXPLOIT" ; sh:maxCount 1 ],
+    [ sh:path a:maximumCalls ; sh:hasValue 18 ; sh:maxCount 1 ],
+    [ sh:path a:sharedPolicyWrites ; sh:hasValue 0 ; sh:maxCount 1 ] .
+
+a:RunShape a sh:NodeShape ; sh:targetSubjectsOf a:kind ;
+  sh:class prov:Activity ;
+  sh:property [ sh:path prov:used ; sh:hasValue a:paired-audit ],
+    [ sh:path a:sharedPolicyWrites ; sh:hasValue 0 ; sh:maxCount 1 ],
+    [ sh:path a:criteriaOwner ; sh:hasValue <bhgman:trinity:son> ; sh:maxCount 1 ],
+    [ sh:path a:observationRole ; sh:hasValue <bhgman:trinity:spirit> ; sh:maxCount 1 ],
+    [ sh:path a:kind ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path a:decision ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path a:kind ; sh:hasValue "scripted" ],
+          [ sh:path a:rows ; sh:class a:Episode ; sh:minCount 6 ; sh:maxCount 6 ],
+          [ sh:path a:decision ; sh:hasValue "OFFLINE_NO_FRESH_PAIRED_RESULT" ],
+          [ sh:path a:freshModelCalls ; sh:hasValue 0 ; sh:maxCount 1 ] ]
+    [ sh:property [ sh:path a:kind ; sh:hasValue "replay" ],
+          [ sh:path a:rows ; sh:class a:Episode ; sh:minCount 3 ; sh:maxCount 3 ],
+          [ sh:path (a:rows a:entryMode) ; sh:in ("EXPLOIT") ],
+          [ sh:path a:decision ; sh:hasValue "OFFLINE_NO_FRESH_PAIRED_RESULT" ],
+          [ sh:path a:freshModelCalls ; sh:hasValue 0 ; sh:maxCount 1 ] ]
+    [ sh:property [ sh:path a:kind ; sh:hasValue "live" ],
+          [ sh:path a:rows ; sh:class a:Episode ; sh:minCount 6 ; sh:maxCount 6 ],
+          [ sh:path a:decision ; sh:in ("HOLD" "PROCEED") ],
+          [ sh:path a:freshModelCalls ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 6 ; sh:maxInclusive 18 ; sh:equals a:responseCount ] ]
+  ) .
+
+a:EpisodeShape a sh:NodeShape ; sh:targetClass a:Episode ;
+  sh:property [ sh:path prov:wasDerivedFrom ; sh:class s:Selection ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path (prov:wasDerivedFrom s:caseId) ; sh:equals a:caseId ],
+    [ sh:path (prov:wasDerivedFrom s:mode) ; sh:equals a:entryMode ],
+    [ sh:path (prov:wasDerivedFrom s:arm) ; sh:hasValue "trained" ],
+    [ sh:path a:reads ; sh:class a:ObservedRead ; sh:minCount 1 ; sh:maxCount 3 ] ;
+  sh:sparql [ sh:message "The first read must use the selected r2 policy and exact published operator prompt." ;
+    sh:select """SELECT $this WHERE { FILTER NOT EXISTS {
+      $this <http://www.w3.org/ns/prov#wasDerivedFrom> ?s ; <urn:hswm:entry-action:v1:reads> ?r .
+      ?s <urn:hswm:evidence-selection:v1:promptSha256> ?p ; <urn:hswm:evidence-selection:v1:policySha256> ?w ;
+         <urn:hswm:evidence-selection:v1:candidate> ?c ; <urn:hswm:evidence-selection:v1:mode> ?m .
+      ?r <urn:hswm:entry-action:v1:ordinal> 1 ; <urn:hswm:entry-action:v1:step> "root" ; <urn:hswm:entry-action:v1:mode> ?m ;
+         <urn:hswm:entry-action:v1:promptSha256> ?p ; <urn:hswm:entry-action:v1:policySha256> ?w ; <urn:hswm:entry-action:v1:candidate> ?c
+    }}""" ] .
+a:ReadShape a sh:NodeShape ; sh:targetClass a:ObservedRead ;
+  sh:property [ sh:path a:ordinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ; sh:maxInclusive 3 ],
+    [ sh:path a:mode ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("EXPLORE" "EXPLOIT") ],
+    [ sh:path a:promptSha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ;
+  sh:or ( [ sh:property [ sh:path a:ordinal ; sh:hasValue 1 ] ]
+          [ sh:property [ sh:path a:mode ; sh:hasValue "EXPLOIT" ] ] ) .

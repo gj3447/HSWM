@@ -1,0 +1,16 @@
+PREFIX a: <urn:hswm:entry-action:v1:>
+PREFIX s: <urn:hswm:evidence-selection:v1:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?kind ?mode (COUNT(DISTINCT ?ep) AS ?cases) (COUNT(?read) AS ?visits)
+       (COUNT(DISTINCT ?moved) AS ?firstMoves) (COUNT(DISTINCT ?answered) AS ?qualifiedAnswers)
+       (COUNT(DISTINCT ?abstained) AS ?appropriateAbstentions)
+WHERE {
+  ?run a:kind ?kind ; a:rows ?ep .
+  ?ep a:entryMode ?mode ; a:caseId ?id ; prov:wasDerivedFrom ?source ; a:reads ?root, ?read .
+  ?root a:ordinal 1 ; a:promptSha256 ?prompt ; a:policySha256 ?pin ; a:candidate ?choice .
+  ?source a s:Selection ; s:caseId ?id ; s:arm "trained" ; s:mode ?mode ;
+          s:promptSha256 ?prompt ; s:policySha256 ?pin ; s:candidate ?choice .
+  OPTIONAL { ?ep a:firstMove true . BIND(?ep AS ?moved) }
+  OPTIONAL { ?ep a:qualified true ; a:reason "COMPLETE_LITERAL_CHAIN" . BIND(?ep AS ?answered) }
+  OPTIONAL { ?ep a:qualified true ; a:reason "APPROPRIATE_ABSTENTION" . BIND(?ep AS ?abstained) }
+} GROUP BY ?kind ?mode ORDER BY ?kind ?mode

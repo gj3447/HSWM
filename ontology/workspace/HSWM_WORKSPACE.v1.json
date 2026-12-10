@@ -1602,18 +1602,40 @@
         {
           "id": "entry-selection",
           "path": "ontology/queries/hswm_live_w_2026-12-09/entry-selection.rq"
+        },
+        {
+          "id": "entry-action",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/entry-action.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_live_w_2026-12-09/shapes.ttl",
-        "ontology/queries/hswm_live_w_2026-12-09/entry-selection-shapes.ttl"
+        "ontology/queries/hswm_live_w_2026-12-09/entry-selection-shapes.ttl",
+        "ontology/queries/hswm_live_w_2026-12-09/entry-action-shapes.ttl"
       ],
       "additional_sources": [
         {
           "id": "entry-selection",
           "bundle": "ontology/development/HSWM_EVIDENCE_ENTRY_SELECTION_2026-12-10.v1.json",
           "sha256": "71d15a8434a854e6da7b1882aa83958a0b2fe0ae463971dac68823acbef0c47d"
+        },
+        {
+          "id": "entry-action",
+          "bundle": "ontology/development/HSWM_ENTRY_ACTION_REHEARSAL_2026-12-10.v1.json",
+          "sha256": "a3d7da586b82fe26e5f5171bbaf4f498fbd31ba8f6ee662c66859952f597dcd9"
+        }
+      ],
+      "anchor_routes": [
+        {
+          "uid": "sym:Concept:hswm-bhgman-son",
+          "entry": "bhgman",
+          "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
+        },
+        {
+          "uid": "sym:Concept:hswm-bhgman-spirit",
+          "entry": "bhgman",
+          "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
         }
       ]
     },

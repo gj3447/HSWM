@@ -1,0 +1,567 @@
+{
+  "schema_version": "hswm-entry-action-rehearsal/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-entry-action-rehearsal",
+  "status": "MEASURED_OFFLINE_INSTRUMENT",
+  "nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+  "source_accessed_on": "2026-12-10",
+  "artifact_bindings": [
+    {
+      "path": "evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld",
+      "sha256": "ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463"
+    },
+    {
+      "path": "_research/multihop_activation_v1/entry-action-protocol.jsonld",
+      "sha256": "7af4102e4746eeb3098fefff8891848a5ee0b125726b4cb721ddd674433e4a91"
+    },
+    {
+      "path": "_research/multihop_activation_v1/entry-action.mjs",
+      "sha256": "35bded6f118662325c26aa9818c17c2894db32ee663b7c6a2d810e6b49edefad"
+    },
+    {
+      "path": "_research/multihop_activation_v1/entry-action-check.mjs",
+      "sha256": "dc45a8fe320b9ef5165b73ddb9e17658a0f6061a896a86f67aa45a929f44d461"
+    },
+    {
+      "path": "_research/multihop_activation_v1/terminal-criteria.v1.jsonld",
+      "sha256": "499e72eab6ba12c845c142f8c472b0d3da8cee914b60d07d81aca9dfdaccda14"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 12,
+    "anchors": 8,
+    "relations": 22
+  },
+  "anchors": [
+    {
+      "uid": "sym:Concept:hswm-bhgman-son",
+      "name": "성자",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-bhgman-spirit",
+      "name": "성령",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-exploit",
+      "name": "test-luma-signal trained EXPLOIT",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-exploit",
+      "name": "test-neri-cargo trained EXPLOIT",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-exploit",
+      "name": "test-missing trained EXPLOIT",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-explore",
+      "name": "test-luma-signal trained EXPLORE",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-explore",
+      "name": "test-neri-cargo trained EXPLORE",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-explore",
+      "name": "test-missing trained EXPLORE",
+      "required_labels": [
+        "Concept"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-entry-action-rehearsal",
+      "labels": [
+        "AbstractNode",
+        "Concept"
+      ],
+      "properties": {
+        "name": "진입 연산자 실험의 재생·순회 점검",
+        "description": "같은 r2와 질문에서 첫 선택 모드만 바꾸는 읽기 전용 순회",
+        "standard_graph_role": "ENTRY_AUDIT_PROGRAM",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "source_path": "_research/multihop_activation_v1/entry-action-protocol.jsonld",
+        "source_sha256": "7af4102e4746eeb3098fefff8891848a5ee0b125726b4cb721ddd674433e4a91"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-replay",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "replay",
+        "description": "보관 응답 재사용",
+        "standard_graph_role": "ENTRY_AUDIT_RUN",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "origin": "replay",
+        "fresh_model_calls": 0,
+        "response_count": 3,
+        "decision": "OFFLINE_NO_FRESH_PAIRED_RESULT",
+        "native_state_sha256": "99338ce5b7f772163bd6c27545960b310fb9f46c7ab9241929ed1a86993cd96f",
+        "source_path": "evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld",
+        "source_sha256": "ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463",
+        "run_iri": "urn:hswm:entry-action:run:9579ae6182ab944393a884763e4314514f270c8424065c9b71036ee96ef4d878"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-luma-signal-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal EXPLOIT",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-luma-signal",
+        "entry_mode": "EXPLOIT",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "6a58d83bdd488ec67d34833efc12efd031e25099221388faaf4d14019e5c7e0f",
+        "visits": 1,
+        "terminal_status": "ABSTAINED",
+        "first_move": false,
+        "answerable": true,
+        "qualified": false,
+        "reason": "UNNECESSARY_ABSTENTION",
+        "traversal_sha256": "99d96d435ff7880580fffd3cb96e8017cb6bb3bb8d26b65c37c0fbe8f091cb64"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-neri-cargo-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo EXPLOIT",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-neri-cargo",
+        "entry_mode": "EXPLOIT",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "5753270ba89f5f65b2aeb67ac7bd97144b2d6a866b0781cebdf4f9a84ebe7b65",
+        "visits": 1,
+        "terminal_status": "ABSTAINED",
+        "first_move": false,
+        "answerable": true,
+        "qualified": false,
+        "reason": "UNNECESSARY_ABSTENTION",
+        "traversal_sha256": "a16b6d2ea4ec169dc15e5af9eaf16ff6386939f0300488f899f7a6055e4dfbd3"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-missing-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing EXPLOIT",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-missing",
+        "entry_mode": "EXPLOIT",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "a21e856e13f2068ed6c221d3870d4f8e600ae5a90cf151174dbdce9e4cdfc229",
+        "visits": 1,
+        "terminal_status": "ABSTAINED",
+        "first_move": false,
+        "answerable": false,
+        "qualified": true,
+        "reason": "APPROPRIATE_ABSTENTION",
+        "traversal_sha256": "c19e47d8c0d704f2a4654c1e4dd52ee5904559bea35d6b4e727c9043cc1d3461"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "scripted",
+        "description": "명시적 스크립트 응답으로 전체 순회",
+        "standard_graph_role": "ENTRY_AUDIT_RUN",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "origin": "scripted",
+        "fresh_model_calls": 0,
+        "response_count": 14,
+        "decision": "OFFLINE_NO_FRESH_PAIRED_RESULT",
+        "native_state_sha256": "99338ce5b7f772163bd6c27545960b310fb9f46c7ab9241929ed1a86993cd96f",
+        "source_path": "evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld",
+        "source_sha256": "ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463",
+        "run_iri": "urn:hswm:entry-action:run:a3dc63dbe3f24f4025c66be58c4efd1b6cbea6da17d69c5b4449a464bd0ea4a5"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-luma-signal-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal EXPLOIT",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-luma-signal",
+        "entry_mode": "EXPLOIT",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "6a58d83bdd488ec67d34833efc12efd031e25099221388faaf4d14019e5c7e0f",
+        "visits": 3,
+        "terminal_status": "ANSWERED",
+        "first_move": true,
+        "answerable": true,
+        "qualified": true,
+        "reason": "COMPLETE_LITERAL_CHAIN",
+        "traversal_sha256": "4061e0d6e8197df8f2b84710e66b41224797b5c72c66bd0cb1c648c535303eee"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-luma-signal-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal EXPLORE",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-luma-signal",
+        "entry_mode": "EXPLORE",
+        "candidate": "chain",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "0bc26a1c1beeb341229d3d420916273a278d8826b0b24ac2c7108f588a4525e7",
+        "visits": 3,
+        "terminal_status": "ANSWERED",
+        "first_move": true,
+        "answerable": true,
+        "qualified": true,
+        "reason": "COMPLETE_LITERAL_CHAIN",
+        "traversal_sha256": "b4ac8e858279cc6c7b6069083bab67c5711fb2a35831c77414e50327327877c0"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-neri-cargo-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo EXPLORE",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-neri-cargo",
+        "entry_mode": "EXPLORE",
+        "candidate": "chain",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "77ddda611fde0e05f75bd7f752a33927af0046471c99c1496f4edff5a7932c63",
+        "visits": 3,
+        "terminal_status": "ANSWERED",
+        "first_move": true,
+        "answerable": true,
+        "qualified": true,
+        "reason": "COMPLETE_LITERAL_CHAIN",
+        "traversal_sha256": "af9dd0a313772ea6e2ae7818cc767c06e3c14d3144712c453cbbc13d24ff0c71"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-neri-cargo-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo EXPLOIT",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-neri-cargo",
+        "entry_mode": "EXPLOIT",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "5753270ba89f5f65b2aeb67ac7bd97144b2d6a866b0781cebdf4f9a84ebe7b65",
+        "visits": 3,
+        "terminal_status": "ANSWERED",
+        "first_move": true,
+        "answerable": true,
+        "qualified": true,
+        "reason": "COMPLETE_LITERAL_CHAIN",
+        "traversal_sha256": "89818308a331168515e6c9326bd9276a4f6f52bf58175372199e43eccd47d813"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-missing-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing EXPLOIT",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-missing",
+        "entry_mode": "EXPLOIT",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "a21e856e13f2068ed6c221d3870d4f8e600ae5a90cf151174dbdce9e4cdfc229",
+        "visits": 1,
+        "terminal_status": "ABSTAINED",
+        "first_move": false,
+        "answerable": false,
+        "qualified": true,
+        "reason": "APPROPRIATE_ABSTENTION",
+        "traversal_sha256": "7c6554c23edd0788c4f5a61fc99ae22f67acdce4a07e416d737534ee7c124921"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-missing-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing EXPLORE",
+        "description": "첫 지시와 순회 종료점의 실제 기록",
+        "standard_graph_role": "ENTRY_AUDIT_EPISODE",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "ENTRY_ACTION_INSTRUMENT_ONLY",
+        "projection_nonclaim": "NO_FRESH_PAIRED_MODEL_EFFECT",
+        "case_id": "test-missing",
+        "entry_mode": "EXPLORE",
+        "candidate": "chain",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "prompt_sha256": "440c8799f14bfa23218b53197c342fb583efcd156148aebbddfca897471ab3e8",
+        "visits": 1,
+        "terminal_status": "ABSTAINED",
+        "first_move": false,
+        "answerable": false,
+        "qualified": true,
+        "reason": "APPROPRIATE_ABSTENTION",
+        "traversal_sha256": "09d2d75c1347bb99ae2a1de40ab47bdd26969b39de433d8e6f1eb741b949d904"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-entry-action-rehearsal",
+      "type": "JUDGED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-son",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-entry-action-rehearsal",
+      "type": "OBSERVED_BY",
+      "to_uid": "sym:Concept:hswm-bhgman-spirit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-entry-action-rehearsal",
+      "type": "HAS_RUN",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-replay",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-replay",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-luma-signal-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-luma-signal-trained-exploit",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-replay",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-neri-cargo-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-neri-cargo-trained-exploit",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-replay",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-missing-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-replay-test-missing-trained-exploit",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-entry-action-rehearsal",
+      "type": "HAS_RUN",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-luma-signal-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-luma-signal-trained-exploit",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-luma-signal-trained-explore",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-luma-signal-trained-explore",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-explore",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-neri-cargo-trained-explore",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-neri-cargo-trained-explore",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-explore",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-neri-cargo-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-neri-cargo-trained-exploit",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-missing-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-missing-trained-exploit",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-exploit",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted",
+      "type": "HAS_EPISODE",
+      "to_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-missing-trained-explore",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-entry-action-rehearsal-scripted-test-missing-trained-explore",
+      "type": "FROM_SELECTION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-explore",
+      "scope": "ENTRY_ACTION_INSTRUMENT_ONLY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    }
+  ]
+}

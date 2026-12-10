@@ -237,6 +237,8 @@ const check = root => Effect.gen(function* () {
         yield* need(request.presentation===presentation,"Native request presentation differs from plan")
         const rendered=yield* r.renderContextPrompt(request.assembly,presentation)
         yield* need(rendered===request.prompt,"Native frames do not reproduce recorded wire prompt")
+        if (p.feedbackProfile !== literalFeedback)
+          yield* need(h.result.assessment.source==="AUTHORED_PER_HOP_REFERENCE_NOT_CAUSAL_CREDIT","Recorded source-ID feedback has a different evaluator")
         if (p.feedbackProfile === literalFeedback) {
           const feedback=yield* checked(()=>studyFeedback(literalFeedback,criteria?.get(c.id),p.terminalCriteria.sha256,c,p.nodes,
             {selection,assembly:request.assembly,trace:stored},receipt.visited.slice(0,hopIndex+1)))
@@ -279,7 +281,8 @@ const check = root => Effect.gen(function* () {
   const terminalEvidence=criteria ? {profile:terminalProfile,criterionSha256:p.terminalCriteria.sha256,
     evaluatorSha256,paired:yield* checked(()=>pairTerminalScores(p.cases,terminalRows))}
     : {status:"NO_PRERECORDED_TERMINAL_CRITERIA"}
-  return {status:"PASS",processEvidence,policyReuse,terminalEvidence,rows:rows.length,calls,tokenSubtotal,unknownUsage,nativeFilesUnchanged:before.length,scope:"TERMINAL_OUTCOME_AND_NATIVE_TRACE_INTEGRITY_NOT_INDEPENDENT_W_GRADIENT_PROOF"}
+  return {status:"PASS",processEvidence,policyReuse,terminalEvidence,
+    ...(p.feedbackProfile===undefined?{}:{feedbackProfile:p.feedbackProfile}),rows:rows.length,calls,tokenSubtotal,unknownUsage,nativeFilesUnchanged:before.length,scope:"TERMINAL_OUTCOME_AND_NATIVE_TRACE_INTEGRITY_NOT_INDEPENDENT_W_GRADIENT_PROOF"}
 })
 const main=args=>{
   if(args.length===0||args[0]==="--help")return Effect.succeed(help)

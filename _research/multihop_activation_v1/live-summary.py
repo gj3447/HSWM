@@ -21,6 +21,12 @@ def summarize(root, verified):
             or access["planSha256"] != pin or check["unknownUsage"] != 0
             or check["terminalEvidence"]["criterionSha256"] != plan["terminalCriteria"]["sha256"]):
         raise ValueError("incomplete or mismatched verified experiment")
+    if plan.get("feedbackProfile") != check.get("feedbackProfile"):
+        raise ValueError("checked feedback profile differs from registered study")
+    sources = {"source-id/v1":"AUTHORED_PER_HOP_REFERENCE_NOT_CAUSAL_CREDIT", "terminal-qualified/v1":"terminal-qualified/v1"}
+    source = sources.get(plan.get("feedbackProfile", "source-id/v1"))
+    if source is None:
+        raise ValueError("unknown study feedback profile")
     scores = {(p["caseId"], arm): p[arm] for p in check["terminalEvidence"]["paired"]["cases"]
               for arm in ("frozen", "trained")}
     episodes, updates = [], []
@@ -34,6 +40,8 @@ def summarize(root, verified):
             calls += 1
             wire = read(root / f"wire-{calls}-response.json")
             data = hop["result"]
+            if data["assessment"]["source"] != source:
+                raise ValueError("native assessment source differs from registered feedback profile")
             trace = data["execution"]["trace"]
             select = data["execution"]["selection"]
             if (r["arm"], r["caseId"], plan["model"]) != (wire["arm"], wire["caseId"], wire["response"]["model"]):
@@ -73,7 +81,8 @@ def summarize(root, verified):
                 runner_sha256=plan["runnerSha256"], criterion_sha256=plan["terminalCriteria"]["sha256"],
                 calls=calls, tokens=tokens, process_evidence=check["processEvidence"], reuse=check["policyReuse"],
                 scalar=check["terminalEvidence"]["paired"]["scalar"], qualified=check["terminalEvidence"]["paired"]["qualified"],
-                test_cases=check["terminalEvidence"]["paired"]["total"], updates=updates, episodes=episodes)
+                test_cases=check["terminalEvidence"]["paired"]["total"], updates=updates, episodes=episodes,
+                **({"feedback_profile":plan["feedbackProfile"]} if "feedbackProfile" in plan else {}))
 
 
 if __name__ == "__main__":

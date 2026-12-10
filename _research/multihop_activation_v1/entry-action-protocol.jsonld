@@ -1,0 +1,64 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:entry-action:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:entry-action:v1:paired-audit",
+  "@type": "PairedAuditProgram",
+  "criteriaOwner": {
+    "@id": "bhgman:trinity:son"
+  },
+  "observationRole": {
+    "@id": "bhgman:trinity:spirit"
+  },
+  "prov:wasDerivedFrom": {
+    "@id": "urn:sha256:703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a"
+  },
+  "presentation": "source_evidence_tail",
+  "entryPolicySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+  "laterMode": "EXPLOIT",
+  "control": "EXPLOIT",
+  "treatment": "EXPLORE",
+  "criterionSha256": "499e72eab6ba12c845c142f8c472b0d3da8cee914b60d07d81aca9dfdaccda14",
+  "schedule": {
+    "@list": [
+      {
+        "caseId": "test-luma-signal",
+        "mode": "EXPLOIT"
+      },
+      {
+        "caseId": "test-luma-signal",
+        "mode": "EXPLORE"
+      },
+      {
+        "caseId": "test-neri-cargo",
+        "mode": "EXPLORE"
+      },
+      {
+        "caseId": "test-neri-cargo",
+        "mode": "EXPLOIT"
+      },
+      {
+        "caseId": "test-missing",
+        "mode": "EXPLOIT"
+      },
+      {
+        "caseId": "test-missing",
+        "mode": "EXPLORE"
+      }
+    ]
+  },
+  "maximumHops": 3,
+  "maximumCalls": 18,
+  "maximumOutputTokens": 512,
+  "maximumEvidenceBytes": 8192,
+  "maximumWireBytes": 393216,
+  "gate": {
+    "minimumAnswerableQualifiedGains": 1,
+    "maximumQualifiedLosses": 0,
+    "requiredAppropriateAbstentions": 1
+  },
+  "claimBoundary": "THREE_REPEATED_AUTHORED_QUESTIONS_FIXED_W_FIRST_OPERATOR_TOTAL_EFFECT",
+  "modelCheckpoint": "NOT_ATTESTED",
+  "sharedPolicyWrites": 0
+}

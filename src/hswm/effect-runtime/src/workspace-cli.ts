@@ -12,7 +12,7 @@ import { decodeWorkspaceManifest, type WorkspaceEntry } from "./workspace-manife
 import { runWorkspaceNavigation } from "./workspace-navigation-runtime.js"
 
 export const WORKSPACE_MANIFEST_PATH = "ontology/workspace/HSWM_WORKSPACE.v1.json"
-const usage = "hswm-workspace <status|doctor|inventory|show ID|bindings ID|validate ID|query ID QUERY|navigate ID|follow ID|read ID> [--checkout PATH] [--uid UID] [--details] [--sha256 SHA] [--offset N] [--limit N] [--max-bytes N]"
+const usage = "hswm-workspace <status|doctor|inventory|show ID|bindings ID|validate ID|query ID QUERY|navigate ID|follow ID|read ID> [--checkout PATH] [--uid UID] [--source SOURCE_ID] [--details] [--sha256 SHA] [--offset N] [--limit N] [--max-bytes N]"
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 const reply = (value: unknown, exitCode = 0): ProcessReply => ({ stdout: `${JSON.stringify(value, null, 2)}\n`, exitCode })
 const parseJson = (bytes: Uint8Array) => Effect.try({ try: () => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown, catch: () => refuse("invalid UTF-8 JSON") })
@@ -47,36 +47,50 @@ const inspect = (checkout: string, path: string) => Effect.gen(function* () {
   if (Either.isLeft(result)) return yield* Effect.fail(refuse(result.left.message))
   return result.right
 })
-const bindings = (checkout: string, item: WorkspaceBundleSummary, tracked: ReadonlySet<string>) => Effect.forEach(item.bindings, binding => Effect.gen(function* () {
-  if (!tracked.has(binding.path)) return { ...binding, actualSha256: null, status: "NOT_TRACKED_NOT_READ" }
-  if (binding.sha256 === null) return { ...binding, actualSha256: null, status: "NO_EXPECTED_DIGEST" }
-  return yield* read(checkout, binding.path).pipe(
-    Effect.map(bytes => ({ ...binding, actualSha256: sha(bytes), status: sha(bytes) === binding.sha256 ? "MATCH" : "WORKTREE_DIFFERS" })),
-    Effect.catchAll(() => Effect.succeed({ ...binding, actualSha256: null, status: "UNAVAILABLE" })),
-  )
-}), { concurrency: 8 })
+interface ObservedBundle { readonly sourceId: string; readonly item: WorkspaceBundleSummary }
+const bindings = (checkout: string, bundles: readonly ObservedBundle[], tracked: ReadonlySet<string>) => Effect.gen(function* () {
+  const declarations = bundles.flatMap(({ sourceId, item }) => item.bindings.map(binding => ({
+    ...binding, sourceId, bundleSha256: item.sha256
+  })))
+  // A path can occur in several historical bundles with different pins. Compare each declaration to the same read.
+  const paths = [...new Set(declarations.filter(b => tracked.has(b.path) && b.sha256 !== null).map(b => b.path))]
+  const observed = yield* Effect.forEach(paths, path => read(checkout, path).pipe(
+    Effect.map(bytes => [path, sha(bytes)] as const),
+    Effect.catchAll(() => Effect.succeed([path, null] as const)),
+  ), { concurrency: 8 })
+  const digests = new Map<string, string | null>(observed)
+  return declarations.map(binding => {
+    const actualSha256 = binding.sha256 === null ? null : digests.get(binding.path) ?? null
+    const status = !tracked.has(binding.path) ? "NOT_TRACKED_NOT_READ" : binding.sha256 === null ? "NO_EXPECTED_DIGEST" :
+      actualSha256 === null ? "UNAVAILABLE" : actualSha256 === binding.sha256 ? "MATCH" : "WORKTREE_DIFFERS"
+    return { ...binding, actualSha256, status }
+  })
+})
 const countStatuses = (rows: readonly { readonly status: string }[]) => Object.fromEntries([...new Set(rows.map(r => r.status))].sort().map(s => [s, rows.filter(r => r.status === s).length]))
+
+export const readWorkspaceManifest = (checkout: string) => Effect.gen(function* () {
+  const decoded = decodeWorkspaceManifest(yield* parseJson(yield* read(checkout, WORKSPACE_MANIFEST_PATH, 1024 * 1024)))
+  return yield* decoded.pipe(Either.mapLeft(error => refuse(error.message)))
+})
 
 export const runWorkspaceCli = (argv: readonly string[]) => Effect.gen(function* () {
   const parsed = yield* Effect.try({ try: () => parseArgs({ args: [...argv], allowPositionals: true, strict: true,
-    options: { checkout: { type: "string" }, uid: { type: "string" }, details: { type: "boolean" }, help: { type: "boolean" },
+    options: { checkout: { type: "string" }, source: { type: "string" }, uid: { type: "string" }, details: { type: "boolean" }, help: { type: "boolean" },
       sha256: { type: "string" }, offset: { type: "string" }, limit: { type: "string" }, "max-bytes": { type: "string" } } }), catch: () => refuse(usage) })
   if (parsed.values.help) return { stdout: `${usage}\nRead-only; no model call, install, database write or workflow execution.\n` +
     "navigate: one node's incident relations; default UID is the bundle root. follow: resolve an explicitly routed external --uid in one other bundle. read: complete digest-bound UTF-8 source for a local --uid.\n" +
-    "Navigation options: --sha256 pins the current bundle; --offset defaults to 0; --limit defaults to 16 (1..50); --max-bytes bounds returned JSON, defaults to 65536 (1024..1048576). follow/read require --uid. read accepts no pagination. --details is inventory-only.\n", exitCode: 0 }
+    "Navigation options: --source selects one declared source ID (default: primary entry); --sha256 pins that source bundle; --offset defaults to 0; --limit defaults to 16 (1..50); --max-bytes bounds returned JSON, defaults to 65536 (1024..1048576). follow/read require --uid. read accepts no pagination. --details is inventory-only.\n", exitCode: 0 }
   const [command, id, queryId] = parsed.positionals
   if (!command || !["status", "doctor", "inventory", "show", "bindings", "validate", "query", "navigate", "follow", "read"].includes(command)) return yield* Effect.fail(refuse(usage))
   const navigation = command === "navigate" || command === "follow" || command === "read"
   const expected = command === "query" ? 3 : navigation || ["show", "bindings", "validate"].includes(command) ? 2 : 1
-  if (parsed.positionals.length !== expected || (command !== "inventory" && !navigation && parsed.values.uid !== undefined) || (command !== "inventory" && parsed.values.details) ||
+  if (parsed.positionals.length !== expected || (!navigation && parsed.values.source !== undefined) || (command !== "inventory" && !navigation && parsed.values.uid !== undefined) || (command !== "inventory" && parsed.values.details) ||
       (!navigation && [parsed.values.sha256, parsed.values.offset, parsed.values.limit, parsed.values["max-bytes"]].some(value => value !== undefined)) ||
       ((command === "follow" || command === "read") && parsed.values.uid === undefined) ||
       (command === "read" && (parsed.values.offset !== undefined || parsed.values.limit !== undefined))) return yield* Effect.fail(refuse(usage))
   const fs = yield* PosixFileSystem
   const checkout = yield* fs.realpath(resolve(parsed.values.checkout ?? process.cwd()), "workspace-checkout")
-  const decoded = decodeWorkspaceManifest(yield* parseJson(yield* read(checkout, WORKSPACE_MANIFEST_PATH, 1024 * 1024)))
-  if (Either.isLeft(decoded)) return yield* Effect.fail(refuse(decoded.left.message))
-  const manifest = decoded.right
+  const manifest = yield* readWorkspaceManifest(checkout)
   if (navigation && id !== undefined) {
     const decimal = (value: string | undefined, fallback: number) => value === undefined ? fallback : /^\d+$/.test(value) ? Number(value) : NaN
     const offset = decimal(parsed.values.offset, 0)
@@ -86,7 +100,7 @@ export const runWorkspaceCli = (argv: readonly string[]) => Effect.gen(function*
         !Number.isSafeInteger(maximumBytes) || maximumBytes < 1024 || maximumBytes > 1048576 ||
         (parsed.values.sha256 !== undefined && !/^[a-f0-9]{64}$/.test(parsed.values.sha256)))
       return yield* Effect.fail(refuse("invalid navigation bounds or SHA-256"))
-    return yield* runWorkspaceNavigation({ command, entryId: id, uid: parsed.values.uid, expectedSha256: parsed.values.sha256,
+    return yield* runWorkspaceNavigation({ command, entryId: id, sourceId: parsed.values.source, uid: parsed.values.uid, expectedSha256: parsed.values.sha256,
       offset, limit, maximumBytes, manifest, read: (path, bound) => read(checkout, path, bound) })
   }
   const tracked = new Set((yield* git(checkout, ["ls-files", "-z"])).split("\0").filter(Boolean))
@@ -130,37 +144,46 @@ export const runWorkspaceCli = (argv: readonly string[]) => Effect.gen(function*
   const item = yield* inspect(checkout, entry.bundle)
   if (item === null) return yield* Effect.fail(refuse("workspace entry does not reference a bundle"))
   if (command === "show") return reply({ ...base, entry, bundle: item })
-  const rows = yield* bindings(checkout, item, tracked)
-  if (command === "bindings") return reply({ ...base, id, sourceCut: item.sourceCut, reading: entry.reading, summary: countStatuses(rows), rows,
-    interpretation: "WORKTREE_DIFFERS or unavailable does not invalidate a frozen snapshot. Historical reconstruction needs its pinned Git source." })
+  const additional = yield* Effect.forEach(entry.projection_profile === "SOURCE_ONLY" ? [] : entry.additional_sources ?? [], source => Effect.gen(function* () {
+    const rawBytes = yield* read(checkout, source.bundle)
+    if (sha(rawBytes) !== source.sha256) return yield* Effect.fail(refuse(`additional workspace source digest mismatch: ${source.id}`))
+    const summary = yield* inspectWorkspaceBundle({ path: source.bundle, bytes: rawBytes }).pipe(Either.mapLeft(error => refuse(error.message)))
+    if (!summary) return yield* Effect.fail(refuse(`additional workspace source is not a bundle: ${source.id}`))
+    return { sourceId: source.id, item: summary, rawBytes, sha256: source.sha256 }
+  }), { concurrency: 1 })
+  const inspected: readonly ObservedBundle[] = [{ sourceId: entry.id, item }, ...additional]
+  const rows = yield* bindings(checkout, inspected, tracked)
+  const bindingSummary = countStatuses(rows)
+  const selectedSources = inspected.map(({ sourceId, item: bundle }) => ({
+    id: sourceId, bundle: bundle.path, binding: sourceId === entry.id ? "CURRENT_OBSERVED" : "MANIFEST_PINNED", sha256: bundle.sha256
+  }))
+  const sourceBindings = inspected.map(({ sourceId, item: bundle }) => ({
+    id: sourceId, bundle: bundle.path, sha256: bundle.sha256, sourceCut: bundle.sourceCut,
+    summary: countStatuses(rows.filter(row => row.sourceId === sourceId))
+  }))
+  if (command === "bindings") return reply({ ...base, id, sourceCut: item.sourceCut, reading: entry.reading, summary: bindingSummary, sourceBindings, rows,
+    interpretation: "Counts are source-specific declarations. WORKTREE_DIFFERS or unavailable does not invalidate a frozen snapshot. Historical reconstruction needs its pinned Git source." })
   if (entry.projection_profile === "SOURCE_ONLY") return reply({ ...base, id, status: "SOURCE_ONLY_NOT_NATIVE_V2",
-    reason: entry.projection_reason, bindingSummary: countStatuses(rows),
+    reason: entry.projection_reason, bindingSummary,
     interpretation: "This historical format remains available through show, bindings and inventory; no structural conformance is asserted." }, 2)
   const bundleBytes = yield* read(checkout, entry.bundle)
   if (sha(bundleBytes) !== item.sha256) return yield* Effect.fail(refuse("bundle changed during observation"))
-  const additionalSources = yield* Effect.forEach(entry.additional_sources ?? [], source => Effect.gen(function* () {
-    const rawBytes = yield* read(checkout, source.bundle)
-    if (sha(rawBytes) !== source.sha256) return yield* Effect.fail(refuse(`additional workspace source digest mismatch: ${source.id}`))
-    return { sourceId: source.id, rawBytes, sha256: source.sha256 } satisfies KgBundleSource
-  }), { concurrency: 1 })
-  const sources: readonly KgBundleSource[] = [{ sourceId: entry.id, rawBytes: bundleBytes, sha256: item.sha256 }, ...additionalSources]
-  const selectedSources = sources.map(source => Object.freeze({ id: source.sourceId,
-    bundle: source.sourceId === entry.id ? entry.bundle : entry.additional_sources!.find(candidate => candidate.id === source.sourceId)!.bundle,
-    binding: source.sourceId === entry.id ? "CURRENT_OBSERVED" : "MANIFEST_PINNED",
-    sha256: source.sha256 ?? sha(source.rawBytes) }))
+  const sources: readonly KgBundleSource[] = [{ sourceId: entry.id, rawBytes: bundleBytes, sha256: item.sha256 }, ...additional]
   const projection = yield* compileKgBundle(sources, "v2")
   if (command === "query") {
     const query = entry.queries.find(q => q.id === queryId)
     if (!query) return yield* Effect.fail(refuse("unknown query alias; use show ID"))
     const result = yield* queryKgBundle(projection, new TextDecoder().decode(yield* read(checkout, query.path, 65536)))
-    return reply({ ...base, id, bundleSha256: item.sha256, selectedSources, query: query.id, bindingSummary: countStatuses(rows), result })
+    return reply({ ...base, id, bundleSha256: item.sha256, selectedSources, query: query.id, bindingSummary, sourceBindings, result })
   }
   const shapes = yield* Effect.forEach(entry.shapes, path => Effect.gen(function* () {
     const result = yield* validateKgShacl(projection, yield* read(checkout, path))
     return { path, ...result }
   }))
-  const conforms = shapes.length > 0 && shapes.every(s => s.conforms) && item.issues.length === 0
-  return reply({ ...base, id, selectedSources, conforms, structuralIssues: item.issues, shapes, bindingSummary: countStatuses(rows),
+  const structuralIssues = inspected.flatMap(({ sourceId, item: bundle }) =>
+    sourceId === entry.id ? bundle.issues : bundle.issues.map(issue => sourceId + ": " + issue))
+  const conforms = shapes.length > 0 && shapes.every(s => s.conforms) && structuralIssues.length === 0
+  return reply({ ...base, id, selectedSources, conforms, structuralIssues, shapes, bindingSummary, sourceBindings,
     worktreeBindingsMatch: rows.length > 0 && rows.every(r => r.status === "MATCH"),
     interpretation: "Exit status reports declared structural checks only. Worktree binding differences are separately reported; not silently repaired." }, conforms ? 0 : 1)
 }).pipe(Effect.mapError(error => error._tag === "ProcessRefusal" ? error : refuse("detail" in error ? String(error.detail) : String(error))))

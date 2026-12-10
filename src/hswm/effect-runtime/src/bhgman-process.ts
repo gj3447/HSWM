@@ -3,15 +3,16 @@ import { createHash } from "node:crypto"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { Effect, Schema } from "effect"
+import { Effect, Either, Schema } from "effect"
 import { compileProgramEither, judge, observeChoicesEither } from "./bhgman-program.js"
 import { BoundedSubprocess, PosixFileSystem } from "./effect-posix-services.js"
 import { refuse, runArgvProcessMain } from "./effect-process-main.js"
 import { observeFeatureSupport, observeRecovery } from "./bhgman-recovery.js"
 import { queryKgBundle } from "./native-kg-standards.js"
 import { compileKgBundle, decodeKgBundleSource } from "./native-kg-bundle-domain.js"
-import { readWorkspaceNodeSource } from "./workspace-navigation-runtime.js"
-import { readWorkspaceFile, runWorkspaceCli } from "./workspace-cli.js"
+import { workspaceNodeSource } from "./workspace-navigation-domain.js"
+import { readWorkspaceNodeSource, resolveWorkspaceAnchor } from "./workspace-navigation-runtime.js"
+import { readWorkspaceFile, readWorkspaceManifest, runWorkspaceCli } from "./workspace-cli.js"
 
 const installed = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
@@ -43,23 +44,47 @@ export const runBhgman = (argv: readonly string[]) => Effect.gen(function* () {
   const rows = yield* guard((): unknown => JSON.parse(query.stdout))
   const program = yield* compileProgramEither(rows, name, source.bundle).pipe(Effect.mapError(error => refuse(error.message)))
   if (source.sha256 !== program.revision) return yield* Effect.fail(refuse("program revision changed after validation"))
-  const basis = yield* readWorkspaceNodeSource(source.bundle, program.knowledgeUid,
-    path => readWorkspaceFile(checkout, path, 1_048_576))
-  const referenceRead = { relation: "USES_KNOWLEDGE", uid: basis.source.uid, path: basis.source.path,
-    sha256: basis.source.sha256, byteLength: basis.bytes.byteLength }
-  if (program.recovery) {
-    const config = program.recovery
+  const localRead = (path: string) => readWorkspaceFile(checkout, path, 1_048_576)
+  const read = (uid: string) => readWorkspaceNodeSource(source.bundle, uid, localRead)
+  const config = program.recovery
+  const acquired = yield* Effect.either(Effect.gen(function* () {
+    if (!config?.dataAnchorUid) return { basis: yield* read(program.knowledgeUid), routed: null }
+    const manifest = yield* readWorkspaceManifest(checkout)
+    const entry = manifest.entries.find(candidate => candidate.id === primary.id)
+    if (!entry || entry.bundle !== primary.bundle) return yield* Effect.fail(refuse("program entry changed during acquisition"))
+    const { targetEntry, selected, target } = yield* resolveWorkspaceAnchor(manifest, entry, source.bundle, config.dataAnchorUid, localRead)
+    const projection = yield* workspaceNodeSource(source.bundle, config.dataUid).pipe(Either.mapLeft(error => refuse(error.message)))
+    if (selected.bundle !== projection.path || target.sha256 !== projection.sha256)
+      return yield* Effect.fail(refuse("routed graph differs from the program's observation source"))
+    const expected = yield* workspaceNodeSource(source.bundle, program.knowledgeUid).pipe(Either.mapLeft(error => refuse(error.message)))
+    const basis = yield* readWorkspaceNodeSource(target.bundle, config.dataAnchorUid, localRead)
+    if (basis.source.sha256 !== expected.sha256 || basis.source.path !== expected.path)
+      return yield* Effect.fail(refuse("routed node does not bind the program's required evidence"))
+    const hop = { relation: "READS_SOURCE_NODE", entry: targetEntry.id, sourceId: selected.id, bundle: selected.bundle,
+      bundleSha256: target.sha256, uid: basis.source.uid, authority: basis.source.authority }
+    return { basis, routed: { hop, rawBytes: target.rawBytes } }
+  }))
+  if (acquired._tag === "Left") {
+    if (!config) return yield* Effect.fail(acquired.left)
+    return report({ schema: "hswm-bhgman-judgment/v1", program: program.name, programUid: program.uid,
+      programSha256: program.revision, scope: program.scope, executor: program.executor, judge: program.judge, observer: program.observer,
+      monitor: program.monitor, referenceSha256: program.reference, referenceRead: null, observation: null,
+      verdict: "RECHECK", reason: acquired.left.detail }, 1)
+  }
+  const { basis, routed } = acquired.right
+  const referenceRead = { relation: "USES_KNOWLEDGE", uid: program.knowledgeUid, path: basis.source.path,
+    sha256: basis.source.sha256, byteLength: basis.bytes.byteLength, ...(routed ? { via: routed.hop } : {}) }
+  if (config) {
     const base = { schema: "hswm-bhgman-judgment/v1", program: program.name, programUid: program.uid,
       programSha256: program.revision, scope: program.scope, executor: program.executor, judge: program.judge,
       observer: program.observer, monitor: program.monitor, archiveSha256: program.archive,
       referenceSha256: program.reference, referenceRead, goal: config.goal, treatment: config.treatment, control: config.control }
-    const read = (uid: string) => readWorkspaceNodeSource(source.bundle, uid, path => readWorkspaceFile(checkout, path, 1_048_576))
     const parse = (bytes: Uint8Array) => guard((): unknown => JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes)))
     const checkedRecovery = yield* Effect.either(Effect.gen(function* () {
       const cohort = yield* read(config.cohortUid)
-      const data = yield* read(config.dataUid)
+      const data = routed ? { source: { sha256: routed.hop.bundleSha256 }, bytes: routed.rawBytes } : yield* read(config.dataUid)
       const querySource = yield* read(config.queryUid)
-      const graph = yield* compileKgBundle([{ sourceId: "syntax-adaptation", rawBytes: data.bytes, sha256: data.source.sha256 }])
+      const graph = yield* compileKgBundle([{ sourceId: routed?.hop.sourceId ?? "syntax-adaptation", rawBytes: data.bytes, sha256: data.source.sha256 }])
       const values = yield* queryKgBundle(graph, new TextDecoder().decode(querySource.bytes))
       const execution = { capability: program.controller, querySha256: querySource.source.sha256, dataSha256: data.source.sha256,
         populationSha256: cohort.source.sha256, outputSha256: hash(Buffer.from(JSON.stringify(values))) }

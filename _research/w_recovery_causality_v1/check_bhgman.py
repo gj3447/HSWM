@@ -12,19 +12,25 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path("ontology/workspace/HSWM_WORKSPACE.v1.json")
 
 
-def check(runtime):
-    cli = ROOT / "src/hswm/effect-runtime/bin/hswm-bhgman"
-    entry = next(e for e in json.loads((ROOT / MANIFEST).read_bytes())["entries"] if e["id"] == "bhgman")
+def program_checkout(work):
+    manifest = json.loads((ROOT / MANIFEST).read_bytes())
+    entry = next(e for e in manifest["entries"] if e["id"] == "bhgman")
     bundle = json.loads((ROOT / entry["bundle"]).read_bytes())
     paths = {str(MANIFEST), entry["bundle"], entry["document"], *entry["shapes"],
              *(q["path"] for q in entry["queries"]), *(a["path"] for a in bundle["artifact_bindings"])}
+    for filename in paths:
+        (work / filename).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / filename, work / filename)
+    subprocess.run(["git", "init", "-q", work], check=True)
+    subprocess.run(["git", "-C", work, "add", "--", *sorted(paths)], check=True)
+    return manifest, entry, bundle
+
+
+def check(runtime):
+    cli = ROOT / "src/hswm/effect-runtime/bin/hswm-bhgman"
     with tempfile.TemporaryDirectory() as dirname:
         work = Path(dirname)
-        for filename in paths:
-            (work / filename).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / filename, work / filename)
-        subprocess.run(["git", "init", "-q", work], check=True)
-        subprocess.run(["git", "-C", work, "add", "--", *sorted(paths)], check=True)
+        manifest, entry, bundle = program_checkout(work)
 
         def run(expected_code, origin=runtime, name="native-choice"):
             r = subprocess.run([cli, "run", name, "--checkout", work, "--hswm", origin],
@@ -134,6 +140,47 @@ def check(runtime):
         assert hold["followUp"]["status"] == "OBSERVED"
         assert (hold["followUp"]["bestFit"],hold["followUp"]["auditRangeAtBestFit"],hold["followUp"]["bestJoint"]) == (13,[7,7],26)
 
+        reference = hold["referenceRead"]
+        hop = reference["via"]
+        route = next(r for r in entry["anchor_routes"] if r["uid"] == hop["uid"])
+        assert (hop["entry"], hop["sourceId"], hop["relation"]) == ("w-syntax", "syntax-adaptation", "READS_SOURCE_NODE")
+        assert route["sha256"] == hold["execution"]["dataSha256"] == hop["bundleSha256"]
+        assert hashlib.sha256((work / reference["path"]).read_bytes()).hexdigest() == reference["sha256"]
+        assert (work / reference["path"]).stat().st_size == reference["byteLength"]
+
+        unlinked = copy.deepcopy(bundle)
+        unlinked["relations"] = [e for e in unlinked["relations"] if e["type"] != hop["relation"]]
+        unlinked["expected_counts"]["relations"] = len(unlinked["relations"])
+        write(unlinked)
+        assert "invalid graph or role ownership" in recover(2)
+        mislabeled = copy.deepcopy(bundle)
+        next(a for a in mislabeled["anchors"] if a["uid"] == hop["uid"])["required_labels"] = ["UnavailableRole"]
+        write(mislabeled)
+        label_check = recover()
+        assert label_check["verdict"] == "RECHECK" and label_check["referenceRead"] is None
+        assert "required labels" in label_check["reason"]
+        write(bundle)
+
+        def write_route(revision=None, source_revision=None):
+            updated = copy.deepcopy(manifest)
+            entries = {e["id"]: e for e in updated["entries"]}
+            edge = next(r for r in entries["bhgman"]["anchor_routes"] if r["uid"] == hop["uid"])
+            selected = next(s for s in entries[edge["entry"]]["additional_sources"] if s["id"] == edge["source"])
+            if revision is not None:
+                edge["sha256"] = revision
+            if source_revision is not None:
+                selected["sha256"] = source_revision
+            (work / MANIFEST).write_text(json.dumps(updated, ensure_ascii=False) + "\n")
+
+        # All program-local source paths are intact. A stale route alone invalidates the read.
+        write_route(revision="0" * 64)
+        stale_route = recover()
+        assert stale_route["verdict"] == "RECHECK" and stale_route["referenceRead"] is None
+        assert stale_route["observation"] is None and "execution" not in stale_route
+        assert "manifest source pin" in stale_route["reason"]
+        write_route()
+        assert recover() == hold
+
         wrong_owner = copy.deepcopy(bundle)
         step = next(n["uid"] for n in wrong_owner["nodes"] if n["properties"].get("step_id")=="inspect-feature-collisions")
         next(e for e in wrong_owner["relations"] if e["from_uid"]==step and e["type"]=="OWNED_BY")["to_uid"]="sym:Concept:hswm-bhgman-spirit"
@@ -163,6 +210,7 @@ def check(runtime):
             next(n for n in mutated["nodes"] if n["uid"]==data_node["uid"])["properties"]["source_sha256"]=new_hash
             next(b for b in mutated["artifact_bindings"] if b["path"]==src_path)["sha256"]=new_hash
             write(mutated)
+            write_route(new_hash, new_hash)
             decision = recover()
             if phase=="primary":
                 assert decision["verdict"]=="RECHECK" and decision["observation"] is None and "followUp" not in decision
@@ -170,9 +218,10 @@ def check(runtime):
                 assert decision["verdict"]=="HOLD" and decision["observation"]==hold["observation"]
                 assert decision["followUp"]["status"]=="RECHECK" and "table" not in decision["followUp"]
         src.write_bytes(raw)
+        write_route()
         write(bundle)
         assert recover()==hold
-        return {"recovery":hold, "relaxed_recovery":proceed["verdict"], "original": original, "threshold_five": changed, "restored_program": restored["programSha256"],
+        return {"recovery":hold, "stale_route":stale_route, "relaxed_recovery":proceed["verdict"], "original": original, "threshold_five": changed, "restored_program": restored["programSha256"],
                 "missing_observation": missing["verdict"], "kernel_mismatch": mismatch["verdict"],
                 "relocated_source": moved["referenceRead"],
                 "refused_programs": ["missing criterion scope", "ambiguous program name"], "refused_edges": ["JUDGED_BY", "OWNED_BY"]}
@@ -197,12 +246,59 @@ def recovery_receipt():
     props = next(n["properties"] for n in json.loads(raw)["nodes"] if n["uid"] == report["programUid"])
     pins = [report["programSha256"],report["referenceSha256"],report["archiveSha256"],props["protocol_sha256"],
             report["execution"]["querySha256"],report["execution"]["dataSha256"],follow["trainingSha256"],follow["querySha256"]]
+    reference = report["referenceRead"]
+    via = reference["via"]
+    assert reference["sha256"] == report["referenceSha256"] and via["bundleSha256"] == report["execution"]["dataSha256"]
+    # Change only the public route digest. The program and observation bundle keep their exact bytes.
+    with tempfile.TemporaryDirectory() as dirname:
+        work = Path(dirname)
+        candidate, entry, _ = program_checkout(work)
+        manifest_path = work / MANIFEST
+        original_manifest = manifest_path.read_bytes()
+        route = next(r for r in entry["anchor_routes"] if r["uid"] == via["uid"])
+        old_pin = route["sha256"]
+        stale_pin = "0" * 64
+        # The same projection also appears under additional_sources. Change only the selected route.
+        route["sha256"] = stale_pin
+        edited_manifest = (json.dumps(candidate, ensure_ascii=False, indent=2) + "\n").encode()
+        assert edited_manifest.count(stale_pin.encode()) == original_manifest.count(stale_pin.encode()) + 1
+        assert edited_manifest.replace(stale_pin.encode(), old_pin.encode(), 1) == original_manifest
+        manifest_path.write_bytes(edited_manifest)
+        def replay():
+            return subprocess.run([cli, "run", "syntax-recovery", "--checkout", work], capture_output=True, timeout=50)
+        stale = replay()
+        refused = json.loads(stale.stdout)
+        assert stale.returncode == 1 and refused["verdict"] == "RECHECK" and refused["observation"] is None
+        assert refused["programSha256"] == report["programSha256"] and refused["referenceRead"] is None
+        assert "execution" not in refused and "manifest source pin" in refused["reason"]
+        manifest_path.write_bytes(original_manifest)
+        restored = replay()
+        assert restored.returncode == run.returncode and restored.stdout == run.stdout
+        route_control = {
+            "@id":ns+output+"-route-control", "@type":"prov:Activity",
+            "intervention":"CHANGE_ONLY_DESTINATION_ROUTE_DIGEST_THEN_RESTORE",
+            "programSha256":report["programSha256"], "sourceId":via["sourceId"],
+            "sourceNode":{"@id":"urn:hswm:kg:node:"+via["uid"]},
+            "original":{"routeSha256":old_pin,"manifestSha256":hashlib.sha256(original_manifest).hexdigest(),
+                        "cliOutputSha256":output,"verdict":report["verdict"]},
+            "changed":{"routeSha256":stale_pin,"manifestSha256":hashlib.sha256(edited_manifest).hexdigest(),
+                       "cliOutputSha256":hashlib.sha256(stale.stdout).hexdigest(),"verdict":refused["verdict"],
+                       "hasReferenceRead":refused["referenceRead"] is not None,"hasObservation":refused["observation"] is not None,
+                       "reason":refused["reason"]},
+            "restored":{"routeSha256":old_pin,"cliOutputSha256":hashlib.sha256(restored.stdout).hexdigest(),
+                        "verdict":json.loads(restored.stdout)["verdict"]}}
     low, high = follow["auditRangeAtBestFit"]
     return {"@context":{"@vocab":ns,"prov":"http://www.w3.org/ns/prov#"},
             "@id":ns+output,"@type":"prov:Activity",
             "prov:used":[{"@id":"urn:sha256:"+pin} for pin in pins],
             "executionRole":{"@id":report["executor"]},"criteriaOwner":{"@id":report["judge"]},
             "observationRole":{"@id":report["observer"]},"program":{"@id":"urn:hswm:kg:node:"+report["programUid"]},
+            "routeControl":route_control,
+            "basisRead":{"knowledge":{"@id":"urn:hswm:kg:node:"+reference["uid"]},
+                        "relation":via["relation"],"sourceNode":{"@id":"urn:hswm:kg:node:"+via["uid"]},
+                        "entry":via["entry"],"sourceId":via["sourceId"],"bundlePath":via["bundle"],
+                        "bundleSha256":via["bundleSha256"],"authority":via["authority"],
+                        "sourcePath":reference["path"],"sourceSha256":reference["sha256"],"bytesRead":reference["byteLength"]},
             "cliOutputSha256":output,"programSha256":report["programSha256"],"verdict":report["verdict"],
             "goal":report["goal"],"control":report["control"],"treatment":report["treatment"],
             "observation":report["observation"],"checks":report["checks"],"pairedQueryOutput":report["execution"]["outputSha256"],

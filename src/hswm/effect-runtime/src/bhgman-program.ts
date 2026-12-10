@@ -110,6 +110,10 @@ export const compileProgramEither = (reply: unknown, name: string, bundle: KgBun
     const contract = single(selected.uid,"USES_CONTRACT")
     const queryUid = contract && single(contract,"CONTROLLER")
     const dataUid = queryUid && single(queryUid,"READS_DATA")
+    const dataAnchorUid = single(link.to_uid, "READS_SOURCE_NODE")
+    if (bundle.schema_version === "hswm-bhgman-role-program/v3" &&
+        (!dataAnchorUid || !bundle.anchors.some(anchor => anchor.uid === dataAnchorUid)))
+      return yield* Either.left(new Error("recovery knowledge requires one declared workspace source anchor"))
     const followUid = single(selected.uid,"ON_HOLD")
     const follow = followUid && nodes.get(followUid)
     const toolUid = followUid && single(followUid,"USES_TOOL")
@@ -125,7 +129,7 @@ export const compileProgramEither = (reply: unknown, name: string, bundle: KgBun
         !["cases","gained","lost"].every(metric => rules.some(rule => rule.metric === metric)))
       return yield* Either.left(new Error("recovery program lacks its cohort, query, observations or criteria"))
     return { goal: cfg.evaluation_goal, treatment: cfg.treatment, control: cfg.control, protocolSha256: cfg.protocol_sha256,
-      cohortUid, queryUid, dataUid, followUp: { id: follow["step_id"], toolUid, trainingUid } }
+      cohortUid, queryUid, dataUid, dataAnchorUid, followUp: { id: follow["step_id"], toolUid, trainingUid } }
   }) : null
   return { name, uid: selected.uid, knowledgeUid: link.to_uid, recovery, revision: bundleSha256, scope: first.scope.value, archive: first.archive.value,
     reference: first.reference.value, executor: first.executor.value, judge: first.judge.value,

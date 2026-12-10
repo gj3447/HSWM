@@ -39,7 +39,7 @@ src/hswm/effect-runtime/bin/hswm-workspace validate jev-plan
 | `inventory --uid UID` | 이 UID가 어느 snapshot에 등장하나 | path·bundle UID·현재 byte SHA; 합치거나 대표 owner를 고르지 않음 |
 | `show ID` | 문서·질의·검증은 어디에 연결됐나 | 단일 manifest 항목과 bundle 요약 |
 | `bindings ID` | snapshot에 기록된 출처와 현재 bytes가 같은가 | 각 expected/actual SHA와 비교 상태; 과거 무결성 판정과 구별 |
-| `query ID ALIAS` | 등록된 질문의 답은 무엇인가 | 단일 bundle의 native RDF 1.1 projection·SPARQL 1.1 결과 |
+| `query ID ALIAS` | 등록된 질문의 답은 무엇인가 | 선택된 기본·추가 번들의 native RDF 1.1 projection·SPARQL 1.1 결과 |
 | `validate ID` | 명시한 구조 계약이 성립하나 | inventory 이슈와 등록한 SHACL 결과; binding 비교는 별도 필드 |
 
 Jev 계획의 `ready`는 최초 상태에서 B00/B01/B02를 돌려준다. 이들은 기준선·모델 환경·비교 대상 확인 작업이다. CLI가 이 결과를 보고 모델 실험을 시작하지 않는다. 계획 수행과 실제 evidence를 기록하는 일은 별도의 outcome-bound 작업이다.
@@ -99,6 +99,14 @@ SHA 일치는 현재 bytes 비교다. `WORKTREE_DIFFERS`는 역사적 snapshot�
 `validate`의 exit 0은 등록한 **구조 검사** 통과를 뜻한다. `worktreeBindingsMatch`와 `bindingSummary`도 함께 확인한다. 현행 provenance의 엄격한 승격·게시를 자동 판단하는 명령은 아니다. 현재 변경을 연구 근거에 반영할 때는 새 dated snapshot을 만들고 기존 source pin을 소급 변경하지 않는다.
 
 예를 들어 이번 SHACL formatter 수정으로 과거 native-engineering snapshot이 결속한 runtime SHA와 현재 SHA가 달라진다. 과거 검사 결과를 수정하지 않고 이번 새 출처·수정·회귀 검증을 별도 기록한다.
+
+### 여러 번들의 원자료 검증
+
+`bindings`, `query`, `validate`는 네이티브 항목의 기본 번들과 등록된 추가 번들을 모두 대조한다. `sourceBindings`에는 각 번들의 ID·SHA-256·집계가 있고, `bindings`의 각 행에는 해당 선언을 소유한 `sourceId`와 `bundleSha256`이 있다. 여러 선언이 같은 경로를 가리키면 파일을 한 번 읽고 선언별 기대값과 각각 비교한다. 따라서 선언 수와 파일 수가 다를 수 있다.
+
+`w-syntax`에서는 번들 7개가 파일 19개에 대해 선언 31건을 갖는다. 정상 체크아웃에서는 31건이 일치했다. 격리 사본에서 `syntax-scope`의 평가 원문 끝에 줄바꿈 한 바이트를 추가했을 때, 이전 실행기는 첫 번들의 1건만 대조하고 `worktreeBindingsMatch: true`를 반환했다. 수정판은 `MATCH` 30건과 `WORKTREE_DIFFERS` 1건을 보고했다. 그래프 구조는 두 경우 모두 SHACL을 통과했다.
+
+`navigate`, `follow`, `read`에는 `--source ID`로 항목 안의 출처를 지정할 수 있다. 추가 번들로 이동하는 `follow`의 출력에는 `next.source`가 있다. 다음 호출에 이 값과 `next.sha256`을 전달하면 같은 판본에서 이어 읽는다. [성자의 실제 판정과 원문 조회 예제](HSWM_BHGMAN_TRINITY.md#실제-w-원문에서-회복-판정까지--2026-12-10)
 
 ## 전체 inventory와 중복 UID
 

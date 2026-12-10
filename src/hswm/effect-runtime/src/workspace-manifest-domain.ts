@@ -16,6 +16,7 @@ const AdditionalSource = Schema.Struct({
 const AnchorRoute = Schema.Struct({
   uid: Schema.NonEmptyString,
   entry: Id,
+  source: Schema.optional(Id),
   sha256: Schema.String.pipe(Schema.pattern(/^[0-9a-f]{64}$/)),
 })
 const Entry = Schema.Struct({
@@ -44,13 +45,21 @@ const Manifest = Schema.Struct({
 })
 export type WorkspaceManifest = typeof Manifest.Type
 export type WorkspaceEntry = typeof Entry.Type
+/** Source identifiers are local to a registered workspace entry. */
+export interface WorkspaceSourceRef { readonly id: string; readonly bundle: string; readonly sha256?: string }
+export const workspaceSource = (entry: WorkspaceEntry, id = entry.id): WorkspaceSourceRef | undefined =>
+  id === entry.id ? { id, bundle: entry.bundle } : entry.additional_sources?.find(source => source.id === id)
+
 export const decodeWorkspaceManifest = (value: unknown): Either.Either<WorkspaceManifest, Error> => {
   const decoded = Schema.decodeUnknownEither(Manifest, { onExcessProperty: "error" })(value)
   if (Either.isLeft(decoded)) return Either.left(new Error("invalid workspace manifest"))
   const manifest = decoded.right
   if (manifest.entries.some(entry =>
     new Set(entry.anchor_routes?.map(route => route.uid)).size !== (entry.anchor_routes?.length ?? 0) ||
-    entry.anchor_routes?.some(route => route.entry === entry.id || !manifest.entries.some(target => target.id === route.entry))
+    entry.anchor_routes?.some(route => {
+      const target = manifest.entries.find(candidate => candidate.id === route.entry)
+      return route.entry === entry.id || !target || !workspaceSource(target, route.source)
+    })
   )) return Either.left(new Error("anchor routes must have unique UIDs and refer to another registered entry"))
   if (manifest.entries.some(e => e.projection_profile === "SOURCE_ONLY" &&
       (e.queries.length !== 0 || e.shapes.length !== 0 || e.projection_reason === undefined)))

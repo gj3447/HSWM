@@ -72,6 +72,42 @@ it("compiles a composite bundle and distinguishes observed primary bytes from ma
   expect(execFileSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf8" })).toBe("")
 })
 
+it("compares all source declarations and attributes drift even while the composite conforms", async () => {
+  const { root, additional, manifest } = await createCheckout()
+  const extra = "docs/additional.md"
+  const original = "additional observation\n"
+  const secondary = graph("additional")
+  secondary.artifact_bindings.push({ path: extra, sha256: sha256(original) })
+  await writeFile(additional, JSON.stringify(secondary))
+  await writeFile(join(root, extra), original)
+  const shape = "schemas/composite.ttl"
+  await writeFile(join(root, shape),
+    "@prefix sh: <http://www.w3.org/ns/shacl#> . <urn:test:shape> a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:additional> ; sh:nodeKind sh:IRI .")
+  const value = JSON.parse(await readFile(manifest, "utf8"))
+  value.entries[0].shapes = [shape]
+  value.entries[0].additional_sources[0].sha256 = sha256(JSON.stringify(secondary))
+  await writeFile(manifest, JSON.stringify(value))
+  git(root, ["add", "--", extra, shape])
+  const validate = async () => json((await run(["validate", "primary", "--checkout", root])).stdout)
+  expect(await validate()).toMatchObject({ conforms: true, worktreeBindingsMatch: true, bindingSummary: { MATCH: 3 } })
+  await writeFile(join(root, extra), original + " ")
+  expect(await validate()).toMatchObject({
+    conforms: true, worktreeBindingsMatch: false, bindingSummary: { MATCH: 2, WORKTREE_DIFFERS: 1 },
+    sourceBindings: [{ id: "primary", summary: { MATCH: 1 } }, { id: "additional", summary: { MATCH: 1, WORKTREE_DIFFERS: 1 } }]
+  })
+  // A shared path can refer to different historical revisions in different bundles.
+  secondary.artifact_bindings[0]!.sha256 = sha256("prior revision")
+  await writeFile(additional, JSON.stringify(secondary))
+  value.entries[0].additional_sources[0].sha256 = sha256(JSON.stringify(secondary))
+  await writeFile(manifest, JSON.stringify(value))
+  const bindings = json((await run(["bindings", "primary", "--checkout", root])).stdout)
+  expect(bindings["rows"]).toMatchObject([
+    { path: "docs/fixture.md", sourceId: "primary", status: "MATCH", actualSha256: sha256(fixtureDocument) },
+    { path: "docs/fixture.md", sourceId: "additional", status: "WORKTREE_DIFFERS", actualSha256: sha256(fixtureDocument) },
+    { path: extra, sourceId: "additional", status: "WORKTREE_DIFFERS", bundleSha256: value.entries[0].additional_sources[0].sha256 }
+  ])
+})
+
 it("keeps a single-bundle entry compatible and reports its one selected source", async () => {
   const { root, manifest } = await createCheckout()
   const value = JSON.parse(await readFile(manifest, "utf8")) as { entries: Array<Record<string, unknown>> }
@@ -86,6 +122,8 @@ it("refuses stale source pins and duplicate source ownership", async () => {
   await writeFile(additional, JSON.stringify(graph("additional-changed")))
   expect(await refusal(["query", "primary", "anchors", "--checkout", root])).toContain("additional workspace source digest mismatch: additional")
 
+  expect(await refusal(["bindings", "primary", "--checkout", root])).toContain("additional workspace source digest mismatch")
+  expect(await refusal(["read", "primary", "--source", "additional", "--uid", "sym:AbstractNode:additional", "--checkout", root])).toContain("digest")
   const original = JSON.parse(await readFile(manifest, "utf8")) as { entries: Array<Record<string, unknown>> }
   const duplicate = { ...graph("primary"), bundle_uid: "sym:AbstractNode:conflicting-owner-bundle",
     nodes: [{ uid: "sym:AbstractNode:primary", labels: ["AbstractNode"], properties: { name: "conflicting owner", authority_class: "SECONDARY_AI" } }] }

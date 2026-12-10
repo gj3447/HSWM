@@ -125,6 +125,7 @@ describe("explicit multi-hop source navigation", () => {
     if (!route) throw new Error("missing route")
     expect(Either.isLeft(decodeWorkspaceManifest({ ...raw, entries: [{ ...entry, anchor_routes: [route, route] }, ...raw.entries.slice(1)] }))).toBe(true)
     expect(Either.isLeft(decodeWorkspaceManifest({ ...raw, entries: [{ ...entry, anchor_routes: [{ ...route, entry: "missing" }] }, ...raw.entries.slice(1)] }))).toBe(true)
+    expect(Either.isLeft(decodeWorkspaceManifest({ ...raw, entries: [{ ...entry, anchor_routes: [{ ...route, source: "unknown" }] }, ...raw.entries.slice(1)] }))).toBe(true)
   })
 })
 
@@ -216,6 +217,22 @@ describe("current HSWM constitution graph", () => {
     expect((await select("causal")).some(r => r["acceptance"]?.value === "A1" && r["linkStatus"]?.value === "SUPPORTED")).toBe(true)
     expect((await select("hypotheses")).some(r => r["cause"]?.value === "C9")).toBe(true)
   }, 30_000)
+
+  it("follows the recovery program into one pinned W source and reads its complete receipt", async () => {
+    const target = uid("hswm-syntax-adapt-20261209")
+    const hop = JSON.parse((await cli(["follow", "bhgman", "--uid", target])).stdout)
+    expect(hop.next).toMatchObject({ entry: "w-syntax", source: "syntax-adaptation", uid: target })
+    const args = ["read", hop.next.entry, "--source", hop.next.source, "--uid", target, "--max-bytes", "1048576"]
+    const result = JSON.parse((await cli([...args, "--sha256", hop.next.sha256])).stdout)
+    expect(result.complete).toBe(true)
+    expect(result.source.uid).toBe(target)
+    expect(hop.next.sha256).toBe(kgSha256(read(result.bundle)))
+    expect(result.text).toBe(read(result.source.path).toString("utf8"))
+    expect(kgSha256(result.text)).toBe(result.source.sha256)
+    await expect(cli([...args, "--sha256", "0".repeat(64)])).rejects.toThrow()
+    await expect(cli(["read", hop.next.entry, "--uid", target])).rejects.toThrow()
+    await expect(cli(["navigate", hop.next.entry, "--source", "unregistered"])).rejects.toThrow()
+  })
 
   it("reads the actual two user messages without treating assistant interpretation as user words", async () => {
     const result = JSON.parse((await cli(["read", "constitution-activation", "--uid", uid("hswm-multihop-user-source-2026-10-24")])).stdout)

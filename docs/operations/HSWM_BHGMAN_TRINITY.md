@@ -4,7 +4,7 @@ HSWM에서 무엇을 근거로 진행·보류할지는 **성자**의 그래프 �
 
 ## 동작하는 경로
 
-`native-choice`는 이미 관측한 W 보상 개입을 같은 행동 이력에서 재생해, 보상 계수를 복원했을 때 원 선택이 돌아오는지 판단한다. 실행기는 [성자의 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v2.json)를 SHACL로 검사한 뒤 등록된 SPARQL 질의의 조건을 실행 가능한 비교식으로 읽는다. 그래프에서 사용자별 명령이나 셸 코드를 공급할 수 없다. [프로그램 질의](../../ontology/queries/hswm_bhgman/program.rq) · [역할·도구 소유 제약](../../ontology/queries/hswm_bhgman/shapes.v2.ttl)
+`native-choice`는 이미 관측한 W 보상 개입을 같은 행동 이력에서 재생해, 보상 계수를 복원했을 때 원 선택이 돌아오는지 판단한다. 실행기는 [성자의 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v3.json)를 SHACL로 검사한 뒤 등록된 SPARQL 질의의 조건을 실행 가능한 비교식으로 읽는다. 그래프에서 사용자별 명령이나 셸 코드를 공급할 수 없다. [프로그램 질의](../../ontology/queries/hswm_bhgman/program.rq) · [역할·도구 소유 제약](../../ontology/queries/hswm_bhgman/shapes.v3.ttl)
 
 | 역할 | 책임 | 이 경로의 입출력 |
 |---|---|---|
@@ -68,7 +68,7 @@ src/hswm/effect-runtime/bin/hswm-workspace read bhgman --uid sym:Concept:hswm-bh
 
 ## 회복 판정이 보류되면 어떤 관측을 실행하는가
 
-`syntax-recovery`는 추가 훈련의 보상 목표를 바꿨을 때 실제 평가 정답이 회복됐는지 판정한다. 성자의 프로그램은 비교 목표(ES 모듈), 두 조건(새 보상·기존 보상), 원래 평가 모집단, 회복·회귀 문턱, 보류 시 실행할 단계를 소유한다. 성령의 콘트롤러는 프로그램이 결속한 SPARQL과 네이티브 관측 그래프의 바이트를 읽는다. 모니터는 세 조건의 평가 읽기 45건을 정책·저널 머리·입력·요청·상하위 추적 지문으로 원자료와 대조한다. 15개 파일에서 관측한 정답과 하위 정책 응답도 원래 모집단과 일치해야 한다. [프로그램 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v2.json) · [실제 평가 읽기 질의](../../ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq)
+`syntax-recovery`는 추가 훈련의 보상 목표를 바꿨을 때 실제 평가 정답이 회복됐는지 판정한다. 성자의 프로그램은 비교 목표(ES 모듈), 두 조건(새 보상·기존 보상), 원래 평가 모집단, 회복·회귀 문턱, 보류 시 실행할 단계를 소유한다. 성령의 콘트롤러는 프로그램이 결속한 SPARQL과 네이티브 관측 그래프의 바이트를 읽는다. 모니터는 세 조건의 평가 읽기 45건을 정책·저널 머리·입력·요청·상하위 추적 지문으로 원자료와 대조한다. 15개 파일에서 관측한 정답과 하위 정책 응답도 원래 모집단과 일치해야 한다. [프로그램 그래프](../../ontology/development/HSWM_BHGMAN_TRINITY.v3.json) · [실제 평가 읽기 질의](../../ontology/queries/hswm_w_syntax_2026-12-09/adaptation-reads.rq)
 
 기존 보상과 새 보상의 ES 모듈 정답은 각각 7/15였다. 성자는 회복 0건·회귀 0건을 사전 기준(회복 ≥1, 회귀 =0)과 비교해 `HOLD`를 반환했다. 이어서 성자의 `ON_HOLD` 간선이 가리키는 `inspect-feature-collisions`가 실행됐다. 이 단계의 모니터는 학습 16개와 평가 15개의 원문 지문, 특징, 판정, 하위 예측을 대조하고 두 특징 벡터에 가능한 네 위임을 모두 계산한다. 표는 실제로 기록된 하위 응답을 사용한 사후 계산이다. [조건부 단계와 담당 도구 질의](../../ontology/queries/hswm_bhgman/follow-up.rq) · [문항별 특징 질의](../../ontology/queries/hswm_w_syntax_2026-12-09/feature-inputs.rq)
 
@@ -87,7 +87,29 @@ src/hswm/effect-runtime/bin/hswm-workspace read bhgman --uid sym:Concept:hswm-bh
 
 ```sh
 src/hswm/effect-runtime/bin/hswm-bhgman run syntax-recovery --checkout .
-python3 -B _research/w_recovery_causality_v1/check_bhgman.py --recovery-receipt | cmp - evidence/hswm_w_causality_2026-12-09/9cf6f9310c298d715c41e43ace5c52105e6c3b37a843fda0756fcdfa9f1755f1.jsonld
+python3 -B _research/w_recovery_causality_v1/check_bhgman.py --recovery-receipt | cmp - evidence/hswm_w_causality_2026-12-09/5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573.jsonld
 ```
 
 이 진단의 후속 실험에서는 최상위 export 함수 특징을 추가하고 학습·평가 노출을 교차했다. 성자의 사전 기준을 사용하는 `hswm-workspace query w-syntax feature-decision`의 실측 결과는 독립 파일 10개에서 회복 0·회귀 0인 `HOLD`다. [독립 평가와 소스별 실제 하위 피드백](../research/HSWM_W_CAUSALITY_2026-12-09.md#새-원문-특징을-학습과-평가에서-따로-켠-실험)
+
+## 실제 W 원문에서 회복 판정까지 · 2026-12-10
+
+성자의 `syntax-recovery`가 소유한 지식 노드에서 `READS_SOURCE_NODE`를 따라가면 `w-syntax`의 추가 번들 `syntax-adaptation`에 닿는다. 실행기는 그 번들의 고정 SHA-256, 대상 UID와 레이블을 확인한다. 대상 노드가 가리킨 원문의 경로·SHA-256은 성자가 요구한 원문과 일치해야 한다. 성령의 모니터는 이때 읽은 번들 바이트로 SPARQL을 실행한다. 실제로 읽은 원문은 91,488바이트이고 실행 결과의 `referenceRead.via`에서 이를 지정한 번들과 노드를 확인할 수 있다.
+
+| 바꾼 조건 | 성령이 전달한 관측 | 성자의 판정 |
+|---|---|---|
+| 등록 경로 사용 | 15개 파일, 회복 0·회귀 0 | `HOLD`, 후속 특징 관측 실행 |
+| 목적지 경로에 기록된 SHA-256만 변경 | 원문 읽기와 관측 모두 미성립 | `RECHECK` |
+| 원 경로 복원 | 첫 실행과 출력 바이트 일치 | `HOLD`, 후속 특징 관측 재현 |
+| 격리 판본에서 성자의 회복 기준만 1→0으로 변경 | 첫 실행과 같은 관측 | `PROCEED` |
+
+원 경로·변경·복원의 프로그램 판본과 원자료는 동일하다. 이 대조가 검증한 범위는 원문 선택이 회복 판정에 도달하는 경로다. [세 실행의 JSON-LD 영수증](../../evidence/hswm_w_causality_2026-12-09/5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573.jsonld) · [기준 변경과 역할 검증 재현](../../_research/w_recovery_causality_v1/check_bhgman.py)
+
+아래 두 명령으로 프로그램이 사용한 노드와 원문을 직접 열 수 있다. 첫 명령의 `next`에 표시되는 항목·출처·UID·SHA-256을 둘째 명령에서 사용한다.
+
+```sh
+ws=src/hswm/effect-runtime/bin/hswm-workspace
+uid=sym:AbstractNode:hswm-syntax-adapt-20261209
+"$ws" follow bhgman --uid "$uid"
+"$ws" read w-syntax --source syntax-adaptation --uid "$uid" --sha256 a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72 --max-bytes 1048576
+```

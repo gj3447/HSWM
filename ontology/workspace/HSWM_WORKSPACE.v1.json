@@ -1317,7 +1317,7 @@
       "title": "비행기맨 · 성자의 판단 프로그램과 성령의 제어·관측",
       "lane": "ENGINEERING",
       "reading": "Role-bound native W replay program and its tool contracts.",
-      "bundle": "ontology/development/HSWM_BHGMAN_TRINITY.v2.json",
+      "bundle": "ontology/development/HSWM_BHGMAN_TRINITY.v3.json",
       "document": "docs/operations/HSWM_BHGMAN_TRINITY.md",
       "queries": [
         {
@@ -1335,7 +1335,15 @@
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
-        "ontology/queries/hswm_bhgman/shapes.v2.ttl"
+        "ontology/queries/hswm_bhgman/shapes.v3.ttl"
+      ],
+      "anchor_routes": [
+        {
+          "uid": "sym:AbstractNode:hswm-syntax-adapt-20261209",
+          "entry": "w-syntax",
+          "source": "syntax-adaptation",
+          "sha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72"
+        }
       ]
     },
     {
@@ -1526,12 +1534,12 @@
         {
           "uid": "sym:Concept:hswm-bhgman-son",
           "entry": "bhgman",
-          "sha256": "1a701e5bb2da619cbcf5884419d86fc4a3647446a2f86a4960eeae3462dc8988"
+          "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
         },
         {
           "uid": "sym:Concept:hswm-bhgman-spirit",
           "entry": "bhgman",
-          "sha256": "1a701e5bb2da619cbcf5884419d86fc4a3647446a2f86a4960eeae3462dc8988"
+          "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
         }
       ],
       "additional_sources": [
@@ -2058,7 +2066,7 @@
         {
           "uid": "sym:AbstractNode:hswm-bhgman-trinity",
           "entry": "bhgman",
-          "sha256": "1a701e5bb2da619cbcf5884419d86fc4a3647446a2f86a4960eeae3462dc8988"
+          "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
         },
         {
           "uid": "sym:AbstractNode:hswm-weak-link-20261203",

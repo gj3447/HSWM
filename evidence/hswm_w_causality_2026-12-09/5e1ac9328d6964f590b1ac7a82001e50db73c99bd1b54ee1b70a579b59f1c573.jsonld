@@ -1,0 +1,177 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:bhgman-syntax-recovery:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0",
+  "@type": "prov:Activity",
+  "prov:used": [
+    {
+      "@id": "urn:sha256:a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
+    },
+    {
+      "@id": "urn:sha256:0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e"
+    },
+    {
+      "@id": "urn:sha256:9c43e1ec69b3a32cbdf02b5cbdbe970d0153859aeac3b400d6c0270ffed7cc1c"
+    },
+    {
+      "@id": "urn:sha256:d1eed754299a3a2bb8913ef3e841b61d0d3333cdeb953c56671a6ccdac513e2b"
+    },
+    {
+      "@id": "urn:sha256:8d89cc5a0ed8a19a96398eb8550c6233e48993efd74aadd37da5b133060d17cd"
+    },
+    {
+      "@id": "urn:sha256:a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72"
+    },
+    {
+      "@id": "urn:sha256:afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0"
+    },
+    {
+      "@id": "urn:sha256:7a8d8718c53317bc9f7dcc6c8cb75f8e82e7047ede6527ead52074a27040a5e9"
+    }
+  ],
+  "executionRole": {
+    "@id": "bhgman:trinity:father"
+  },
+  "criteriaOwner": {
+    "@id": "bhgman:trinity:son"
+  },
+  "observationRole": {
+    "@id": "bhgman:trinity:spirit"
+  },
+  "program": {
+    "@id": "urn:hswm:kg:node:sym:Concept:hswm-bhgman-syntax-recovery"
+  },
+  "routeControl": {
+    "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0-route-control",
+    "@type": "prov:Activity",
+    "intervention": "CHANGE_ONLY_DESTINATION_ROUTE_DIGEST_THEN_RESTORE",
+    "programSha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f",
+    "sourceId": "syntax-adaptation",
+    "sourceNode": {
+      "@id": "urn:hswm:kg:node:sym:AbstractNode:hswm-syntax-adapt-20261209"
+    },
+    "original": {
+      "routeSha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72",
+      "manifestSha256": "c4ed069b10b9d5a2619b2aef12c6a2406ba60eae55afc6a0239ef96b428993ff",
+      "cliOutputSha256": "23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0",
+      "verdict": "HOLD"
+    },
+    "changed": {
+      "routeSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "manifestSha256": "1b5575b0b1ab90fcc36419ef9aa0da814a7d149861e0c8c39cb8368f8bec4027",
+      "cliOutputSha256": "7493def4c06753bcb22aa7c787f3e880dcf931a4d60fe3cb1dcde7c5a8414ecc",
+      "verdict": "RECHECK",
+      "hasReferenceRead": false,
+      "hasObservation": false,
+      "reason": "requested digest differs from manifest source pin"
+    },
+    "restored": {
+      "routeSha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72",
+      "cliOutputSha256": "23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0",
+      "verdict": "HOLD"
+    }
+  },
+  "basisRead": {
+    "knowledge": {
+      "@id": "urn:hswm:kg:node:sym:Concept:hswm-bhgman-syntax-recovery-reference"
+    },
+    "relation": "READS_SOURCE_NODE",
+    "sourceNode": {
+      "@id": "urn:hswm:kg:node:sym:AbstractNode:hswm-syntax-adapt-20261209"
+    },
+    "entry": "w-syntax",
+    "sourceId": "syntax-adaptation",
+    "bundlePath": "ontology/development/HSWM_W_SYNTAX_ADAPTATION_2026-12-09.v1.json",
+    "bundleSha256": "a42ecdefc98db5bb72544da9aada60051437d185f968ca9bc78683a6c77cee72",
+    "authority": "SECONDARY_AI",
+    "sourcePath": "evidence/hswm_w_causality_2026-12-09/0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e.jsonld",
+    "sourceSha256": "0b7adc978f5b86fabfa0d5eb0111914b1e00e088da02454690632a051a9d052e",
+    "bytesRead": 91488
+  },
+  "cliOutputSha256": "23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0",
+  "programSha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f",
+  "verdict": "HOLD",
+  "goal": "module",
+  "control": "legacy",
+  "treatment": "new",
+  "observation": {
+    "cases": 15,
+    "gained": 0,
+    "lost": 0,
+    "treatmentCorrect": 7,
+    "controlCorrect": 7
+  },
+  "checks": [
+    {
+      "metric": "cases",
+      "comparison": "EQ",
+      "threshold": 15,
+      "value": 15,
+      "met": true
+    },
+    {
+      "metric": "gained",
+      "comparison": "GE",
+      "threshold": 1,
+      "value": 0,
+      "met": false
+    },
+    {
+      "metric": "lost",
+      "comparison": "EQ",
+      "threshold": 0,
+      "value": 0,
+      "met": true
+    }
+  ],
+  "pairedQueryOutput": "9870dda038fa6eb1b3c1c7d825850d8e87d68e97e002fa0a0b4d08c7eec5befb",
+  "followUp": {
+    "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0-follow",
+    "trigger": "HOLD",
+    "status": "OBSERVED",
+    "programStep": "inspect-feature-collisions",
+    "queryOutputSha256": "fdf4fe152401dfb1e6a147b5d9551998a715f8c0ac94e1f6022c334edd628d13",
+    "fitCases": 16,
+    "auditCases": 15,
+    "table": [
+      {
+        "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0-bias-bias",
+        "active": "bias",
+        "template": "bias",
+        "fitCorrect": 11,
+        "auditCorrect": 15
+      },
+      {
+        "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0-bias-contextual",
+        "active": "bias",
+        "template": "contextual",
+        "fitCorrect": 3,
+        "auditCorrect": 8
+      },
+      {
+        "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0-contextual-bias",
+        "active": "contextual",
+        "template": "bias",
+        "fitCorrect": 13,
+        "auditCorrect": 7
+      },
+      {
+        "@id": "urn:hswm:bhgman-syntax-recovery:23bab4e973924076647df8a48f1cb64d7d25b729fd111d7f8b331835d8ce49c0-contextual-contextual",
+        "active": "contextual",
+        "template": "contextual",
+        "fitCorrect": 5,
+        "auditCorrect": 0
+      }
+    ],
+    "bestFit": 13,
+    "minAuditAtBestFit": 7,
+    "maxAuditAtBestFit": 7,
+    "bestAudit": 15,
+    "bestJoint": 26
+  },
+  "scope": "FIXED_DELEGATES_TWO_OBSERVED_FEATURE_VECTORS",
+  "newModelCalls": 0,
+  "sharedWrites": 0
+}

@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?arm ?cases ?complete ?exact ?documentComplete ?bytes ?f1 ?wRevision ?policy WHERE {
+  ?condition a role:MAP_RES_CONDITION ; p:condition ?arm ; p:cohort_size ?cases ; p:complete_count ?complete ;
+             p:exact_count ?exact ; p:document_complete ?documentComplete ; p:read_bytes ?bytes ; p:macro_f1 ?f1 .
+  OPTIONAL { ?condition r:READS_STATE ?w . ?w p:revision ?wRevision ; p:policy_sha256 ?policy . }
+} ORDER BY ?arm

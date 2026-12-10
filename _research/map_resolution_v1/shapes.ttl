@@ -1,0 +1,29 @@
+@prefix m: <urn:hswm:map-resolution:v1:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+m:RunShape a sh:NodeShape ; sh:targetNode m:run ; sh:class prov:Activity ;
+  sh:property [sh:path m:criteriaOwner ; sh:hasValue <bhgman:trinity:son> ; sh:maxCount 1],
+    [sh:path m:observationRole ; sh:hasValue <bhgman:trinity:spirit> ; sh:maxCount 1],
+    [sh:path m:modelCalls ; sh:hasValue 0 ; sh:maxCount 1], [sh:path m:sharedWrites ; sh:hasValue 0 ; sh:maxCount 1],
+    [sh:path m:updates ; sh:class m:Update ; sh:minCount 24 ; sh:maxCount 24],
+    [sh:path m:auditCases ; sh:class m:AuditCase ; sh:minCount 64 ; sh:maxCount 64],
+    [sh:path m:contrasts ; sh:class m:PairedContrast ; sh:minCount 6 ; sh:maxCount 6],
+    [sh:path m:totals ; sh:class m:Condition ; sh:minCount 6 ; sh:maxCount 6] .
+m:CaseShape a sh:NodeShape ; sh:targetClass m:AuditCase ;
+  sh:property [sh:path m:reads ; sh:class m:Retrieval ; sh:minCount 6 ; sh:maxCount 6],
+    [sh:path (m:reads m:condition) ; sh:in ("title" "lead" "rotated" "full" "frozen" "learned") ; sh:minCount 6 ; sh:maxCount 6] .
+m:ReadShape a sh:NodeShape ; sh:targetClass m:Retrieval ;
+  sh:property [sh:path m:inCondition ; sh:class m:Condition ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (m:inCondition m:condition) ; sh:equals m:condition],
+    [sh:path m:readBytes ; sh:minInclusive 0 ; sh:maxInclusive 65536 ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path m:references ; sh:maxCount 3] .
+m:ContrastShape a sh:NodeShape ; sh:targetClass m:PairedContrast ;
+  sh:property [sh:path m:controlCondition ; sh:class m:Condition ; sh:disjoint m:treatmentCondition ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path m:treatmentCondition ; sh:class m:Condition ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (m:treatmentCondition m:condition) ; sh:equals m:treatment],
+    [sh:path (m:controlCondition m:condition) ; sh:equals m:control] .
+m:UpdateShape a sh:NodeShape ; sh:targetClass m:Update ;
+  sh:property [sh:path prov:used ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path prov:generated ; sh:nodeKind sh:IRI ; sh:disjoint prov:used ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path m:reward ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1] .

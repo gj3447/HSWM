@@ -1,0 +1,11 @@
+PREFIX m: <urn:hswm:map-resolution:v1:>
+SELECT ?treatment ?control (COUNT(?case) AS ?paired)
+       (SUM(IF(?after && !?before,1,0)) AS ?gained) (SUM(IF(!?after && ?before,1,0)) AS ?lost)
+       (SUM(IF(?after = ?before,1,0)) AS ?same)
+WHERE {
+  m:run m:contrasts ?contrast ; m:auditCases ?case .
+  ?contrast m:treatmentCondition ?t ; m:controlCondition ?c .
+  ?t m:condition ?treatment . ?c m:condition ?control .
+  ?case m:reads ?x, ?y .
+  ?x m:inCondition ?t ; m:complete ?after . ?y m:inCondition ?c ; m:complete ?before .
+} GROUP BY ?treatment ?control ORDER BY ?treatment ?control

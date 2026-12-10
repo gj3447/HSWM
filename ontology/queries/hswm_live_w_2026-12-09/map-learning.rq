@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?case ?route ?reward ?before ?after ?oldPin ?newPin ?trace ?feedback WHERE {
+  ?u a role:MAP_RES_UPDATE ; p:case_id ?case ; p:candidate ?route ; p:reward ?reward ;
+     p:trace_sha256 ?trace ; p:feedback_sha256 ?feedback ; r:USED ?old .
+  ?w r:WAS_GENERATED_BY ?u ; p:policy_sha256 ?newPin ; p:revision ?after .
+  ?old p:policy_sha256 ?oldPin ; p:revision ?before .
+} ORDER BY ?after

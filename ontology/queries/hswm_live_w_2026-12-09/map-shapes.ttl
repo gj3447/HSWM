@@ -1,0 +1,24 @@
+@prefix m: <urn:hswm:map-resolution:shape:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+m:Study a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-map-resolution-20261210> ; sh:class role:MAP_RES_STUDY ;
+  sh:property [sh:path r:HAS_CASE ; sh:class role:MAP_RES_CASE ; sh:minCount 64 ; sh:maxCount 64],
+    [sh:path r:HAS_CONDITION ; sh:class role:MAP_RES_CONDITION ; sh:minCount 6 ; sh:maxCount 6],
+    [sh:path r:HAS_UPDATE ; sh:class role:MAP_RES_UPDATE ; sh:minCount 24 ; sh:maxCount 24],
+    [sh:path r:HAS_CONTRAST ; sh:class role:MAP_RES_CONTRAST ; sh:minCount 6 ; sh:maxCount 6],
+    [sh:path r:JUDGED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1],
+    [sh:path r:OBSERVED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ; sh:maxCount 1],
+    [sh:path p:model_calls ; sh:hasValue 0 ; sh:maxCount 1] .
+m:Case a sh:NodeShape ; sh:targetClass role:MAP_RES_CASE ;
+  sh:property [sh:path r:HAS_OUTCOME ; sh:class role:MAP_RES_OUTCOME ; sh:minCount 6 ; sh:maxCount 6],
+    [sh:path (r:HAS_OUTCOME r:IN_CONDITION p:condition) ; sh:in ("title" "lead" "rotated" "full" "frozen" "learned") ; sh:minCount 6 ; sh:maxCount 6] .
+m:Pair a sh:NodeShape ; sh:targetClass role:MAP_RES_CONTRAST ;
+  sh:property [sh:path r:HAS_CONTROL ; sh:class role:MAP_RES_CONDITION ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint r:HAS_TREATMENT],
+    [sh:path r:HAS_TREATMENT ; sh:class role:MAP_RES_CONDITION ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (r:HAS_CONTROL p:condition) ; sh:equals p:control], [sh:path (r:HAS_TREATMENT p:condition) ; sh:equals p:treatment] .
+m:Update a sh:NodeShape ; sh:targetClass role:MAP_RES_UPDATE ;
+  sh:property [sh:path r:USED ; sh:class role:MAP_RES_STATE ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path [sh:inversePath r:WAS_GENERATED_BY] ; sh:class role:MAP_RES_STATE ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path p:reward ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1] .

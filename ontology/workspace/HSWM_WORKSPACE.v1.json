@@ -1606,13 +1606,26 @@
         {
           "id": "entry-action",
           "path": "ontology/queries/hswm_live_w_2026-12-09/entry-action.rq"
+        },
+        {
+          "id": "map-effects",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/map-effects.rq"
+        },
+        {
+          "id": "map-cost",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/map-cost.rq"
+        },
+        {
+          "id": "map-learning",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/map-learning.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_live_w_2026-12-09/shapes.ttl",
         "ontology/queries/hswm_live_w_2026-12-09/entry-selection-shapes.ttl",
-        "ontology/queries/hswm_live_w_2026-12-09/entry-action-shapes.ttl"
+        "ontology/queries/hswm_live_w_2026-12-09/entry-action-shapes.ttl",
+        "ontology/queries/hswm_live_w_2026-12-09/map-shapes.ttl"
       ],
       "additional_sources": [
         {
@@ -1624,6 +1637,11 @@
           "id": "entry-action",
           "bundle": "ontology/development/HSWM_ENTRY_ACTION_REHEARSAL_2026-12-10.v1.json",
           "sha256": "a3d7da586b82fe26e5f5171bbaf4f498fbd31ba8f6ee662c66859952f597dcd9"
+        },
+        {
+          "id": "map-resolution",
+          "bundle": "ontology/development/HSWM_MAP_RESOLUTION_2026-12-10.v1.json",
+          "sha256": "76da7245b3cc8aa5e91fa763e94cb6efb8033a237e05bf1fc46a3ff97e51c3d1"
         }
       ],
       "anchor_routes": [
@@ -1636,6 +1654,16 @@
           "uid": "sym:Concept:hswm-bhgman-spirit",
           "entry": "bhgman",
           "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c5",
+          "entry": "world-model",
+          "sha256": "48a33e098b5ebcbab7b525995f50726b9611a247a7bf601604f690d2d6cd65d9"
+        },
+        {
+          "uid": "sym:Concept:hswm-world-model-2026-10-26-c6",
+          "entry": "world-model",
+          "sha256": "48a33e098b5ebcbab7b525995f50726b9611a247a7bf601604f690d2d6cd65d9"
         }
       ]
     },

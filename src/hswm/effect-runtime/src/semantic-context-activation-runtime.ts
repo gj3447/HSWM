@@ -92,10 +92,35 @@ export const prepareActivationRebinding = (runtime: Runtime, before: ContextPlan
 export const ActivationFeedbackSchema = Schema.Struct({ traceContent: CanonicalAtomV2ContentSchema,
   reward: Schema.Number.pipe(Schema.finite(), Schema.between(0, 1)), observed: Schema.NonEmptyString.pipe(Schema.maxLength(8192)),
   source: Schema.NonEmptyString.pipe(Schema.maxLength(2048)) })
-/** A current executed decision is required; stale/duplicate feedback cannot update a successor. */
-export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, rawFeedback: unknown, target: unknown) => Effect.gen(function* () {
-  const feedback = yield* decode(ActivationFeedbackSchema, rawFeedback)
-  const traceRaw = yield* readJson(runtime, feedback.traceContent, "application/vnd.hswm.semantic-context-trace-v1+json", 65536)
+export const MatchedModeSchema = Schema.Literal("repeat", "complement")
+type MatchedMode = typeof MatchedModeSchema.Type
+type Slot = { readonly mode: MatchedMode; readonly firstTrace: string | null }
+const matchedSelection = (natural: Effect.Effect.Success<ReturnType<typeof selectContextActivation>>, slot: Slot) => Either.gen(function* () {
+  if (natural.mode !== "EXPLORE" || natural.scores.length !== 2)
+    return yield* Either.left(invalid("Matched training needs exactly two candidates and an EXPLORE decision"))
+  const other = natural.scores.find(score => score.candidateId !== natural.candidateId)
+  if (!other) return yield* Either.left(invalid("Missing distinct second candidate"))
+  return { ...natural, source: "MATCHED_TRAINING_INTERVENTION" as const, naturalCandidateId: natural.candidateId,
+    candidateId: slot.firstTrace !== null && slot.mode === "complement" ? other.candidateId : natural.candidateId,
+    slot: slot.firstTrace === null ? 1 : 2, matchedMode: slot.mode, firstTrace: slot.firstTrace }
+})
+
+/** Two witnessed predictions at the same admitted parent. This operation does not submit a write. */
+export const executeMatchedActivations = (runtime: Runtime, plan: ContextPlan, decision: unknown, mode: unknown,
+  cell: unknown, http: AdaptiveHttpClientShape) => Effect.gen(function* () {
+  const matchedMode = yield* decode(MatchedModeSchema, mode)
+  const natural = yield* selectContextActivation(runtime, plan, decision)
+  const firstSelection = yield* matchedSelection(natural, { mode: matchedMode, firstTrace: null })
+  const first = yield* executeSelectedSemanticContext(runtime, plan, firstSelection, cell, http, "execution_tail")
+  if (!first.trace) return yield* Effect.fail(invalid("First matched prediction missing"))
+  const next = yield* matchedSelection(natural, { mode: matchedMode, firstTrace: first.trace.traceContent.sha256 })
+  const second = yield* executeSelectedSemanticContext(runtime, plan, next, cell, http, "execution_tail")
+  if (!second.trace) return yield* Effect.fail(invalid("Second matched prediction missing"))
+  return { first, second }
+})
+
+const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent: CanonicalAtomV2Content, slot?: Slot) => Effect.gen(function* () {
+  const traceRaw = yield* readJson(runtime, traceContent, "application/vnd.hswm.semantic-context-trace-v1+json", 65536)
   const trace = yield* Schema.decodeUnknownEither(Schema.Struct({ contract: Schema.Literal("hswm-semantic-context-trace/v1"), executionId: Schema.NonEmptyString,
     planSha256: Schema.String, selectionSha256: Schema.String, assemblySha256: Schema.String, requestContent: CanonicalAtomV2ContentSchema,
     responseContent: CanonicalAtomV2ContentSchema, prediction: Schema.String, uncertainty: Schema.String, observedStatus: Schema.Literal("PREDICTION_ONLY"), canonicalWrite: Schema.Literal(false) }))(traceRaw)
@@ -108,16 +133,26 @@ export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, r
     decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown }), requestRaw)
   const assembly = yield* Schema.decodeUnknownEither(Schema.Struct({ selection: Schema.Unknown }))(request.assembly)
   const decision = yield* Schema.decodeUnknownEither(ActivationDecisionSchema)(assembly.selection)
-  const prepared = yield* assembleContextActivation(runtime, plan, decision)
+  const natural = yield* selectContextActivation(runtime, plan, decision)
+  const selection = slot ? yield* matchedSelection(natural, slot) : natural
+  const prepared = yield* assembleSelectedSemanticContext(runtime, plan, selection)
   const guarded = v3 ? yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema }))(requestRaw) : null
+  let wireConfig: string | null = null
+  if (slot && (!v2 || v3)) return yield* Effect.fail(invalid("Matched training requires unguarded v2 wire evidence"))
   if (v2) {
     const presented = yield* Schema.decodeUnknownEither(Schema.Struct({ presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number }))(requestRaw)
     if (!prepared.assembly || presented.prompt !== (yield* renderVerifiedContextPrompt(prepared.assembly, presented.presentation, guarded?.verification)) ||
       presented.promptBytes !== new TextEncoder().encode(presented.prompt).byteLength || presented.promptBytes > plan.spec.maximumContextBytes) return yield* Effect.fail(invalid("Stored presentation does not reproduce the complete bounded prompt"))
+    if (slot && presented.presentation !== "execution_tail") return yield* Effect.fail(invalid("Matched presentations differ"))
     const wire = yield* Schema.decodeUnknownEither(Schema.Struct({ transport: Schema.Struct({ request: CanonicalAtomV2ContentSchema, response: CanonicalAtomV2ContentSchema }) }))(traceRaw)
     const sent = yield* readJson(runtime, wire.transport.request, "application/vnd.hswm.context-wire-request-v1+json", 1048576)
     const received = yield* readJson(runtime, wire.transport.response, "application/vnd.hswm.context-wire-response-v1+json", 65536)
     const requestBody = yield* Schema.decodeUnknownEither(Schema.Struct({ messages: Schema.Array(Schema.Struct({ role: Schema.Literal("user"), content: Schema.String })).pipe(Schema.itemsCount(1)) }))(sent)
+    if (slot) {
+      const fields = yield* Schema.decodeUnknownEither(Schema.Record({ key: Schema.String, value: Schema.Unknown }))(sent)
+      const { messages: _messages, ...configuration } = fields
+      wireConfig = contextHash(configuration)
+    }
     const responseBody = yield* Schema.decodeUnknownEither(Schema.Struct({ choices: Schema.Array(Schema.Struct({ message: Schema.Struct({ content: Schema.String }) })).pipe(Schema.minItems(1)) }))(received)
     const actual = yield* parseJson(responseBody.choices[0]?.message.content ?? "")
     const actualPrediction = yield* decode(Schema.Struct({ prediction: Schema.String, uncertainty: Schema.String }), actual)
@@ -133,16 +168,63 @@ export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, r
   if (verification) {
     const stored = yield* Schema.decodeUnknownEither(Schema.Struct({ verification: Schema.Unknown }))(traceRaw)
     if (contextHash(stored.verification) !== contextHash(verification)) return yield* Effect.fail(invalid("Stored finite verdict does not reproduce the source/event/prediction"))
-    if (verification.status === "VIOLATED" && feedback.reward > 0) return yield* Effect.fail(contextError("FINITE_REWARD_INVALID", "A verified constraint violation cannot receive positive reward; retain the failure or submit explicit zero reward"))
   }
+  return { trace, decision, selection: prepared.selection, verification, traceRaw, wireConfig }
+})
+
+/** A current executed decision is required; stale/duplicate feedback cannot update a successor. */
+export const prepareActivationLearning = (runtime: Runtime, plan: ContextPlan, rawFeedback: unknown, target: unknown) => Effect.gen(function* () {
+  const feedback = yield* decode(ActivationFeedbackSchema, rawFeedback)
+  const { trace, decision, selection, verification } = yield* verifyActivationTrace(runtime, plan, feedback.traceContent)
+  if (verification?.status === "VIOLATED" && feedback.reward > 0)
+    return yield* Effect.fail(contextError("FINITE_REWARD_INVALID", "A verified constraint violation cannot receive positive reward; retain the failure or submit explicit zero reward"))
   const { policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
   const outcome = { contract: "hswm-context-activation-feedback/v1", ...feedback, executionId: trace.executionId,
-    policyKey: decision.policyKey, candidateId: prepared.selection.candidateId, selectionSha256: trace.selectionSha256,
+    policyKey: decision.policyKey, candidateId: selection.candidateId, selectionSha256: trace.selectionSha256,
     status: "CALLER_DECLARED_NOT_INDEPENDENTLY_VERIFIED", ...(verification ? { verification } : {}) }
   const outcomeContent = yield* runtime.stageContent("application/vnd.hswm.context-activation-feedback-v1+json", encode(outcome))
-  const learned = yield* updateActivation(policy, prepared.selection.candidateId, decision.features, feedback.reward, outcomeContent.sha256)
+  const learned = yield* updateActivation(policy, selection.candidateId, decision.features, feedback.reward, outcomeContent.sha256)
   const proposal = yield* prepareWrite(runtime, plan, learned, target, decision.policyKey)
   return { ...proposal, outcomeContent }
+})
+
+export const MatchedFeedbackSchema = Schema.Struct({ mode: MatchedModeSchema, first: CanonicalAtomV2ContentSchema,
+  second: CanonicalAtomV2ContentSchema, observation: CanonicalAtomV2ContentSchema })
+const Measurement = Schema.Struct({ contract: Schema.Literal("hswm-matched-binary-observation/v1"),
+  planSha256: Schema.String, eventSha256: Schema.String, output: Schema.Literal("0", "1"),
+  evaluator: Schema.NonEmptyString.pipe(Schema.maxLength(2048)) })
+
+/** Score both actual responses against one event-bound observation, and propose one successor. */
+export const prepareMatchedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
+  const batch = yield* decode(MatchedFeedbackSchema, raw)
+  if (batch.first.sha256 === batch.second.sha256) return yield* Effect.fail(invalid("Matched trace was reused"))
+  const observation = yield* decode(Measurement, yield* readJson(runtime, batch.observation, "application/vnd.hswm.matched-binary-observation-v1+json", 8192))
+  if (observation.planSha256 !== plan.planSha256 || observation.eventSha256 !== contextHash(plan.spec.event))
+    return yield* Effect.fail(invalid("Observation belongs to a different plan or event"))
+  const first = yield* verifyActivationTrace(runtime, plan, batch.first, { mode: batch.mode, firstTrace: null })
+  const second = yield* verifyActivationTrace(runtime, plan, batch.second, { mode: batch.mode, firstTrace: batch.first.sha256 })
+  const backend = Schema.Struct({ backendConfigurationSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)) })
+  const left = yield* Schema.decodeUnknownEither(backend)(first.traceRaw)
+  const right = yield* Schema.decodeUnknownEither(backend)(second.traceRaw)
+  if (left.backendConfigurationSha256 !== right.backendConfigurationSha256 || first.wireConfig !== second.wireConfig ||
+      first.trace.executionId === second.trace.executionId || contextHash(first.decision) !== contextHash(second.decision))
+    return yield* Effect.fail(invalid("Matched executions must share parent, features and backend and have distinct execution IDs"))
+  const binary = Schema.Literal("0", "1")
+  const observations = yield* Effect.forEach([first, second], item => Effect.gen(function* () {
+    const prediction = yield* decode(binary, item.trace.prediction)
+    return { executionId: item.trace.executionId, candidateId: item.selection.candidateId, prediction,
+      reward: Number(prediction === observation.output) }
+  }))
+  const outcomeContent = yield* runtime.stageContent("application/vnd.hswm.matched-activation-feedback-v1+json",
+    encode({ contract: "hswm-matched-activation-feedback/v1", ...batch, planSha256: plan.planSha256,
+      policyKey: first.decision.policyKey, parentContent: first.selection.policyContent, observations,
+      status: "CALLER_BOUND_BINARY_OBSERVATION" }))
+  const { policy } = yield* readActivationPolicy(runtime, plan, first.decision.policyKey)
+  let learned = policy
+  for (const item of observations)
+    learned = yield* updateActivation(learned, item.candidateId, first.decision.features, item.reward, outcomeContent.sha256)
+  const proposal = yield* prepareWrite(runtime, plan, learned, target, first.decision.policyKey)
+  return { ...proposal, outcomeContent, observations }
 })
 
 /** Owner callbacks retain native schema, authorization, read-set and journal checks. */

@@ -1,0 +1,38 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix m: <urn:hswm:matched-feedback:shapes:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+
+m:Root a sh:NodeShape ; sh:targetClass role:MATCHED_ROOT ;
+  sh:property [ sh:path r:HAS_BATCH ; sh:minCount 32 ; sh:maxCount 32 ; sh:class role:MATCHED_BATCH ],
+              [ sh:path r:USES_CRITERION ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:MATCHED_CRITERION ] .
+m:Batch a sh:NodeShape ; sh:targetClass role:MATCHED_BATCH ;
+  sh:property [ sh:path r:HAS_MATCHED_SLOT ; sh:minCount 2 ; sh:maxCount 2 ; sh:class role:MATCHED_SLOT ],
+              [ sh:path (r:HAS_MATCHED_SLOT p:execution_id) ; sh:minCount 2 ; sh:maxCount 2 ],
+              [ sh:path (r:HAS_MATCHED_SLOT p:ordinal) ; sh:hasValue 1 ],
+              [ sh:path (r:HAS_MATCHED_SLOT p:ordinal) ; sh:hasValue 2 ] ;
+  sh:or ( [ sh:property [ sh:path p:matched_arm ; sh:hasValue "repeat" ], [ sh:path (r:HAS_MATCHED_SLOT p:branch) ; sh:maxCount 1 ] ]
+          [ sh:property [ sh:path p:matched_arm ; sh:hasValue "complement" ], [ sh:path (r:HAS_MATCHED_SLOT p:branch) ; sh:minCount 2 ] ] ) .
+m:Slot a sh:NodeShape ; sh:targetClass role:MATCHED_SLOT ;
+  sh:property [ sh:path [ sh:inversePath r:HAS_MATCHED_SLOT ] ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path p:trace_sha256 ; sh:pattern "^[a-f0-9]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path p:reward ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1 ] .
+m:Case a sh:NodeShape ; sh:targetClass role:MATCHED_CASE ;
+  sh:property [ sh:path [ sh:inversePath r:SCORED_MATCHED_CASE ] ; sh:minCount 3 ; sh:maxCount 3 ],
+              [ sh:path ([ sh:inversePath r:SCORED_MATCHED_CASE ] p:matched_arm) ; sh:minCount 3 ; sh:in ("bias" "repeat" "complement") ] .
+m:Criterion a sh:NodeShape ; sh:targetClass role:MATCHED_CRITERION ;
+  sh:property [ sh:path r:OWNED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1 ],
+              [ sh:path r:ON_MATCHED_COHORT ; sh:class role:MATCHED_COHORT ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+m:LinkedReward a sh:NodeShape ; sh:targetClass role:MATCHED_SLOT ;
+  sh:or ( [ sh:property [ sh:path p:reward ; sh:hasValue 1 ],
+                       [ sh:path ([ sh:inversePath r:HAS_MATCHED_SLOT ] p:observed_pass) ; sh:equals p:predicts_pass ] ]
+          [ sh:property [ sh:path p:reward ; sh:hasValue 0 ],
+                       [ sh:path ([ sh:inversePath r:HAS_MATCHED_SLOT ] p:observed_pass) ; sh:disjoint p:predicts_pass ] ] ) .
+m:Revision a sh:NodeShape ; sh:targetClass role:MATCHED_BATCH ;
+  sh:property [ sh:path r:USED ; sh:class role:MATCHED_POLICY ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path r:GENERATED ; sh:class role:MATCHED_POLICY ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path (r:USED p:policy_sha256) ; sh:equals p:prior_digest ],
+              [ sh:path (r:GENERATED p:policy_sha256) ; sh:equals p:next_digest ],
+              [ sh:path (r:USED p:revision) ; sh:equals p:prior_revision ] .

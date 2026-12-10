@@ -14,10 +14,13 @@ TRAINING = "afc9974db7baf831120f70fd57d054d141ccfa496836ec03a709411d0eee2db0"
 NS = "urn:hswm:syntax-adaptation:v1:"
 
 
-def worker(phase, directory, rows, bindings, start=None, *, feature_visible=None):
+def worker(phase, directory, rows, bindings, start=None, *, feature_visible=None, matched_mode=None):
     packet = dict(rows=rows, bindings=bindings, start=start)
     if feature_visible is not None:
         packet.update(profile="export-function/v1", exposeFeature=feature_visible)
+    if matched_mode is not None:
+        need(phase=="fit" and matched_mode in ("repeat","complement") and feature_visible is True, "Invalid matched phase")
+        packet["matchedMode"] = matched_mode
     with subprocess.Popen(["node", HERE/"syntax-adaptation-worker.mjs", phase, directory], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, env={k: v for k, v in os.environ.items() if k == "PATH"}) as p:
         try:

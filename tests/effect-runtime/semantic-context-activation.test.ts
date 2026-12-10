@@ -12,7 +12,7 @@ import { type PosixFileSystem } from "../../src/hswm/effect-runtime/src/effect-p
 import { contextHash, type ContextPlan } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
 import { chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
-import { prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
+import { executeMatchedActivations, prepareMatchedActivationLearning, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/semantic-context-activation-process.js"
 import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixture.js"
 
@@ -108,4 +108,59 @@ it("rejects changed preservation, wrong event features, unexecuted feedback and 
   expect((yield* selectContextActivation(runtime, plan, decision(plan, 0, 1))).policyKey.revisionId).toBe(0)
   const different = yield* prepareSemanticContext(runtime, { ...spec, event: "different event" })
   expect(Either.isLeft(yield* Effect.either(prepareActivationLearning(runtime, different, feedback, target(1))))).toBe(true)
+})))
+
+it("binds both binary responses and the one measurement before proposing a single admitted successor", () => fixture((runtime, root) => Effect.gen(function* () {
+  const plan = yield* initialize(runtime)
+  let calls = 0
+  const http = { postJson: () => Effect.sync(() => {
+    const prediction = String(calls++ % 2)
+    return new TextEncoder().encode(JSON.stringify({ choices: [{message:{content:JSON.stringify({prediction,uncertainty:"fixture"})}}] }))
+  }) }
+  const d = decision(plan,0,1)
+  const refusedMode = yield* Effect.either(executeMatchedActivations(runtime,plan,{...d,mode:"EXPLOIT"},"repeat",cell,http))
+  expect(Either.isLeft(refusedMode)).toBe(true)
+  expect(calls).toBe(0)
+  const opening = (yield* runtime.snapshot).canonical.revision
+  let interrupted = 0
+  const partial = yield* Effect.either(executeMatchedActivations(runtime,plan,d,"repeat",cell,{
+    postJson: () => Effect.succeed(new TextEncoder().encode(++interrupted === 1 ?
+      JSON.stringify({choices:[{message:{content:JSON.stringify({prediction:"0",uncertainty:"fixture"})}}]}) : "broken response"))
+  }))
+  expect(Either.isLeft(partial)).toBe(true)
+  expect(interrupted).toBe(2)
+  expect((yield* runtime.snapshot).canonical.revision).toBe(opening)
+  const run = yield* executeMatchedActivations(runtime,plan,d,"complement",cell,http)
+  const otherRun = yield* executeMatchedActivations(runtime,plan,d,"complement",cell,http)
+  const first = run.first.trace?.traceContent, second = run.second.trace?.traceContent
+  if (!first || !second || !otherRun.second.trace) return yield* Effect.fail("Missing required trace")
+  expect(calls).toBe(4)
+  expect(run.first.selection.candidateId).not.toBe(run.second.selection.candidateId)
+  const measurement = (eventSha256: string) => runtime.stageContent("application/vnd.hswm.matched-binary-observation-v1+json",
+    new TextEncoder().encode(JSON.stringify({contract:"hswm-matched-binary-observation/v1",planSha256:plan.planSha256,
+      eventSha256,output:"1",evaluator:"fixture"})))
+  const feedback = { mode:"complement", first, second, observation:yield* measurement(contextHash(plan.spec.event)) }
+  const secondTrace = JSON.parse(new TextDecoder().decode(yield* runtime.readContent(second)))
+  const differentBackend = yield* runtime.stageContent(second.mediaType,new TextEncoder().encode(JSON.stringify({
+    ...secondTrace,backendConfigurationSha256:contextHash({...cell,model:"OTHER_CONFIG"})
+  })))
+  const start = (yield* runtime.snapshot).canonical.revision
+  for (const bad of [{...feedback,second:differentBackend}, {...feedback,second:first}, {...feedback,mode:"repeat"}, {...feedback,second:otherRun.second.trace.traceContent},
+      {...feedback,observation:yield* measurement("0".repeat(64))}, {...feedback,second:undefined}]) {
+    expect(Either.isLeft(yield* Effect.either(prepareMatchedActivationLearning(runtime,plan,bad,target(1))))).toBe(true)
+  }
+  expect(Either.isLeft(yield* Effect.either(prepareActivationLearning(runtime,plan,{
+    traceContent:first,reward:1,observed:"1",source:"single slot"
+  },target(1))))).toBe(true)
+  const proposal = yield* prepareMatchedActivationLearning(runtime,plan,feedback,target(1))
+  expect(proposal.observations.map(s=>s.reward)).toEqual([0,1])
+  expect(proposal.policy.arms.map(a=>a.observations)).toEqual([1,1])
+  expect((yield* runtime.snapshot).canonical.revision).toBe(start)
+  const fromCli = yield* contextActivationProcess({contract:"hswm-context-activation-cli/v1",durableRoot:root,
+    journalLineageId:"activation-test-journal",schema:policySchema,spec:plan.spec,expectedPlanSha256:plan.planSha256,
+    action:"learn-matched",feedback,target:target(1)})
+  expect(fromCli).toEqual(proposal)
+  yield* runtime.submit(proposal.candidate)
+  expect((yield* runtime.snapshot).canonical.revision).toBe(start+1)
+  expect(Either.isLeft(yield* Effect.either(prepareMatchedActivationLearning(runtime,plan,feedback,target(1))))).toBe(true)
 })))

@@ -7,7 +7,7 @@ import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLay
 import { canonicalAtomV2SchemaContentBytes, describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput } from "../../src/hswm/effect-runtime/dist/canonical-atom-v2-content-bound.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/dist/effect-posix-services.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/dist/semantic-context-runtime.js"
-import { executeContextActivation, prepareActivationInitialization, prepareActivationLearning, readActivationPolicy } from "../../src/hswm/effect-runtime/dist/semantic-context-activation-runtime.js"
+import { executeMatchedActivations, prepareMatchedActivationLearning, executeContextActivation, prepareActivationInitialization, prepareActivationLearning, readActivationPolicy } from "../../src/hswm/effect-runtime/dist/semantic-context-activation-runtime.js"
 import { contextHash } from "../../src/hswm/effect-runtime/dist/semantic-context-domain.js"
 
 const [phase, directory] = process.argv.slice(2)
@@ -17,6 +17,8 @@ const extended = packet.profile === "export-function/v1"
 assert.ok(extended || packet.profile === undefined)
 const extract = extended ? (await import("./export-function-feature.mjs")).exportFeatures : null
 if (extended) assert.equal(typeof packet.exposeFeature, "boolean")
+const matched = packet.matchedMode
+if (matched !== undefined) assert.ok(phase === "fit" && extended && packet.exposeFeature && ["repeat","complement"].includes(matched))
 const audit = phase === "audit"
 assert.equal(packet.rows.length, {warm:8, fit:16, audit:extended ? 25 : 15}[phase])
 assert.equal(new Set(packet.rows.map(row => row.sha)).size, packet.rows.length)
@@ -123,9 +125,9 @@ const task = Effect.gen(function* () {
     const plan = yield* prepareSemanticContext(runtime,spec(event))
     let used, calls = 0
     const http = {postJson: request => Effect.sync(()=>{
-      assert.equal(++calls,1)
+      assert.ok(++calls <= (matched ? 2 : 1))
       const wire = parse(request.body)
-      const payload = JSON.parse(wire.messages[0].content)
+      const payload = JSON.parse(matched ? wire.messages[0].content.split("\n")[1] : wire.messages[0].content)
       assert.equal(payload.event,event)
       assert.equal(payload.frames.length,1)
       const frame = payload.frames[0], b = frame.relation.key.atomUid.replace(/^delegate:/,"")
@@ -138,8 +140,37 @@ const task = Effect.gen(function* () {
     })}
     const selection = {policyKey:key("policy:upper",revision),mode:audit?"EXPLOIT":"EXPLORE",
       features:{encoderRevision:config.encoderRevision,eventSha256:contextHash(event),values}}
-    const execution = yield* executeContextActivation(runtime,plan,selection,{
-      base_url:"https://fixture.invalid/v1",model:"ARCHIVED_DELEGATE",max_tokens:128},http)
+    const cell = {base_url:"https://fixture.invalid/v1",model:"ARCHIVED_DELEGATE",max_tokens:128}
+    if (matched) {
+      const pair = yield* executeMatchedActivations(runtime,plan,selection,matched,cell,http)
+      assert.equal(calls,2)
+      const observation = yield* runtime.stageContent("application/vnd.hswm.matched-binary-observation-v1+json",bytes({
+        contract:"hswm-matched-binary-observation/v1", planSha256:plan.planSha256, eventSha256:contextHash(event),
+        output:row.observation.pass ? "1" : "0", evaluator:"node:v24.20.0:--check:module"
+      }))
+      const feedback = {mode:matched, first:pair.first.trace.traceContent, second:pair.second.trace.traceContent, observation}
+      const proposal = yield* prepareMatchedActivationLearning(runtime,plan,feedback,target(revision+1))
+      const slots = [pair.first,pair.second].map((ex,i)=>{
+        const b=ex.selection.candidateId, lower=row.forecasts[b]
+        assert.equal(ex.trace.prediction,lower.prediction)
+        assert.equal(ex.trace.uncertainty,"recorded lower:"+lower.trace)
+        assert.equal(proposal.observations[i].candidateId,b)
+        return {branch:b, prediction:ex.trace.prediction, reward:proposal.observations[i].reward,
+          executionId:ex.trace.executionId, upperTrace:ex.trace.traceContent.sha256, lowerTrace:lower.trace,
+          request:ex.trace.requestContent.sha256, wireRequest:ex.trace.transport.request.sha256, wireResponse:ex.trace.transport.response.sha256}
+      })
+      const commit = yield* runtime.submit(proposal.candidate)
+      assert.deepEqual(commit.receipt.commit.receipt.writeSet,[key("policy:upper",revision+1)])
+      const updated = yield* inspect(revision+1)
+      assert.equal(updated.feedbackSha256,proposal.outcomeContent.sha256)
+      rows.push({sha:row.sha, revision, policy:pair.first.selection.policyContent.sha256, values,
+        scores:pair.first.selection.scores.map(({candidateId,score})=>({candidateId,score})), slots, plan:plan.planSha256,
+        oracle:row.observation.goal, observedPass:row.observation.pass, measurement:observation.sha256,
+        feedback:updated.feedbackSha256, successor:updated.policySha256})
+      revision++
+      continue
+    }
+    const execution = yield* executeContextActivation(runtime,plan,selection,cell,http)
     const trace = execution.trace
     assert.ok(trace && used && calls === 1)
     assert.equal(trace.prediction,used.prediction)

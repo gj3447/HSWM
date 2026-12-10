@@ -15,7 +15,7 @@ import { ContextPresentationSchema } from "./semantic-context-presentation-domai
 import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
 import { CanonicalAtomV2KeySchema } from "./canonical-atom-v2-schema.js"
 import { TopologyChangeSchema, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
-import { ActivationDecisionSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
+import { executeMatchedActivations, prepareMatchedActivationLearning, MatchedFeedbackSchema, MatchedModeSchema, ActivationDecisionSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
 const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
   journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown, spec: ContextSpecSchema }
@@ -23,6 +23,8 @@ const pinned = { ...base, expectedPlanSha256: Schema.String.pipe(Schema.pattern(
 const Request = Schema.Union(
   Schema.Struct({ ...base, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("execute-matched"), mode: MatchedModeSchema, decision: ActivationDecisionSchema, cell: Schema.Unknown }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("learn-matched"), feedback: MatchedFeedbackSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn"), feedback: ActivationFeedbackSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationDecisionSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-propose"), basis: Schema.Unknown, maximumCandidates: Schema.Number }),
@@ -43,6 +45,8 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
     if (request.expectedPlanSha256 !== plan.planSha256) return yield* Effect.fail(refuse("Stale activation plan"))
     switch (request.action) {
       case "initialize": return yield* prepareActivationInitialization(runtime, plan, request.config, request.target)
+      case "execute-matched": return yield* executeMatchedActivations(runtime, plan, request.decision, request.mode, request.cell, NativeAdaptiveHttpClient)
+      case "learn-matched": return yield* prepareMatchedActivationLearning(runtime, plan, request.feedback, request.target)
       case "learn": return yield* prepareActivationLearning(runtime, plan, request.feedback, request.target)
       case "select": return yield* selectContextActivation(runtime, plan, request.decision)
       case "assemble": return yield* assembleContextActivation(runtime, plan, request.decision)
@@ -65,6 +69,8 @@ select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,va
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
 Optional presentation: canonical_json (default) | execution_tail | finite_table_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning. finite_table_tail compiles the complete allowed rows of explicit finite programs, independently of the event; unknown or oversized programs are refused.
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.
+execute-matched + decision (EXPLORE), mode (repeat|complement), cell -> two explicit prediction calls before any learning, with observed wire evidence. Exactly two candidates required.
+learn-matched + feedback {mode,first,second,observation} + target -> one atomic policy proposal. first/second are distinct matched native trace descriptors in execution order. observation refers to application/vnd.hswm.matched-binary-observation-v1+json with contract hswm-matched-binary-observation/v1, planSha256, eventSha256, output ("0"|"1"), evaluator. Both actions receive the reward for matching that single caller-bound observation.
 Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:[{relationKey,inputs:[{variable,eventField}],outputVariable:string|null}]}.
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.
 Guarded v3 requests retain exact bindings, prompt/wire and verdict. Violations persist the original trace then exit 2 with its descriptor; no answer correction or retry. Learning rechecks the verdict; violations accept only explicit zero reward. SATISFIED is finite consistency, not independently verified task utility.

@@ -117,3 +117,9 @@ v2는 1회 응답이 Markdown fence를 포함해 엄격한 JSON 계약에서 중
 - [Qwen3 공식 안내](https://qwenlm.github.io/blog/qwen3/): thinking/non-thinking 전환의 출처다. v2의 soft switch만으로 JSON 형식까지 보장되지는 않았다.
 
 새 외부 runtime dependency나 외부 코드 복사는 없다. 기존 Effect 3.22.1과 native graph 저장/투영을 재사용한다.
+
+## 같은 입력에서 두 위임의 이진 피드백 반영
+
+`hswm-activation`의 `execute-matched`는 두 후보가 있는 같은 네이티브 계획과 `EXPLORE` 결정을 사용한다. 첫 슬롯은 현재 W의 선택을 실행한다. 둘째 슬롯은 `repeat`이면 첫 후보, `complement`이면 다른 후보를 실행한다. 두 슬롯 모두 관측한 요청·응답 바이트를 보관한다. 둘째 슬롯의 선택에는 첫 추적의 지문을 기록한다. 두 번이 모두 성공해야 한 쌍을 반환한다.
+
+`learn-matched`는 순서가 있는 두 추적과 하나의 이진 관측을 받는다. 호출 형식은 설치된 `hswm-activation --help`에서 확인할 수 있다. 관측에는 계획·이벤트 지문, 판정 근거를 생성한 평가기, 출력 `"0"` 또는 `"1"`을 넣는다. 실행기는 각 실제 예측과 관측의 일치도를 보상으로 계산하고, 두 수치 갱신을 같은 부모의 후속 정책 하나로 제안한다. 네이티브 소유자 반영 후에는 해당 부모와 추적을 재사용할 수 없다. 첫 실행 뒤 두 번째 실행이 실패하면 첫 추적의 보관 바이트는 남을 수 있으며, 이때 정책 갱신은 0회다. 관측 내용의 독립성은 해당 평가기가 증명할 범위다. [같은 예산으로 비교하는 실험](../../_research/w_recovery_causality_v1/matched-feedback-protocol.md)

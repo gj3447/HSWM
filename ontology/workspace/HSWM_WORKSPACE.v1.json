@@ -1446,13 +1446,26 @@
         {
           "id": "feature-exposure",
           "path": "ontology/queries/hswm_w_syntax_2026-12-09/feature-exposure.rq"
+        },
+        {
+          "id": "matched-effects",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/matched-effects.rq"
+        },
+        {
+          "id": "matched-learning",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/matched-learning.rq"
+        },
+        {
+          "id": "matched-decision",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/matched-decision.rq"
         }
       ],
       "shapes": [
         "schemas/HSWM_KG_BUNDLE_RDF_PROJECTION_SHACL_1_0_V2.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/shapes.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-shapes.ttl",
-        "ontology/queries/hswm_w_syntax_2026-12-09/export-feature-shapes.ttl"
+        "ontology/queries/hswm_w_syntax_2026-12-09/export-feature-shapes.ttl",
+        "ontology/queries/hswm_w_syntax_2026-12-09/matched-shapes.ttl"
       ],
       "anchor_routes": [
         {
@@ -1476,6 +1489,11 @@
           "id": "export-function",
           "bundle": "ontology/development/HSWM_W_EXPORT_FEATURE_2026-12-09.v1.json",
           "sha256": "0e7962a6df14c3f3a43f98ffc77f44be1c39aab0e1b1cee065e59c190009e46b"
+        },
+        {
+          "id": "matched-feedback",
+          "bundle": "ontology/development/HSWM_MATCHED_FEEDBACK_2026-12-10.v1.json",
+          "sha256": "f89b508d26e47466f2e56f38b1a74f70d4bff40fdc01ccda3e8cf3451e5d170e"
         }
       ]
     },

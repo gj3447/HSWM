@@ -1,0 +1,21 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?cases ?gained ?lost ?complementCorrect ?repeatCorrect ?fixedCorrect
+       (IF(?cases=?expected && ?gained>=?minGains && ?lost<=?maxLoss && ?complementCorrect>?fixedCorrect,
+           "PROCEED","HOLD") AS ?verdict)
+WHERE {
+  { SELECT ?criterion (COUNT(?case) AS ?cases) (SUM(IF(?tp=?label,1,0)) AS ?complementCorrect)
+           (SUM(IF(?rp=?label,1,0)) AS ?repeatCorrect) (SUM(IF(?bp=?label,1,0)) AS ?fixedCorrect)
+           (SUM(IF(?tp=?label && ?rp!=?label,1,0)) AS ?gained) (SUM(IF(?tp!=?label && ?rp=?label,1,0)) AS ?lost)
+    WHERE {
+      ?criterion a role:MATCHED_CRITERION ; p:treatment ?treatment ; p:control ?control ; p:fixed_arm ?fixed ;
+                 r:ON_MATCHED_COHORT ?group ; p:goal ?goal .
+      VALUES (?goal ?predicate) { ("module" p:module) ("commonjs" p:commonjs) }
+      ?case r:IN_MATCHED_COHORT ?group ; ?predicate ?label .
+      ?t r:SCORED_MATCHED_CASE ?case ; p:matched_arm ?treatment ; p:predicts_pass ?tp .
+      ?c r:SCORED_MATCHED_CASE ?case ; p:matched_arm ?control ; p:predicts_pass ?rp .
+      ?b r:SCORED_MATCHED_CASE ?case ; p:matched_arm ?fixed ; p:predicts_pass ?bp .
+    } GROUP BY ?criterion }
+  ?criterion p:expected_cases ?expected ; p:minimum_gains ?minGains ; p:maximum_losses ?maxLoss .
+}

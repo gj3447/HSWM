@@ -146,3 +146,27 @@ python3 -B _research/w_recovery_causality_v1/syntax_adaptation.py --cache "$WORK
 python3 -B _research/w_recovery_causality_v1/check_export_feature.py --cache "$WORK/source-cache" --fetch
 python3 -B _research/w_recovery_causality_v1/export_feature.py --cache "$WORK/source-cache" --stores "$WORK/new-feature-journals" > "$WORK/new-feature-result.jsonld"
 ```
+
+## 두 번 실행하는 예산에서 다른 위임의 피드백을 반영한 결과
+
+**반복 위임과 비교하면 Test262 한 파일을 회복했고, 고정 위임을 넘는다는 사전 기준에는 미달했다.** 두 조건은 같은 원문 16개, 같은 ES 모듈 검사 결과, 같은 r8에서 출발했다. `repeat`는 W가 선택한 위임을 두 번 실행했고 `complement`는 첫 위임과 나머지 위임을 한 번씩 실행했다. 조건마다 상위 네이티브 실행 32회에서 보상 32건을 얻어 16개의 후속 정책판을 반영했다. 하위 예측은 파일·위임별 보관 응답을 사용했다. 반복 조건에서 서로 다른 하위 추적은 16개, 상보 조건에서는 32개였다. 실행 ID가 서로 다른 상위 슬롯 64개를 원 요청·응답에 대조했다. [사전 계획](../../_research/w_recovery_causality_v1/matched-feedback-protocol.md) · [실행·W·문항별 원자료 지문](../../evidence/hswm_w_causality_2026-12-09/9718811f4d8f67a00eeb123efb5c314598748d39053207f376ecfcb8486076ca.jsonld)
+
+| 평가군과 구문 목표 | 반복 r24 | 상보 r24 | bias 고정 | 반복 대비 회복 / 회귀 |
+|---|---:|---:|---:|---:|
+| Test262 10파일 · ES 모듈 (주대조) | 4/10 | 5/10 | 6/10 | 1 / 0 |
+| 같은 Test262 파일 · CommonJS | 10/10 | 9/10 | 0/10 | 0 / 1 |
+| 이전 Node.js 15파일 · ES 모듈 | 7/15 | 15/15 | 15/15 | 8 / 0 |
+| 같은 Node.js 파일 · CommonJS | 15/15 | 7/15 | 7/15 | 0 / 8 |
+
+Test262의 두 출처에서 ES 모듈 정답은 각각 3/6→3/6, 1/4→2/4였다. 회복한 파일은 `export-default-asyncfunction-declaration-binding.js`로, ES 모듈에서 허용되고 CommonJS에서는 거부된다. 같은 예측 이동이 두 목표에서 반대 효과를 냈다. 직접 export한 함수가 있는 훈련 사례 세 개에서 반복 조건의 보상은 0/6, 상보 조건은 3/6이었다. 해당 특징의 평가 입력에서 `contextual − bias` 점수 차이가 반복 +0.0787에서 상보 −0.1454로 바뀌어 다른 위임을 선택했다. 상보 조건은 Test262에서 고정 bias가 틀린 네 건을 맞혔고, 고정 bias가 맞힌 다섯 건을 틀렸다. [사례·조건별 대조 질의](../../ontology/queries/hswm_w_syntax_2026-12-09/matched-effects.rq)
+
+각 평가 프로세스는 자기 r24의 내용과 저널 머리를 확인하고 25개 입력을 처리했다. 공통 초기 8회를 포함해 격리 W 반영은 40회, 새 모델 호출과 공유 W 쓰기는 0회다. 수집 예산이 같은 것은 **상위 슬롯 수, 구문 판정 수, W 반영 수**다. 훈련 중 첫 위임은 각 조건의 현재 W가 골랐다. 이번 16행에서는 첫 위임이 16/16 일치했고, 첫 슬롯의 보상 합도 11/16으로 같았다. 두 슬롯의 합은 반복 22/32, 상보 16/32였다. 같은 추적에서 얻는 보상을 두 배로 기록한 반복 조건의 훈련 총점과 다음 평가의 정확도는 따로 해석한다. 결과는 고정된 보관 예측에서 피드백 배분을 바꾼 효과다. 앞선 분석에서 사용한 두 평가군을 다시 썼고, 새 도메인에서의 일반화와 새 하위 모델을 실행했을 때의 비용·성과는 아직 미측정이다.
+
+`hswm-workspace query w-syntax matched-decision`은 성자의 사전 기준을 읽어 회복·회귀·고정 위임 우위를 실제 짝으로 판정한다. `matched-learning`은 성령의 관측 경로에서 두 슬롯의 실행 ID, 하위 추적, 같은 구문 관측, 부모와 후속 W를 조회한다. `matched-effects`는 출처별 분모와 두 구문 목표를 포함한 16개 대조를 반환한다. 첫 두 네이티브 추적 중 하나가 빠지거나 재사용되면 정책판을 반영할 수 없다. 같은 원문에서 같은 첫 위임을 골랐어도 다른 실행 쌍의 둘째 슬롯으로 대체하면 거부된다. [반영 계약](../operations/HSWM_LOCAL_ACTIVATION_2026-10-18.md#같은-입력에서-두-위임의-이진-피드백-반영) · [원자료 대조와 오류 주입](../../_research/w_recovery_causality_v1/check_matched_feedback.py)
+
+공개 자료로 재검산할 때는 Node v24.20.0, TypeScript 5.9.3 및 빌드된 HSWM 실행기를 사용한다. 새 실행에는 POSIX 하드링크를 지원하는 실험 전용 경로가 필요하다. 원 저널 아카이브의 SHA-256은 `a1f0ac4fc02eab41071021df5a34307b5531837ae5a3c2a38fe3cb29a8491bec`이다. 관리자는 검산 명령에 원 저널의 `--stores`를 추가해 실제 응답·전송 바이트, 두 슬롯의 수치 갱신, 정책의 내용 지문을 독립 확인할 수 있다.
+
+```sh
+python3 -B _research/w_recovery_causality_v1/check_matched_feedback.py --cache "$WORK/source-cache" --fetch
+python3 -B _research/w_recovery_causality_v1/matched_feedback.py --cache "$WORK/source-cache" --stores "$WORK/new-matched-journals" > "$WORK/matched.jsonld"
+```

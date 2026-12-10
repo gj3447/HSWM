@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort ?goal ?control (COUNT(?case) AS ?cases) (SUM(IF(?tp=?label,1,0)) AS ?complementCorrect)
+       (SUM(IF(?cp=?label,1,0)) AS ?controlCorrect) (SUM(IF(?tp=?label && ?cp!=?label,1,0)) AS ?gained)
+       (SUM(IF(?tp!=?label && ?cp=?label,1,0)) AS ?lost)
+WHERE {
+  ?t r:SCORED_MATCHED_CASE ?case ; p:matched_arm "complement" ; p:predicts_pass ?tp .
+  ?c r:SCORED_MATCHED_CASE ?case ; p:matched_arm ?control ; p:predicts_pass ?cp .
+  VALUES ?control { "repeat" "bias" }
+  VALUES (?goal ?predicate) { ("module" p:module) ("commonjs" p:commonjs) }
+  ?case r:IN_MATCHED_COHORT/p:cohort ?cohort ; ?predicate ?label .
+} GROUP BY ?cohort ?goal ?control ORDER BY ?cohort ?goal ?control

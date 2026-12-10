@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?arm ?source ?slot ?branch ?reward ?execution ?trace ?lowerTrace ?oracle ?feedback ?revision ?prior ?next WHERE {
+  ?u r:HAS_MATCHED_SLOT ?s ; p:matched_arm ?arm ; p:source_sha256 ?source ; p:feedback_sha256 ?feedback ;
+     p:measurement_sha256 ?oracle ; p:prior_revision ?revision ; p:prior_digest ?prior ; p:next_digest ?next .
+  ?s p:ordinal ?slot ; p:branch ?branch ; p:reward ?reward ; p:execution_id ?execution ;
+     p:trace_sha256 ?trace ; p:lower_trace ?lowerTrace .
+} ORDER BY ?arm ?revision ?slot

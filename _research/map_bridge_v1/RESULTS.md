@@ -56,3 +56,5 @@ python3 -B "$d/check-workspace.py"
 ```
 
 네이티브 재개와 공개 수치 재생은 1,536개 조건·문항 조합의 첫 선택, 실제 문서·문장, 점수와 비용을 동일하게 냈다. 원 Parquet에서 별도로 토큰 구간을 열거해 단서 바이트 지문을 504회 대조했고, 한 바이트 이동한 단서는 거부됐다. 공개 RDF는 루트와 내용 주소형 문항 부분 그래프 네 개를 합쳐 59,266개 트리플이다. HSWM 네이티브 질의에서 12조건·14짝 대조·128개의 첫 본문 증거를 대조했고, 각 부분의 원문도 지문으로 다시 열었다.
+
+두 번의 네이티브 재개와 공개 수치 재생에서 같은 조건·문항 1,536개의 출처·문장·판정·바이트가 일치했고, W 점수의 최대 절대 차이는 약 5.6×10⁻¹⁷이었다. `verify.py --compare`에 별도 실행의 전체 재채점 JSON-LD를 주면 같은 검사를 할 수 있다. W 저장소의 `python3 w-effect/read.py bridge-results --hswm "$HSWM"`도 루트에서 네 부분의 바이트를 대조한 뒤 12개 조건을 다시 집계한다. [재현 기록](../../evidence/hswm_map_bridge_2026-12-10/baa6d8cafafd5f4e904e820681542ea34ff60e09f5cdad2b9327b494a3d6730f.json) · [W 연구 홈](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/f4e38f2f00c6424204e782cd5ebe6d49eef7d796) · [연구 허브 게시](https://github.com/gj3447/the-great-flow/commit/08654e5e37c6c8eaef18df2e4477a26ad12f49f5)

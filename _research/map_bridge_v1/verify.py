@@ -151,6 +151,19 @@ def source_check(path,cases,obs):
                     and all(t.strip() and sentences and sentences[0].strip() for t,sentences in zip(titles,ss))):
                 pool[r["id"]]=r
     require(previous==old_seen and len(blocked)==880,"prior exclusion set changed")
+    # Historical diagnostic used the simple ASCII title-token rule before registering the Unicode resolver.
+    misses=first_in=mentioned=0
+    for c in load(OLD_PACKET)["auditCases"]:
+        run=next(r for r in c["reads"] if r["condition"]=="lead")
+        if run["diagnosis"]!="missing-document":continue
+        misses+=1; first=run["shortlist"][0]; gold_docs={r["doc"] for r in c["required"]}
+        if first not in gold_docs:continue
+        first_in+=1; raw=pool[c["caseId"]]["context"]
+        docs=sorted(zip(raw["title"],raw["sentences"],strict=True),key=lambda x:sha((c["caseId"]+"/"+x[0]).encode()))
+        canonical=lambda text:" "+" ".join(re.findall("[a-z0-9]+",text.lower()))+" "
+        source=canonical(" ".join(docs[first][1]))
+        mentioned+=sum(canonical(re.sub(r"\s*\([^()]+\)\s*$","",docs[i][0])) in source for i in gold_docs-{first})
+    require((misses,first_in,mentioned)==(48,25,16),"prior diagnostic was not reproduced")
     used=[]
     for id_ in sorted(pool,key=lambda i:sha((PROGRAM["cohortSalt"]+"/"+i).encode())):
         r=pool[id_];names=set(map(fold,r["context"]["title"]));q=fold(r["question"])
@@ -194,7 +207,8 @@ def source_check(path,cases,obs):
                         and p["sourceBytes"]==sum(len(payloads[i]) for i in opened) and
                         p["returnedBytes"]==sum(len(docs[i][1][n].encode()) for i,n in refs),"external ranking or byte count differs")
                 references+=len(decision["matches"])
-    return {"upstreamCases":len(cases),"checksOfMentionSpans":references,"priorExcludedTitles":880}
+    return {"upstreamCases":len(cases),"checksOfMentionSpans":references,"priorExcludedTitles":880,
+            "priorDocumentMisses":misses,"priorMissesWithGoldFirst":first_in,"priorMissingTitlesInFirst":mentioned}
 
 
 def rdf_check(parts,d):
@@ -217,8 +231,28 @@ def rdf_check(parts,d):
     return {"triples":len(g),"contrasts":len(rows),"mutationsRefused":len(mutations)}
 
 
+def compare_runs(root,cases,files):
+    max_error=0.0;seals={tuple(x["sha256"] for x in root["sealedFiles"])};modes=[root["selectionOrigin"]]
+    for file in files:
+        other=load(file);stamp=tuple(x["sha256"] for x in other["sealedFiles"])
+        require(stamp not in seals and other["protocolSha256"]==root["protocolSha256"] and other["cohortSha256"]==root["cohortSha256"],"duplicate or different run")
+        seals.add(stamp);modes.append(other["selectionOrigin"])
+        for key in ("conditions","contrasts","bridgeGate","depthGate","wGate"):require(other[key]==root[key],"different reported contrast")
+        for c,o in zip(cases,other["cases"],strict=True):
+            for key in ("caseId","sourceReads","measurements","required"):
+                require(c[key]==o[key],"repeated source, choice, score or cost changed")
+            for x,y in zip(c["policies"],o["policies"],strict=True):
+                for key in ("selectedMap","revision","policySha256","featureBytes","features"):require(x[key]==y[key],"replayed policy read differs")
+                for a,b in zip(x["scores"],y["scores"],strict=True):
+                    require(a["candidate"]==b["candidate"] and math.isclose(a["score"],b["score"],abs_tol=1e-10),"repeated policy scores differ")
+                    max_error=max(max_error,abs(a["score"]-b["score"]))
+    return {"runOrigins":modes,"matchingLookupCells":len(cases)*12,"maximumAbsoluteWScoreDifference":max_error,
+            "sealedOutputSets":sorted([sha(encode(list(values))) for values in seals])}
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("root_packet",type=Path);p.add_argument("--parquet",type=Path)
+    p.add_argument("--compare",nargs="+",type=Path,help="compare separate complete evaluate.py outputs")
     a=p.parse_args();root,cases,parts,by=packet(a.root_packet);obs=summary(root,cases)
     if a.parquet:
         extra=source_check(a.parquet,cases,obs)
@@ -232,4 +266,5 @@ if __name__=="__main__":
         finally:witness["startByte"]=lo
         extra["changedSpanRefused"]=True
     else:extra=rdf_check(parts,root)
+    if a.compare:extra["replication"]=compare_runs(root,cases,a.compare)
     print(json.dumps({"packet":a.root_packet.stem,"measurements":len(obs),"caseParts":len(parts)-1,**extra},indent=2))

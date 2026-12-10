@@ -1,0 +1,55 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:map-bridge:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:map-bridge:v1:protocol",
+  "@type": "PairedRetrievalProgram",
+  "criteriaOwner": {
+    "@id": "bhgman:trinity:son"
+  },
+  "observationRole": {
+    "@id": "bhgman:trinity:spirit"
+  },
+  "prov:wasDerivedFrom": {
+    "@id": "urn:sha256:2b11facf84276acafb142abc2b699fb2ecbdc886fdee9abbff3708f496c5743d"
+  },
+  "priorCommit": "fcd5547efe6d61f30ba9ccee006d121e5ae0f286",
+  "datasetSha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+  "cohortSalt": "hswm-bridge-film-v1",
+  "auditCases": 128,
+  "firstPolicies": [
+    "fixed-lead",
+    "frozen",
+    "learned"
+  ],
+  "cueModes": [
+    "static",
+    "lead-cue",
+    "body-cue",
+    "rotated-cue"
+  ],
+  "singleTokenExclusions": [
+    "film",
+    "films",
+    "movie",
+    "movies",
+    "actor",
+    "actress",
+    "director",
+    "this",
+    "that",
+    "from",
+    "with"
+  ],
+  "minimumSingleTokenChars": 4,
+  "maximumReadBytes": 65536,
+  "openBudget": 2,
+  "sentenceBudget": 3,
+  "bridgeMinimumNet": 8,
+  "depthMinimumNet": 4,
+  "transferMinimumNet": 4,
+  "modelCalls": 0,
+  "policyUpdates": 0,
+  "scope": "FRESH_TITLE_DISJOINT_FILM_COHORT_IN_RELEASED_HOTPOTQA_DISTRACTOR_DEV"
+}

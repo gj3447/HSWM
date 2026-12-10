@@ -197,3 +197,5 @@ python3 -B _research/w_recovery_causality_v1/matched_feedback.py --cache "$WORK/
 python3 -B _research/w_recovery_causality_v1/check_goal_conditioning.py --cache "$WORK/source-cache" --fetch
 python3 -B _research/w_recovery_causality_v1/goal_conditioning.py --cache "$WORK/source-cache" --stores "$WORK/new-goal-journals" > "$WORK/new-goal-result.jsonld"
 ```
+
+W 연구 저장소에서도 위 HSWM 판본의 JSON-LD를 직접 읽을 수 있다. `python3 w-effect/read.py goal-results --hswm "$HSWM"`는 같은 파일·같은 정책 지문인 CommonJS와 ES 모듈 요청을 짝지어 세 평가군의 정답을 다시 계산한다. [W 연구 홈의 결과와 조회기](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/1ddf3729d342a553cef9816972e6513a723c03eb) · [연구 모듈에 보관된 출처 원문](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/1ddf3729d342a553cef9816972e6513a723c03eb/.research/records/hswm-w-goal-conditioning-20261210/WHAT_IS.source)

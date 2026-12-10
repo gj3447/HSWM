@@ -1,0 +1,250 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:evidence-feedback:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6",
+  "@type": "prov:Activity",
+  "prov:used": [
+    {
+      "@id": "urn:sha256:499e72eab6ba12c845c142f8c472b0d3da8cee914b60d07d81aca9dfdaccda14"
+    },
+    {
+      "@id": "urn:sha256:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6"
+    }
+  ],
+  "owner": {
+    "@id": "bhgman:trinity:son"
+  },
+  "role": "SCRIPTED_COMMON_TRACE_NATIVE_ADMISSION_AND_REOPEN",
+  "caseId": "train-luma-cargo",
+  "criterionSha256": "499e72eab6ba12c845c142f8c472b0d3da8cee914b60d07d81aca9dfdaccda14",
+  "implementation": [
+    {
+      "path": "_research/multihop_activation_v1/evidence-feedback.mjs",
+      "sha256": "d829d8d375e4bc3bb09c1e7dfb9f8eec03f86db00252d8b9991a9a8fbfd1f972"
+    },
+    {
+      "path": "_research/multihop_activation_v1/terminal-evidence.mjs",
+      "sha256": "64198e9fe26bdba8fddb5e07168e4ce01234bc9a5d68205a36ca8055b2e412b0"
+    },
+    {
+      "path": "src/hswm/effect-runtime/dist/semantic-context-activation-runtime.js",
+      "sha256": "ef0a2176aa1c1072e991ea63f55404dfc4dd06ce0bec8fffa3859b906478f98f"
+    },
+    {
+      "path": "src/hswm/effect-runtime/dist/semantic-context-activation-domain.js",
+      "sha256": "3d2e84180cbf73111a3fc49cf267f131234390904d46116fc5b85d7f724da0f4"
+    },
+    {
+      "path": "src/hswm/effect-runtime/dist/semantic-context-evidence-runtime.js",
+      "sha256": "e1e5737eb4446bb44cc55b9e2d4a6a1ea290430ff0fa301ef0b588111961e27d"
+    },
+    {
+      "path": "src/hswm/effect-runtime/dist/semantic-context-neural-domain.js",
+      "sha256": "df63b6d5404a1002f6be82d44f6d9e7d0e82da6572fa9561b2ed84da07bfa427"
+    }
+  ],
+  "modelCalls": 0,
+  "sharedPolicyWrites": 0,
+  "normalTraining": [
+    {
+      "ordinal": 1,
+      "step": "step:root",
+      "reward": 1,
+      "reason": "EXPECTED_LOCAL_EDGE",
+      "policySha256": "fcfd22ddee0557bde60bdb3e87fbb0d7d827d142315f481e204a492af32bfc7b",
+      "traceSha256": "00df951a52f3064619959e13c4d1ec1cd710ce7000c0d55bb5defa37d63adf6e",
+      "outcomeSha256": "92477168050be834edfeb73f3aaeb7cf4d9191701fc2e3dd598130e221bf6851"
+    },
+    {
+      "ordinal": 2,
+      "step": "step:iven",
+      "reward": 1,
+      "reason": "EXPECTED_LOCAL_EDGE",
+      "policySha256": "41c339cf5ee0f58398fa531498c592d422edecb86589594335f52287ecd81659",
+      "traceSha256": "ecbaa3cc6f375b2af6f5db9e83cce4a4a873a5b0b0cbc67961543d428e55a256",
+      "outcomeSha256": "5f62a43d18e5cf99d11c57fc392625a19dc181f64df3b9aae21180832cc08cda"
+    },
+    {
+      "ordinal": 3,
+      "step": "step:sola",
+      "reward": 0,
+      "reason": "INCOMPLETE_LITERAL_CHAIN",
+      "policySha256": "1897e3fc37f723251f21d8b175459ebae688b1919dd2bba7d72c7aaa8a28e71d",
+      "traceSha256": "1903d660302dbc7c01b9cf45735e12b5091f315f1d1bd0358a65adae6a16b55b",
+      "outcomeSha256": "dae648d063f1f654e01198c072d1f66f77d597c56f302b3c0d90dba94798cb83"
+    }
+  ],
+  "rows": [
+    {
+      "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6-observation",
+      "@type": "FeedbackArm",
+      "arm": "observation",
+      "revision": 0,
+      "stateRevision": 8,
+      "executed": "direct",
+      "reward": null,
+      "criterion": null,
+      "outcomeSha256": null,
+      "traceSha256": "96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6",
+      "requestSha256": "6560248f6f8727e8d9e62b6ec65f3c227da4324a9ad249bb65071684e718a4b3",
+      "responseSha256": "bf8572f2d47195efb8e59ba25b3c0b7fe5592a52c15ae4654487604510a69f11",
+      "parentSha256": "f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6",
+      "policySha256": "f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6",
+      "nextChoice": "direct",
+      "scores": [
+        {
+          "candidateId": "direct",
+          "mean": 0.5409861394193161,
+          "uncertaintyRadius": 1,
+          "score": 0.5409861394193161
+        },
+        {
+          "candidateId": "chain",
+          "mean": 0.36955585912005257,
+          "uncertaintyRadius": 1,
+          "score": 0.36955585912005257
+        }
+      ],
+      "prov:used": {
+        "@id": "urn:sha256:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6"
+      },
+      "nextRead": {
+        "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6-read-observation",
+        "@type": "prov:Activity",
+        "prov:used": {
+          "@id": "urn:sha256:f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6"
+        },
+        "revision": 0,
+        "candidate": "direct"
+      }
+    },
+    {
+      "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6-source-ids",
+      "@type": "FeedbackArm",
+      "arm": "source-ids",
+      "revision": 1,
+      "stateRevision": 9,
+      "executed": "direct",
+      "reward": 1,
+      "criterion": null,
+      "outcomeSha256": "bce7330503013898fbcc31b37d45184364f4827229a4709cb2e71d21b610d8c8",
+      "traceSha256": "96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6",
+      "requestSha256": "6560248f6f8727e8d9e62b6ec65f3c227da4324a9ad249bb65071684e718a4b3",
+      "responseSha256": "bf8572f2d47195efb8e59ba25b3c0b7fe5592a52c15ae4654487604510a69f11",
+      "parentSha256": "f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6",
+      "policySha256": "4392a9ac2d50d012dbc2e7fcaf2b91fa42a5f9273bebb22eba72ffdaa4dae4f7",
+      "nextChoice": "direct",
+      "scores": [
+        {
+          "candidateId": "direct",
+          "mean": 0.5615956793480715,
+          "uncertaintyRadius": 0.7071067811865475,
+          "score": 0.5615956793480715
+        },
+        {
+          "candidateId": "chain",
+          "mean": 0.3667271989523755,
+          "uncertaintyRadius": 1,
+          "score": 0.3667271989523755
+        }
+      ],
+      "prov:used": {
+        "@id": "urn:sha256:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6"
+      },
+      "feedback": {
+        "@id": "urn:sha256:bce7330503013898fbcc31b37d45184364f4827229a4709cb2e71d21b610d8c8",
+        "@type": "GradedOutcome",
+        "prov:wasDerivedFrom": {
+          "@id": "urn:sha256:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6"
+        },
+        "reward": 1
+      },
+      "admitted": {
+        "@id": "urn:sha256:4392a9ac2d50d012dbc2e7fcaf2b91fa42a5f9273bebb22eba72ffdaa4dae4f7",
+        "@type": "AdmittedPolicy",
+        "prov:wasDerivedFrom": [
+          {
+            "@id": "urn:sha256:f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6"
+          },
+          {
+            "@id": "urn:sha256:bce7330503013898fbcc31b37d45184364f4827229a4709cb2e71d21b610d8c8"
+          }
+        ]
+      },
+      "nextRead": {
+        "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6-read-source-ids",
+        "@type": "prov:Activity",
+        "prov:used": {
+          "@id": "urn:sha256:4392a9ac2d50d012dbc2e7fcaf2b91fa42a5f9273bebb22eba72ffdaa4dae4f7"
+        },
+        "revision": 1,
+        "candidate": "direct"
+      }
+    },
+    {
+      "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6-literal",
+      "@type": "FeedbackArm",
+      "arm": "literal",
+      "revision": 1,
+      "stateRevision": 9,
+      "executed": "direct",
+      "reward": 0,
+      "criterion": "INCOMPLETE_LITERAL_CHAIN",
+      "outcomeSha256": "f3b474b2a2a0e03f40ebe758c52c82982f7edd23d46e1dca40efe05a285be4d5",
+      "traceSha256": "96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6",
+      "requestSha256": "6560248f6f8727e8d9e62b6ec65f3c227da4324a9ad249bb65071684e718a4b3",
+      "responseSha256": "bf8572f2d47195efb8e59ba25b3c0b7fe5592a52c15ae4654487604510a69f11",
+      "parentSha256": "f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6",
+      "policySha256": "07395f3d1a2d9d70ff5a23f9405ecf0dd6cc39e7dac0d40197b25a148fa41380",
+      "nextChoice": "direct",
+      "scores": [
+        {
+          "candidateId": "direct",
+          "mean": 0.5165136968771231,
+          "uncertaintyRadius": 0.7071067811865475,
+          "score": 0.5165136968771231
+        },
+        {
+          "candidateId": "chain",
+          "mean": 0.37288461232965076,
+          "uncertaintyRadius": 1,
+          "score": 0.37288461232965076
+        }
+      ],
+      "prov:used": {
+        "@id": "urn:sha256:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6"
+      },
+      "feedback": {
+        "@id": "urn:sha256:f3b474b2a2a0e03f40ebe758c52c82982f7edd23d46e1dca40efe05a285be4d5",
+        "@type": "GradedOutcome",
+        "prov:wasDerivedFrom": {
+          "@id": "urn:sha256:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6"
+        },
+        "reward": 0
+      },
+      "admitted": {
+        "@id": "urn:sha256:07395f3d1a2d9d70ff5a23f9405ecf0dd6cc39e7dac0d40197b25a148fa41380",
+        "@type": "AdmittedPolicy",
+        "prov:wasDerivedFrom": [
+          {
+            "@id": "urn:sha256:f428abfc437dbdc7b296a70548ce9f158780e82a178913e8c01cf1532d117fb6"
+          },
+          {
+            "@id": "urn:sha256:f3b474b2a2a0e03f40ebe758c52c82982f7edd23d46e1dca40efe05a285be4d5"
+          }
+        ]
+      },
+      "nextRead": {
+        "@id": "urn:hswm:evidence-feedback:v1:96371b5ee2d21ebf1559ab677347a83d09ae635d2adc0ccbc4935f39f87470f6-read-literal",
+        "@type": "prov:Activity",
+        "prov:used": {
+          "@id": "urn:sha256:07395f3d1a2d9d70ff5a23f9405ecf0dd6cc39e7dac0d40197b25a148fa41380"
+        },
+        "revision": 1,
+        "candidate": "direct"
+      }
+    }
+  ]
+}

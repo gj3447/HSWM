@@ -105,3 +105,25 @@ python3 -B _research/multihop_activation_v1/check-entry-action.py evidence/hswm_
 ```
 
 두 번째 명령은 RDFLib와 pySHACL이 설치된 환경에서 실행한다. 보관 응답의 요청·응답 지문, 첫 프롬프트, 질문·모드별 합계를 대조한다. 오프라인 결과를 새 실험의 채택으로 바꾸거나, 다른 질문·프롬프트를 연결하거나, 후속 모드를 탐색으로 바꾼 변형은 거부됐다. [네이티브 조회](../../ontology/queries/hswm_live_w_2026-12-09/entry-action.rq) · [독립 SHACL 제약](../../_research/multihop_activation_v1/entry-action-shapes.ttl)
+
+## 학습 보상에 실제 필수 인용을 반영한 대조 · 2026-12-10
+
+훈련용 문항의 정답 `cyan`과 함께 세 출처에서 각각 `Luma`, `port`, `marker`를 인용한 답을 스크립트로 한 번 실행했다. 세 단어는 실제로 방문한 원문의 부분문자열이지만 누가 제작자인지, 그 제작자가 어느 항구를 쓰는지, 그 항구의 표시색이 무엇인지 밝히지 않는다. 기존 단계 보상은 1, 성자 소유 기준의 전제 세 개로 판정한 보상은 0이었다. 이전 실모델 연구의 두 훈련 응답은 모두 부적절한 보류였고 실제 보상은 둘 다 0이었다. 이 사례는 새 공학적 반례다.
+
+원 실행을 보존한 뒤 동일한 부모 W·요청·응답·실행 지문에서 보상 처치만 분기했다. 두 학습 판본은 격리된 실제 owner writer에 각각 반영했다. 이후 각 조건을 별도 프로세스에서 열어 같은 사건의 평균 점수로 연산자를 선택했다.
+
+| 조건 | W 판본 | 보상 | 다시 읽은 W의 `direct` 점수 | 다음 선택 |
+|---|---:|---:|---:|---|
+| 관측만 보존 | r0 | — | 0.540986 | direct |
+| 정답·출처 ID·실제 부분문자열 | r1 | 1 | 0.561596 | direct |
+| 필수 전제까지 확인 | r1 | 0 | 0.516514 | direct |
+
+바뀐 것은 보상, 반영된 W의 내용과 점수다. 이 사례에서 순위는 유지됐다. 별도 일반 TRAIN 실행에서도 새 보상기를 연결해 올바른 첫 이동 1, 올바른 둘째 이동 1, 근거가 불완전한 답 0이 각 지점의 후속 W에 들어간 것을 확인했다. 새 실모델 호출과 공유 W 쓰기는 0회다. [프로그램 평가에서 찾은 차이](HSWM_PROGRAM_AND_HSWM_LIKENESS_2026-09-29.md#2026-12-10--w와-비행기맨-경로를-포함한-전체-프로그램-검토) · [공통 추적·판본·후속 읽기 JSON-LD](../../evidence/hswm_program_assurance_2026-12-10/87b5fdea5b601ac7f6ab2e51eb8d95758b7aafcd2371c02b98cf0dc2a29e752e.jsonld)
+
+```sh
+node _research/multihop_activation_v1/feedback-admission.mjs run .hswm-local/feedback-comparison
+node _research/multihop_activation_v1/feedback-admission.mjs check .hswm-local/feedback-comparison
+python3 -B _research/multihop_activation_v1/check-feedback-admission.py evidence/hswm_program_assurance_2026-12-10/87b5fdea5b601ac7f6ab2e51eb8d95758b7aafcd2371c02b98cf0dc2a29e752e.jsonld
+```
+
+첫 명령에는 새 경로를 지정한다. 새 실행은 고유 추적 ID를 만든다. 두 번째 명령은 같은 저널의 판본·보상·출력을 재검산한다. 세 번째 명령은 공개 영수증에서 SPARQL로 세 조건을 읽고 응답 지문, 다음 읽기의 W, 보상 뒤바꿈을 SHACL로 거부하는지 검사한다.

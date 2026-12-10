@@ -1,0 +1,39 @@
+@prefix f: <urn:hswm:evidence-feedback:v1:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+f:RunShape a sh:NodeShape ; sh:targetSubjectsOf f:normalTraining ; sh:class prov:Activity ;
+  sh:property [sh:path f:owner ; sh:hasValue <bhgman:trinity:son> ; sh:maxCount 1],
+    [sh:path f:modelCalls ; sh:hasValue 0 ; sh:maxCount 1], [sh:path f:sharedPolicyWrites ; sh:hasValue 0 ; sh:maxCount 1],
+    [sh:path f:rows ; sh:class f:FeedbackArm ; sh:minCount 3 ; sh:maxCount 3],
+    [sh:path (f:rows f:arm) ; sh:hasValue "observation"], [sh:path (f:rows f:arm) ; sh:hasValue "source-ids"],
+    [sh:path (f:rows f:arm) ; sh:hasValue "literal"],
+    [sh:path (f:rows f:traceSha256) ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (f:rows f:requestSha256) ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (f:rows f:responseSha256) ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (f:rows f:parentSha256) ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path f:normalTraining ; sh:minCount 3 ; sh:maxCount 3] .
+
+f:ArmShape a sh:NodeShape ; sh:targetClass f:FeedbackArm ;
+  sh:property [sh:path f:nextRead ; sh:class prov:Activity ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (f:nextRead f:revision) ; sh:equals f:revision],
+    [sh:path (f:nextRead f:candidate) ; sh:equals f:nextChoice],
+    [sh:path f:policySha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$"],
+    [sh:path f:scores ; sh:minCount 2 ; sh:maxCount 2] ;
+  sh:or ( [sh:property [sh:path f:arm ; sh:hasValue "observation"], [sh:path f:reward ; sh:maxCount 0],
+                       [sh:path f:revision ; sh:hasValue 0], [sh:path f:parentSha256 ; sh:equals f:policySha256],
+                       [sh:path f:admitted ; sh:maxCount 0], [sh:path f:feedback ; sh:maxCount 0]]
+          [sh:property [sh:path f:arm ; sh:hasValue "source-ids"], [sh:path f:reward ; sh:hasValue 1 ; sh:maxCount 1],
+                       [sh:path f:revision ; sh:hasValue 1], [sh:path f:admitted ; sh:class f:AdmittedPolicy ; sh:minCount 1 ; sh:maxCount 1]]
+          [sh:property [sh:path f:arm ; sh:hasValue "literal"], [sh:path f:reward ; sh:hasValue 0 ; sh:maxCount 1],
+                       [sh:path f:revision ; sh:hasValue 1], [sh:path f:criterion ; sh:hasValue "INCOMPLETE_LITERAL_CHAIN"],
+                       [sh:path f:admitted ; sh:class f:AdmittedPolicy ; sh:minCount 1 ; sh:maxCount 1]] ) ;
+  sh:sparql [sh:message "The next native read must bind the policy content identified by the arm." ;
+    sh:select """SELECT $this WHERE {
+      $this <urn:hswm:evidence-feedback:v1:policySha256> ?pin ; <urn:hswm:evidence-feedback:v1:nextRead>/<http://www.w3.org/ns/prov#used> ?read .
+      FILTER(STR(?read) != CONCAT("urn:sha256:", STR(?pin)))
+    }"""] .
+f:FeedbackShape a sh:NodeShape ; sh:targetSubjectsOf f:admitted ;
+  sh:property [sh:path f:feedback ; sh:class f:GradedOutcome ; sh:minCount 1 ; sh:maxCount 1],
+    [sh:path (f:feedback f:reward) ; sh:equals f:reward], [sh:path (f:feedback prov:wasDerivedFrom) ; sh:equals prov:used],
+    [sh:path (f:nextRead prov:used) ; sh:equals f:admitted] .

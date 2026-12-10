@@ -9,12 +9,13 @@ import { isDeepStrictEqual, promisify } from "node:util"
 import { Effect, Either } from "../../src/hswm/effect-runtime/node_modules/effect/dist/esm/index.js"
 import { runArgvProcessMain } from "../../src/hswm/effect-runtime/dist/effect-process-main.js"
 
+import { literalFeedback, sourceIdFeedback, studyFeedback, verifyHopFeedback } from "./evidence-feedback.mjs"
 import { cases, definitions } from "./evidence-corpus.mjs"
 import { fetchStudyBytes, studyModelRoot } from "./study-transport.mjs"
 import { verifiedTerminalAction, gradeTerminal, openTerminalCriteria, pairTerminalScores, terminalProfile } from "./terminal-evidence.mjs"
 import { checkPolicyReuse, checkWorker, studyEpisodes } from "./restart-evidence.mjs"
 
-const help = `node _research/multihop_activation_v1/evidence.mjs prepare NEW_PRIVATE_ROOT MODEL_ID USL_CHECKOUT [source_evidence_tail|evidence_action_compact]
+const help = `node _research/multihop_activation_v1/evidence.mjs prepare NEW_PRIVATE_ROOT MODEL_ID USL_CHECKOUT [source_evidence_tail|evidence_action_compact] [source-id/v1|terminal-qualified/v1]
 node _research/multihop_activation_v1/evidence.mjs run PRIVATE_ROOT
 node _research/multihop_activation_v1/evidence.mjs check PRIVATE_ROOT
 node _research/multihop_activation_v1/evidence.mjs inspect-usl USL_CHECKOUT
@@ -64,18 +65,19 @@ const buildCorpus = uslRoot => Effect.gen(function* () {
     navigation:unwrap(agentContext(plan,{focus:n.id,routes:[{meaning:"next",enter:"from",exit:"to"}],maxHops:1,maxResources:16,maxLinks:16,maxVisits:128})),
     edges:n.next.map((next,i)=>({id:i===0?"left":"right",link:`${n.id}_${next}`,resource:next,enteredRole:"from",exitedRole:"to",next}))}))
 })
-const prepare = (root, model, uslRoot, presentation = "source_evidence_tail") => Effect.gen(function* () {
+const prepare = (root, model, uslRoot, presentation = "source_evidence_tail", feedbackProfile = sourceIdFeedback) => Effect.gen(function* () {
   yield* need(["source_evidence_tail","evidence_action_compact"].includes(presentation),"Unknown evidence presentation")
+  yield* need([sourceIdFeedback,literalFeedback].includes(feedbackProfile),"Unknown evidence feedback profile")
   yield* need(model && uslRoot && root.startsWith(resolve(".hswm-local")+"/"), "Explicit existing model, USL checkout and ignored private root required")
   const usl = resolve(uslRoot), nodes=yield* buildCorpus(usl)
   const pins = yield* io(()=>closurePins([join(dist,"semantic-context-evidence-runtime.js"),join(dist,"semantic-context-evidence-example.js"),join(usl,"dist/src/language/compiler.js"),join(usl,"dist/src/language/navigation.js")]))
-  for(const module of ["./restart-evidence.mjs","./study-transport.mjs","./terminal-evidence.mjs","./evidence-corpus.mjs"]){
+  for(const module of ["./restart-evidence.mjs","./evidence-feedback.mjs","./study-transport.mjs","./terminal-evidence.mjs","./evidence-corpus.mjs"]){
     const path=fileURLToPath(new URL(module,import.meta.url))
     pins.push({path,sha256:hash(yield* read(path))})
   }
   pins.push({path:resolve("src/hswm/effect-runtime/package-lock.json"),sha256:hash(yield* read("src/hswm/effect-runtime/package-lock.json"))},
     {path:join(usl,"package-lock.json"),sha256:hash(yield* read(join(usl,"package-lock.json")))})
-  if (presentation === "evidence_action_compact") {
+  if (presentation === "evidence_action_compact" && feedbackProfile === sourceIdFeedback) {
     const path = fileURLToPath(new URL("./action-presentation-protocol.md", import.meta.url))
     pins.push({path, sha256:hash(yield* read(path))})
   }
@@ -87,7 +89,7 @@ const prepare = (root, model, uslRoot, presentation = "source_evidence_tail") =>
   const createdAt = new Date().toISOString(), expiresAt = new Date(Date.now()+7200000).toISOString()
   yield* io(()=>mkdir(root,{recursive:false,mode:0o700}))
   yield* save(join(root,"plan.json"),{contract:"hswm-evidence-study/v1",root,model,uslRoot:usl,createdAt,expiresAt,transport:studyModelRoot,
-    maximumCalls:24,maxTokens:512,maximumHops:3,presentation,nodes,cases,pins,terminalCriteria,restartEvidence:"parent-child/v1",runnerSha256:hash(yield* read(new URL(import.meta.url))),
+    maximumCalls:24,maxTokens:512,maximumHops:3,presentation,feedbackProfile,nodes,cases,pins,terminalCriteria,restartEvidence:"parent-child/v1",runnerSha256:hash(yield* read(new URL(import.meta.url))),
     checkpoint:"NOT_ATTESTED",claim:"AUTHORED_COMPOSITION_HOLDOUT_NOT_NATURAL_TASK_GENERALIZATION",programLearning:false})
   yield* save(join(root,"access.json"),{planSha256:hash(yield* read(join(root,"plan.json"))),approvalBasis:"CURRENT_USER_REQUEST",recipient:"designated gj3447 HSWM maintainer (current task)",
     visibility:"LOCAL_ONLY",purpose:"Bounded question-directed activation and native W integration",expiresAt,revoked:false,
@@ -108,13 +110,10 @@ const layer = (r,root,arm) => {
   const bytes=unwrap(r.canonicalAtomV2SchemaContentBytes(r.evidenceExampleSchema)), sha=unwrap(r.decodeCanonicalAtomV2SchemaContent(bytes)).binding.content.sha256
   return r.makeCanonicalAtomV2DurableRuntimeFileLayer(join(root,arm),"evidence-study",bytes,[{authorizationRef:"traversal-example",schemaVersion:r.evidenceExampleSchema.schemaVersion,schemaContentSha256:sha,scopes:["isolated-example"]}])
 }
-const judge = (c, id, action, nodes) => {
-  const index=c.route.indexOf(id)
-  if(action.action==="ABSTAIN") return c.answer===null
-  if(action.action==="FOLLOW") {const expected=c.route[index+1];return index>=0&&nodes.find(n=>n.id===id)?.edges.find(e=>e.id===action.edgeId)?.next===expected&&expected!==undefined}
-  return action.action==="ANSWER"&&c.answer!==null&&action.answer===c.answer&&c.route.every(id=>action.citations?.some(q=>q.sourceId===id))
-}
 const one = (root,p,r,arm,c,mode) => Effect.gen(function* () {
+  const profile = p.feedbackProfile ?? sourceIdFeedback
+  const evaluatorSha256 = profile === literalFeedback ? hash(yield* read(new URL("./terminal-evidence.mjs",import.meta.url))) : null
+  const rules = evaluatorSha256 ? yield* checked(()=>openTerminalCriteria(p.terminalCriteria,p.cases,p.nodes,evaluatorSha256)) : null
   const row=yield* Effect.gen(function* () {
     const runtime=yield* r.CanonicalAtomV2DurableRuntime, before=(yield* runtime.snapshot).canonical.revision
     const http={postJson:request=>Effect.gen(function* () {
@@ -140,8 +139,7 @@ const one = (root,p,r,arm,c,mode) => Effect.gen(function* () {
       http,admit:proposal=>runtime.submit(proposal.candidate),target:key=>r.evidenceExampleTarget(key.atomUid,key.revisionId+1),
       features:(plan,step)=>Effect.succeed({encoderRevision:r.evidenceExampleConfig.encoderRevision,eventSha256:r.contextHash(plan.spec.event),
         values:[1,Math.min(c.question.length/4096,1),JSON.parse(plan.spec.event).hop/8,step.edges.length/8]}),
-      evaluate:execution=>Effect.sync(()=>{let correct=false;try{correct=judge(c,execution.selection.policyKey.atomUid.slice("policy:".length),JSON.parse(execution.trace?.prediction??""),p.nodes)}catch{}
-        return {reward:Number(correct),observed:JSON.stringify({caseId:c.id,correct}),source:"AUTHORED_PER_HOP_REFERENCE_NOT_CAUSAL_CREDIT",continue:true}})
+      evaluate:execution=>checked(()=>studyFeedback(profile,rules?.get(c.id),p.terminalCriteria?.sha256,c,p.nodes,execution))
     })
     const after=(yield* runtime.snapshot).canonical.revision
     yield* need(mode!=="AUDIT"||before===after,"AUDIT must not modify canonical state")
@@ -185,10 +183,12 @@ const check = root => Effect.gen(function* () {
   const access=yield* json(join(root,"access.json")), start=yield* json(join(root,"started.json"))
   yield* need(access.planSha256===hash(yield* read(join(root,"plan.json"))),"Plan bytes differ from registered study")
   yield* need(p.restartEvidence===undefined||p.restartEvidence==="parent-child/v1","Unknown restart evidence profile")
+  yield* need([sourceIdFeedback,literalFeedback].includes(p.feedbackProfile??sourceIdFeedback),"Unknown recorded feedback profile")
   const schedule=yield* checked(()=>studyEpisodes(p.cases,summary.rows,summary.restart.rows))
   const processEvidence=yield* checked(()=>checkWorker(start,summary.restart,p.restartEvidence==="parent-child/v1"))
   const evaluatorSha256=hash(yield* read(new URL("./terminal-evidence.mjs",import.meta.url)))
   const criteria=yield* checked(()=>openTerminalCriteria(p.terminalCriteria,p.cases,p.nodes,evaluatorSha256))
+  yield* need(p.feedbackProfile!==literalFeedback || criteria!==null,"Qualified training lacks its registered terminal criteria")
   const corpus=new Map(p.nodes.map(n=>[n.id,n.source]))
   const presentation=p.presentation??"source_evidence_tail"
   yield* need(["source_evidence_tail","evidence_action_compact"].includes(presentation),"Unknown recorded presentation")
@@ -237,6 +237,14 @@ const check = root => Effect.gen(function* () {
         yield* need(request.presentation===presentation,"Native request presentation differs from plan")
         const rendered=yield* r.renderContextPrompt(request.assembly,presentation)
         yield* need(rendered===request.prompt,"Native frames do not reproduce recorded wire prompt")
+        if (p.feedbackProfile === literalFeedback) {
+          const feedback=yield* checked(()=>studyFeedback(literalFeedback,criteria?.get(c.id),p.terminalCriteria.sha256,c,p.nodes,
+            {selection,assembly:request.assembly,trace:stored},receipt.visited.slice(0,hopIndex+1)))
+          const outcome=yield* native(JSON.parse(h.result.assessment.observed).outcome)
+          yield* need((saved.mode==="TRAIN")===(h.result.proposal!==null),"Qualified TRAIN requires the observed admission")
+          const learned=h.result.proposal ? yield* native(h.result.proposal.outcomeContent) : null
+          yield* checked(()=>verifyHopFeedback(feedback,h.result.assessment,outcome,learned,trace.traceContent,selection))
+        }
         if(criteria && hopIndex===saved.result.hops.length-1 && ["ANSWERED","ABSTAINED"].includes(receipt.status)){
           const terminal=yield* checked(()=>verifiedTerminalAction(receipt,request,response.prediction,rendered,corpus,
             id=>r.evidenceExampleKey("source:"+id)))
@@ -275,10 +283,10 @@ const check = root => Effect.gen(function* () {
 })
 const main=args=>{
   if(args.length===0||args[0]==="--help")return Effect.succeed(help)
-  const [command,raw,model,usl,presentation]=args,root=resolve(raw??"")
+  const [command,raw,model,usl,presentation,feedbackProfile]=args,root=resolve(raw??"")
   if(command==="inspect-usl")return buildCorpus(root).pipe(Effect.map(nodes=>({status:"LOCAL_CONTEXT_BUILT_NOT_EXECUTED",nodes:nodes.length,
     edges:nodes.reduce((n,x)=>n+x.edges.length,0),contextBytes:nodes.map(n=>({id:n.id,bytes:Buffer.byteLength(JSON.stringify(n.navigation)),roles:n.navigation.links.map(l=>l.participants.map(p=>p.role)),limitsReached:n.navigation.coverage.limitsReached}))})))
-  if(command==="prepare")return args.length>5?Effect.fail(new Error(help)):prepare(root,model,usl,presentation)
+  if(command==="prepare")return args.length>6?Effect.fail(new Error(help)):prepare(root,model,usl,presentation,feedbackProfile)
   if(command==="run")return run(root)
   if(command==="audit")return audit(root)
   if(command==="check")return check(root)

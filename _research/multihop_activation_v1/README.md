@@ -242,3 +242,9 @@ python3 -B _research/multihop_activation_v1/check-entry-action.py --from-runs "$
 ```
 
 `live`는 [등록된 단일 실험 목적·수신자·전송 범위](entry-action-protocol.md)에 대한 실제 운영자 승인 참조를 `prepare live NEW_PRIVATE_ROOT ARCHIVE APPROVAL_REF`에 전달해 등록한다. 승인 후에만 `run NEW_PRIVATE_ROOT`를 시작하며, 원시 요청과 응답은 이 폴더에 저장한다. `access.json`의 `revoked`를 참으로 설정하면 다음 원격 호출 전에 중단한다. 이미 시작한 실행은 중복 시작을 거부한다. `check ROOT`는 네트워크 없이 읽으며 완결되지 않은 순회는 `RECHECK`로 보고한다. [공개 원문과 검사 결과](../../docs/research/HSWM_LIVE_W_2026-12-09.md#첫-선택-뒤-실제-문서-이동과-인용을-확인하는-실험--2026-12-10)
+
+### 학습 단계의 보상과 성자 종점 맞추기
+
+기존 `source-id/v1`에서 정답의 세 인용은 각 방문 원문의 실제 부분문자열이어야 하고 필요한 출처 ID를 전부 포함해야 한다. 새 `terminal-qualified/v1`에서는 성자 소유 프로그램이 요구한 구절까지 실제로 제시된 각 출처에서 인용해야 보상 1을 받는다. 적절한 보류도 제시된 경계 구절을 대조한다. FOLLOW는 해당 질문에서 다음 근거로 이어지는 국소 간선을 선택했는지 따로 채점한다. 최종 답의 보상을 이전 지점으로 소급 배분하지 않는다.
+
+`evidence.mjs prepare NEW_PRIVATE_ROOT MODEL_ID USL_CHECKOUT source_evidence_tail terminal-qualified/v1`으로 새 조건을 명시한다. 원래 실험과 등록된 compact 표시 대조는 `source-id/v1`을 사용한다. 새 조건의 실모델 실행은 별도 범위에 속한다. 오프라인에서는 `feedback-admission.mjs run NEW_PRIVATE_ROOT`가 고정한 스크립트 답을 네이티브 런타임에서 실행한 뒤 같은 추적을 세 저장소에서 비교한다. `check ROOT`는 기존 저장소를 새 프로세스로 다시 연다. 별도로 일반 TRAIN의 단계 보상과 실제 반영 결과도 대조한다. [원문·결과·공개 그래프](../../docs/research/HSWM_LIVE_W_2026-12-09.md#학습-보상에-실제-필수-인용을-반영한-대조--2026-12-10)

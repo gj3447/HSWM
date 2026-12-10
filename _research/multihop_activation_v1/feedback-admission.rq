@@ -1,0 +1,9 @@
+PREFIX f: <urn:hswm:evidence-feedback:v1:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?arm ?reward ?revision ?executed ?next ?mean ?trace ?policy WHERE {
+  ?run f:rows ?r ; f:modelCalls 0 .
+  ?r f:arm ?arm ; prov:used ?trace ; f:executed ?executed ; f:scores ?s ; f:nextRead ?read .
+  ?s f:candidateId ?executed ; f:mean ?mean .
+  ?read prov:used ?policy ; f:candidate ?next ; f:revision ?revision .
+  OPTIONAL { ?r f:feedback/f:reward ?reward }
+} ORDER BY ?arm

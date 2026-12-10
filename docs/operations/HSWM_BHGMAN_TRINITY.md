@@ -99,11 +99,11 @@ python3 -B _research/w_recovery_causality_v1/check_bhgman.py --recovery-receipt 
 | 바꾼 조건 | 성령이 전달한 관측 | 성자의 판정 |
 |---|---|---|
 | 등록 경로 사용 | 15개 파일, 회복 0·회귀 0 | `HOLD`, 후속 특징 관측 실행 |
-| 목적지 경로에 기록된 SHA-256만 변경 | 원문 읽기와 관측 모두 미성립 | `RECHECK` |
+| 목적지 경로에 기록된 SHA-256만 변경 | 판단용 원문 미확정, 관측 없음 | `RECHECK` |
 | 원 경로 복원 | 첫 실행과 출력 바이트 일치 | `HOLD`, 후속 특징 관측 재현 |
 | 격리 판본에서 성자의 회복 기준만 1→0으로 변경 | 첫 실행과 같은 관측 | `PROCEED` |
 
-원 경로·변경·복원의 프로그램 판본과 원자료는 동일하다. 이 대조가 검증한 범위는 원문 선택이 회복 판정에 도달하는 경로다. [세 실행의 JSON-LD 영수증](../../evidence/hswm_w_causality_2026-12-09/5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573.jsonld) · [기준 변경과 역할 검증 재현](../../_research/w_recovery_causality_v1/check_bhgman.py)
+원 경로·변경·복원의 프로그램 판본과 원자료는 동일하다. 이 대조가 검증한 범위는 원문 선택이 회복 판정에 도달하는 경로다. 실행 전 무결성 검사도 파일 바이트를 읽는다. 영수증의 `hasReferenceRead`는 프로그램이 판단에 사용할 원문을 확정했는지 기록한다. [세 실행의 JSON-LD 영수증](../../evidence/hswm_w_causality_2026-12-09/5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573.jsonld) · [기준 변경과 역할 검증 재현](../../_research/w_recovery_causality_v1/check_bhgman.py)
 
 아래 두 명령으로 프로그램이 사용한 노드와 원문을 직접 열 수 있다. 첫 명령의 `next`에 표시되는 항목·출처·UID·SHA-256을 둘째 명령에서 사용한다.
 

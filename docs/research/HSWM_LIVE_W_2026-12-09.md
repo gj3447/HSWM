@@ -74,6 +74,8 @@ node _research/multihop_activation_v1/presentation-audit.mjs "$RUN" | cmp - evid
 
 두 번의 보상 0을 적용해 저널의 r1·r2 내용을 바이트 단위로 재현했다. r2에서 두 후보의 평균 예측 격차는 줄었지만 세 질문 모두 `direct`가 앞섰다. 훈련 때 쓰는 탐색 보너스를 더하면 두 번 실행한 `direct`보다 아직 실행하지 않은 `chain`에 더 큰 보너스가 붙어 세 선택이 뒤집혔다. r0에서 같은 보너스를 켜면 세 선택이 그대로였다. r0를 같은 문맥에 복원하면 두 모드 모두 원래 점수가 재현됐다. 평가 정책판을 그대로 읽는 것과 평가 중 탐색을 허용하는 것은 서로 다른 개입이다. [네 조건의 선택·점수·조립 프롬프트 지문](../../evidence/hswm_live_w_2026-12-09/703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a.jsonld)
 
+원 점수식으로 두 효과를 사후 분해할 수 있다. 당시 탐색 계수는 0.5이고 후보별 보너스는 `0.5 / √(1 + 시도 횟수)`다. `direct`를 두 번, `chain`을 0번 시도하면 `chain − direct`에 더해지는 값은 +0.211325다. **초기 W의 평균 예측을 그대로 둬도** 세 질문의 점수 차이가 +0.01926…+0.01931이 된다. 이 계산에서는 시도 횟수 차이만으로 순위 반전을 설명할 수 있다. [당시 네이티브 점수식](https://github.com/gj3447/HSWM/blob/06f54aa6163ff65d938ecdc4e4400e5255b3ea0c/src/hswm/effect-runtime/src/semantic-context-activation-domain.ts) · [보너스와 세 질문의 점수 범위 검산](../../_research/w_recovery_causality_v1/check_live.py)
+
 여기서 `chain`은 언어 모델에 전달할 추론 지시다. 실제 문서 이동인 `FOLLOW`와 정답은 후속 모델 응답에서 관측해야 한다. 보류가 맞는 미등록 물체 질문에서도 선택이 뒤집혔다. 새 모델 호출과 공유 W 쓰기는 0회였다.
 
 ```sh
@@ -82,3 +84,5 @@ python3 -B _research/w_recovery_causality_v1/check_live.py
 ```
 
 첫 명령은 네 짝 대조를 현재 그래프에서 계산한다. 둘째 명령은 공개 영수증·원 실험과 대조하고, 다른 질문의 관측을 붙이거나 두 요인을 동시에 바꾼 변형이 거부되는지 확인한다. 원 실험의 비공개 보관소가 있는 환경에서는 `python3 -B _research/multihop_activation_v1/evidence-selection.py "$RUN"`으로 당시 커널을 빌드해 위 JSON-LD 전체를 재생성할 수 있다.
+
+W 연구 홈에서도 `python3 w-effect/read.py entry-results --hswm "$HSWM"`으로 JSON-LD의 문항별 선택을 독립 집계할 수 있다. 두 조회기의 네 짝 대조가 일치했다. [W 연구 홈](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/4ab7bba28a561710888725e7cb269c73eca22f68) · [연구 기록](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/4ab7bba28a561710888725e7cb269c73eca22f68/.research/records/hswm-w-entry-selection-20261210/WHAT_IS.source)

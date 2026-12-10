@@ -3,6 +3,7 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -68,6 +69,16 @@ def check(cli):
     assert hashlib.sha256(raw).hexdigest() == selected_root["source_sha256"]
     replay = json.loads(raw)
     assert replay["receiptSha256"] == PINS["traversal"]
+    # Post-hoc score decomposition using the archived gate's alpha and count-based radius.
+    # A positive lower bound proves sufficiency for ranking on all three cases, without generating replies.
+    conditions = {(c["arm"], c["mode"]): c for c in replay["conditions"]}
+    trained_counts = [e["hops"][0]["operator"] for e in multi["episodes"] if e["mode"] == "TRAIN"]
+    assert trained_counts == ["direct", "direct"]
+    bonus_gap = 0.5 * (1 / math.sqrt(1 + trained_counts.count("chain")) - 1 / math.sqrt(1 + trained_counts.count("direct")))
+    for side in ("Min", "Max"):
+        assert math.isclose(conditions["trained","EXPLOIT"]["meanGap" + side] + bonus_gap,
+                            conditions["trained","EXPLORE"]["scoreGap" + side], abs_tol=1e-12, rel_tol=0)
+    assert conditions["frozen","EXPLOIT"]["meanGapMin"] + bonus_gap > 0
     expected_choices = {(s["caseId"], s["arm"], s["mode"]): s["candidate"] for s in replay["selections"]}
     projected = {}
     nodes = {n["uid"]: n["properties"] for n in selection_bundle["nodes"]}

@@ -1,0 +1,10 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort ?mode ?rule (COUNT(?file) AS ?files) (SUM(IF(?c=?cl,1,0)) AS ?commonjs)
+       (SUM(IF(?m=?ml,1,0)) AS ?module) (SUM(IF(?c=?cl && ?m=?ml,1,0)) AS ?both)
+WHERE {
+ VALUES (?rule ?cp ?mp) { ("bias" p:commonjs_bias p:module_bias) ("contextual" p:commonjs_contextual p:module_contextual)
+                            ("three-rule" p:commonjs_direct p:module_direct) }
+ ?f r:ON_SCOPE_FILE ?file ; p:binding_mode ?mode ; ?cp ?c ; ?mp ?m .
+ ?file r:IN_SCOPE_COHORT/p:cohort ?cohort ; p:commonjs ?cl ; p:module ?ml .
+} GROUP BY ?cohort ?mode ?rule ORDER BY ?cohort ?mode ?rule

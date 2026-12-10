@@ -223,3 +223,27 @@ W 연구 저장소에서도 위 HSWM 판본의 JSON-LD를 직접 읽을 수 있�
 python3 -B _research/w_recovery_causality_v1/check_lower_goal.py --cache "$WORK/source-cache" --fetch
 python3 -B _research/w_recovery_causality_v1/lower_goal.py --cache "$WORK/source-cache" --output "$WORK/new-lower" > "$WORK/new-result.jsonld"
 ```
+
+## 하위 규칙이 선언과 return의 위치를 읽게 한 대조
+
+직전 실험은 요청 목표를 하위 W에 전달해도 `for`문 본문의 정적 import를 허용했다. 함수 안에서 실행되는 return도 모듈 최상위의 return과 같은 신호를 만들었다. 이번에는 **같은 r1 저널 두 개**를 다시 열고, 요청 목표와 규칙을 고정한 상태에서 세 입력 표현을 비교했다. 줄 시작 방식은 앞선 실행과 같은 신호를 쓰고, 노드 방식은 JavaScript 구문 트리에서 import·export 선언과 return 문을 찾는다. 위치 방식은 같은 노드를 보면서 정적 선언이 모듈 최상위에 있는지, return이 함수 본문이나 클래스 정적 초기화 블록에 속하는지도 전달한다. 파서 진단과 Node의 정답은 입력에 제공하지 않았다. [사전 계획](../../_research/w_recovery_causality_v1/syntax-scope-protocol.md) · [위치 특징 추출기](../../_research/w_recovery_causality_v1/structural-syntax.mjs)
+
+| 두 구문 목표를 모두 맞힐 수 있는 파일 | 줄 시작 | 구문 노드 | 노드와 위치 | 위치 vs 줄 시작 회복 / 회귀 |
+|---|---:|---:|---:|---:|
+| 새 평가 import 6개 | 5/6 | 5/6 | 6/6 | 1 / 0 |
+| 새 평가 return 6개 | 4/6 | 4/6 | 6/6 | 2 / 0 |
+| 기존 진단 import 10개 | 9/10 | 8/10 | 10/10 | 1 / 0 |
+| 기존 진단 return 10개 | 3/10 | 3/10 | 7/10 | 7 / 3 |
+
+**새 12파일에서 위치를 반영해야 추가로 맞힌 파일이 세 개 있었다.** 줄 시작 및 노드 방식 각각을 기준으로 9/12→12/12, 회복 3·회귀 0이었다. 새 평가에는 앞선 문제가 있던 파일과 다른 `for-of`문 본문 위치의 정적 import가 들어 있었다. 이전 실험의 for 문 사례도 별도로 회복했다. 두 학습 하위 정책은 각각 12/12였고 같은 위치 신호에 세 규칙을 직접 적용해도 12/12였다. 성자의 두 판정은 **위치 기여 SUPPORTED, 학습 선택의 추가 우위 HOLD**였다. [고정한 새 원문](../../evidence/hswm_w_causality_2026-12-09/f22e69022e8f65919026fdb9a5d240735029bf700d8cac7b941a417f987ccb03.json) · [판정 SPARQL](../../ontology/queries/hswm_w_syntax_2026-12-09/scope-decision.rq)
+
+기존 20개에서는 줄 시작 기준보다 8개를 회복하는 동시에 3개를 잃어 12/20→17/20이었다. 세 회귀의 함수 내부 return은 모듈에서도 허용되지만 다른 문법 조건이 파일 전체를 거부했다. Node의 모듈 검사에서 한 파일은 엄격 모드의 `with`문, 두 파일은 `arguments` 바인딩으로 오류가 났다. 줄 시작 방식은 이 세 파일을 우연히 거부했고, 위치 방식의 세 신호로는 그 오류를 예측하지 못했다. 이 때문에 새 표본의 12/12를 일반적인 JS 구문 판정 성능으로 확대할 수 없다. [개별 선언 위치·요청·실제 응답 JSON-LD](../../evidence/hswm_w_causality_2026-12-09/3638c251bcb12efd3465cefee49ba0acd2e4f37a190a12c2b84ba7987cabdbf7.jsonld)
+
+384개 하위 응답은 새 프로세스 12개가 같은 두 W와 저널 머리를 읽어 생성했다. 독립 Node 구문 검사는 64회, 새 학습·언어 모델 호출·공유 W 쓰기는 0회였다. 원 저널의 훈련 근거·수치와 새 요청에 실제 제시된 유한 규칙표·출력·지문을 대조했다. 처음 원 저널을 복사할 때 Python 압축 해제가 읽기 전용 객체의 모드를 `0400`에서 `0600`으로 바꿔 네이티브 저장소가 거부했다. 경로 안전 검사를 유지하며 보관한 파일 모드와 내부 하드링크를 보존해 다시 열었다. 실패한 실행은 표의 분모에 포함하지 않았다.
+
+`hswm-workspace query w-syntax scope-scores`는 정책·단순 규칙별 성적, `scope-coverage`는 하위 후보의 정답 가능 범위를 문항 단위로 짝짓고 `scope-decision`은 두 사전 판정을 독립적으로 계산한다. Node v24.20.0과 TypeScript 5.9.3 환경에서 아래 첫 명령은 공개 원문을 받아 두 목표의 판정을 다시 측정하고, 실행 추출기와 독립된 부모 링크 순회로 기록된 노드·위치·입력 신호를 검증한다. 관리자는 압축을 푼 원 보관소 경로를 `--private-root`로 추가해 384개의 네이티브 trace·wire·유한표 응답을 재검산할 수 있다. 보관소 SHA-256은 `6d94b0ab7c5247527583011ec9cc6d6005bfd23266cf946731cc6ea3f29e0bac`이다. 새 하위 실행은 앞 실험의 고정 원 저널을 `--archive`로 제공하거나 `lower_goal.py`가 새로 학습한 handoff를 `--rebuilt`로 제공해 실행한다.
+
+```sh
+python3 -B _research/w_recovery_causality_v1/check_syntax_scope.py --cache "$WORK/source-cache" --fetch
+python3 -B _research/w_recovery_causality_v1/syntax_scope.py --cache "$WORK/source-cache" --archive "$LOWER_ARCHIVE" --output "$WORK/new-scope" > "$WORK/new-scope.jsonld"
+```

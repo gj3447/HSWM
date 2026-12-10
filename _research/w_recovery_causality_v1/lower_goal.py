@@ -30,7 +30,7 @@ NS = "urn:hswm:lower-goal:v1:"
 
 
 def source(row,cache,fetch):
-    allowed=r"test/language/(?:module-code|statements/function)/[a-zA-Z0-9_.-]+\.js"
+    allowed=r"test/language/(?:module-code|statements/(?:function|return))/[a-zA-Z0-9_.-]+\.js"
     need(re.fullmatch(allowed,row["path"]) and re.fullmatch("[a-f0-9]{64}",row["sha"]) and 0<row["size"]<=8192,"Unexpected source")
     local=cache/row["sha"]
     if local.exists():

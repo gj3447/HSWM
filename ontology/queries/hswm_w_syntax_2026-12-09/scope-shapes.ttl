@@ -1,0 +1,23 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix f: <urn:hswm:syntax-scope:shape:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+f:Root a sh:NodeShape ; sh:targetClass role:SCOPE_ROOT ;
+  sh:property [ sh:path r:HAS_SCOPE_READ ; sh:class role:SCOPE_READ ; sh:minCount 96 ; sh:maxCount 96 ],
+              [ sh:path r:USES_SCOPE_CRITERION ; sh:class role:SCOPE_CRITERION ; sh:minCount 1 ; sh:maxCount 1 ] .
+f:Case a sh:NodeShape ; sh:targetClass role:SCOPE_FILE ;
+  sh:property [ sh:path [ sh:inversePath r:ON_SCOPE_FILE ] ; sh:minCount 3 ; sh:maxCount 3 ],
+              [ sh:path ([ sh:inversePath r:ON_SCOPE_FILE ] p:binding_mode) ; sh:minCount 3 ; sh:in ("requested" "nodes" "scoped") ] .
+f:Read a sh:NodeShape ; sh:targetClass role:SCOPE_READ ;
+  sh:property [ sh:path r:USED_SCOPE_POLICY ; sh:class role:SCOPE_POLICY ; sh:minCount 2 ; sh:maxCount 2 ],
+              [ sh:path (r:USED_SCOPE_POLICY p:branch) ; sh:minCount 2 ; sh:in ("bias" "contextual") ],
+              [ sh:path r:ON_SCOPE_FILE ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:SCOPE_FILE ],
+              [ sh:path (r:ON_SCOPE_FILE p:source_sha256) ; sh:equals p:source_sha256 ],
+              [ sh:path p:commonjs_bias_trace ; sh:minCount 1 ; sh:disjoint p:module_bias_trace ],
+              [ sh:path p:commonjs_contextual_trace ; sh:minCount 1 ; sh:disjoint p:module_contextual_trace ],
+              [ sh:path p:commonjs_gates ; sh:minCount 1 ; sh:pattern "^[01]{3}$" ],
+              [ sh:path p:module_gates ; sh:minCount 1 ; sh:pattern "^[01]{3}$" ] .
+f:Criterion a sh:NodeShape ; sh:targetClass role:SCOPE_CRITERION ;
+  sh:property [ sh:path r:ON_SCOPE_COHORT ; sh:minCount 1 ; sh:maxCount 1 ; sh:class role:SCOPE_COHORT ],
+              [ sh:path r:OWNED_BY ; sh:maxCount 1 ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ] .

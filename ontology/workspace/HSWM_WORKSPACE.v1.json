@@ -1498,6 +1498,18 @@
         {
           "id": "lower-goal-decision",
           "path": "ontology/queries/hswm_w_syntax_2026-12-09/lower-goal-decision.rq"
+        },
+        {
+          "id": "scope-scores",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/scope-scores.rq"
+        },
+        {
+          "id": "scope-coverage",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/scope-coverage.rq"
+        },
+        {
+          "id": "scope-decision",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/scope-decision.rq"
         }
       ],
       "shapes": [
@@ -1507,7 +1519,8 @@
         "ontology/queries/hswm_w_syntax_2026-12-09/export-feature-shapes.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/matched-shapes.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/goal-shapes.ttl",
-        "ontology/queries/hswm_w_syntax_2026-12-09/lower-goal-shapes.ttl"
+        "ontology/queries/hswm_w_syntax_2026-12-09/lower-goal-shapes.ttl",
+        "ontology/queries/hswm_w_syntax_2026-12-09/scope-shapes.ttl"
       ],
       "anchor_routes": [
         {
@@ -1546,6 +1559,11 @@
           "id": "lower-goal",
           "bundle": "ontology/development/HSWM_LOWER_GOAL_2026-12-10.v1.json",
           "sha256": "b6b2d64f5855bb5c800bc79b1b5593c0cac6236e891058abc99370c76d4a5b59"
+        },
+        {
+          "id": "syntax-scope",
+          "bundle": "ontology/development/HSWM_SYNTAX_SCOPE_2026-12-10.v1.json",
+          "sha256": "ca1c029ca538e64a86d06e0818a4ed00598b4317bc557b9055dd88cf49fc33ee"
         }
       ]
     },

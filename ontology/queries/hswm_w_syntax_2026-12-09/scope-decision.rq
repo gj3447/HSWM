@@ -1,0 +1,25 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?files ?lexicalGains ?lexicalLosses ?nodeGains ?nodeLosses ?biasBoth ?contextualBoth ?directBoth
+       (IF(?files=?n && ?lexicalGains>=?min && ?lexicalLosses<=?max && ?nodeGains>=?min && ?nodeLosses<=?max,"SUPPORTED","HOLD") AS ?scopeDecision)
+       (IF(?files=?n && (?biasBoth>?directBoth || ?contextualBoth>?directBoth),"SUPPORTED","HOLD") AS ?weightDecision)
+WHERE {
+ { SELECT ?gate (COUNT(?file) AS ?files)
+   (SUM(IF(?s && !?l,1,0)) AS ?lexicalGains) (SUM(IF(!?s && ?l,1,0)) AS ?lexicalLosses)
+   (SUM(IF(?s && !?a,1,0)) AS ?nodeGains) (SUM(IF(!?s && ?a,1,0)) AS ?nodeLosses)
+   (SUM(IF(?sc=?cl && ?sm=?ml,1,0)) AS ?biasBoth) (SUM(IF(?tc=?cl && ?tm=?ml,1,0)) AS ?contextualBoth)
+   (SUM(IF(?dc=?cl && ?dm=?ml,1,0)) AS ?directBoth)
+   WHERE {
+    ?gate a role:SCOPE_CRITERION ; r:ON_SCOPE_COHORT ?group .
+    ?file r:IN_SCOPE_COHORT ?group ; p:commonjs ?cl ; p:module ?ml .
+    ?legacy r:ON_SCOPE_FILE ?file ; p:binding_mode "requested" ; p:commonjs_bias ?lc ; p:commonjs_contextual ?kc ; p:module_bias ?lm ; p:module_contextual ?km .
+    ?ast r:ON_SCOPE_FILE ?file ; p:binding_mode "nodes" ; p:commonjs_bias ?ac ; p:commonjs_contextual ?bc ; p:module_bias ?am ; p:module_contextual ?bm .
+    ?scoped r:ON_SCOPE_FILE ?file ; p:binding_mode "scoped" ; p:commonjs_bias ?sc ; p:commonjs_contextual ?tc ; p:module_bias ?sm ; p:module_contextual ?tm ;
+            p:commonjs_direct ?dc ; p:module_direct ?dm .
+    BIND(((?lc=?cl || ?kc=?cl) && (?lm=?ml || ?km=?ml)) AS ?l)
+    BIND(((?ac=?cl || ?bc=?cl) && (?am=?ml || ?bm=?ml)) AS ?a)
+    BIND(((?sc=?cl || ?tc=?cl) && (?sm=?ml || ?tm=?ml)) AS ?s)
+   } GROUP BY ?gate }
+ ?gate p:expected_cases ?n ; p:minimum_gains ?min ; p:maximum_losses ?max .
+}

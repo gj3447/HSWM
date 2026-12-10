@@ -64,6 +64,35 @@ def reconcile(data,cases,observed):
           data["modelCalls"],data["sharedWrites"])==(96,2,160,40,0,0),"Scope differs")
 
 
+def verify_native_read(read,info,policy,row,pub,goal,pid):
+    src=pub["sha"];policy_sha=pub["policy"]
+    t=read(pub["trace"]);req=read(pub["request"]);response=read(pub["response"]);wire=read(pub["wire"]);reply=read(pub["wireReply"])
+    need(row["processId"]==pid and row["exit"] is None and row["traceSha256"]==pub["trace"] and
+         row["eventSha256"]==pub["event"] and row["journalHeadSha256"]==pub["head"] and row["policyKey"]==info["policyKey"] and
+         row["policySha256"]==policy_sha and row["evidenceSha256"]==info["evidenceSha256"],"Reopening or branch differs")
+    need(t["executionId"]==req["executionId"]==pub["execution"] and t["requestContent"]["sha256"]==pub["request"]
+         and t["responseContent"]["sha256"]==pub["response"] and t["transport"]["request"]["sha256"]==pub["wire"]
+         and t["transport"]["response"]["sha256"]==pub["wireReply"] and t["verification"]["status"]=="SATISFIED"
+         and t["planSha256"]==pub["plan"] and t["selectionSha256"]==row["selectionSha256"],"Trace links differ")
+    sel=req["assembly"]["selection"];payload=req["assembly"]["payload"];event=json.loads(payload["event"])
+    need(js_hash(payload["event"])==pub["event"] and event["sourceSha256"]==src and event["requestedGoal"]==goal and
+         sel["policyKey"]==info["policyKey"] and sel["policyContent"]["sha256"]==policy_sha and sel["candidateId"]==pub["chosen"] and
+         sel["features"]["values"]==[1]+[event[f] for f in policy["config"]["featureNames"][1:]],"Policy or event differs")
+    lines=req["prompt"].split("\n"); frames=json.loads(lines[1])["frames"]; guards=req["verification"]["rules"]
+    need(json.loads(lines[3])==req["verification"] and len(frames)==len(guards)==len(payload["frames"])==3 and
+         wire["messages"][0]["content"]==req["prompt"] and json.loads(reply["choices"][0]["message"]["content"])==response,
+         "Wire, finite frames or guards differ")
+    allowed=["1","0"]
+    for frame,guard,srcframe in zip(frames,guards,payload["frames"],strict=True):
+        need(guard["relationKey"]==srcframe["relation"]["key"],"Guard bound to wrong relation")
+        fields={i["variable"]:str(event[i["eventField"]]) for i in guard["inputs"]}
+        table=frame["table"]
+        allowed=[candidate for candidate in allowed if [candidate if c["id"]==guard["outputVariable"] else fields[c["id"]]
+                 for c in table["columns"]] in table["allowedRows"]]
+    need(allowed and allowed[0]==row["prediction"]==response["prediction"]==t["prediction"]==str(int(pub["prediction"])),
+         "Prediction differs from the actual native tables and observed response")
+
+
 def raw_check(data,handoff):
     actors=json.loads((handoff/"actors.json").read_bytes())
     need(digest((handoff/"lower-worker.mjs").read_bytes())==actors["workerSha256"]==data["workerSha256"],"Worker bytes differ")
@@ -89,31 +118,7 @@ def raw_check(data,handoff):
                 need(len(report["rows"])==20,"Partial reopened worker")
                 for row in report["rows"]:
                     src=row["sourceSha256"];pub=reads[mode,goal,b,src]
-                    t=read(pub["trace"]);req=read(pub["request"]);response=read(pub["response"]);wire=read(pub["wire"]);reply=read(pub["wireReply"])
-                    need(row["processId"]==report["pid"] and row["exit"] is None and row["traceSha256"]==pub["trace"] and
-                         row["eventSha256"]==pub["event"] and row["journalHeadSha256"]==pub["head"] and row["policyKey"]==info["policyKey"] and
-                         row["policySha256"]==policy_sha and row["evidenceSha256"]==info["evidenceSha256"],"Reopening or branch differs")
-                    need(t["executionId"]==req["executionId"]==pub["execution"] and t["requestContent"]["sha256"]==pub["request"]
-                         and t["responseContent"]["sha256"]==pub["response"] and t["transport"]["request"]["sha256"]==pub["wire"]
-                         and t["transport"]["response"]["sha256"]==pub["wireReply"] and t["verification"]["status"]=="SATISFIED"
-                         and t["planSha256"]==pub["plan"] and t["selectionSha256"]==row["selectionSha256"],"Trace links differ")
-                    sel=req["assembly"]["selection"];payload=req["assembly"]["payload"];event=json.loads(payload["event"])
-                    need(js_hash(payload["event"])==pub["event"] and event["sourceSha256"]==src and event["requestedGoal"]==goal and
-                         sel["policyKey"]==info["policyKey"] and sel["policyContent"]["sha256"]==policy_sha and sel["candidateId"]==pub["chosen"] and
-                         sel["features"]["values"]==[1]+[event[f] for f in policy["config"]["featureNames"][1:]],"Policy or event differs")
-                    lines=req["prompt"].split("\n"); frames=json.loads(lines[1])["frames"]; guards=req["verification"]["rules"]
-                    need(json.loads(lines[3])==req["verification"] and len(frames)==len(guards)==len(payload["frames"])==3 and
-                         wire["messages"][0]["content"]==req["prompt"] and json.loads(reply["choices"][0]["message"]["content"])==response,
-                         "Wire, finite frames or guards differ")
-                    allowed=["1","0"]
-                    for frame,guard,srcframe in zip(frames,guards,payload["frames"],strict=True):
-                        need(guard["relationKey"]==srcframe["relation"]["key"],"Guard bound to wrong relation")
-                        fields={i["variable"]:str(event[i["eventField"]]) for i in guard["inputs"]}
-                        table=frame["table"]
-                        allowed=[candidate for candidate in allowed if [candidate if c["id"]==guard["outputVariable"] else fields[c["id"]]
-                                 for c in table["columns"]] in table["allowedRows"]]
-                    need(allowed and allowed[0]==row["prediction"]==response["prediction"]==t["prediction"]==str(int(pub["prediction"])),
-                         "Prediction differs from the actual native tables and observed response")
+                    verify_native_read(read,info,policy,row,pub,goal,report["pid"])
     need(len(pids)==8 and len(parents)==1 and not pids&parents,"Missing independent worker identity")
 
 

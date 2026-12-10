@@ -1,0 +1,12 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort ?control (COUNT(?file) AS ?files) (SUM(IF(?t,1,0)) AS ?scopedBoth) (SUM(IF(?c,1,0)) AS ?controlBoth)
+       (SUM(IF(?t && !?c,1,0)) AS ?gained) (SUM(IF(!?t && ?c,1,0)) AS ?lost)
+WHERE {
+ ?file r:IN_SCOPE_COHORT/p:cohort ?cohort ; p:commonjs ?cl ; p:module ?ml .
+ ?before r:ON_SCOPE_FILE ?file ; p:binding_mode ?control ; p:commonjs_bias ?cb ; p:commonjs_contextual ?cc ; p:module_bias ?mb ; p:module_contextual ?mc .
+ ?after r:ON_SCOPE_FILE ?file ; p:binding_mode "scoped" ; p:commonjs_bias ?db ; p:commonjs_contextual ?dc ; p:module_bias ?eb ; p:module_contextual ?ec .
+ VALUES ?control { "requested" "nodes" }
+ BIND(((?cb=?cl || ?cc=?cl) && (?mb=?ml || ?mc=?ml)) AS ?c)
+ BIND(((?db=?cl || ?dc=?cl) && (?eb=?ml || ?ec=?ml)) AS ?t)
+} GROUP BY ?cohort ?control ORDER BY ?cohort ?control

@@ -1,0 +1,25 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix f: <urn:hswm:lower-goal:shapes:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+f:Root a sh:NodeShape ; sh:targetClass role:LOWER_GOAL_ROOT ;
+  sh:property [ sh:path r:HAS_LOWER_PAIR ; sh:class role:LOWER_GOAL_READ ; sh:minCount 80 ; sh:maxCount 80 ],
+              [ sh:path r:LOWER_POLICY ; sh:class role:LOWER_GOAL_POLICY ; sh:minCount 2 ; sh:maxCount 2 ],
+              [ sh:path r:USES_LOWER_CRITERION ; sh:class role:LOWER_GOAL_CRITERION ; sh:minCount 1 ; sh:maxCount 1 ] .
+f:Read a sh:NodeShape ; sh:targetClass role:LOWER_GOAL_READ ;
+  sh:property [ sh:path r:USED_LOWER_STATE ; sh:class role:LOWER_GOAL_POLICY ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path (r:USED_LOWER_STATE p:branch) ; sh:equals p:branch ],
+              [ sh:path (r:USED_LOWER_STATE p:policy_sha256) ; sh:equals p:policy_sha256 ],
+              [ sh:path (r:USED_LOWER_STATE p:head) ; sh:equals p:journal_head ],
+              [ sh:path (r:ON_LOWER_FILE p:source_sha256) ; sh:equals p:source_sha256 ],
+              [ sh:path p:cjs_trace ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint p:esm_trace ] .
+f:Case a sh:NodeShape ; sh:targetClass role:LOWER_GOAL_CASE ;
+  sh:property [ sh:path [ sh:inversePath r:ON_LOWER_FILE ] ; sh:minCount 6 ; sh:maxCount 6 ] .
+f:Policy a sh:NodeShape ; sh:targetClass role:LOWER_GOAL_POLICY ;
+  sh:property [ sh:path r:LOWER_TRAINED_ON ; sh:class role:LOWER_GOAL_FEEDBACK ; sh:minCount 12 ; sh:maxCount 12 ],
+              [ sh:path p:revision ; sh:hasValue 1 ; sh:maxCount 1 ] .
+f:Criterion a sh:NodeShape ; sh:targetClass role:LOWER_GOAL_CRITERION ;
+  sh:property [ sh:path r:OWNED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1 ],
+              [ sh:path r:PRIMARY_GROUP ; sh:disjoint r:TRANSFER_GROUP ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path r:TRANSFER_GROUP ; sh:minCount 1 ; sh:maxCount 1 ] .

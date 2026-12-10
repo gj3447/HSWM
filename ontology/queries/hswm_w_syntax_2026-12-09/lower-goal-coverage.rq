@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort (COUNT(?file) AS ?cases) (SUM(IF(?before,1,0)) AS ?assignedBoth) (SUM(IF(?after,1,0)) AS ?requestedBoth)
+       (SUM(IF(?after && !?before,1,0)) AS ?gained) (SUM(IF(?before && !?after,1,0)) AS ?lost)
+WHERE {
+  ?file r:IN_LOWER_GROUP/p:cohort ?cohort ; p:commonjs ?cl ; p:module ?ml .
+  ?b r:ON_LOWER_FILE ?file ; p:binding_mode "assigned" ; p:branch "bias" ; p:cjs_predicts_pass ?bc ; p:esm_predicts_pass ?bm .
+  ?c r:ON_LOWER_FILE ?file ; p:binding_mode "assigned" ; p:branch "contextual" ; p:cjs_predicts_pass ?cc ; p:esm_predicts_pass ?cm .
+  ?d r:ON_LOWER_FILE ?file ; p:binding_mode "requested" ; p:branch "bias" ; p:cjs_predicts_pass ?dc ; p:esm_predicts_pass ?dm .
+  ?e r:ON_LOWER_FILE ?file ; p:binding_mode "requested" ; p:branch "contextual" ; p:cjs_predicts_pass ?ec ; p:esm_predicts_pass ?em .
+  BIND(((?bc=?cl || ?cc=?cl) && (?bm=?ml || ?cm=?ml)) AS ?before)
+  BIND(((?dc=?cl || ?ec=?cl) && (?dm=?ml || ?em=?ml)) AS ?after)
+} GROUP BY ?cohort ORDER BY ?cohort

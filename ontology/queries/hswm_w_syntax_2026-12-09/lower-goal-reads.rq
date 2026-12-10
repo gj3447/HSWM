@@ -1,0 +1,7 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?sha ?mode ?branch ?policy ?revision ?head ?cjsChoice ?esmChoice ?cjsTrace ?esmTrace WHERE {
+  ?read r:ON_LOWER_FILE/p:source_sha256 ?sha ; r:USED_LOWER_STATE ?lower ; p:binding_mode ?mode ;
+        p:cjs_choice ?cjsChoice ; p:esm_choice ?esmChoice ; p:cjs_trace ?cjsTrace ; p:esm_trace ?esmTrace .
+  ?lower p:branch ?branch ; p:policy_sha256 ?policy ; p:revision ?revision ; p:head ?head .
+} ORDER BY ?sha ?mode ?branch

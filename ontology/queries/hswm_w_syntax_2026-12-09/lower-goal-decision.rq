@@ -1,0 +1,30 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?primaryGains ?primaryLosses ?transferLosses ?biasBoth ?contextualBoth ?ruleBoth
+       (IF(?enough,"SUPPORTED","HOLD") AS ?mechanism)
+       (IF(?enough && ?transferN=?expected && ?transferLosses<=?maxLoss &&
+          (?biasBoth>?ruleBoth || ?contextualBoth>?ruleBoth),"PROCEED","HOLD") AS ?adoption)
+WHERE {
+ { SELECT ?gate (SUM(IF(?primary,1,0)) AS ?primaryN) (SUM(IF(?primary,0,1)) AS ?transferN)
+   (SUM(IF(?primary && ?after && !?before,1,0)) AS ?primaryGains)
+   (SUM(IF(?primary && ?before && !?after,1,0)) AS ?primaryLosses)
+   (SUM(IF(!?primary && ?before && !?after,1,0)) AS ?transferLosses)
+   (SUM(IF(!?primary && ?dc=?cl && ?dm=?ml,1,0)) AS ?biasBoth)
+   (SUM(IF(!?primary && ?ec=?cl && ?em=?ml,1,0)) AS ?contextualBoth)
+   (SUM(IF(!?primary && ?fc=?cl && ?fm=?ml,1,0)) AS ?ruleBoth)
+   WHERE {
+    ?gate a role:LOWER_GOAL_CRITERION ; r:PRIMARY_GROUP ?pGroup ; r:TRANSFER_GROUP ?tGroup .
+    ?file r:IN_LOWER_GROUP ?group ; p:commonjs ?cl ; p:module ?ml .
+    FILTER (?group=?pGroup || ?group=?tGroup) BIND((?group=?pGroup) AS ?primary)
+    ?b r:ON_LOWER_FILE ?file ; p:binding_mode "assigned" ; p:branch "bias" ; p:cjs_predicts_pass ?bc ; p:esm_predicts_pass ?bm .
+    ?c r:ON_LOWER_FILE ?file ; p:binding_mode "assigned" ; p:branch "contextual" ; p:cjs_predicts_pass ?cc ; p:esm_predicts_pass ?cm .
+    ?d r:ON_LOWER_FILE ?file ; p:binding_mode "requested" ; p:branch "bias" ; p:cjs_predicts_pass ?dc ; p:esm_predicts_pass ?dm .
+    ?e r:ON_LOWER_FILE ?file ; p:binding_mode "requested" ; p:branch "contextual" ; p:cjs_predicts_pass ?ec ; p:esm_predicts_pass ?em .
+    ?f r:ON_LOWER_FILE ?file ; p:binding_mode "requested" ; p:branch "three-rule" ; p:cjs_predicts_pass ?fc ; p:esm_predicts_pass ?fm .
+    BIND(((?bc=?cl || ?cc=?cl) && (?bm=?ml || ?cm=?ml)) AS ?before)
+    BIND(((?dc=?cl || ?ec=?cl) && (?dm=?ml || ?em=?ml)) AS ?after)
+   } GROUP BY ?gate }
+ ?gate p:expected_cases ?expected ; p:minimum_gains ?minGains ; p:maximum_losses ?maxLoss .
+ BIND((?primaryN=?expected && ?primaryGains>=?minGains && ?primaryLosses<=?maxLoss) AS ?enough)
+}

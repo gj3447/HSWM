@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort ?branch (COUNT(?file) AS ?cases) (SUM(IF(?cb && ?mb,1,0)) AS ?assignedBoth)
+  (SUM(IF(?ct && ?mt,1,0)) AS ?requestedBoth) (SUM(IF(?ct,1,0)) AS ?requestedCjs) (SUM(IF(?mt,1,0)) AS ?requestedModule)
+  (SUM(IF((?ct && ?mt) && !(?cb && ?mb),1,0)) AS ?gained) (SUM(IF((?cb && ?mb) && !(?ct && ?mt),1,0)) AS ?lost)
+WHERE {
+  ?before r:ON_LOWER_FILE ?file ; p:binding_mode "assigned" ; p:branch ?branch ; p:cjs_predicts_pass ?bc ; p:esm_predicts_pass ?bm .
+  ?after r:ON_LOWER_FILE ?file ; p:binding_mode "requested" ; p:branch ?branch ; p:cjs_predicts_pass ?ac ; p:esm_predicts_pass ?am .
+  ?file r:IN_LOWER_GROUP/p:cohort ?cohort ; p:commonjs ?cl ; p:module ?ml .
+  BIND((?ac=?cl) AS ?ct) BIND((?am=?ml) AS ?mt) BIND((?bc=?cl) AS ?cb) BIND((?bm=?ml) AS ?mb)
+} GROUP BY ?cohort ?branch ORDER BY ?cohort ?branch

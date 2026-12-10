@@ -199,3 +199,27 @@ python3 -B _research/w_recovery_causality_v1/goal_conditioning.py --cache "$WORK
 ```
 
 W 연구 저장소에서도 위 HSWM 판본의 JSON-LD를 직접 읽을 수 있다. `python3 w-effect/read.py goal-results --hswm "$HSWM"`는 같은 파일·같은 정책 지문인 CommonJS와 ES 모듈 요청을 짝지어 세 평가군의 정답을 다시 계산한다. [W 연구 홈의 결과와 조회기](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/1ddf3729d342a553cef9816972e6513a723c03eb) · [연구 모듈에 보관된 출처 원문](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/1ddf3729d342a553cef9816972e6513a723c03eb/.research/records/hswm-w-goal-conditioning-20261210/WHAT_IS.source)
+
+## 구문 목표를 실제 하위 위임에 전달한 인과 대조
+
+상위 W가 목표를 읽은 앞선 실험은 하위 위임이 과거에 반환한 예측을 사용했다. 하위 구현을 확인하자 `importInCjs`, `exportInCjs`, `returnInEsm`은 **파일을 어떤 확장자로 저장했는지**에서 계산됐다. 이번에는 원래 학습 코드를 새로 빌드해 두 하위 W를 재구성했다. 훈련 12파일에서 여덟 규칙 조합을 각각 실행한 96개 추적과 12개 독립 구문 관측이 실제 반영의 근거였다. bias와 contextual이 같은 훈련 근거를 사용했고, 각자의 r1을 새 프로세스에서 읽었다. [사전 계획](../../_research/w_recovery_causality_v1/lower-goal-protocol.md) · [훈련과 규칙 선택의 원 코드](https://github.com/gj3447/HSWM/blob/688712703fce15a7030d4caffb7d663617d4d2ac/tests/effect-runtime/semantic-context-topology.test.ts)
+
+평가에서는 원문·요청 목표·두 W 판본·유한 규칙을 고정했다. 대조군은 원래 지정된 파일 목표로 세 신호를 계산했고, 처치군은 해당 요청의 목표로 계산했다. 각 조건에서 20파일 × 2목표 × 2위임을 실행했다. 구문 정답은 예측 뒤에 Node v24.20.0의 독립 문법 검사로 얻었다. 지정 목표가 실제 요청 목표와 같은 경우 원 자료 40개(파일·위임 쌍)의 예측이 재현됐다. 새 저널의 실행 ID와 지문은 이번 재구성에서 생성됐다. [새 평가 원문·기존 추적](../../evidence/hswm_w_causality_2026-12-09/389bab481d473c95f1dfbcbd78c9f1c17379e23561072cc184cd045f371cbaa6.json) · [새 학습·정책·실제 wire JSON-LD](../../evidence/hswm_w_causality_2026-12-09/279b8e290bba82e4e3d264bc8e5d140e81f1bc0e3c98f5598d4590911f3895cb.jsonld)
+
+| 두 목표를 모두 맞힐 수 있던 파일 | 파일 지정 목표 | 실제 요청 목표 | 회복 | 회귀 |
+|---|---:|---:|---:|---:|
+| 앞선 상위 실험의 import 10개 | 1/10 | 9/10 | 9 | 1 |
+| 상위 실험과 원문이 겹치지 않는 return 10개 | 0/10 | 3/10 | 3 | 0 |
+
+이 표의 종점은 각 목표에서 올바른 하위 후보가 적어도 하나 있는가이다. 두 하위 위임은 이번 표본에서 같은 예측을 냈으므로 개별 위임의 두 목표 정답 수도 표와 일치했다. 실제 목표를 사용했을 때 import의 CommonJS 정답은 10/10, ES 모듈 정답은 9/10이었다. 새 return 평가군에서는 각각 10/10과 3/10이었다. **입력을 고치자 종전 하위 후보가 제공하지 못한 import 아홉 건의 정답이 생겼다.** 반면 for 문의 본문 위치에 정적 import가 있는 한 파일은 두 목표 모두에서 거부돼야 했다. 하위 규칙이 ES 모듈에서 이를 허용해 1건 회귀했다. return의 줄 시작 신호도 return이 함수 내부에 있는지 구별하지 않는다. [회귀한 원본](https://github.com/tc39/test262/blob/ebf6ae620a0f292b4845cd4099cb9096735e64ae/test/language/module-code/parse-err-decl-pos-import-for-let.js)
+
+성자가 정한 회귀 0건 기준과 단순 규칙 우위 기준을 모두 충족하지 못했다. 새 return 파일에서 두 학습 정책과 세 신호를 직접 적용하는 기준 모두 3/10이었다. 판정은 `HOLD`로 보존했다. 두 과제의 파일은 역사적 연구에서 하위 평가에 쓰였으며, 모든 자바스크립트나 자연어 과제의 성능을 추정하는 표본은 아니다. 상위 W의 새 반영과 새 언어 모델 호출, 공유 W 쓰기는 각 0회다.
+
+`query w-syntax lower-goal-coverage`는 두 후보가 제공한 정답의 범위와 회복·회귀, `lower-goal-effects`는 각 위임과 단순 규칙, `lower-goal-reads`는 소스별 하위 W와 두 실제 추적, `lower-goal-decision`은 사전 기준의 판정을 반환한다. 연구 실행기는 고정 Git 소스를 꺼내 원래 훈련 하네스에 관측용 출력과 저널 보관 단계만 붙인다. 새 응답은 고정 유한 규칙의 표를 해석한 결과다. [역사 판본 확보 및 실행](../../_research/w_recovery_causality_v1/lower_goal.py) · [요청 목표 결속](../../_research/w_recovery_causality_v1/lower-goal-event.mjs) · [원 객체 및 표준 그래프 검사](../../_research/w_recovery_causality_v1/check_lower_goal.py)
+
+공개 자료 재검산에는 HSWM과 Node v24.20.0이 필요하다. 새 학습 실행에는 같은 패키지 lockfile의 설치 의존성, 빌드 가능한 `6887127` Git 객체와 POSIX 하드링크가 지원되는 전용 실험 경로를 사용한다. 관리자 원 저널의 압축 파일 SHA-256은 `59e262ae0ee57cdc9b71e58a47270b41c8962e5c065ef719dc9b22724a04f9c7`이다.
+
+```sh
+python3 -B _research/w_recovery_causality_v1/check_lower_goal.py --cache "$WORK/source-cache" --fetch
+python3 -B _research/w_recovery_causality_v1/lower_goal.py --cache "$WORK/source-cache" --output "$WORK/new-lower" > "$WORK/new-result.jsonld"
+```

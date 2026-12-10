@@ -1,0 +1,8 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?sha ?arm ?revision ?policy ?head ?cjsCode ?esmCode ?cjsBranch ?esmBranch ?cjsRequest ?esmRequest WHERE {
+  ?read r:ON_GOAL_FILE/p:source_sha256 ?sha ; p:goal_arm ?arm ; r:READ_GOAL_POLICY ?w ;
+        p:opened_head ?head ; p:cjs_code ?cjsCode ; p:esm_code ?esmCode ;
+        p:cjs_branch ?cjsBranch ; p:esm_branch ?esmBranch ; p:cjs_request ?cjsRequest ; p:esm_request ?esmRequest .
+  ?w p:revision ?revision ; p:policy_sha256 ?policy .
+} ORDER BY ?arm ?sha

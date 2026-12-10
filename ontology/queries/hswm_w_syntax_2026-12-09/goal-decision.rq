@@ -1,0 +1,18 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?cases ?gained ?lost ?awareBoth ?maskedBoth ?fixedBoth
+       (IF(?cases=?expected && ?gained>=?min && ?lost<=?max && ?awareBoth>?fixedBoth,"PROCEED","HOLD") AS ?verdict)
+WHERE {
+ { SELECT ?criterion (COUNT(?file) AS ?cases) (SUM(IF(?t,1,0)) AS ?awareBoth)
+          (SUM(IF(?c,1,0)) AS ?maskedBoth) (SUM(IF(?f,1,0)) AS ?fixedBoth)
+          (SUM(IF(?t && !?c,1,0)) AS ?gained) (SUM(IF(!?t && ?c,1,0)) AS ?lost)
+   WHERE { ?criterion a role:GOAL_CRITERION ; r:ON_GOAL_COHORT ?group ; p:treatment ?treatment ; p:control ?control ; p:fixed_arm ?fixed .
+     ?file r:IN_GOAL_COHORT ?group ; p:commonjs ?cl ; p:module ?ml .
+     ?tr r:ON_GOAL_FILE ?file ; p:goal_arm ?treatment ; p:cjs_prediction ?tc ; p:esm_prediction ?tm .
+     ?cr r:ON_GOAL_FILE ?file ; p:goal_arm ?control ; p:cjs_prediction ?cc ; p:esm_prediction ?cm .
+     ?fr r:ON_GOAL_FILE ?file ; p:goal_arm ?fixed ; p:cjs_prediction ?fc ; p:esm_prediction ?fm .
+     BIND((?tc=?cl && ?tm=?ml) AS ?t) BIND((?cc=?cl && ?cm=?ml) AS ?c) BIND((?fc=?cl && ?fm=?ml) AS ?f)
+   } GROUP BY ?criterion }
+ ?criterion p:expected_cases ?expected ; p:minimum_gains ?min ; p:maximum_losses ?max .
+}

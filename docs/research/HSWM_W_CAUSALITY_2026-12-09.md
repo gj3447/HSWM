@@ -170,3 +170,30 @@ Test262의 두 출처에서 ES 모듈 정답은 각각 3/6→3/6, 1/4→2/4였�
 python3 -B _research/w_recovery_causality_v1/check_matched_feedback.py --cache "$WORK/source-cache" --fetch
 python3 -B _research/w_recovery_causality_v1/matched_feedback.py --cache "$WORK/source-cache" --stores "$WORK/new-matched-journals" > "$WORK/matched.jsonld"
 ```
+
+## 상위 W가 요청 목표를 수치 입력으로 읽게 한 대조
+
+직전 시험에서는 상보 위임이 ES 모듈 정답을 늘리는 동시에 같은 파일의 CommonJS 정답을 줄였다. 이번에는 두 목표를 모두 훈련한 하나의 W가 같은 원문에서 목표에 맞게 선택을 바꾸는지 물었다. 상위 정책 학습·평가에 쓰지 않았던 Test262 import 파일 10개를 원 보고서에서 조건에 맞게 모두 골라 **목표별 채점 전에** 원문과 하위 예측을 고정했다. 기존 export 10개와 Node.js 15개는 이전에 본 평가군으로 따로 집계했다. 하위 예측은 보관된 실제 응답이다. [사전 설계](../../_research/w_recovery_causality_v1/goal-conditioning-protocol.md) · [고정한 import 파일과 두 하위 예측](../../evidence/hswm_w_causality_2026-12-09/d7faf189c6ff5d9cd8d4f6623418452cb3c6cb03bf018da0ecc4cad4f4e0bf1d.json)
+
+두 조건은 같은 r8 저널에서 분기했다. 같은 16파일에 두 목표를 번갈아 제시했고, 목표 사건마다 두 위임을 한 번씩 실행해 한 관측으로 보상했다. 원문 특징·후보·탐색과 반영 예산은 같았다. 실제 요청 목표는 양쪽 사건에 들어갔다. W의 마지막 수치 좌표만 가린 조건에서는 0, 목표를 읽는 조건에서는 CommonJS −1·ES 모듈 +1이었다. 각 조건이 32회 반영해 r40에 도달했다. 평가 때에는 새 프로세스가 35파일을 목표별로 한 번씩 처리했고, 두 목표에서 자기 조건의 같은 r40과 저널 머리를 읽었다. [정책판의 필드로 인코딩하는 네이티브 계약](../operations/HSWM_LOCAL_ACTIVATION_2026-10-18.md#현재-정책에-선언한-사건-필드로-w-입력-만들기)
+
+| 평가군 | 목표 가린 W · 두 목표 모두 정답 | 목표 읽은 W · 두 목표 모두 정답 | 목표별 고정 위임 · 두 목표 모두 정답 | 두 하위 예측으로 가능한 최대 |
+|---|---:|---:|---:|---:|
+| 새 Test262 import | 1/10 | 1/10 | 1/10 | 1/10 |
+| 기존 Test262 export | 4/10 | 4/10 | 0/10 | 10/10 |
+| 기존 Node.js | 7/15 | 7/15 | 7/15 | 15/15 |
+
+우측 상한은 각 파일·목표의 정답을 미리 알고 두 하위 예측 중 맞는 것을 고를 때의 값이다. 훈련으로 선택한 기준선은 CommonJS에서 두 위임 모두 8/16이어서 사전 동점 규칙에 따라 bias를, ES 모듈에서는 bias 11/16·contextual 5/16이어서 bias를 사용했다.
+
+**새 import 평가에서는 하위 예측이 가능한 정답 범위를 제한했다.** 두 위임이 10개 모두에서 같은 예측을 냈다. 목표를 읽은 W는 CommonJS 10/10, ES 모듈 1/10이었다. 서로 반대 정답을 요구한 9개에서는 어느 위임도 ES 모듈 쪽을 맞히지 못했다. 두 원 보고서로 나눈 동시 정답은 1/6과 0/4였다. 목표 가림 대비 회복 0·회귀 0이었고 고정 위임 기준과도 동률이어서 주판정은 `HOLD`다. [판정 SPARQL](../../ontology/queries/hswm_w_syntax_2026-12-09/goal-decision.rq) · [두 위임의 정답 범위](../../ontology/queries/hswm_w_syntax_2026-12-09/goal-support.rq)
+
+**기존 평가군에서는 올바른 위임이 있어도 상위 선택이 바뀌지 않았다.** 기존 export와 Node.js의 모든 파일에서 두 위임 중 적어도 하나가 각 목표의 정답을 냈다. 목표를 읽은 W의 `contextual − bias` 점수 차이는 같은 파일에서 ES 모듈로 바꾸면 약 0.364 줄었지만, 25파일 모두 순위가 유지됐다. 가린 조건에서는 동일 파일의 두 점수가 바이트에 기록된 값까지 같았다. 판본 반영과 입력 소비는 확인됐다. 목표 좌표 하나로 위임 선택이나 정답이 회복된 사례는 이번 평가에 없었다. 다음 대조에서는 하위 후보가 적어도 한 목표의 정답을 전혀 제공하지 못한 사례와, 정답을 제공했어도 상위가 선택하지 못한 사례를 구분해야 한다.
+
+공개 영수증은 초기 학습 8회·적응 반영 64건, 평가 읽기 140건, 실제 구문 검사 118회를 담는다. 새 모델 호출·공유 W 쓰기는 각각 0회였다. 초기 시도에서 CommonJS로 채점한 관측의 평가기 이름에 `module`이 남은 것을 발견해 중단했다. 그 저널은 분석에서 제외했다. 수정 실행에서는 매 관측 객체의 평가기·목표·사건 지문을 확인한 후 새 저장소에서 진행했다. 목표별 결과는 상위 선택의 두 파서 환경에 한정되며 다른 분야 전이는 미측정이다. [표준 그래프 영수증](../../evidence/hswm_w_causality_2026-12-09/e6a88583a17b9bf5127189aaf4ea732dedc6e3e4c96bc473cdefaf8ff687f100.jsonld) · [네이티브 그래프](../../ontology/development/HSWM_GOAL_CONDITIONING_2026-12-10.v1.json)
+
+`hswm-workspace query w-syntax goal-decision`은 새 파일의 주판정, `goal-scores`는 두 목표의 개별·동시 정답, `goal-support`는 하위 예측 상한과 위임이 바뀐 수를 반환한다. `goal-learning`, `goal-readback`, `goal-baseline`은 관측·정책판·기준선 선택을 확인한다. 아래 첫 명령은 공개 원문을 재수집해 그래프·수치 결과와 대조하고, 둘째 명령은 새로운 실행 ID로 격리 실험을 반복한다. 원 저널을 보유한 관리자는 첫 명령에 `--stores`로 원 네이티브 저장소를 넘겨 전체 요청·응답·피드백 원 객체도 검증할 수 있다. 관리 아카이브 SHA-256은 `9a33cfb53508cc103d7bf115cac6fea579942fbe6a0e5127f29930c611d0332a`이다.
+
+```sh
+python3 -B _research/w_recovery_causality_v1/check_goal_conditioning.py --cache "$WORK/source-cache" --fetch
+python3 -B _research/w_recovery_causality_v1/goal_conditioning.py --cache "$WORK/source-cache" --stores "$WORK/new-goal-journals" > "$WORK/new-goal-result.jsonld"
+```

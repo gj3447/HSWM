@@ -1,0 +1,6 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+SELECT ?goal ?cases ?biasCorrect ?contextualCorrect (IF(?biasCorrect>=?contextualCorrect,"bias","contextual") AS ?branch) WHERE {
+  { SELECT ?goal (COUNT(?u) AS ?cases) (SUM(?b) AS ?biasCorrect) (SUM(?c) AS ?contextualCorrect) WHERE {
+    ?u p:goal_arm "aware" ; p:requested_goal ?goal ; p:bias_reward ?b ; p:contextual_reward ?c .
+  } GROUP BY ?goal }
+} ORDER BY ?goal

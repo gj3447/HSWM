@@ -13,18 +13,20 @@ import { contextHash } from "../../src/hswm/effect-runtime/dist/semantic-context
 const [phase, directory] = process.argv.slice(2)
 assert.ok(["warm", "fit", "audit"].includes(phase) && directory && process.argv.length === 4)
 const packet = JSON.parse(readFileSync(0, "utf8"))
-const extended = packet.profile === "export-function/v1"
+const conditioned = packet.profile === "syntax-goal/v1"
+const extended = conditioned || packet.profile === "export-function/v1"
 assert.ok(extended || packet.profile === undefined)
 const extract = extended ? (await import("./export-function-feature.mjs")).exportFeatures : null
 if (extended) assert.equal(typeof packet.exposeFeature, "boolean")
 const matched = packet.matchedMode
 if (matched !== undefined) assert.ok(phase === "fit" && extended && packet.exposeFeature && ["repeat","complement"].includes(matched))
 const audit = phase === "audit"
-assert.equal(packet.rows.length, {warm:8, fit:16, audit:extended ? 25 : 15}[phase])
-assert.equal(new Set(packet.rows.map(row => row.sha)).size, packet.rows.length)
+if (conditioned) assert.equal(typeof packet.exposeGoal,"boolean")
+assert.equal(packet.rows.length, {warm:8, fit:16, audit:conditioned ? 35 : extended ? 25 : 15}[phase])
+assert.equal(new Set(packet.rows.map(row => conditioned ? JSON.stringify([row.sha,row.requestedGoal]) : row.sha)).size, packet.rows.length)
 const branches = ["bias", "contextual"]
 const scope = "isolated-syntax-adaptation", owner = "owner:syntax-adaptation"
-const authorizationRef = "syntax-adaptation-research", schemaVersion = extended ? "syntax-export-function-v1" : "syntax-adaptation-v1"
+const authorizationRef = "syntax-adaptation-research", schemaVersion = conditioned ? "syntax-goal-conditioned-v1" : extended ? "syntax-export-function-v1" : "syntax-adaptation-v1"
 const roleRef = "hswm:semantic:role"
 const bytes = x => Buffer.from(JSON.stringify(x))
 const parse = b => JSON.parse(Buffer.from(b).toString("utf8"))
@@ -49,8 +51,8 @@ const schema = {
 }
 const schemaBytes = Either.getOrThrow(canonicalAtomV2SchemaContentBytes(schema))
 const grant = {authorizationRef, schemaVersion, schemaContentSha256:sha(schemaBytes), scopes:[scope]}
-const config = {encoderRevision:extended ? "scaled/node-export-function/v1" : "scaled/node-export-template-delegation/v1",
-  featureNames:["bias","exportInCjs","exportInsideTemplate", ...(extended ? ["directExportFunction"] : [])], alpha:1}
+const config = {encoderRevision:conditioned ? "scaled/node-syntax-goal/v1" : extended ? "scaled/node-export-function/v1" : "scaled/node-export-template-delegation/v1",
+  featureNames:["bias","exportInCjs","exportInsideTemplate", ...(extended ? ["directExportFunction"] : []), ...(conditioned ? ["goalCode"] : [])], alpha:1}
 const spec = event => ({contract:"hswm-semantic-context-spec/v1",event,mandatoryRelationUids:[],
   candidates:branches.map(id=>({id,summary:"Delegate to "+id,relationUids:["delegate:"+id]})),
   maximumContextBytes:65536,minimumConfidence:0,minimumMargin:0})
@@ -108,20 +110,25 @@ const task = Effect.gen(function* () {
   const rows = []
   for (const row of packet.rows) {
     assert.equal(Object.hasOwn(row,"observation"),!audit)
-    const goal = phase === "warm" ? "commonjs" : "module"
+    const goal = conditioned ? row.requestedGoal : phase === "warm" ? "commonjs" : "module"
+    assert.ok(["commonjs","module"].includes(goal))
+    if (conditioned && !audit) assert.equal(row.observation.goal,goal)
+    let exportInCjs = 1
     let feature = null, exposed = 0
     if (extract) {
       assert.equal(sha(Buffer.from(row.source,"utf8")),row.sha)
       feature = extract(row.source)
-      assert.equal(feature.exportInCjs,1)
+      exportInCjs = feature.exportInCjs
+      if (!conditioned) assert.equal(exportInCjs,1)
       assert.equal(feature.inside,row.inside)
       assert.equal(feature.directFunction,row.directFunction)
       exposed = packet.exposeFeature ? feature.directFunction : 0
       if (phase === "warm") assert.equal(packet.exposeFeature,false)
     }
-    const values = [1,1,row.inside, ...(feature ? [exposed] : [])]
-    const event = JSON.stringify({sourceSha256:row.sha,goal,exportInCjs:1,exportInsideTemplate:row.inside,
-      ...(feature ? {directExportFunction:exposed} : {}),recording:row.recording})
+    const goalCode = conditioned && packet.exposeGoal ? (goal === "module" ? 1 : -1) : 0
+    const values = [1,exportInCjs,row.inside, ...(feature ? [exposed] : []), ...(conditioned ? [goalCode] : [])]
+    const event = JSON.stringify({sourceSha256:row.sha,goal,exportInCjs,exportInsideTemplate:row.inside,
+      ...(feature ? {directExportFunction:exposed} : {}), ...(conditioned ? {goalCode} : {}),recording:row.recording})
     const plan = yield* prepareSemanticContext(runtime,spec(event))
     let used, calls = 0
     const http = {postJson: request => Effect.sync(()=>{
@@ -139,19 +146,28 @@ const task = Effect.gen(function* () {
       return bytes({choices:[{message:{content:JSON.stringify({prediction:used.prediction,uncertainty:"recorded lower:"+used.trace})}}]})
     })}
     const selection = {policyKey:key("policy:upper",revision),mode:audit?"EXPLOIT":"EXPLORE",
-      features:{encoderRevision:config.encoderRevision,eventSha256:contextHash(event),values}}
+      features:conditioned ? "EVENT_FIELDS" : {encoderRevision:config.encoderRevision,eventSha256:contextHash(event),values}}
     const cell = {base_url:"https://fixture.invalid/v1",model:"ARCHIVED_DELEGATE",max_tokens:128}
     if (matched) {
       const pair = yield* executeMatchedActivations(runtime,plan,selection,matched,cell,http)
       assert.equal(calls,2)
       const observation = yield* runtime.stageContent("application/vnd.hswm.matched-binary-observation-v1+json",bytes({
         contract:"hswm-matched-binary-observation/v1", planSha256:plan.planSha256, eventSha256:contextHash(event),
-        output:row.observation.pass ? "1" : "0", evaluator:"node:v24.20.0:--check:module"
+        output:row.observation.pass ? "1" : "0", evaluator:"node:v24.20.0:--check:"+row.observation.goal
       }))
+      if (conditioned) {
+        const measured = parse(yield* runtime.readContent(observation))
+        assert.equal(measured.evaluator,"node:v24.20.0:--check:"+goal)
+        assert.equal(measured.eventSha256,contextHash(event))
+      }
       const feedback = {mode:matched, first:pair.first.trace.traceContent, second:pair.second.trace.traceContent, observation}
       const proposal = yield* prepareMatchedActivationLearning(runtime,plan,feedback,target(revision+1))
       const slots = [pair.first,pair.second].map((ex,i)=>{
         const b=ex.selection.candidateId, lower=row.forecasts[b]
+        if (conditioned) {
+          assert.equal(ex.selection.featureSource,"EVENT_FIELDS")
+          assert.deepEqual(ex.selection.features.values,values)
+        }
         assert.equal(ex.trace.prediction,lower.prediction)
         assert.equal(ex.trace.uncertainty,"recorded lower:"+lower.trace)
         assert.equal(proposal.observations[i].candidateId,b)
@@ -163,7 +179,7 @@ const task = Effect.gen(function* () {
       assert.deepEqual(commit.receipt.commit.receipt.writeSet,[key("policy:upper",revision+1)])
       const updated = yield* inspect(revision+1)
       assert.equal(updated.feedbackSha256,proposal.outcomeContent.sha256)
-      rows.push({sha:row.sha, revision, policy:pair.first.selection.policyContent.sha256, values,
+      rows.push({sha:row.sha, ...(conditioned ? {requestedGoal:goal} : {}), revision, policy:pair.first.selection.policyContent.sha256, values,
         scores:pair.first.selection.scores.map(({candidateId,score})=>({candidateId,score})), slots, plan:plan.planSha256,
         oracle:row.observation.goal, observedPass:row.observation.pass, measurement:observation.sha256,
         feedback:updated.feedbackSha256, successor:updated.policySha256})
@@ -178,7 +194,11 @@ const task = Effect.gen(function* () {
     const originalRequest = parse(yield* runtime.readContent(stored.requestContent))
     assert.deepEqual(originalRequest.assembly.selection.policyKey,selection.policyKey)
     assert.equal(originalRequest.assembly.selection.policyContent.sha256,execution.selection.policyContent.sha256)
-    const result = {sha:row.sha,revision,policy:execution.selection.policyContent.sha256,
+    if (conditioned) {
+      assert.equal(execution.selection.featureSource,"EVENT_FIELDS")
+      assert.deepEqual(execution.selection.features.values,values)
+    }
+    const result = {sha:row.sha,...(conditioned ? {requestedGoal:goal} : {}),revision,policy:execution.selection.policyContent.sha256,
       branch:execution.selection.candidateId,prediction:trace.prediction,lowerTrace:used.trace,
       inputTrace:used.upperTrace,upperTrace:trace.traceContent.sha256,request:stored.requestContent.sha256,
       ...(feature ? {values,measuredFunction:feature.directFunction,

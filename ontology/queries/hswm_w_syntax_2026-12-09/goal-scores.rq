@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort ?arm (COUNT(?file) AS ?cases) (SUM(IF(?c=?cl,1,0)) AS ?commonjs)
+       (SUM(IF(?m=?ml,1,0)) AS ?module) (SUM(IF(?c=?cl && ?m=?ml,1,0)) AS ?both)
+       (SUM(IF(?cl!=?ml,1,0)) AS ?oppositeLabels) (SUM(IF(?cl!=?ml && ?c=?cl && ?m=?ml,1,0)) AS ?bothOnOpposite)
+WHERE {
+  ?forecast r:ON_GOAL_FILE ?file ; p:goal_arm ?arm ; p:cjs_prediction ?c ; p:esm_prediction ?m .
+  ?file r:IN_GOAL_COHORT/p:cohort ?cohort ; p:commonjs ?cl ; p:module ?ml .
+} GROUP BY ?cohort ?arm ORDER BY ?cohort ?arm

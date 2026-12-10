@@ -1458,6 +1458,30 @@
         {
           "id": "matched-decision",
           "path": "ontology/queries/hswm_w_syntax_2026-12-09/matched-decision.rq"
+        },
+        {
+          "id": "goal-scores",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/goal-scores.rq"
+        },
+        {
+          "id": "goal-decision",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/goal-decision.rq"
+        },
+        {
+          "id": "goal-readback",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/goal-readback.rq"
+        },
+        {
+          "id": "goal-learning",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/goal-learning.rq"
+        },
+        {
+          "id": "goal-baseline",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/goal-baseline.rq"
+        },
+        {
+          "id": "goal-support",
+          "path": "ontology/queries/hswm_w_syntax_2026-12-09/goal-support.rq"
         }
       ],
       "shapes": [
@@ -1465,7 +1489,8 @@
         "ontology/queries/hswm_w_syntax_2026-12-09/shapes.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/adaptation-shapes.ttl",
         "ontology/queries/hswm_w_syntax_2026-12-09/export-feature-shapes.ttl",
-        "ontology/queries/hswm_w_syntax_2026-12-09/matched-shapes.ttl"
+        "ontology/queries/hswm_w_syntax_2026-12-09/matched-shapes.ttl",
+        "ontology/queries/hswm_w_syntax_2026-12-09/goal-shapes.ttl"
       ],
       "anchor_routes": [
         {
@@ -1494,6 +1519,11 @@
           "id": "matched-feedback",
           "bundle": "ontology/development/HSWM_MATCHED_FEEDBACK_2026-12-10.v1.json",
           "sha256": "f89b508d26e47466f2e56f38b1a74f70d4bff40fdc01ccda3e8cf3451e5d170e"
+        },
+        {
+          "id": "goal-conditioning",
+          "bundle": "ontology/development/HSWM_GOAL_CONDITIONING_2026-12-10.v1.json",
+          "sha256": "494757f507b181d74cb8deb9ee8499593759c473a16c705afe93e45381ebe3f8"
         }
       ]
     },

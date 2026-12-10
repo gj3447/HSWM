@@ -1,0 +1,7 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?arm ?goal ?case ?code ?label ?feedback ?rev ?before ?after WHERE {
+  ?u r:PRIOR_GOAL_POLICY ?p ; r:NEXT_GOAL_POLICY ?n ; p:goal_arm ?arm ; p:requested_goal ?goal ;
+     p:source_sha256 ?case ; p:goal_code ?code ; p:observed_pass ?label ; p:feedback_sha256 ?feedback .
+  ?p p:revision ?rev ; p:policy_sha256 ?before . ?n p:policy_sha256 ?after .
+} ORDER BY ?arm ?rev

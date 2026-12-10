@@ -1,0 +1,38 @@
+@prefix g: <urn:hswm:goal-conditioning:shape:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+g:Root a sh:NodeShape ; sh:targetClass role:GOAL_ROOT ;
+ sh:property [ sh:path r:HAS_GOAL_UPDATE ; sh:class role:GOAL_UPDATE ; sh:minCount 72 ; sh:maxCount 72 ],
+             [ sh:path r:HAS_GOAL_READ ; sh:class role:GOAL_READ ; sh:minCount 70 ; sh:maxCount 70 ],
+             [ sh:path r:USES_GOAL_CRITERION ; sh:class role:GOAL_CRITERION ; sh:minCount 1 ; sh:maxCount 1 ] .
+g:Read a sh:NodeShape ; sh:targetClass role:GOAL_READ ;
+ sh:property [ sh:path r:READ_GOAL_POLICY ; sh:class role:GOAL_POLICY ; sh:minCount 1 ; sh:maxCount 1 ],
+             [ sh:path (r:READ_GOAL_POLICY p:policy_sha256) ; sh:equals p:read_digest ],
+             [ sh:path (r:ON_GOAL_FILE p:source_sha256) ; sh:equals p:source_sha256 ],
+             [ sh:path p:cjs_request ; sh:disjoint p:esm_request ] ;
+ sh:or ( [ sh:property [ sh:path p:goal_arm ; sh:hasValue "aware" ],[ sh:path p:cjs_code ; sh:hasValue -1 ],[ sh:path p:esm_code ; sh:hasValue 1 ] ]
+         [ sh:property [ sh:path p:goal_arm ; sh:hasValue "masked" ],[ sh:path p:cjs_code ; sh:hasValue 0 ],[ sh:path p:esm_code ; sh:hasValue 0 ] ] ) .
+g:File a sh:NodeShape ; sh:targetClass role:GOAL_FILE ;
+ sh:property [ sh:path [ sh:inversePath r:ON_GOAL_FILE ] ; sh:minCount 5 ; sh:maxCount 5 ],
+             [ sh:path ([ sh:inversePath r:ON_GOAL_FILE ] p:goal_arm) ; sh:minCount 5 ;
+               sh:in ("aware" "masked" "goal-fixed" "bias" "contextual") ] .
+g:Update a sh:NodeShape ; sh:targetClass role:GOAL_UPDATE ;
+ sh:property [ sh:path (r:PRIOR_GOAL_POLICY p:policy_sha256) ; sh:equals p:prior_digest ],
+             [ sh:path (r:NEXT_GOAL_POLICY p:policy_sha256) ; sh:equals p:next_digest ] .
+g:Criterion a sh:NodeShape ; sh:targetClass role:GOAL_CRITERION ;
+ sh:property [ sh:path r:OWNED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1 ] .
+
+g:TrainingLabel a sh:NodeShape ; sh:targetClass role:GOAL_UPDATE ;
+ sh:property [ sh:path r:TRAINED_GOAL_FILE ; sh:class role:GOAL_TRAIN_FILE ; sh:minCount 1 ; sh:maxCount 1 ],
+             [ sh:path (r:TRAINED_GOAL_FILE p:source_sha256) ; sh:equals p:source_sha256 ] ;
+ sh:or ( [ sh:property [ sh:path p:requested_goal ; sh:hasValue "commonjs" ],
+                       [ sh:path (r:TRAINED_GOAL_FILE p:commonjs) ; sh:equals p:observed_pass ] ]
+         [ sh:property [ sh:path p:requested_goal ; sh:hasValue "module" ],
+                       [ sh:path (r:TRAINED_GOAL_FILE p:module) ; sh:equals p:observed_pass ] ] ) ;
+ sh:or ( [ sh:property [ sh:path p:goal_arm ; sh:in ("base" "masked") ], [ sh:path p:goal_code ; sh:hasValue 0 ] ]
+         [ sh:property [ sh:path p:goal_arm ; sh:hasValue "aware" ], [ sh:path p:requested_goal ; sh:hasValue "commonjs" ],
+                       [ sh:path p:goal_code ; sh:hasValue -1 ] ]
+         [ sh:property [ sh:path p:goal_arm ; sh:hasValue "aware" ], [ sh:path p:requested_goal ; sh:hasValue "module" ],
+                       [ sh:path p:goal_code ; sh:hasValue 1 ] ] ) .

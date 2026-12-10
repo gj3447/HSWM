@@ -1,0 +1,13 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+SELECT ?cohort (COUNT(?file) AS ?cases) (SUM(IF(?cCan && ?mCan,1,0)) AS ?bothPossible)
+       (SUM(IF(?cCan,0,1)) AS ?cjsUnavailable) (SUM(IF(?mCan,0,1)) AS ?esmUnavailable)
+       (SUM(IF(?ab!=?am,1,0)) AS ?awareSwitches) (SUM(IF(?mb!=?mm,1,0)) AS ?maskedSwitches)
+WHERE {
+  ?file r:IN_GOAL_COHORT/p:cohort ?cohort ; p:commonjs ?cl ; p:module ?ml .
+  ?b r:ON_GOAL_FILE ?file ; p:goal_arm "bias" ; p:cjs_prediction ?bp ; p:esm_prediction ?bm .
+  ?c r:ON_GOAL_FILE ?file ; p:goal_arm "contextual" ; p:cjs_prediction ?cp ; p:esm_prediction ?cm .
+  ?a r:ON_GOAL_FILE ?file ; p:goal_arm "aware" ; p:cjs_branch ?ab ; p:esm_branch ?am .
+  ?m r:ON_GOAL_FILE ?file ; p:goal_arm "masked" ; p:cjs_branch ?mb ; p:esm_branch ?mm .
+  BIND((?bp=?cl || ?cp=?cl) AS ?cCan) BIND((?bm=?ml || ?cm=?ml) AS ?mCan)
+} GROUP BY ?cohort ORDER BY ?cohort

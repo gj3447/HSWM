@@ -30,6 +30,50 @@ def verify(data, splits):
          "Inputs or budgets differ")
 
 
+def verify_batch_objects(read,h,arm,expected_event,feature_source=None):
+    policy=read(h["policy"])
+    expected=copy.deepcopy(policy); expected["feedbackSha256"]=h["feedback"]
+    feedback=read(h["feedback"]); observation=read(h["measurement"])
+    need(feedback["contract"]=="hswm-matched-activation-feedback/v1" and feedback["mode"]==arm
+         and feedback["parentContent"]["sha256"]==h["policy"] and feedback["observation"]["sha256"]==h["measurement"] and
+         feedback["planSha256"]==observation["planSha256"]==h["plan"] and
+         observation["output"]==str(int(h["observedPass"])) and observation["evaluator"]=="node:v24.20.0:--check:"+expected_event["goal"],
+         "Measurement or parent mismatch")
+    backend=None
+    for i,s in enumerate(h["slots"]):
+        trace=read(s["upperTrace"]); req=read(s["request"]); response=read(trace["responseContent"]["sha256"])
+        wire=read(s["wireRequest"]); reply=read(s["wireResponse"])
+        cfg={k:v for k,v in wire.items() if k!="messages"}
+        stamped=req["assembly"]["selection"]
+        payload=req["assembly"]["payload"]
+        event=json.loads(payload["event"])
+        need(stamped["policyContent"]["sha256"]==h["policy"] and stamped["policyKey"]==feedback["policyKey"]
+             and stamped["policyKey"]["revisionId"]==h["revision"] and stamped["matchedMode"]==arm
+             and stamped["slot"]==i+1 and stamped["firstTrace"]==(None if i==0 else h["slots"][0]["upperTrace"])
+             and stamped["naturalCandidateId"]==h["slots"][0]["branch"] and stamped["candidateId"]==s["branch"]
+             and stamped["features"]["values"]==h["values"] and stamped["features"]["eventSha256"]==observation["eventSha256"]
+             and event==expected_event and stamped.get("featureSource")==feature_source,
+             "Selection or native event mismatch")
+        need(trace["requestContent"]["sha256"]==s["request"] and trace["executionId"]==req["executionId"]==s["executionId"]
+             and trace["transport"]["request"]["sha256"]==s["wireRequest"] and trace["transport"]["response"]["sha256"]==s["wireResponse"]
+             and feedback[("first","second")[i]]["sha256"]==s["upperTrace"] and req["presentation"]=="execution_tail"
+             and wire["messages"]==[{"role":"user","content":req["prompt"]}] and json.loads(req["prompt"].split("\n")[1])==payload
+             and json.loads(reply["choices"][0]["message"]["content"])==response and response["prediction"]==trace["prediction"]==s["prediction"]
+             and response["uncertainty"]==trace["uncertainty"]=="recorded lower:"+s["lowerTrace"]
+             and feedback["observations"][i]==dict(executionId=s["executionId"],candidateId=s["branch"],prediction=s["prediction"],reward=s["reward"]),
+             "Execution/response or feedback not bound to this slot")
+        fixture=(cfg,trace["backendConfigurationSha256"])
+        if backend is not None:need(backend==fixture,"Matched backend differs")
+        backend=fixture
+        candidate=next(a for a in expected["arms"] if a["candidateId"]==s["branch"])
+        candidate["observations"]+=1
+        for j,v in enumerate(h["values"]):
+            candidate["b"][j]+=v*s["reward"]
+            for k,w in enumerate(h["values"]):
+                candidate["a"][j][k]+=v*w
+    need(expected==read(h["successor"]),"Wrong numerical update or lost feedback at successor")
+
+
 def check_private(data,root,splits):
     samples={r["sha"]:r for group in splits[:4] for r in group}
     parents,children=set(),set()
@@ -45,49 +89,10 @@ def check_private(data,root,splits):
                 chosen,event,policy=verify_trace(read,h)
                 if phase=="warm":verify_successor(read,h,chosen,event,policy)
                 continue
-            policy=read(h["policy"])
-            expected=copy.deepcopy(policy); expected["feedbackSha256"]=h["feedback"]
-            feedback=read(h["feedback"]); observation=read(h["measurement"])
-            need(feedback["contract"]=="hswm-matched-activation-feedback/v1" and feedback["mode"]==arm
-                 and feedback["parentContent"]["sha256"]==h["policy"] and feedback["observation"]["sha256"]==h["measurement"] and
-                 feedback["planSha256"]==observation["planSha256"]==h["plan"] and
-                 observation["output"]==str(int(h["observedPass"])) and observation["evaluator"]=="node:v24.20.0:--check:module",
-                 "Measurement or parent mismatch")
-            backend=None
-            for i,s in enumerate(h["slots"]):
-                trace=read(s["upperTrace"]); req=read(s["request"]); response=read(trace["responseContent"]["sha256"])
-                wire=read(s["wireRequest"]); reply=read(s["wireResponse"])
-                cfg={k:v for k,v in wire.items() if k!="messages"}
-                stamped=req["assembly"]["selection"]
-                payload=req["assembly"]["payload"]
-                event=json.loads(payload["event"])
-                original=samples[h["sha"]]
-                need(stamped["policyContent"]["sha256"]==h["policy"] and stamped["policyKey"]==feedback["policyKey"]
-                     and stamped["policyKey"]["revisionId"]==h["revision"] and stamped["matchedMode"]==arm
-                     and stamped["slot"]==i+1 and stamped["firstTrace"]==(None if i==0 else h["slots"][0]["upperTrace"])
-                     and stamped["naturalCandidateId"]==h["slots"][0]["branch"] and stamped["candidateId"]==s["branch"]
-                     and stamped["features"]["values"]==h["values"] and stamped["features"]["eventSha256"]==observation["eventSha256"]
-                     and event==dict(sourceSha256=h["sha"],goal="module",exportInCjs=1,exportInsideTemplate=original["inside"],
-                                     directExportFunction=original["directFunction"],recording=original["recording"]),
-                     "Selection or native event mismatch")
-                need(trace["requestContent"]["sha256"]==s["request"] and trace["executionId"]==req["executionId"]==s["executionId"]
-                     and trace["transport"]["request"]["sha256"]==s["wireRequest"] and trace["transport"]["response"]["sha256"]==s["wireResponse"]
-                     and feedback[("first","second")[i]]["sha256"]==s["upperTrace"] and req["presentation"]=="execution_tail"
-                     and wire["messages"]==[{"role":"user","content":req["prompt"]}] and json.loads(req["prompt"].split("\n")[1])==payload
-                     and json.loads(reply["choices"][0]["message"]["content"])==response and response["prediction"]==trace["prediction"]==s["prediction"]
-                     and response["uncertainty"]==trace["uncertainty"]=="recorded lower:"+s["lowerTrace"]
-                     and feedback["observations"][i]==dict(executionId=s["executionId"],candidateId=s["branch"],prediction=s["prediction"],reward=s["reward"]),
-                     "Execution/response or feedback not bound to this slot")
-                fixture=(cfg,trace["backendConfigurationSha256"])
-                if backend is not None:need(backend==fixture,"Matched backend differs")
-                backend=fixture
-                candidate=next(a for a in expected["arms"] if a["candidateId"]==s["branch"])
-                candidate["observations"]+=1
-                for j,v in enumerate(h["values"]):
-                    candidate["b"][j]+=v*s["reward"]
-                    for k,w in enumerate(h["values"]):
-                        candidate["a"][j][k]+=v*w
-            need(expected==read(h["successor"]),"Wrong numerical update or lost feedback at successor")
+            original=samples[h["sha"]]
+            event=dict(sourceSha256=h["sha"],goal="module",exportInCjs=1,exportInsideTemplate=original["inside"],
+                       directExportFunction=original["directFunction"],recording=original["recording"])
+            verify_batch_objects(read,h,arm,event)
     need(len(parents)==1 and len(children)==5 and parents.isdisjoint(children),"Missing worker witnesses")
 
 

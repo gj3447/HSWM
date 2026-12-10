@@ -1,0 +1,376 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:evidence-selection:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:evidence-selection:v1:run",
+  "@type": "prov:Activity",
+  "prov:used": [
+    {
+      "@id": "urn:sha256:57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66"
+    },
+    {
+      "@id": "urn:sha256:a276de7060e8ca672b0f0ae59a07527d63fbeee3c8d90d66ae96bb59def92017"
+    },
+    {
+      "@id": "urn:sha256:1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65"
+    },
+    {
+      "@id": "urn:sha256:6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d"
+    }
+  ],
+  "sourceRevision": "06f54aa6163ff65d938ecdc4e4400e5255b3ea0c",
+  "protocolSha256": "a276de7060e8ca672b0f0ae59a07527d63fbeee3c8d90d66ae96bb59def92017",
+  "receiptSha256": "57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66",
+  "studySha256": "eac880854c448982c3d283d928770b056b7f1d75143020b79822b1773fc9e6cb",
+  "selectorSha256": "9695665774127b1d91841e747c5ad10c96ca8f77d8b6374e8c0f1017515bc20f",
+  "scope": "ROOT_OPERATOR_AND_ASSEMBLED_PROMPT_ON_THREE_ARCHIVED_QUESTIONS",
+  "newModelCalls": 0,
+  "sharedWrites": 0,
+  "updates": [
+    {
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-update-0"
+      },
+      "caseId": "train-luma-cargo",
+      "prior": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "successor": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+      "reward": 0,
+      "outcomeSha256": "be4ab3ee3914850a7a286b52139c75ea58be53abde91d748f566e093694f773a",
+      "traceSha256": "72fbc638bc6e64e4522c5e98b30f940f78a313fbd88ec672d2797721b9962b71"
+    },
+    {
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-update-1"
+      },
+      "caseId": "train-neri-signal",
+      "prior": "725a19449b10e47d1f3485ad567ae64583fada84dda3b93832b472b6ce00ecf3",
+      "successor": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "reward": 0,
+      "outcomeSha256": "1175f188090a58e37e6f884612d101fcf84673ddbf7f468e6eafdbcb706a1e94",
+      "traceSha256": "3dffe29dda2675f060bb2809d7242f7489a8d3c16462b79e553c63d91635b788"
+    }
+  ],
+  "selections": [
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-luma-signal-frozen-EXPLOIT",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0"
+      },
+      "caseId": "test-luma-signal",
+      "arm": "frozen",
+      "mode": "EXPLOIT",
+      "revision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "candidate": "direct",
+      "planSha256": "58bf04aeffeec9ecfee2ae1dc0bb63f4863c4b2a6ee25522401536ed46809bbc",
+      "featureSha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "b4fdd7e999ff3b1474bc76264dab287a478b77c599e24503a829151afa96f3c8",
+      "promptSha256": "7f900b8c943f406b93ff8d4a656d70d2f7b231968c9106719a9a2efc33b2abaa",
+      "originalTraceSha256": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d",
+      "originalRequestSha256": "8c49af1f9bb9f7d253ec22fea2d7a5da5a45fb84149a8e216b7e27c06381078b"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-luma-signal-frozen-EXPLORE",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0"
+      },
+      "caseId": "test-luma-signal",
+      "arm": "frozen",
+      "mode": "EXPLORE",
+      "revision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "candidate": "direct",
+      "planSha256": "58bf04aeffeec9ecfee2ae1dc0bb63f4863c4b2a6ee25522401536ed46809bbc",
+      "featureSha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "af99e2b1b52f5decb594006727d45462f321e706f4b64e3f140a9b1399ccc993",
+      "promptSha256": "b74baeec283e210eff1a00ea42c3af4eb35fd5ffaa3d7fa6d37b3fd62d12ac82",
+      "originalTraceSha256": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d",
+      "originalRequestSha256": "8c49af1f9bb9f7d253ec22fea2d7a5da5a45fb84149a8e216b7e27c06381078b"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-neri-cargo-frozen-EXPLOIT",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0"
+      },
+      "caseId": "test-neri-cargo",
+      "arm": "frozen",
+      "mode": "EXPLOIT",
+      "revision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "candidate": "direct",
+      "planSha256": "4a7b9948d82c8416fec9556cbce6556f40dab07a4abb4c5c58348678d7ec1d0a",
+      "featureSha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "27ce806121409161deb94fab39df588fc1be6a7d7e44b19553194e4da741355e",
+      "promptSha256": "9ad6b4c4cc2739791d1b8564571c9c153c5e72ff66bb64134e31acd78f7fe7c2",
+      "originalTraceSha256": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede",
+      "originalRequestSha256": "deda93e42469f663c902af4df495bba053186da8f846dfef7e5d103a95fb791f"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-neri-cargo-frozen-EXPLORE",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0"
+      },
+      "caseId": "test-neri-cargo",
+      "arm": "frozen",
+      "mode": "EXPLORE",
+      "revision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "candidate": "direct",
+      "planSha256": "4a7b9948d82c8416fec9556cbce6556f40dab07a4abb4c5c58348678d7ec1d0a",
+      "featureSha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "433d99e2775f7a73f39445e059e2c41d37c2592f0d28d07705f671fc1325c944",
+      "promptSha256": "92fe5f8225617a3717e2d4ca464b86cb6ec7727d2e23142fdf8be581c359b753",
+      "originalTraceSha256": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede",
+      "originalRequestSha256": "deda93e42469f663c902af4df495bba053186da8f846dfef7e5d103a95fb791f"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-missing-frozen-EXPLOIT",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0"
+      },
+      "caseId": "test-missing",
+      "arm": "frozen",
+      "mode": "EXPLOIT",
+      "revision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "candidate": "direct",
+      "planSha256": "774ccd28d46b533ef2d186af6942aeea8305f1ebb6d03b280b956185a09435aa",
+      "featureSha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "1e5dbc2de60cba681174af6bed8948bd7ea24d36567db39e2ed2813a6d075e8a",
+      "promptSha256": "200c63ac8b9faa76fcfbc6e4799a9afa193fa752b19bad2191b7ccdb93b4236a",
+      "originalTraceSha256": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a",
+      "originalRequestSha256": "3180239a1720ceb047b9e860e39d74a4b39df34859f7b4c0ef64fdc187a9cf4a"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-missing-frozen-EXPLORE",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0"
+      },
+      "caseId": "test-missing",
+      "arm": "frozen",
+      "mode": "EXPLORE",
+      "revision": 0,
+      "policySha256": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+      "candidate": "direct",
+      "planSha256": "774ccd28d46b533ef2d186af6942aeea8305f1ebb6d03b280b956185a09435aa",
+      "featureSha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "ccfdb4b0d4fc59ce689d62104cc5ec71a54ef256a6cc3b8a3df096e5a72b0712",
+      "promptSha256": "2ea1ea0a25ee4f5405d713c4067f33aeb88f8b9def08e47cf76986fa12971df9",
+      "originalTraceSha256": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a",
+      "originalRequestSha256": "3180239a1720ceb047b9e860e39d74a4b39df34859f7b4c0ef64fdc187a9cf4a"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-luma-signal-trained-EXPLOIT",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0"
+      },
+      "caseId": "test-luma-signal",
+      "arm": "trained",
+      "mode": "EXPLOIT",
+      "revision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "candidate": "direct",
+      "planSha256": "fa2ba1da662a791bd1c25263af85ed7bde3c3c48951e5f3fb26fa9137fc4384c",
+      "featureSha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "6c818b0011b3b0653422387e6caa0a2a26dc7cade7ad6381de7f1ef6da52b370",
+      "promptSha256": "6a58d83bdd488ec67d34833efc12efd031e25099221388faaf4d14019e5c7e0f",
+      "originalTraceSha256": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8",
+      "originalRequestSha256": "fde1f0bbf817e07238ce0ee62d35c5ddda5c572fd0e793d02b47fb5583f3d446"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-luma-signal-trained-EXPLORE",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0"
+      },
+      "caseId": "test-luma-signal",
+      "arm": "trained",
+      "mode": "EXPLORE",
+      "revision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "candidate": "chain",
+      "planSha256": "fa2ba1da662a791bd1c25263af85ed7bde3c3c48951e5f3fb26fa9137fc4384c",
+      "featureSha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "3ad10954b30e6abe46ea3170385493f3a6c297284038bdb9effcd885d4d0c274",
+      "promptSha256": "0bc26a1c1beeb341229d3d420916273a278d8826b0b24ac2c7108f588a4525e7",
+      "originalTraceSha256": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8",
+      "originalRequestSha256": "fde1f0bbf817e07238ce0ee62d35c5ddda5c572fd0e793d02b47fb5583f3d446"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-neri-cargo-trained-EXPLOIT",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0"
+      },
+      "caseId": "test-neri-cargo",
+      "arm": "trained",
+      "mode": "EXPLOIT",
+      "revision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "candidate": "direct",
+      "planSha256": "9c6bd6ad15cd256f5e1a43a11ed4535f43f613320295e337edc02775a5cd10d0",
+      "featureSha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "7f8e0c8bdb1aa866d2248a256ccb8e344cfa7a8da2889d54cbe2e465d7fd8623",
+      "promptSha256": "5753270ba89f5f65b2aeb67ac7bd97144b2d6a866b0781cebdf4f9a84ebe7b65",
+      "originalTraceSha256": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84",
+      "originalRequestSha256": "09479edaf137aeb33a3405d334e9873ef48c0a150dc166c84c1269f9452e8225"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-neri-cargo-trained-EXPLORE",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0"
+      },
+      "caseId": "test-neri-cargo",
+      "arm": "trained",
+      "mode": "EXPLORE",
+      "revision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "candidate": "chain",
+      "planSha256": "9c6bd6ad15cd256f5e1a43a11ed4535f43f613320295e337edc02775a5cd10d0",
+      "featureSha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "ea76587c60c7680e15e355cd936d5472fe1a83d683eddae605fd2d28a84adcbc",
+      "promptSha256": "77ddda611fde0e05f75bd7f752a33927af0046471c99c1496f4edff5a7932c63",
+      "originalTraceSha256": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84",
+      "originalRequestSha256": "09479edaf137aeb33a3405d334e9873ef48c0a150dc166c84c1269f9452e8225"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-missing-trained-EXPLOIT",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0"
+      },
+      "caseId": "test-missing",
+      "arm": "trained",
+      "mode": "EXPLOIT",
+      "revision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "candidate": "direct",
+      "planSha256": "e644f5a72fe4f9cc19d6a96a75aac1cceaf8acb761ff72fe2a1385b88f7df1d3",
+      "featureSha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "276d8919ed45c30512fc35d32156117a889040fbba0f76f99857012c9be981e6",
+      "promptSha256": "a21e856e13f2068ed6c221d3870d4f8e600ae5a90cf151174dbdce9e4cdfc229",
+      "originalTraceSha256": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87",
+      "originalRequestSha256": "210388a63be2add2d1968f453f61f84528c77ef25e074cadada4b71ad4b110ed"
+    },
+    {
+      "@id": "urn:hswm:evidence-selection:v1:test-missing-trained-EXPLORE",
+      "@type": "Selection",
+      "prov:wasDerivedFrom": {
+        "@id": "urn:hswm:kg:node:sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0"
+      },
+      "caseId": "test-missing",
+      "arm": "trained",
+      "mode": "EXPLORE",
+      "revision": 2,
+      "policySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+      "candidate": "chain",
+      "planSha256": "e644f5a72fe4f9cc19d6a96a75aac1cceaf8acb761ff72fe2a1385b88f7df1d3",
+      "featureSha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+      "scopeSha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+      "scoreSha256": "1907754da174bc8ff541ccbb3b20426aaa57c7271550556d680ecbf9d9bc99b5",
+      "promptSha256": "440c8799f14bfa23218b53197c342fb583efcd156148aebbddfca897471ab3e8",
+      "originalTraceSha256": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87",
+      "originalRequestSha256": "210388a63be2add2d1968f453f61f84528c77ef25e074cadada4b71ad4b110ed"
+    }
+  ],
+  "conditions": [
+    {
+      "arm": "frozen",
+      "mode": "EXPLOIT",
+      "cases": 3,
+      "chain": 0,
+      "meanGapMin": -0.19206453294727494,
+      "meanGapMax": -0.19201407171301138,
+      "scoreGapMin": -0.19206453294727494,
+      "scoreGapMax": -0.19201407171301138
+    },
+    {
+      "arm": "frozen",
+      "mode": "EXPLORE",
+      "cases": 3,
+      "chain": 0,
+      "meanGapMin": -0.19206453294727494,
+      "meanGapMax": -0.19201407171301138,
+      "scoreGapMin": -0.192064532947275,
+      "scoreGapMax": -0.19201407171301121
+    },
+    {
+      "arm": "trained",
+      "mode": "EXPLOIT",
+      "cases": 3,
+      "chain": 0,
+      "meanGapMin": -0.13761230052637324,
+      "meanGapMax": -0.137559796510831,
+      "scoreGapMin": -0.13761230052637324,
+      "scoreGapMax": -0.137559796510831
+    },
+    {
+      "arm": "trained",
+      "mode": "EXPLORE",
+      "cases": 3,
+      "chain": 3,
+      "meanGapMin": -0.13761230052637324,
+      "meanGapMax": -0.137559796510831,
+      "scoreGapMin": 0.07371256487881372,
+      "scoreGapMax": 0.07376506889435608
+    }
+  ],
+  "contrasts": [
+    {
+      "controlArm": "frozen",
+      "controlMode": "EXPLOIT",
+      "treatmentArm": "trained",
+      "treatmentMode": "EXPLOIT",
+      "toChain": 0,
+      "toDirect": 0,
+      "same": 3
+    },
+    {
+      "controlArm": "frozen",
+      "controlMode": "EXPLORE",
+      "treatmentArm": "trained",
+      "treatmentMode": "EXPLORE",
+      "toChain": 3,
+      "toDirect": 0,
+      "same": 0
+    },
+    {
+      "controlArm": "frozen",
+      "controlMode": "EXPLOIT",
+      "treatmentArm": "frozen",
+      "treatmentMode": "EXPLORE",
+      "toChain": 0,
+      "toDirect": 0,
+      "same": 3
+    },
+    {
+      "controlArm": "trained",
+      "controlMode": "EXPLOIT",
+      "treatmentArm": "trained",
+      "treatmentMode": "EXPLORE",
+      "toChain": 3,
+      "toDirect": 0,
+      "same": 0
+    }
+  ]
+}

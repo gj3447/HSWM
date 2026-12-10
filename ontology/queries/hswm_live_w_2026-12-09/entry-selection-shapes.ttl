@@ -1,0 +1,41 @@
+@prefix s: <urn:hswm:evidence-selection:shape:> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+s:Replay a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-evidence-selection> ;
+  sh:class role:ENTRY_REPLAY ;
+  sh:property [ sh:path r:HAS_CONDITION ; sh:class role:ENTRY_CONDITION ; sh:minCount 4 ; sh:maxCount 4 ],
+    [ sh:path r:HAS_CONTRAST ; sh:class role:ENTRY_CONTRAST ; sh:minCount 4 ; sh:maxCount 4 ],
+    [ sh:path p:new_model_calls ; sh:hasValue 0 ; sh:maxCount 1 ],
+    [ sh:path p:shared_writes ; sh:hasValue 0 ; sh:maxCount 1 ] .
+
+s:Selection a sh:NodeShape ; sh:targetClass role:ENTRY_SELECTION ;
+  sh:property [ sh:path r:IN_CONDITION ; sh:class role:ENTRY_CONDITION ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path r:DERIVED_FROM ; sh:class role:LIVE_HOP ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path p:candidate ; sh:in ("direct" "chain") ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path (r:IN_CONDITION p:policy_arm) ; sh:equals p:policy_arm ],
+    [ sh:path (r:DERIVED_FROM p:trace_sha256) ; sh:equals p:trace_sha256 ],
+    [ sh:path (r:DERIVED_FROM p:policy_digest) ; sh:equals p:policy_digest ],
+    [ sh:path (r:DERIVED_FROM p:policy_revision) ; sh:equals p:policy_revision ],
+    [ sh:path (r:DERIVED_FROM [sh:inversePath r:HAS_HOP] r:ON_CASE p:case_id) ; sh:equals p:case_id ],
+    [ sh:path (r:DERIVED_FROM [sh:inversePath r:HAS_HOP] r:USES_ARM p:arm) ; sh:equals p:policy_arm ] .
+
+s:Condition a sh:NodeShape ; sh:targetClass role:ENTRY_CONDITION ;
+  sh:property [ sh:path [ sh:inversePath r:IN_CONDITION ] ; sh:minCount 3 ; sh:maxCount 3 ; sh:class role:ENTRY_SELECTION ],
+    [ sh:path ([sh:inversePath r:IN_CONDITION] p:case_id) ; sh:minCount 3 ; sh:maxCount 3 ],
+    [ sh:path p:policy_arm ; sh:in ("frozen" "trained") ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path p:selection_mode ; sh:in ("EXPLORE" "EXPLOIT") ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+s:Contrast a sh:NodeShape ; sh:targetClass role:ENTRY_CONTRAST ;
+  sh:property [ sh:path r:HAS_CONTROL ; sh:class role:ENTRY_CONDITION ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint r:HAS_TREATMENT ],
+    [ sh:path r:HAS_TREATMENT ; sh:class role:ENTRY_CONDITION ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path p:intervention ; sh:hasValue "POLICY_REVISION" ],
+        [ sh:path (r:HAS_CONTROL p:policy_arm) ; sh:hasValue "frozen" ], [ sh:path (r:HAS_TREATMENT p:policy_arm) ; sh:hasValue "trained" ],
+        [ sh:path ([sh:alternativePath (r:HAS_CONTROL r:HAS_TREATMENT)] p:selection_mode) ; sh:maxCount 1 ] ]
+    [ sh:property [ sh:path p:intervention ; sh:hasValue "SELECTION_MODE" ],
+        [ sh:path (r:HAS_CONTROL p:selection_mode) ; sh:hasValue "EXPLOIT" ], [ sh:path (r:HAS_TREATMENT p:selection_mode) ; sh:hasValue "EXPLORE" ],
+        [ sh:path ([sh:alternativePath (r:HAS_CONTROL r:HAS_TREATMENT)] p:policy_arm) ; sh:maxCount 1 ] ]
+  ) .

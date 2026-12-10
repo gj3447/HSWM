@@ -60,3 +60,25 @@ node _research/multihop_activation_v1/presentation-audit.mjs "$RUN" | cmp - evid
 ```
 
 새 표현의 모델 성적은 아직 미측정이다. 다음 실험은 올바른 첫 이동, 세 전제가 갖춰진 답, 미등록 물체에 대한 적절한 보류를 각각 센다. [실행 전에 고정할 대조와 판정 기준](../../_research/multihop_activation_v1/action-presentation-protocol.md) · [SPARQL 질의](../../_research/multihop_activation_v1/presentation.rq) · [SHACL 제약](../../_research/multihop_activation_v1/presentation-shapes.ttl)
+
+## 평가에서 W가 바뀌어도 같은 연산자를 고른 이유 · 2026-12-10
+
+동결·학습 평가가 모두 첫 문서에서 멈춘 실험에서, W가 후보 순위를 바꿀 만큼 학습됐는지와 평가 모드가 그 선택을 드러내는지를 따로 측정했다. 평가 질문은 원래의 세 개를 전부 사용했다. 각 질문의 사건·특징·후보 순서·역할·원문을 고정하고 원래 네이티브 선택기로 다음 프롬프트까지 조립했다. [대조 전 등록한 기준](../../_research/multihop_activation_v1/evidence-selection-protocol.md)
+
+| 진입 W | 선택 모드 | `chain`을 선택한 질문 | `chain − direct` 최종 점수 범위 |
+|---|---|---:|---:|
+| 초기 r0 | 평균 예측 | 0/3 | −0.1921…−0.1920 |
+| 초기 r0 | 평균 예측 + 탐색 보너스 | 0/3 | −0.1921…−0.1920 |
+| 학습 r2 | 평균 예측 | 0/3 | −0.1376…−0.1376 |
+| 학습 r2 | 평균 예측 + 탐색 보너스 | 3/3 | +0.0737…+0.0738 |
+
+두 번의 보상 0을 적용해 저널의 r1·r2 내용을 바이트 단위로 재현했다. r2에서 두 후보의 평균 예측 격차는 줄었지만 세 질문 모두 `direct`가 앞섰다. 훈련 때 쓰는 탐색 보너스를 더하면 두 번 실행한 `direct`보다 아직 실행하지 않은 `chain`에 더 큰 보너스가 붙어 세 선택이 뒤집혔다. r0에서 같은 보너스를 켜면 세 선택이 그대로였다. r0를 같은 문맥에 복원하면 두 모드 모두 원래 점수가 재현됐다. 평가 정책판을 그대로 읽는 것과 평가 중 탐색을 허용하는 것은 서로 다른 개입이다. [네 조건의 선택·점수·조립 프롬프트 지문](../../evidence/hswm_live_w_2026-12-09/703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a.jsonld)
+
+여기서 `chain`은 언어 모델에 전달할 추론 지시다. 실제 문서 이동인 `FOLLOW`와 정답은 후속 모델 응답에서 관측해야 한다. 보류가 맞는 미등록 물체 질문에서도 선택이 뒤집혔다. 새 모델 호출과 공유 W 쓰기는 0회였다.
+
+```sh
+src/hswm/effect-runtime/bin/hswm-workspace query w-live entry-selection
+python3 -B _research/w_recovery_causality_v1/check_live.py
+```
+
+첫 명령은 네 짝 대조를 현재 그래프에서 계산한다. 둘째 명령은 공개 영수증·원 실험과 대조하고, 다른 질문의 관측을 붙이거나 두 요인을 동시에 바꾼 변형이 거부되는지 확인한다. 원 실험의 비공개 보관소가 있는 환경에서는 `python3 -B _research/multihop_activation_v1/evidence-selection.py "$RUN"`으로 당시 커널을 빌드해 위 JSON-LD 전체를 재생성할 수 있다.

@@ -1,0 +1,16 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?factor ?controlArm ?controlMode ?treatmentArm ?treatmentMode (COUNT(?case) AS ?paired)
+       (SUM(IF(?before="direct" && ?after="chain",1,0)) AS ?toChain)
+       (SUM(IF(?before="chain" && ?after="direct",1,0)) AS ?toDirect)
+       (SUM(IF(?before=?after,1,0)) AS ?same)
+WHERE {
+  ?pair a role:ENTRY_CONTRAST ; p:intervention ?factor ; r:HAS_CONTROL ?c ; r:HAS_TREATMENT ?t .
+  ?c p:policy_arm ?controlArm ; p:selection_mode ?controlMode .
+  ?t p:policy_arm ?treatmentArm ; p:selection_mode ?treatmentMode .
+  ?x r:IN_CONDITION ?c ; p:candidate ?before ; p:case_id ?case ; p:feature_sha256 ?features ; p:scope_sha256 ?scope ;
+     p:trace_sha256 ?traceC ; r:DERIVED_FROM/p:trace_sha256 ?traceC .
+  ?y r:IN_CONDITION ?t ; p:candidate ?after ; p:case_id ?case ; p:feature_sha256 ?features ; p:scope_sha256 ?scope ;
+     p:trace_sha256 ?traceT ; r:DERIVED_FROM/p:trace_sha256 ?traceT .
+} GROUP BY ?factor ?controlArm ?controlMode ?treatmentArm ?treatmentMode ORDER BY ?factor ?controlArm ?controlMode

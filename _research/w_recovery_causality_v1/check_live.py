@@ -59,7 +59,36 @@ def check(cli):
         for e in audit for i,h in enumerate(e["hops"],1)}
     mp="ontology/workspace/HSWM_WORKSPACE.v1.json"
     entry=next(e for e in json.loads((ROOT/mp).read_bytes())["entries"] if e["id"]=="w-live")
+    selected = next(s for s in entry["additional_sources"] if s["id"] == "entry-selection")
+    selected_bytes = (ROOT / selected["bundle"]).read_bytes()
+    assert hashlib.sha256(selected_bytes).hexdigest() == selected["sha256"]
+    selection_bundle = json.loads(selected_bytes)
+    selected_root = next(n for n in selection_bundle["nodes"] if n["uid"] == selection_bundle["bundle_uid"])["properties"]
+    raw = (ROOT / selected_root["source_path"]).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == selected_root["source_sha256"]
+    replay = json.loads(raw)
+    assert replay["receiptSha256"] == PINS["traversal"]
+    expected_choices = {(s["caseId"], s["arm"], s["mode"]): s["candidate"] for s in replay["selections"]}
+    projected = {}
+    nodes = {n["uid"]: n["properties"] for n in selection_bundle["nodes"]}
+    for link in selection_bundle["relations"]:
+        if link["type"] == "IN_CONDITION":
+            read, condition = nodes[link["from_uid"]], nodes[link["to_uid"]]
+            projected[read["case_id"], condition["policy_arm"], condition["selection_mode"]] = read["candidate"]
+    assert projected == expected_choices and len(projected) == len(replay["selections"]) == 12
+    ids = {key[0] for key in expected_choices}
+    comparisons = query("entry-selection")
+    registered = {(c["controlArm"], c["controlMode"], c["treatmentArm"], c["treatmentMode"]): c for c in replay["contrasts"]}
+    assert len(comparisons) == len(registered) == 4
+    for row in comparisons:
+        key = tuple(row[k] for k in ("controlArm", "controlMode", "treatmentArm", "treatmentMode"))
+        pairs = [(projected[id, key[0], key[1]], projected[id, key[2], key[3]]) for id in ids]
+        counts = (pairs.count(("direct", "chain")), pairs.count(("chain", "direct")), sum(a == b for a,b in pairs))
+        fields = ("toChain","toDirect","same")
+        assert int(row["paired"]) == len(ids) == 3
+        assert counts == tuple(int(row[k]) for k in fields) == tuple(registered[key][k] for k in fields)
     paths=[mp,BUNDLE,entry["document"],*entry["shapes"],*(q["path"] for q in entry["queries"]),*(b["path"] for b in bundle["artifact_bindings"])]
+    paths.extend([selected["bundle"], *(b["path"] for b in selection_bundle["artifact_bindings"])])
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
         for path in paths:
@@ -82,6 +111,27 @@ def check(cli):
             (tmp/BUNDLE).write_text(json.dumps(bad))
             assert not invoke(cli,tmp,"validate","w-live",status=1)["conforms"],name
             print("거부",name)
+        (tmp/BUNDLE).write_bytes((ROOT/BUNDLE).read_bytes())
+        for label, relation in [("다른 질문의 실모델 호출을 원 관측으로 연결","DERIVED_FROM"),
+                                ("W와 탐색 모드를 동시에 바꾼 대조","HAS_TREATMENT")]:
+            bad = copy.deepcopy(selection_bundle)
+            if relation == "DERIVED_FROM":
+                edge = next(e for e in bad["relations"] if e["type"] == relation)
+                target = edge["to_uid"]
+                assert "test-luma-signal" in target
+                edge["to_uid"] = target.replace("test-luma-signal", "test-neri-cargo")
+            else:
+                edge = next(e for e in bad["relations"] if e["type"] == relation and e["from_uid"].endswith("frozen-exploit-to-trained-exploit"))
+                edge["to_uid"] = edge["to_uid"].replace("trained-exploit", "trained-explore")
+            edited = (json.dumps(bad, ensure_ascii=False, indent=2) + "\n").encode()
+            (tmp / selected["bundle"]).write_bytes(edited)
+            manifest = json.loads((ROOT/mp).read_bytes())
+            catalog = next(e for e in manifest["entries"] if e["id"] == "w-live")
+            next(s for s in catalog["additional_sources"] if s["id"] == "entry-selection")["sha256"] = hashlib.sha256(edited).hexdigest()
+            (tmp / mp).write_text(json.dumps(manifest))
+            assert not invoke(cli,tmp,"validate","w-live",status=1)["conforms"],label
+            print("거부",label)
+    print("원자료와 일치 · 진입 W × 선택 모드 12회, 네 짝 대조")
     print("원자료와 일치 · 대조 7개, 사례·조건 50행, 정책 갱신 2개, 후속 사용 6개")
 
 

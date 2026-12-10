@@ -83,7 +83,7 @@ src/hswm/effect-runtime/bin/hswm-workspace read bhgman --uid sym:Concept:hswm-bh
 
 격리된 프로그램판에서 회복 기준만 0으로 내리자 같은 입력과 관측으로 `PROCEED`가 나왔고 후속 질의는 생략됐다. 원 판본을 복원하면 `HOLD`와 위 표가 재현된다. 평가 요청 지문을 바꾸면 첫 판정부터 `RECHECK`였고, 추가 학습 입력의 특징을 바꾸면 첫 판정은 `HOLD`로 유지되고 후속 관측만 `RECHECK`가 됐다. 후속 단계의 소유를 성자에서 성령으로 옮기는 변형은 역할 검증에서 거부된다. [실제 명령으로 수행하는 대조](../../_research/w_recovery_causality_v1/check_bhgman.py)
 
-네이티브 패키지를 빌드한 체크아웃의 루트에서 실행한다. CLI의 종료 코드 1에는 정상적인 `HOLD`도 포함되므로 JSON의 `verdict`와 `followUp.status`를 함께 읽는다. 둘째 명령은 공개 자료만으로 결과 영수증의 바이트를 다시 생성한다.
+네이티브 패키지를 빌드한 체크아웃의 루트에서 실행한다. CLI의 종료 코드 1에는 정상적인 `HOLD`도 포함되므로 JSON의 `verdict`와 `followUp.status`를 함께 읽는다. 둘째 명령은 현재 workspace manifest의 지문을 포함한 영수증을 생성한다. 아래 파일과 바이트 단위로 비교할 때는 두 명령 모두 영수증을 게시한 [고정 체크아웃](https://github.com/gj3447/HSWM/tree/4b102d7a5b5025e4210a713a9eceefa245018172)에서 실행한다.
 
 ```sh
 src/hswm/effect-runtime/bin/hswm-bhgman run syntax-recovery --checkout .

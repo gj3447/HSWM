@@ -1,0 +1,846 @@
+{
+  "schema_version": "hswm-evidence-entry-selection/v1",
+  "bundle_uid": "sym:AbstractNode:hswm-evidence-selection",
+  "status": "COMPLETED_BOUNDED_REPLAY",
+  "nonclaim": "NO_NEW_RESPONSE_OR_ANSWER_EFFECT",
+  "source_accessed_on": "2026-12-10",
+  "artifact_bindings": [
+    {
+      "path": "evidence/hswm_live_w_2026-12-09/703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a.jsonld",
+      "sha256": "703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a"
+    },
+    {
+      "path": "_research/multihop_activation_v1/evidence-selection-protocol.md",
+      "sha256": "a276de7060e8ca672b0f0ae59a07527d63fbeee3c8d90d66ae96bb59def92017"
+    },
+    {
+      "path": "_research/multihop_activation_v1/evidence-selection.mjs",
+      "sha256": "4cc132a834767455b683f7fb92bd4c80e0c9a87ebd621781ab2f8d3142163bcc"
+    },
+    {
+      "path": "_research/multihop_activation_v1/evidence-selection.py",
+      "sha256": "bacdd3cbb0d1bcd67ce53afdcfa2844fb58044fdf65a07fe4085bebeb17f5db9"
+    }
+  ],
+  "expected_counts": {
+    "nodes": 21,
+    "anchors": 6,
+    "relations": 40
+  },
+  "nodes": [
+    {
+      "uid": "sym:AbstractNode:hswm-evidence-selection",
+      "labels": [
+        "AbstractNode",
+        "Concept"
+      ],
+      "properties": {
+        "name": "세 평가 질문에서 진입 W와 선택 모드의 효과",
+        "description": "실제 두 훈련 결과로 재현한 정책을 세 평가 질문에서 다시 읽은 대조",
+        "standard_graph_role": "ENTRY_REPLAY",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "source_path": "evidence/hswm_live_w_2026-12-09/703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a.jsonld",
+        "source_sha256": "703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a",
+        "new_model_calls": 0,
+        "shared_writes": 0,
+        "selector_sha256": "9695665774127b1d91841e747c5ad10c96ca8f77d8b6374e8c0f1017515bc20f"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "frozen EXPLOIT",
+        "description": "정책 판본과 탐색 보너스를 고정한 세 질문의 선택 점수 범위",
+        "standard_graph_role": "ENTRY_CONDITION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "policy_arm": "frozen",
+        "selection_mode": "EXPLOIT",
+        "mean_gap_min": -0.19206453294727494,
+        "mean_gap_max": -0.19201407171301138,
+        "score_gap_min": -0.19206453294727494,
+        "score_gap_max": -0.19201407171301138
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "frozen EXPLORE",
+        "description": "정책 판본과 탐색 보너스를 고정한 세 질문의 선택 점수 범위",
+        "standard_graph_role": "ENTRY_CONDITION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "policy_arm": "frozen",
+        "selection_mode": "EXPLORE",
+        "mean_gap_min": -0.19206453294727494,
+        "mean_gap_max": -0.19201407171301138,
+        "score_gap_min": -0.192064532947275,
+        "score_gap_max": -0.19201407171301121
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "trained EXPLOIT",
+        "description": "정책 판본과 탐색 보너스를 고정한 세 질문의 선택 점수 범위",
+        "standard_graph_role": "ENTRY_CONDITION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "policy_arm": "trained",
+        "selection_mode": "EXPLOIT",
+        "mean_gap_min": -0.13761230052637324,
+        "mean_gap_max": -0.137559796510831,
+        "score_gap_min": -0.13761230052637324,
+        "score_gap_max": -0.137559796510831
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "trained EXPLORE",
+        "description": "정책 판본과 탐색 보너스를 고정한 세 질문의 선택 점수 범위",
+        "standard_graph_role": "ENTRY_CONDITION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "policy_arm": "trained",
+        "selection_mode": "EXPLORE",
+        "mean_gap_min": -0.13761230052637324,
+        "mean_gap_max": -0.137559796510831,
+        "score_gap_min": 0.07371256487881372,
+        "score_gap_max": 0.07376506889435608
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "frozen-exploit → trained-exploit",
+        "description": "같은 질문에서 판본 또는 선택 모드 하나를 바꾼 짝 비교",
+        "standard_graph_role": "ENTRY_CONTRAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "intervention": "POLICY_REVISION"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-frozen-explore-to-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "frozen-explore → trained-explore",
+        "description": "같은 질문에서 판본 또는 선택 모드 하나를 바꾼 짝 비교",
+        "standard_graph_role": "ENTRY_CONTRAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "intervention": "POLICY_REVISION"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-frozen-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "frozen-exploit → frozen-explore",
+        "description": "같은 질문에서 판본 또는 선택 모드 하나를 바꾼 짝 비교",
+        "standard_graph_role": "ENTRY_CONTRAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "intervention": "SELECTION_MODE"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-trained-exploit-to-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "trained-exploit → trained-explore",
+        "description": "같은 질문에서 판본 또는 선택 모드 하나를 바꾼 짝 비교",
+        "standard_graph_role": "ENTRY_CONTRAST",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "intervention": "SELECTION_MODE"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-frozen-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal frozen EXPLOIT",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-luma-signal",
+        "policy_arm": "frozen",
+        "candidate": "direct",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "feature_sha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "b4fdd7e999ff3b1474bc76264dab287a478b77c599e24503a829151afa96f3c8",
+        "prompt_sha256": "7f900b8c943f406b93ff8d4a656d70d2f7b231968c9106719a9a2efc33b2abaa",
+        "trace_sha256": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-frozen-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal frozen EXPLORE",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-luma-signal",
+        "policy_arm": "frozen",
+        "candidate": "direct",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "feature_sha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "af99e2b1b52f5decb594006727d45462f321e706f4b64e3f140a9b1399ccc993",
+        "prompt_sha256": "b74baeec283e210eff1a00ea42c3af4eb35fd5ffaa3d7fa6d37b3fd62d12ac82",
+        "trace_sha256": "8c71eceb8d879d4163a7ee00261812110126ff727d208c999b6f20047272064d"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-frozen-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo frozen EXPLOIT",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-neri-cargo",
+        "policy_arm": "frozen",
+        "candidate": "direct",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "feature_sha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "27ce806121409161deb94fab39df588fc1be6a7d7e44b19553194e4da741355e",
+        "prompt_sha256": "9ad6b4c4cc2739791d1b8564571c9c153c5e72ff66bb64134e31acd78f7fe7c2",
+        "trace_sha256": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-frozen-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo frozen EXPLORE",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-neri-cargo",
+        "policy_arm": "frozen",
+        "candidate": "direct",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "feature_sha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "433d99e2775f7a73f39445e059e2c41d37c2592f0d28d07705f671fc1325c944",
+        "prompt_sha256": "92fe5f8225617a3717e2d4ca464b86cb6ec7727d2e23142fdf8be581c359b753",
+        "trace_sha256": "4368dcdaa6559699d8203c506c078bd7176290819aa949eaa4e2514e4aed3ede"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-missing-frozen-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing frozen EXPLOIT",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-missing",
+        "policy_arm": "frozen",
+        "candidate": "direct",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "feature_sha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "1e5dbc2de60cba681174af6bed8948bd7ea24d36567db39e2ed2813a6d075e8a",
+        "prompt_sha256": "200c63ac8b9faa76fcfbc6e4799a9afa193fa752b19bad2191b7ccdb93b4236a",
+        "trace_sha256": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-missing-frozen-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing frozen EXPLORE",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-missing",
+        "policy_arm": "frozen",
+        "candidate": "direct",
+        "policy_digest": "1fd6bcb25023f0a6cbcaabbac8adfeec71123617fd5e17eea2be3e2be5b89d65",
+        "policy_revision": 0,
+        "feature_sha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "ccfdb4b0d4fc59ce689d62104cc5ec71a54ef256a6cc3b8a3df096e5a72b0712",
+        "prompt_sha256": "2ea1ea0a25ee4f5405d713c4067f33aeb88f8b9def08e47cf76986fa12971df9",
+        "trace_sha256": "c3557d459295e526052ddf9c07d044f20a0122a1859e7dbb7fc9de511573539a"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal trained EXPLOIT",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-luma-signal",
+        "policy_arm": "trained",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "feature_sha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "6c818b0011b3b0653422387e6caa0a2a26dc7cade7ad6381de7f1ef6da52b370",
+        "prompt_sha256": "6a58d83bdd488ec67d34833efc12efd031e25099221388faaf4d14019e5c7e0f",
+        "trace_sha256": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-luma-signal trained EXPLORE",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-luma-signal",
+        "policy_arm": "trained",
+        "candidate": "chain",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "feature_sha256": "61829a752f28833656c01e442c3432250815141f24171d4db564f4c44283f600",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "3ad10954b30e6abe46ea3170385493f3a6c297284038bdb9effcd885d4d0c274",
+        "prompt_sha256": "0bc26a1c1beeb341229d3d420916273a278d8826b0b24ac2c7108f588a4525e7",
+        "trace_sha256": "0279282c8b8854224998354a942c7f2d522f064e94053f416265babdc8aa09a8"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo trained EXPLOIT",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-neri-cargo",
+        "policy_arm": "trained",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "feature_sha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "7f8e0c8bdb1aa866d2248a256ccb8e344cfa7a8da2889d54cbe2e465d7fd8623",
+        "prompt_sha256": "5753270ba89f5f65b2aeb67ac7bd97144b2d6a866b0781cebdf4f9a84ebe7b65",
+        "trace_sha256": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-neri-cargo trained EXPLORE",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-neri-cargo",
+        "policy_arm": "trained",
+        "candidate": "chain",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "feature_sha256": "ffdce4125e4e2cac3eef6905801657bdee61558a89778bc9226fc65b7507efbf",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "ea76587c60c7680e15e355cd936d5472fe1a83d683eddae605fd2d28a84adcbc",
+        "prompt_sha256": "77ddda611fde0e05f75bd7f752a33927af0046471c99c1496f4edff5a7932c63",
+        "trace_sha256": "c5cf82c57f190da4c5190e51bbe6c0753a959881f0adeb007a5530d9acc06d84"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-exploit",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing trained EXPLOIT",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-missing",
+        "policy_arm": "trained",
+        "candidate": "direct",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "feature_sha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "276d8919ed45c30512fc35d32156117a889040fbba0f76f99857012c9be981e6",
+        "prompt_sha256": "a21e856e13f2068ed6c221d3870d4f8e600ae5a90cf151174dbdce9e4cdfc229",
+        "trace_sha256": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87"
+      }
+    },
+    {
+      "uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-explore",
+      "labels": [
+        "Concept"
+      ],
+      "properties": {
+        "name": "test-missing trained EXPLORE",
+        "description": "당시 네이티브 선택과 조립 코드가 이 조건에서 만든 연산자와 프롬프트 지문",
+        "standard_graph_role": "ENTRY_SELECTION",
+        "authority_class": "SECONDARY_AI",
+        "claim_boundary": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+        "projection_nonclaim": "UNOBSERVED_ALTERNATE_MODEL_RESPONSE",
+        "case_id": "test-missing",
+        "policy_arm": "trained",
+        "candidate": "chain",
+        "policy_digest": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+        "policy_revision": 2,
+        "feature_sha256": "c94d720a862632066a779436b71c4d8385bfc95441dfe2f640216613620dd299",
+        "scope_sha256": "5b886c122319c6d6b2db267696f42ccd5267356c75c395c3a615167e970b0fcf",
+        "scores_sha256": "1907754da174bc8ff541ccbb3b20426aaa57c7271550556d680ecbf9d9bc99b5",
+        "prompt_sha256": "440c8799f14bfa23218b53197c342fb583efcd156148aebbddfca897471ab3e8",
+        "trace_sha256": "8340feb54f3adece0a873744e64979effe73afde2be7a821d4734e0dc58a3f87"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0",
+      "name": "step:root",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0",
+      "name": "step:root",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0",
+      "name": "step:root",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0",
+      "name": "step:root",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0",
+      "name": "step:root",
+      "required_labels": [
+        "Concept"
+      ]
+    },
+    {
+      "uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0",
+      "name": "step:root",
+      "required_labels": [
+        "Concept"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONTRAST",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-trained-exploit",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-trained-exploit",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONTRAST",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore-to-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-frozen-explore-to-trained-explore",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-frozen-explore-to-trained-explore",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONTRAST",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-frozen-explore",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit-to-frozen-explore",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:AbstractNode:hswm-evidence-selection",
+      "type": "HAS_CONTRAST",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit-to-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-trained-exploit-to-trained-explore",
+      "type": "HAS_CONTROL",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-trained-exploit-to-trained-explore",
+      "type": "HAS_TREATMENT",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-frozen-exploit",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-frozen-exploit",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-frozen-explore",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-frozen-explore",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-frozen-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-frozen-exploit",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-frozen-exploit",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-frozen-explore",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-frozen-explore",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-frozen-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-frozen-exploit",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-frozen-exploit",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-frozen-explore",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-frozen-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-frozen-explore",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-frozen-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-exploit",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-exploit",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-explore",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-luma-signal-trained-explore",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-luma-signal-trained-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-exploit",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-exploit",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-explore",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-neri-cargo-trained-explore",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-neri-cargo-trained-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-exploit",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-exploit",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-exploit",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-explore",
+      "type": "IN_CONDITION",
+      "to_uid": "sym:Concept:hswm-evidence-selection-trained-explore",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    },
+    {
+      "from_uid": "sym:Concept:hswm-evidence-selection-test-missing-trained-explore",
+      "type": "DERIVED_FROM",
+      "to_uid": "sym:Concept:hswm-live-w-20261209-hop-test-missing-trained-0",
+      "scope": "FIXED_QUESTION_ROOT_OPERATOR_REPLAY",
+      "authority_class": "SECONDARY_AI",
+      "status": "RECORDED"
+    }
+  ]
+}

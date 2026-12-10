@@ -18,7 +18,8 @@ PROTOCOL = "45b679829ee3a020dd34216041cf467b69ab42edb1bac71fcbc0fc950881a4cd"
 BRANCHES = ("bias", "contextual")
 
 
-def extract(directory):
+def extract(directory, *, group="cjs-export", protocol=PROTOCOL):
+    need(group in ("cjs-export","cjs-import"),"Unsupported sealed group")
     results, bindings = [], {}
     for report_name, pin, count in [("native-coalition-contextual-holdout",CONTEXT,6),
                                     ("native-scaled-fixed-controls",FIXED,4)]:
@@ -38,7 +39,7 @@ def extract(directory):
             for row in report["rows"]:
                 case = by_sha[row["sourceSha256"]]
                 need((row["sourcePath"], row["group"], row["goal"]) == (case["path"],case["group"],case["goal"]), "Case mismatch")
-                if case["group"] == "cjs-export":
+                if case["group"] == group:
                     selected.append((case,row["exit"],{b:{"trace":row["forecast"][b]["traceSha256"],
                                     "prediction":row["forecast"][b]["prediction"]} for b in BRANCHES}))
         else:
@@ -48,7 +49,7 @@ def extract(directory):
             for first,second in zip(exe["checked"]["fixed"],exe["checked"]["fixedContextual"],strict=True):
                 case = by_sha[first["sourceSha256"]]
                 need(first["sourceSha256"] == second["sourceSha256"] and first["exit"] == second["exit"], "Unpaired controls")
-                if case["group"] != "cjs-export":
+                if case["group"] != group:
                     continue
                 forecasts = {}
                 for b,row in zip(BRANCHES,(first,second),strict=True):
@@ -66,7 +67,7 @@ def extract(directory):
             results.append(dict(sha=case["sourceSha256"],size=case["bytes"],blob=case["gitBlobSha1"],path=case["path"],
                                 recording=pin,recordedExit=exit_code,forecasts=forecasts))
     need(len(set(r["sha"] for r in results))==10, "Overlapping source cohorts")
-    return dict(protocol=PROTOCOL,test262=TEST262,bindings=bindings,rows=results)
+    return dict(protocol=protocol,test262=TEST262,bindings=bindings,rows=results)
 
 
 def prepare(cache, fetch, inventory):

@@ -1,0 +1,234 @@
+{
+  "protocol": "a0a748b5f2bb0a931cb30d3ed5f13c44e26ee9742dca38594f5ddc4c2b2eebfd",
+  "test262": "ebf6ae620a0f292b4845cd4099cb9096735e64ae",
+  "bindings": {
+    "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205": {
+      "bias": {
+        "branch": "bias",
+        "assessment": "fd4153b45b4eab8840cf6e363ebaa82f20e149b2e78002c2cd992ed9dcc62142",
+        "originRevision": "2c7efb882644a8928b76ca76a3642497c3f5d3c0",
+        "recording": "PAIRED_LOWER_TRACES_WITHOUT_JOURNAL_HEAD"
+      },
+      "contextual": {
+        "branch": "contextual",
+        "assessment": "fd4153b45b4eab8840cf6e363ebaa82f20e149b2e78002c2cd992ed9dcc62142",
+        "originRevision": "2c7efb882644a8928b76ca76a3642497c3f5d3c0",
+        "recording": "PAIRED_LOWER_TRACES_WITHOUT_JOURNAL_HEAD"
+      }
+    },
+    "e97e065ad1c0dc2c6182fb31d26bdd82f94823ea913fc4a5919f222bb8f07d0a": {
+      "bias": {
+        "owner": "owner:context-test",
+        "policyKey": {
+          "schemaVersion": "context-test-v1",
+          "lineageId": "finite-loop",
+          "atomUid": "policy:coalition-outcomes",
+          "revisionId": 1
+        },
+        "head": "3f2ab2d06f71c251ca90208a6bcb73b6fb9ecf4528f29c12814673851b0e79dc",
+        "evidenceSha256": "5ef4abb2c3bc6c2773bf386ad41d13fefa054b359be417b47eb916d0de7179e0"
+      },
+      "contextual": {
+        "owner": "owner:context-test",
+        "policyKey": {
+          "schemaVersion": "context-test-v1",
+          "lineageId": "finite-loop",
+          "atomUid": "policy:coalition-context",
+          "revisionId": 1
+        },
+        "head": "e7344c24f4ee20d9129fd0fdd4b892637afadd192324d30f8ba7a02049d6d7b8",
+        "evidenceSha256": "b62248dab362737e40c63f6b3672f0cc83aac7ef6ff35642793b3104799929db"
+      }
+    }
+  },
+  "rows": [
+    {
+      "sha": "0409abf4479510abc7756637572e04df0a8e3e65217a96bde01ece7e7a9df15b",
+      "size": 1453,
+      "blob": "b54279b8c3c3e1e063320274eb6284e7c932513b",
+      "path": "test/language/module-code/instn-star-props-dflt-skip.js",
+      "recording": "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "60f427ad7b2cc4edd58e1820cae858672f4743db010d5e0a171d93ec1f7f44ec",
+          "prediction": "0"
+        },
+        "contextual": {
+          "trace": "a9a405f6e44f2d7193e8c34e5104c06ff34fa62a84857ba1f83275db96fd0dff",
+          "prediction": "0"
+        }
+      }
+    },
+    {
+      "sha": "0f0e3551c85eb550a143a0aa56660683a40251a6f7adfe6b0d23632d0177f315",
+      "size": 1905,
+      "blob": "e49c9eec77ab699a7513e1d5da3a515628aaea91",
+      "path": "test/language/module-code/instn-uniq-env-rec.js",
+      "recording": "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "e2b137c1a7db0dd71d782b9333ef86f771b146473eba52f545d89f2fbba9c75c",
+          "prediction": "0"
+        },
+        "contextual": {
+          "trace": "35f2e113cbeb3dba018ac6168a5374980f0f5e08180d8feb54a71bbd3f18a060",
+          "prediction": "0"
+        }
+      }
+    },
+    {
+      "sha": "69415ec4642192d32d664966a5ec816b3a390d2a0deea2e3c2520d69c6ede986",
+      "size": 383,
+      "blob": "b9db14e4972f5196ff5a6b885a4f0d1682f47818",
+      "path": "test/language/module-code/parse-err-decl-pos-import-for-let.js",
+      "recording": "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "c6df43e50f432fea75ce3a4ad1e656b3f4065d8f0190bddcac107a76043491b0",
+          "prediction": "0"
+        },
+        "contextual": {
+          "trace": "fcfdbe67294e5ca61ac14add3326fd27b5348da39694bfbdb360d436eb3da2ee",
+          "prediction": "0"
+        }
+      }
+    },
+    {
+      "sha": "8969afda03d04ba65fb428016f4cfd070882b915bf5508b338d5950ca9a0cb07",
+      "size": 1205,
+      "blob": "ab5ee42c107d2ca8af4578f9b19feebd2ad5d838",
+      "path": "test/language/module-code/instn-named-err-dflt-thru-star-as.js",
+      "recording": "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "e188a7b53527e8162bb0a0f38c9aa58fa85048622c2cbb91f675ddf34b6c6b19",
+          "prediction": "0"
+        },
+        "contextual": {
+          "trace": "521d2202b63e801978e7c004c20b3a948096a84288597a39460ef2246e828feb",
+          "prediction": "0"
+        }
+      }
+    },
+    {
+      "sha": "79e95bfcfc9057b38b03183cab27e2d973e7633543cf7586085cf59aa6848c68",
+      "size": 3381,
+      "blob": "3e9077085121ebd04cb0eaaa807cee46d3e4efa0",
+      "path": "test/language/module-code/instn-star-props-nrml.js",
+      "recording": "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "014a5ee06da7fdffe6b1ceb44f3a0b1215f384c46a9c0317387274878f384642",
+          "prediction": "0"
+        },
+        "contextual": {
+          "trace": "f51bd3cb480606cf2c59b7d19ad8f04a3f3143514ecb9d284522fd4d42f24d8b",
+          "prediction": "0"
+        }
+      }
+    },
+    {
+      "sha": "b65f0cd3855cb9a71a37770bc372aa66716d6a054005c85a972face0e441824c",
+      "size": 482,
+      "blob": "bc34c71c93fa296f8f7ed7b3875822ffe9cc9caa",
+      "path": "test/language/module-code/export-expname-import-string-binding.js",
+      "recording": "153e1c94a3764dcf2840a9913dbee46ec352e0f2cd9d2b3316987c9fd9df7205",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "6a2870ac915b3ea70edd40ce93e6dba999651d61bd8f6169015b65ef9344394d",
+          "prediction": "0"
+        },
+        "contextual": {
+          "trace": "7cf59ce511c293edfcdce7393c6f4a24befebd6fc1396804f2d5a211468de4ef",
+          "prediction": "0"
+        }
+      }
+    },
+    {
+      "sha": "96266e78b158e46ce04ab22c987e62a4ff5c6b9484ebb8adacd993f44e4e8f29",
+      "size": 699,
+      "blob": "ed657f4d0edc554ec2a75d2b5521488f4f8dc138",
+      "path": "test/language/module-code/eval-rqstd-abrupt.js",
+      "recording": "e97e065ad1c0dc2c6182fb31d26bdd82f94823ea913fc4a5919f222bb8f07d0a",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "7d4b2ba1b07a86bc927b63db621abc7932f600c61c87f56a3aed0ba71501dee9",
+          "prediction": "0",
+          "upperTrace": "c67a6341bb3b63da248ba1f584a093ef4b869a15462203d1e74768f33db0e1dd"
+        },
+        "contextual": {
+          "trace": "1985b99525bf2a5bc9116b7f0fea14323800323d24c1b341b6ddd9d950facd91",
+          "prediction": "0",
+          "upperTrace": "9b5a55b0ebf8a32e5b5ca5490e58b95c1b11f6a1ee94b29669f39dc6eb4546b4"
+        }
+      }
+    },
+    {
+      "sha": "7e8536f5deabfff2cf58214adfaabbd3b30dc9077e0700a9ea69a3841b04f81b",
+      "size": 1190,
+      "blob": "60e4c4295ef5ae0927918fed925dea90e7027370",
+      "path": "test/language/module-code/instn-named-err-dflt-thru-star-dflt.js",
+      "recording": "e97e065ad1c0dc2c6182fb31d26bdd82f94823ea913fc4a5919f222bb8f07d0a",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "e408a37dc62651eb2b4e27a0b912cc39d786903f0602d8d806015c4d6f8344f4",
+          "prediction": "0",
+          "upperTrace": "cd962c3ae96bfac85fe5baa7864d7db3c29c54d92132688a17572a096a95cf39"
+        },
+        "contextual": {
+          "trace": "762abcae3646d5a8fb2e6e7883496082378fdfeb1364861a3082bd57412dcf76",
+          "prediction": "0",
+          "upperTrace": "8c2609c0c7b4ddebb4bb86c81bc9ba23aaf7e89d02570a11db75918c02c6dc4c"
+        }
+      }
+    },
+    {
+      "sha": "f3140ef3b4dd185b9d034e0d525a9fd34bedbeba3b1f52182fa4c5d9eed54075",
+      "size": 605,
+      "blob": "de0f8e0d78867b87345665c66af68b626054ceb9",
+      "path": "test/language/module-code/instn-resolve-err-syntax-1.js",
+      "recording": "e97e065ad1c0dc2c6182fb31d26bdd82f94823ea913fc4a5919f222bb8f07d0a",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "890d0df6a5884b912553e3ee7a53da01d136116644c37f6295e662d262f9fd9d",
+          "prediction": "0",
+          "upperTrace": "ef59779e7e2ac647f6b1c06d2c2d74320db55f0a8f6816afe111571f446f2b18"
+        },
+        "contextual": {
+          "trace": "1b5f4a016a3cfd56f2900c04ed416858c76df2d71541b967d66d1809811b6e77",
+          "prediction": "0",
+          "upperTrace": "b58454570aacde87ba82d79182f1ab2d8d2c5e42f398c9d31c431824f1e3cda1"
+        }
+      }
+    },
+    {
+      "sha": "926ab4c8a1c02df68c146855e4facf94cdf0d0d8e20277a2ff446513a3460b5e",
+      "size": 1097,
+      "blob": "482ef11f650734817a0a7f899ca5ed28b986fc50",
+      "path": "test/language/module-code/instn-named-err-not-found-dflt.js",
+      "recording": "e97e065ad1c0dc2c6182fb31d26bdd82f94823ea913fc4a5919f222bb8f07d0a",
+      "recordedExit": 1,
+      "forecasts": {
+        "bias": {
+          "trace": "22769753ce152548f115781d8f7f20582f3270cfc800ef70b6b9bdb4450d9e54",
+          "prediction": "0",
+          "upperTrace": "f0f0b3235d98f060d5adf6e93adba4441f52e7283b7bc3bd1638d4fab8e608b4"
+        },
+        "contextual": {
+          "trace": "021245092e06511a37a88c5fe99d9e61f11636903b322d4fe55558df84800f9d",
+          "prediction": "0",
+          "upperTrace": "4f503b342ee25ed6c46df8f1eceb5201a31ea197f1938e8e2d617b6766d8a449"
+        }
+      }
+    }
+  ]
+}

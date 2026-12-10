@@ -51,3 +51,5 @@ python3 -B "$d/check-workspace.py"
 고정 지도 출력과 W 출력을 봉인한 뒤에 평가 주석을 연다. 별도 실행은 새 trace ID와 후속 내용 지문을 만든다. 세 실행에서 같은 64문항의 출처·문장 번호·W 수치 점수·선택·비용·24개 학습 보상이 재현됐다. 첫 실행은 보관용 볼륨으로 직접 복사하는 단계에서 하드링크가 거부돼 이미 봉인된 원본을 tar로 보존하고 링크를 확인했다. 두 후속 실행은 같은 방식으로 완료했다. 공개 자료에서 원 주석과 88문항을 대조하고, 독립 선형 방정식 풀이로 W 점수와 선택을 검산했다. 네이티브 그래프는 64문항의 조건별 성공·실패, 집계와 W 계보를 투영한다. 원문 좌표·개별 바이트는 공개 JSON-LD에서 확인할 수 있다.
 
 공개 영수증의 문항별 결과와 세 독립 실행의 선택·점수·비용 지문이 일치했다. 각 실행의 첫 훈련 추적은 서로 다르다. `verify.py`의 `--other-runs`에 별도 실행의 재채점 파일을 넘겨 같은 검사를 할 수 있다. 네이티브 `w-live`의 `map-resolution` 출처에서는 월드모델의 C5·C6와 비행기맨 성자·성령의 원 노드로 이동할 수 있다. [반복 검산 기록](../../evidence/hswm_map_resolution_2026-12-10/d95239b45f96d8c32015830b4b6870c00bc6bc89d0fc92118144f731765af231.json)
+
+W 연구 홈에서는 `python3 w-effect/read.py map-results --hswm "$HSWM"`으로 원 JSON-LD의 384개 읽기에서 여섯 조건의 성적과 비용을 계산한다. HSWM 네이티브 조회와 여섯 행이 일치했다. [W 연구 홈](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/f999eb3307b6e6944424c161962157eaccd7d518) · [연구 자료](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/f999eb3307b6e6944424c161962157eaccd7d518/.research/records/hswm-w-map-resolution-20261210/WHAT_IS.source)

@@ -1,0 +1,27 @@
+@prefix b: <urn:hswm:map-bridge:shapes:> .
+@prefix p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/> .
+@prefix r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/> .
+@prefix role: <https://hswm.invalid/kg-bundle-rdf/v1/role/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+b:Root a sh:NodeShape ; sh:targetNode <urn:hswm:kg:node:sym:AbstractNode:hswm-map-bridge-20261210> ;
+ sh:class role:MAP_BRIDGE_STUDY ;
+ sh:property [sh:path r:HAS_CASE ; sh:class role:MAP_BRIDGE_CASE ; sh:minCount 128 ; sh:maxCount 128],
+   [sh:path r:HAS_CONDITION ; sh:class role:MAP_BRIDGE_CONDITION ; sh:minCount 12 ; sh:maxCount 12],
+   [sh:path r:HAS_CONTRAST ; sh:class role:MAP_BRIDGE_CONTRAST ; sh:minCount 14 ; sh:maxCount 14],
+   [sh:path r:FOLLOWS_STUDY ; sh:class role:MAP_RES_STUDY ; sh:minCount 1 ; sh:maxCount 1],
+   [sh:path r:JUDGED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-son> ; sh:maxCount 1],
+   [sh:path r:OBSERVED_BY ; sh:hasValue <urn:hswm:kg:node:sym:Concept:hswm-bhgman-spirit> ; sh:maxCount 1],
+   [sh:path p:new_updates ; sh:hasValue 0 ; sh:maxCount 1] .
+b:Case a sh:NodeShape ; sh:targetClass role:MAP_BRIDGE_CASE ;
+ sh:property [sh:path r:HAS_OUTCOME ; sh:class role:MAP_BRIDGE_OUTCOME ; sh:minCount 12 ; sh:maxCount 12],
+    [sh:path (r:HAS_OUTCOME r:IN_CONDITION) ; sh:class role:MAP_BRIDGE_CONDITION ; sh:minCount 12 ; sh:maxCount 12] .
+b:Pair a sh:NodeShape ; sh:targetClass role:MAP_BRIDGE_CONTRAST ;
+ sh:property [sh:path r:HAS_CONTROL ; sh:class role:MAP_BRIDGE_CONDITION ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint r:HAS_TREATMENT],
+   [sh:path r:HAS_TREATMENT ; sh:class role:MAP_BRIDGE_CONDITION ; sh:minCount 1 ; sh:maxCount 1],
+   [sh:path (r:HAS_CONTROL p:condition) ; sh:equals p:control], [sh:path (r:HAS_TREATMENT p:condition) ; sh:equals p:treatment] .
+b:Policy a sh:NodeShape ; sh:targetClass role:MAP_BRIDGE_CONDITION ;
+ sh:or ( [sh:property [sh:path p:first_policy ; sh:hasValue "fixed-lead"], [sh:path r:READS_STATE ; sh:maxCount 0]]
+         [sh:property [sh:path p:first_policy ; sh:hasValue "frozen"], [sh:path (r:READS_STATE p:revision) ; sh:hasValue 0],
+                      [sh:path r:READS_STATE ; sh:class role:MAP_RES_STATE ; sh:minCount 1 ; sh:maxCount 1]]
+         [sh:property [sh:path p:first_policy ; sh:hasValue "learned"], [sh:path (r:READS_STATE p:revision) ; sh:hasValue 24],
+                      [sh:path r:READS_STATE ; sh:class role:MAP_RES_STATE ; sh:minCount 1 ; sh:maxCount 1]] ) .

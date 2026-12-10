@@ -1,0 +1,11 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?treatment ?control (COUNT(?case) AS ?paired)
+       (SUM(IF(?after && !?before,1,0)) AS ?gained) (SUM(IF(!?after && ?before,1,0)) AS ?lost)
+       (SUM(IF(?after=?before,1,0)) AS ?same) WHERE {
+  ?study r:HAS_CONTRAST ?pair ; r:HAS_CASE ?case .
+  ?pair a role:MAP_BRIDGE_CONTRAST ; r:HAS_TREATMENT ?t ; r:HAS_CONTROL ?c .
+  ?t p:condition ?treatment . ?c p:condition ?control .
+  ?case r:HAS_OUTCOME ?x, ?y . ?x r:IN_CONDITION ?t ; p:complete ?after . ?y r:IN_CONDITION ?c ; p:complete ?before .
+} GROUP BY ?treatment ?control ORDER BY ?treatment ?control

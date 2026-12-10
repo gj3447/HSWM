@@ -10,7 +10,7 @@ import unicodedata
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 PRIOR=HERE.parent/"map_resolution_v1"
-sys.path.insert(0,str(PRIOR))
+sys.path.insert(1,str(PRIOR))
 from retrieval import encode, load, put, require, selector, sha
 
 PROGRAM=load(HERE/"protocol.jsonld")

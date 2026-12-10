@@ -1618,6 +1618,18 @@
         {
           "id": "map-learning",
           "path": "ontology/queries/hswm_live_w_2026-12-09/map-learning.rq"
+        },
+        {
+          "id": "bridge-effects",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/bridge-effects.rq"
+        },
+        {
+          "id": "bridge-results",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/bridge-results.rq"
+        },
+        {
+          "id": "bridge-cues",
+          "path": "ontology/queries/hswm_live_w_2026-12-09/bridge-cues.rq"
         }
       ],
       "shapes": [
@@ -1625,7 +1637,8 @@
         "ontology/queries/hswm_live_w_2026-12-09/shapes.ttl",
         "ontology/queries/hswm_live_w_2026-12-09/entry-selection-shapes.ttl",
         "ontology/queries/hswm_live_w_2026-12-09/entry-action-shapes.ttl",
-        "ontology/queries/hswm_live_w_2026-12-09/map-shapes.ttl"
+        "ontology/queries/hswm_live_w_2026-12-09/map-shapes.ttl",
+        "ontology/queries/hswm_live_w_2026-12-09/bridge-shapes.ttl"
       ],
       "additional_sources": [
         {
@@ -1642,6 +1655,11 @@
           "id": "map-resolution",
           "bundle": "ontology/development/HSWM_MAP_RESOLUTION_2026-12-10.v1.json",
           "sha256": "76da7245b3cc8aa5e91fa763e94cb6efb8033a237e05bf1fc46a3ff97e51c3d1"
+        },
+        {
+          "id": "map-bridge",
+          "bundle": "ontology/development/HSWM_MAP_BRIDGE_2026-12-10.v1.json",
+          "sha256": "5d318302bdfef1e9d815c8623719176dc153dc96f5c0d0990b57378f8aa7b653"
         }
       ],
       "anchor_routes": [

@@ -1,0 +1,9 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?policy ?cue ?cases ?firstRelevant ?documents ?complete ?exact ?changed ?bytes ?wRevision ?wPin WHERE {
+ ?c a role:MAP_BRIDGE_CONDITION ; p:first_policy ?policy ; p:cue_mode ?cue ; p:cases ?cases ;
+    p:first_relevant ?firstRelevant ; p:doc_complete ?documents ; p:complete ?complete ; p:exact ?exact ;
+    p:changed_second ?changed ; p:read_bytes ?bytes .
+ OPTIONAL { ?c r:READS_STATE ?w . ?w p:revision ?wRevision ; p:policy_sha256 ?wPin . }
+} ORDER BY ?policy ?cue

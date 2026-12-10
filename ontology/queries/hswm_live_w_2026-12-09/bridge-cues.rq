@@ -1,0 +1,10 @@
+PREFIX p: <https://hswm.invalid/kg-bundle-rdf/v1/prop/>
+PREFIX r: <https://hswm.invalid/kg-bundle-rdf/v1/rel/>
+PREFIX role: <https://hswm.invalid/kg-bundle-rdf/v1/role/>
+SELECT ?caseId ?first ?before ?after ?reason ?source ?sentence ?start ?end ?fragment ?priorHit ?nextHit WHERE {
+ ?case a role:MAP_BRIDGE_CASE ; p:case_id ?caseId ; p:first_doc ?first ; p:static_second ?before ; p:actual_second ?after ;
+    p:decision_reason ?reason ; p:first_source_sha256 ?source ; r:HAS_OUTCOME ?x, ?y .
+ ?x r:IN_CONDITION/p:condition "fixed-lead-static" ; p:complete ?priorHit .
+ ?y r:IN_CONDITION/p:condition "fixed-lead-body-cue" ; p:complete ?nextHit .
+ OPTIONAL { ?case p:witness_sentence ?sentence ; p:witness_start ?start ; p:witness_end ?end ; p:witness_sha256 ?fragment . }
+} ORDER BY ?caseId

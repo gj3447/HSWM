@@ -1,0 +1,8 @@
+PREFIX b: <urn:hswm:map-bridge:v1:>
+SELECT ?treatment ?control (COUNT(?c) AS ?paired)
+ (SUM(IF(?after && !?before,1,0)) AS ?gained) (SUM(IF(?before && !?after,1,0)) AS ?lost)
+ (SUM(IF(?before=?after,1,0)) AS ?same) WHERE {
+ b:run b:contrasts ?pair ; b:cases ?c .
+ ?pair b:treatment ?t ; b:control ?b . ?t b:condition ?treatment . ?b b:condition ?control .
+ ?c b:measurements ?x, ?y . ?x b:inCondition ?t ; b:complete ?after . ?y b:inCondition ?b ; b:complete ?before .
+} GROUP BY ?treatment ?control ORDER BY ?treatment ?control

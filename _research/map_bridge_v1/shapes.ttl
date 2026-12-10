@@ -1,0 +1,26 @@
+@prefix b: <urn:hswm:map-bridge:v1:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+b:RunShape a sh:NodeShape ; sh:targetNode b:run ; sh:class prov:Activity ;
+ sh:property [sh:path b:criteriaOwner ; sh:hasValue <bhgman:trinity:son> ; sh:maxCount 1],
+   [sh:path b:observationRole ; sh:hasValue <bhgman:trinity:spirit> ; sh:maxCount 1],
+   [sh:path b:policyUpdates ; sh:hasValue 0 ; sh:maxCount 1], [sh:path b:modelCalls ; sh:hasValue 0 ; sh:maxCount 1],
+   [sh:path b:casePackets ; sh:class b:CasePacket ; sh:minCount 4 ; sh:maxCount 4],
+   [sh:path b:cases ; sh:class b:AuditCase ; sh:minCount 128 ; sh:maxCount 128],
+   [sh:path b:conditions ; sh:class b:Condition ; sh:minCount 12 ; sh:maxCount 12],
+   [sh:path b:contrasts ; sh:class b:PairedContrast ; sh:minCount 14 ; sh:maxCount 14] .
+b:CaseShape a sh:NodeShape ; sh:targetClass b:AuditCase ;
+ sh:property [sh:path b:policies ; sh:class b:PolicyRead ; sh:minCount 2 ; sh:maxCount 2],
+   [sh:path b:measurements ; sh:class b:Measurement ; sh:minCount 12 ; sh:maxCount 12],
+   [sh:path (b:measurements b:inCondition) ; sh:minCount 12 ; sh:maxCount 12] .
+b:MeasurementShape a sh:NodeShape ; sh:targetClass b:Measurement ;
+ sh:property [sh:path b:inCondition ; sh:class b:Condition ; sh:minCount 1 ; sh:maxCount 1],
+   [sh:path b:sourceRead ; sh:class b:SourceRead ; sh:minCount 1 ; sh:maxCount 1],
+   [sh:path (b:inCondition b:policy) ; sh:equals b:policy], [sh:path (b:inCondition b:cueMode) ; sh:equals b:cueMode],
+   [sh:path b:readBytes ; sh:minInclusive 0 ; sh:maxInclusive 65536 ; sh:minCount 1 ; sh:maxCount 1] .
+b:PairShape a sh:NodeShape ; sh:targetClass b:PairedContrast ;
+ sh:property [sh:path b:control ; sh:class b:Condition ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint b:treatment],
+   [sh:path b:treatment ; sh:class b:Condition ; sh:minCount 1 ; sh:maxCount 1],
+   [sh:path (b:treatment b:condition) ; sh:equals b:treatmentId], [sh:path (b:control b:condition) ; sh:equals b:controlId] .
+b:ReadShape a sh:NodeShape ; sh:targetClass b:SourceRead ;
+ sh:property [sh:path b:references ; sh:maxCount 3], [sh:path b:map ; sh:in ("title" "lead") ; sh:minCount 1 ; sh:maxCount 1] .

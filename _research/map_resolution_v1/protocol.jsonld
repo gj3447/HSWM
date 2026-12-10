@@ -1,0 +1,49 @@
+{
+  "@context": {
+    "@vocab": "urn:hswm:map-resolution:v1:",
+    "prov": "http://www.w3.org/ns/prov#"
+  },
+  "@id": "urn:hswm:map-resolution:v1:film-evidence",
+  "@type": "PairedRetrievalProtocol",
+  "criteriaOwner": {
+    "@id": "bhgman:trinity:son"
+  },
+  "observationRole": {
+    "@id": "bhgman:trinity:spirit"
+  },
+  "dataset": "hotpotqa/hotpot_qa",
+  "revision": "1908d6afbbead072334abe2965f91bd2709910ab",
+  "file": "distractor/validation-00000-of-00001.parquet",
+  "sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+  "datasetBytes": 27452575,
+  "sourceRows": 7405,
+  "selectorSha256": "f1a752c841ba436422ba7ad70b043b242b3ca83c5955ba0cc4b520d9804f767c",
+  "caseOrderSalt": "hswm-map-film-v1",
+  "questionPattern": "\\b(?:films?|movies?)\\b",
+  "train": 24,
+  "audit": 64,
+  "documents": 10,
+  "openBudget": 2,
+  "sentenceBudget": 3,
+  "maximumReadBytes": 65536,
+  "arms": [
+    "title",
+    "lead",
+    "rotated",
+    "full"
+  ],
+  "wArms": [
+    "title",
+    "lead"
+  ],
+  "trainingReward": "ALL_GOLD_SENTENCES_IN_RETURNED_SET",
+  "features": [
+    "bias",
+    "question_tokens_over_32_clipped",
+    "title_mentions_over_2_clipped"
+  ],
+  "alpha": 1,
+  "mapMinimumNet": 4,
+  "wMinimumNet": 2,
+  "scope": "ENGLISH_FILM_QUESTIONS_GIVEN_TEN_DISTRACTOR_PARAGRAPHS_EVIDENCE_RETRIEVAL"
+}

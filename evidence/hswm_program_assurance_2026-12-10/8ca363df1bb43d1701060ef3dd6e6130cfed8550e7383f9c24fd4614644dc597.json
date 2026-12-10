@@ -1,0 +1,90 @@
+{
+  "schema": "hswm-program-assurance-reproduction/v1",
+  "subject": "93ba7786df87da226103789a9153e78a2e4fabf6",
+  "assessor": "ca1837425dbc8271c1f53cede081eaab0d6ad818",
+  "inputSha256": "079f0f3f33276760c99ffa088c9afad81f1da352726d7b3f8af2d75cc1bbbfb6",
+  "reportSha256": "55da35877da8aa28eaef11b79d7450e22343595c408cdc01f75f6c7782ccf99f",
+  "graphSha256": "42663c4b25341d7bff8606863de3df59d919d85f0c36de75db9db25da4c9a89f",
+  "status": "GAPS_REMAIN",
+  "coverage": {
+    "requiredCells": 24,
+    "suppliedCells": 24,
+    "requiredObligations": 16,
+    "suppliedObligations": 16,
+    "requiredTopics": 13,
+    "mappedTopics": 13,
+    "openReviews": 37,
+    "lanes": [
+      {
+        "lane": "formal",
+        "counts": {
+          "UNKNOWN": 0,
+          "PARTIAL": 8,
+          "SUPPORTED_AS_REVIEWED": 0,
+          "COUNTEREVIDENCE": 0
+        }
+      },
+      {
+        "lane": "runtime",
+        "counts": {
+          "UNKNOWN": 0,
+          "PARTIAL": 4,
+          "SUPPORTED_AS_REVIEWED": 4,
+          "COUNTEREVIDENCE": 0
+        }
+      },
+      {
+        "lane": "empirical",
+        "counts": {
+          "UNKNOWN": 1,
+          "PARTIAL": 7,
+          "SUPPORTED_AS_REVIEWED": 0,
+          "COUNTEREVIDENCE": 0
+        }
+      }
+    ]
+  },
+  "verifiedEvidenceFiles": 49,
+  "theoremBindings": 8,
+  "kernelExecuted": false,
+  "integrationState": "PARTIAL",
+  "sameStudyWitness": {
+    "trainingEvents": 2,
+    "admittedRevisions": [
+      1,
+      2
+    ],
+    "finalPolicySha256": "6e526a5751ea341b0f4cedb094a2b4b627b5d1ea27062f31e3ab2c3747adb03d",
+    "nextProcessReads": 3,
+    "qualified": 1,
+    "recordedResponsesMatched": 3,
+    "freshTreatmentResponses": 0
+  },
+  "sourceJoinMutationsRejected": [
+    "wrongParent",
+    "wrongResponse",
+    "scriptedAsReplay"
+  ],
+  "graphQualification": {
+    "status": "PASS_LOCAL_GRAPH_CONTRACT_NOT_HSWM_PROOF",
+    "rdflib": "7.6.0",
+    "triples": 1263,
+    "exactQueries": {
+      "cells": 24,
+      "obligations": 16,
+      "evidence": 49,
+      "theoremBindings": 8,
+      "integration": 1,
+      "topics": 13
+    },
+    "reviewMeaningAndProvenanceChecked": 41,
+    "rejectedMutations": [
+      "missing_cell",
+      "promoted_whole_proof",
+      "changed_state",
+      "changed_premise",
+      "detached_evidence",
+      "changed_source_hash"
+    ]
+  }
+}

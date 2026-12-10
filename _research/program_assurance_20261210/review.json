@@ -1,0 +1,1431 @@
+{
+  "schema": "hswm-program-assessment/v1",
+  "profile": "hswm-program-assurance/v1",
+  "profileSha256": "e9faa4a077977ae48f0e24094b0451614935dc6405f53db487c360dbf1366a14",
+  "subject": {
+    "id": "subject:hswm",
+    "name": "HSWM",
+    "kind": "program",
+    "revision": "93ba7786df87da226103789a9153e78a2e4fabf6"
+  },
+  "scopeContract": "정본 13–15조의 전체 프로그램 요건을 검토한다. 지원으로 표시한 실행 칸은 명시한 작업·판본의 동작에 한정한다. 여러 실험의 증거를 하나의 실행 이력으로 합산하지 않는다.",
+  "workload": "2026-12-10 소스 컷. 질문별 근거 탐색 8회와 그 대조 재생을 동일 계보로 추적한다. 도구·문헌·구문·국소 읽기·형식·환경 실험은 각각 원래 단위와 판본의 보조 근거다.",
+  "reviewer": "agent(codex) / SECONDARY_AI",
+  "reviewedAt": "2026-12-10",
+  "evidence": [
+    {
+      "id": "canon",
+      "path": "docs/canon/hswm/assurance.md",
+      "sha256": "f2e743f1851837bfb43bcd0abe82c666743788578e502ceae9be4069257d1921",
+      "originPath": "docs/canon/hswm/assurance.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "성질·세 검토 층과 동일 시스템 통합 요구를 명시한 13–15조."
+    },
+    {
+      "id": "registry",
+      "path": "ontology/knowledge_map/HSWM_KNOWLEDGE_MAP_TOPICS_2026-09-13.v1.json",
+      "sha256": "66ffecd8e044618ce54a4cd95a51c440600f7ab6f2e17fd29d92a4c115d839cc",
+      "originPath": "ontology/knowledge_map/HSWM_KNOWLEDGE_MAP_TOPICS_2026-09-13.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RESEARCH_REVIEW",
+      "description": "2026-09-13 원 주제 ID와 출처·열린 질문."
+    },
+    {
+      "id": "coverage",
+      "path": "ontology/knowledge_map/HSWM_KNOWLEDGE_MAP_COVERAGE_2026-09-13.v1.json",
+      "sha256": "579aea095b715f9c98d1a0c23fc4c4c436c9bd60960bbd73460d124ee25fac41",
+      "originPath": "ontology/knowledge_map/HSWM_KNOWLEDGE_MAP_COVERAGE_2026-09-13.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RESEARCH_REVIEW",
+      "description": "CR/FCL별 역사적 형식·효능 상태와 남은 요구."
+    },
+    {
+      "id": "proof",
+      "path": "_research/semantic_operational_chain_2026-10-05/lean-verification.v1.json",
+      "sha256": "3202c1111af3fa58e00c8d3c0393be20651391430a474fcaf3e79f7e76b62240",
+      "originPath": "_research/semantic_operational_chain_2026-10-05/lean-verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_REPORT",
+      "description": "운영 의미 사슬의 소스·정리·공리 감사."
+    },
+    {
+      "id": "lifecycle",
+      "path": "formal/HSWMSemanticLifecycleRefinement.lean",
+      "sha256": "0388764a330ffb7094330e2a207de16fadd0998216554bd01f11ac5c57e7fe40",
+      "originPath": "formal/HSWMSemanticLifecycleRefinement.lean",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_SOURCE",
+      "description": "accepted 실행에서 선행판·역할·예외를 보존하는 모형."
+    },
+    {
+      "id": "chain",
+      "path": "formal/HSWMSemanticOperationalBridge.lean",
+      "sha256": "ad63a4e30c160d8e189ca7fa9c35a62a2c948dd37cab5e6ddefab6379aadbea4",
+      "originPath": "formal/HSWMSemanticOperationalBridge.lean",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_SOURCE",
+      "description": "accepted round가 Step/Learn에서 후속판을 읽는 모형."
+    },
+    {
+      "id": "mapcheck",
+      "path": "_research/operational_quotient_2026-10-04/lean-verification.v1.json",
+      "sha256": "fed900d49d9f2b508c792936dc53637dec32feb306b2f477ebb09e6a21f9766e",
+      "originPath": "_research/operational_quotient_2026-10-04/lean-verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_REPORT",
+      "description": "운영 추상화·동작 동치 정리의 정확한 소스 검사 기록."
+    },
+    {
+      "id": "map",
+      "path": "formal/HSWMOperationalAbstraction.lean",
+      "sha256": "a472db368cd43f61918c3d5506bc5e7dbb27cd6c18ef34d4e6cbed4d92d76612",
+      "originPath": "formal/HSWMOperationalAbstraction.lean",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_SOURCE",
+      "description": "표현 섬유의 Step/Learn 조건과 refinement."
+    },
+    {
+      "id": "minimal",
+      "path": "formal/HSWMBehavioralMinimality.lean",
+      "sha256": "cb96c1acc11c4396ec85bef8fa79eec120e5e32dd87004c8ac519cb3d91eb0b7",
+      "originPath": "formal/HSWMBehavioralMinimality.lean",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_SOURCE",
+      "description": "한 번의 Step 출력 일치가 Learn 이후 충분성을 보장하지 않는 유한 반례."
+    },
+    {
+      "id": "localcheck",
+      "path": "_research/whole_system_lean_round_v1/core-lean-verification.v1.json",
+      "sha256": "108eebd51703c13b8829198deb5b658db54644e6f78efd4ead1f8b3bb62f8d4f",
+      "originPath": "_research/whole_system_lean_round_v1/core-lean-verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_REPORT",
+      "description": "국소 읽기와 역할 관찰 모형의 정리·소스 결속."
+    },
+    {
+      "id": "local",
+      "path": "formal/HSWMSemanticReadLocality.lean",
+      "sha256": "e31ddbe6da0d2a291966a8acc0e06667a408c53c796836ec21a5ba6fef9fc616",
+      "originPath": "formal/HSWMSemanticReadLocality.lean",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_SOURCE",
+      "description": "역할·예외를 포함한 국소 읽기의 일치 조건."
+    },
+    {
+      "id": "statcheck",
+      "path": "_research/whole_system_lean_round_v1/statistical-lean-verification.v1.json",
+      "sha256": "43cd5af99aef2b1bf53cee3c6bbb96877c60ac29b556aaae85e1daac72841e7e",
+      "originPath": "_research/whole_system_lean_round_v1/statistical-lean-verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_REPORT",
+      "description": "이력 조건부 오류·중단 시 오류 예산에 대한 정리 감사."
+    },
+    {
+      "id": "stat",
+      "path": "formal/statistical-learning/HSWMStatisticalLearning/AdaptiveRounds.lean",
+      "sha256": "35b64a99b5aebcf691d1371f5c3e30db6856e02ee56a7aabdc0414201c0c6f6c",
+      "originPath": "formal/statistical-learning/HSWMStatisticalLearning/AdaptiveRounds.lean",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "LEAN_SOURCE",
+      "description": "라운드별 통계 전제 아래 중단 시 오류 한계."
+    },
+    {
+      "id": "crproof",
+      "path": "_research/constructive_realizability_v1/verification.v1.json",
+      "sha256": "a7e04d51dcccbb8598fd569bb4d97114755d7c4718f2cbfc508cca51f5d3786b",
+      "originPath": "_research/constructive_realizability_v1/verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "선택·식별·합성에 대한 유한 모형의 과거 커널 실행 기록."
+    },
+    {
+      "id": "durable",
+      "path": "_research/semantic_operational_chain_2026-10-05/runtime-verification.v1.json",
+      "sha256": "9ee8f59cd8470ba53f63db08db662fdef7061ec5d873970d494a00af2bd1000e",
+      "originPath": "_research/semantic_operational_chain_2026-10-05/runtime-verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "격리 durable 실행 두 건, 후속판 읽기와 변형 거부. 스크립트 전송."
+    },
+    {
+      "id": "loop",
+      "path": "src/hswm/effect-runtime/src/semantic-context-loop-runtime.ts",
+      "sha256": "3f1b074e452e44aaa764f7276e81ed0cc15c91f95077a84b40a6b1b1dd11b536",
+      "originPath": "src/hswm/effect-runtime/src/semantic-context-loop-runtime.ts",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "정본 writer로 실행·외부 피드백·후속 정책 제안과 재읽기를 연결."
+    },
+    {
+      "id": "traverse",
+      "path": "src/hswm/effect-runtime/src/semantic-context-evidence-runtime.ts",
+      "sha256": "cb92f503d5cb69e4c33d5daf21a993f352dfa4cb2756d61fc9918e77c484cf4b",
+      "originPath": "src/hswm/effect-runtime/src/semantic-context-evidence-runtime.ts",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "국소 간선·방문 원문·인용 검증과 W 선택·학습 루프."
+    },
+    {
+      "id": "topology",
+      "path": "src/hswm/effect-runtime/src/semantic-context-topology-runtime.ts",
+      "sha256": "10995c46eb396394bcd7f2ae720f5e7c1d14306d991ba3bd547e3b87ebff7187",
+      "originPath": "src/hswm/effect-runtime/src/semantic-context-topology-runtime.ts",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "명시적 관계 은퇴·복원 및 판본 검증."
+    },
+    {
+      "id": "bhgcode",
+      "path": "src/hswm/effect-runtime/src/bhgman-process.ts",
+      "sha256": "dc46741f649b31b47647b118da433e35f68752151588e2a5c432415315baae46",
+      "originPath": "src/hswm/effect-runtime/src/bhgman-process.ts",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "역할 그래프·원문 경로 대조와 실제 모니터 실행."
+    },
+    {
+      "id": "bhggraph",
+      "path": "ontology/development/HSWM_BHGMAN_TRINITY.v3.json",
+      "sha256": "a5006e581378c67486a467ed42d26d7110902481f2a26a0b85bc4f84ba68bc3f",
+      "originPath": "ontology/development/HSWM_BHGMAN_TRINITY.v3.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "성부 실행과 성자 기준·성령 도구 소유 판본."
+    },
+    {
+      "id": "bhgreceipt",
+      "path": "evidence/hswm_w_causality_2026-12-09/5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573.jsonld",
+      "sha256": "5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573",
+      "originPath": "evidence/hswm_w_causality_2026-12-09/5e1ac9328d6964f590b1ac7a82001e50db73c99bd1b54ee1b70a579b59f1c573.jsonld",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "구문 회복 프로그램의 판단용 원문, 판정, 경로 변경·복원."
+    },
+    {
+      "id": "train",
+      "path": "_research/multihop_activation_v1/evidence.mjs",
+      "sha256": "aaf4e5bca8415e1cb6530a215b6accfd61098df13438917103f7836720e4b1ba",
+      "originPath": "_research/multihop_activation_v1/evidence.mjs",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "질문별 TRAIN의 단계 보상과 AUDIT의 사후 채점 경로."
+    },
+    {
+      "id": "criteria",
+      "path": "_research/multihop_activation_v1/terminal-criteria.v1.jsonld",
+      "sha256": "499e72eab6ba12c845c142f8c472b0d3da8cee914b60d07d81aca9dfdaccda14",
+      "originPath": "_research/multihop_activation_v1/terminal-criteria.v1.jsonld",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "성자 소유 합성 다섯 질문의 정답 근거 구절과 원문 지문."
+    },
+    {
+      "id": "terminal",
+      "path": "_research/multihop_activation_v1/terminal-evidence.mjs",
+      "sha256": "64198e9fe26bdba8fddb5e07168e4ce01234bc9a5d68205a36ca8055b2e412b0",
+      "originPath": "_research/multihop_activation_v1/terminal-evidence.mjs",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "제시된 실제 원문과 인용된 전제를 검증하는 종점 판정기."
+    },
+    {
+      "id": "trial",
+      "path": "evidence/hswm_live_w_2026-12-09/57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66.json",
+      "sha256": "57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66",
+      "originPath": "evidence/hswm_live_w_2026-12-09/57c0d350b5aed25e8ffdb5c99d0d143c5fcb9b4d13cc967dd45285d289254d66.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "NEGATIVE_RESULT",
+      "description": "실모델 8회, 단계 보상 0 두 건, 재시작 r2 및 근거 정답 1/3 대 1/3."
+    },
+    {
+      "id": "choice",
+      "path": "evidence/hswm_live_w_2026-12-09/703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a.jsonld",
+      "sha256": "703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a",
+      "originPath": "evidence/hswm_live_w_2026-12-09/703627550f16835c54ae4c08bc5fdb9179f423c98aca5b0275f9ee5b7c5f8a0a.jsonld",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "원 사례의 W와 선택 모드 교차 재생. 종점은 연산자와 조립 프롬프트."
+    },
+    {
+      "id": "audit",
+      "path": "evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld",
+      "sha256": "ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463",
+      "originPath": "evidence/hswm_live_w_2026-12-09/ad8c629eb423eeadc94ba1256cf8bbdbbb109c1311572e537c8473e8924d0463.jsonld",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "실모델 대조 재생과 스크립트 처치 리허설의 개별 출처·정책·요청."
+    },
+    {
+      "id": "toolstudy",
+      "path": "docs/research/HSWM_W_EFFECT_2026-12-08.md",
+      "sha256": "94eb1e7e99abf4bb9235f7d035ee3db38a70300ea45809322394bd93fb5e0b88",
+      "originPath": "docs/research/HSWM_W_EFFECT_2026-12-08.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "도구 선택 및 문헌 판단에서 관측 저장·학습·제거·복원을 나눈 대조."
+    },
+    {
+      "id": "literature",
+      "path": "evidence/hswm_w_effect_2026-12-08/0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491.json",
+      "sha256": "0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491",
+      "originPath": "evidence/hswm_w_effect_2026-12-08/0c52769805159a94cc3c977734e6ae5049c11b148ad22dc19e80b3afc8fc0491.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "NEGATIVE_RESULT",
+      "description": "문헌 다섯 조건의 1/8 및 판본 재사용."
+    },
+    {
+      "id": "syntax",
+      "path": "evidence/hswm_w_causality_2026-12-09/3638c251bcb12efd3465cefee49ba0acd2e4f37a190a12c2b84ba7987cabdbf7.jsonld",
+      "sha256": "3638c251bcb12efd3465cefee49ba0acd2e4f37a190a12c2b84ba7987cabdbf7",
+      "originPath": "evidence/hswm_w_causality_2026-12-09/3638c251bcb12efd3465cefee49ba0acd2e4f37a190a12c2b84ba7987cabdbf7.jsonld",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "위치 개입 새 12파일·기존 20파일과 단순 규칙 비교."
+    },
+    {
+      "id": "roles",
+      "path": "_research/semantic_locality_dgx_v1/analysis.v1.json",
+      "sha256": "06d990ea416160123e7c53860532653121559d9c61879dd6ca5478bd32530422",
+      "originPath": "_research/semantic_locality_dgx_v1/analysis.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "실모델 16사례에서 역할 변경과 관계 의미 제거 대조."
+    },
+    {
+      "id": "io",
+      "path": "docs/operations/HSWM_WORKSPACE_ACTIVATION_2026-10-24.md",
+      "sha256": "9b72761c39183c217ca2886543c082d5a64d3c5f4ac028b4fdcc92bf42ae4820",
+      "originPath": "docs/operations/HSWM_WORKSPACE_ACTIVATION_2026-10-24.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "동일 assembly의 반환 바이트 세 쌍, 전체 복구와 후속 W 사용 범위."
+    },
+    {
+      "id": "composition",
+      "path": "_research/controller_composition_v1/result.v1.json",
+      "sha256": "b4da0a8bee7f95d651a4804dbd18d19c2da8eba5131e4bec9281e527e67b7393",
+      "originPath": "_research/controller_composition_v1/result.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "A8의 순차 controller 규칙·이전 능력 유지 실험, 새 provider 호출 0회."
+    },
+    {
+      "id": "continuous",
+      "path": "_research/deterministic_continual_v1/result.v1.json",
+      "sha256": "90c3f658b2766967d1544a8f3437792c6095b8c4bb20af420d4c30aa1b476f60",
+      "originPath": "_research/deterministic_continual_v1/result.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "NEGATIVE_RESULT",
+      "description": "결정적 예측기와 실모델 학습기를 사용한 A1 기준 미달."
+    },
+    {
+      "id": "futures",
+      "path": "docs/research/HSWM_WORLD_MODEL_CONTINUITY_AND_WOLFRAM_2026-10-26.md",
+      "sha256": "58c9b1941885ae408beabfc83d51e85e540b014c58a86e7607a8ae78f35c7c3e",
+      "originPath": "docs/research/HSWM_WORLD_MODEL_CONTINUITY_AND_WOLFRAM_2026-10-26.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RESEARCH_REVIEW",
+      "description": "C1–C6과 행동 조건부 미래·세계 및 자기 계보 검증 범위."
+    },
+    {
+      "id": "path",
+      "path": "docs/research/HSWM_W_CAUSALITY_2026-12-09.md",
+      "sha256": "fe37b6a8059750d3b94d8bdfbe8f81ba2e630240ce0529f9c121e15e411aeda7",
+      "originPath": "docs/research/HSWM_W_CAUSALITY_2026-12-09.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "동일 신호 32개 지점 W 조합과 실측 음성·회귀 결과의 범위."
+    },
+    {
+      "id": "opaque",
+      "path": "results/HSWM_G1_OPAQUE_IDENTIFIABILITY_V5_RESULTS_2026-09-06.md",
+      "sha256": "9783db58c3fee1a1d92bda0014413a2d5742fbcc1043daf97b21b4fdeeb2a61a",
+      "originPath": "results/HSWM_G1_OPAQUE_IDENTIFIABILITY_V5_RESULTS_2026-09-06.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "단일 owner의 opaque 측정, 전역 G0/G1 경계."
+    },
+    {
+      "id": "environment",
+      "path": "results/HSWM_ALFWORLD_B0_SUCCESSOR_RESULTS_2026-09-06.md",
+      "sha256": "25b5de845613433c3d27915100d419fe710ce5def53c0b9102ef7123b06dee33",
+      "originPath": "results/HSWM_ALFWORLD_B0_SUCCESSOR_RESULTS_2026-09-06.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "NEGATIVE_RESULT",
+      "description": "실제 ALFWorld B0에서 train 0/8·valid_seen 0/4로 바닥효과."
+    },
+    {
+      "id": "ru1",
+      "path": "results/HSWM_USL_RELATION_INSTRUMENT_RESULTS_2026-09-08.md",
+      "sha256": "87778b65f74d4d032dce518e44ef13517f4e3705e717e61193612c385f383a99",
+      "originPath": "results/HSWM_USL_RELATION_INSTRUMENT_RESULTS_2026-09-08.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "USL 합성·제거·복원과 직접 입력의 동률, 유한 DSL 범위."
+    },
+    {
+      "id": "spine",
+      "path": "_research/causal_composition/project.v1.json",
+      "sha256": "4956c4d4d8c72672f159361c472b71d91be2b789707b96b5f290899f6d07ded5",
+      "originPath": "_research/causal_composition/project.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "G0–G6 인과 비교와 과제·판정 계약."
+    },
+    {
+      "id": "closure",
+      "path": "docs/research/HSWM_ADVERSARIAL_AUDIT_AND_CLOSURE_PLAN_2026-09-05.md",
+      "sha256": "99b75f9ca4a3b7799bedd19d7c3390dfb959ba960cc27b1060371bde5777525e",
+      "originPath": "docs/research/HSWM_ADVERSARIAL_AUDIT_AND_CLOSURE_PLAN_2026-09-05.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "독립 확인 및 D-4를 구분하는 폐쇄 계획."
+    },
+    {
+      "id": "research",
+      "path": "docs/research/HSWM_WHOLE_MAP_2026-10-01.md",
+      "sha256": "0fcd3c6e18340fdb81f20a7a28651fe3c2fd4f7b66b857c4ae9b328184654e58",
+      "originPath": "docs/research/HSWM_WHOLE_MAP_2026-10-01.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RESEARCH_REVIEW",
+      "description": "13개 연구 주제의 당시 소유 문서와 미해결 질문."
+    },
+    {
+      "id": "weak",
+      "path": "_research/hswm_weak_link_v1/README.md",
+      "sha256": "d3eb6801667dfee36cee2f6141b11cbd893e1e169a4fa6dbc774cfca0b4dccda",
+      "originPath": "_research/hswm_weak_link_v1/README.md",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RESEARCH_REVIEW",
+      "description": "미개시 약한 연결, 채택 gate와 확인 조건."
+    },
+    {
+      "id": "coord",
+      "path": "ontology/infrastructure/HSWM_RESEARCH_COORDINATION_2026-09-09.v1.json",
+      "sha256": "5fac8b7679372ba17787fc25af930c8bae39cf8cb147acba15b40bdd2426380e",
+      "originPath": "ontology/infrastructure/HSWM_RESEARCH_COORDINATION_2026-09-09.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "출처·역할이 분리된 연구 조정 및 USL 범위."
+    },
+    {
+      "id": "baseline",
+      "path": "ontology/evidence/HSWM_AI_LEARNING_LITERATURE_REVIEW_2026-09-08.v1.json",
+      "sha256": "e538dbc93a6cfb6458d7024b28298de64a30fdb7cdc01d58d68bcd7d9747ad20",
+      "originPath": "ontology/evidence/HSWM_AI_LEARNING_LITERATURE_REVIEW_2026-09-08.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RESEARCH_REVIEW",
+      "description": "학습 문헌·비교 후보와 전이 검증의 원 출처 목록."
+    },
+    {
+      "id": "conditional",
+      "path": "ontology/identity/hswm_core/HSWM_CONDITIONAL_CAPABILITY_CONTRACT_ONTOLOGY.v1.json",
+      "sha256": "e1ac9655753d750f99b6abb9026e235d6744f3be2283b47a82c3786dce8d2942",
+      "originPath": "ontology/identity/hswm_core/HSWM_CONDITIONAL_CAPABILITY_CONTRACT_ONTOLOGY.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "SPECIFICATION",
+      "description": "C1–C3의 조건과 권한 경계."
+    },
+    {
+      "id": "tool",
+      "path": "evidence/hswm_tool_harness_learning_2026-10-20/99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f.json",
+      "sha256": "99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f",
+      "originPath": "evidence/hswm_tool_harness_learning_2026-10-20/99c4685f5912d76510c74aeb5181bc65ea81b85e93f93f41ad10161522f5e11f.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "CONTROLLED_EVALUATION",
+      "description": "도구 선택 원 실험의 보관본 및 조건별 관측."
+    },
+    {
+      "id": "mapruntime",
+      "path": "_research/operational_quotient_2026-10-04/verification.v1.json",
+      "sha256": "cfafaa345a9bbd18d61af5668c3e3273ba1d669472457662ebfa8f8158a89184",
+      "originPath": "_research/operational_quotient_2026-10-04/verification.v1.json",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "RUNTIME_CHECK",
+      "description": "운영 추상화 연구의 검증 범위와 반례."
+    },
+    {
+      "id": "canonical",
+      "path": "src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.ts",
+      "sha256": "a9b47f528e84516027e78e0dbc246a6a70f054c860b0485918f9ddde2df015a6",
+      "originPath": "src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.ts",
+      "originRevision": "93ba7786df87da226103789a9153e78a2e4fabf6",
+      "kind": "IMPLEMENTATION",
+      "description": "내용·저널·owner 경계가 있는 native 상태 저장소."
+    }
+  ],
+  "cells": [
+    {
+      "axis": "source_fidelity",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "proof",
+        "lifecycle"
+      ],
+      "statement": "허용된 전이 모형에서 이전 관계와 키가 정확히 남는다.",
+      "limitations": [
+        "형식 키와 실제 파일·저널의 전구간 정제가 열려 있다."
+      ],
+      "nextAction": "네이티브 수신·저장 시점의 바이트와 모형 키 대응을 증명한다.",
+      "assumptions": [
+        "postRunAccepted wire = true인 전이만 다룬다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "proof",
+          "sourceId": "lifecycle",
+          "theorem": "HSWM.SemanticLifecycleRefinement.accepted_retains_exact_predecessor"
+        }
+      ]
+    },
+    {
+      "axis": "source_fidelity",
+      "lane": "runtime",
+      "state": "SUPPORTED_AS_REVIEWED",
+      "evidenceIds": [
+        "bhgcode",
+        "bhggraph",
+        "bhgreceipt",
+        "traverse",
+        "audit"
+      ],
+      "statement": "검토한 성자 프로그램은 W 원문의 내용 지문을 검사하고, 목적지 경로 변경 시 RECHECK 후 복원 시 동일 출력을 냈다. 진입 대조의 보관 응답도 실제 요청·응답 지문과 일치한다.",
+      "limitations": [
+        "범위는 고정한 프로그램과 문항이다. 모델 체크포인트 및 외부 진실의 인증은 포함하지 않는다."
+      ],
+      "nextAction": "새 원천을 연결할 때 같은 판본·소유자·원문 연결을 다시 검사한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "source_fidelity",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "trial",
+        "literature",
+        "toolstudy"
+      ],
+      "statement": "실제 응답과 정책 출처를 보존한 상태에서 도구·문헌 성과가 다르고 질문별 재사용군의 정답 수는 동률이었다.",
+      "limitations": [
+        "출처 보존 자체의 과제 효능을 동일 입력에서 분리한 비교는 없다."
+      ],
+      "nextAction": "추적 가능한 원문을 보존한 두 조건에서 인용 대상을 분별하는 새 사례를 비교한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "multiscale_map",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "mapcheck",
+        "map"
+      ],
+      "statement": "섬유 조건을 충족하는 표현은 주어진 유한 사건열의 실행을 보존한다.",
+      "limitations": [
+        "실제 요약기나 모든 하위 HSWM이 그 조건을 만족하는지 열려 있다."
+      ],
+      "nextAction": "구체적인 두 해상도의 동일한 Step/Learn 입력에 대한 정제 조건을 결속한다.",
+      "assumptions": [
+        "주어진 Dynamics와 FibreCriterion이 성립한다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "mapcheck",
+          "sourceId": "map",
+          "theorem": "HSWM.OperationalAbstraction.criterion_preserves_run"
+        }
+      ]
+    },
+    {
+      "axis": "multiscale_map",
+      "lane": "runtime",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "mapruntime",
+        "bhgreceipt",
+        "coord",
+        "ru1"
+      ],
+      "statement": "다른 번들의 원문 복귀와 USL에서 native UID를 보존한 읽기가 실행됐다.",
+      "limitations": [
+        "주소가 복원돼도 요약 뒤의 예측과 학습 결과가 보존되는지는 별도다."
+      ],
+      "nextAction": "동일 자료의 두 해상도에서 실행·학습한 뒤 남는 관계와 손실을 비교한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "multiscale_map",
+      "lane": "empirical",
+      "state": "UNKNOWN",
+      "evidenceIds": [
+        "ru1",
+        "coverage"
+      ],
+      "statement": "원본 정보를 직접 제시한 비교가 있으나 지도 해상도를 바꾼 동일 예산의 독립 인지 과제 효과는 판정할 수 없다.",
+      "limitations": [
+        "USL 대 직접 입력의 동률은 해상도 간 학습 보존에 답하지 않는다."
+      ],
+      "nextAction": "원본과 요약에서 누락된 예외·다음 행동·비용을 미노출 사례별로 짝짓는다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "role_composition",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "proof",
+        "lifecycle"
+      ],
+      "statement": "허용된 전이에서 역할의 순서가 같다는 정리가 있다.",
+      "limitations": [
+        "역할 보존과 역할 조합이 실제 환경에서 유용할 조건은 다르다."
+      ],
+      "nextAction": "반복 참여자와 예외를 포함한 실제 소비자의 역할 순서까지 대응시킨다.",
+      "assumptions": [
+        "postRunAccepted가 참인 관계 전이를 가정한다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "proof",
+          "sourceId": "lifecycle",
+          "theorem": "HSWM.SemanticLifecycleRefinement.accepted_preserves_ordered_roles"
+        }
+      ]
+    },
+    {
+      "axis": "role_composition",
+      "lane": "runtime",
+      "state": "SUPPORTED_AS_REVIEWED",
+      "evidenceIds": [
+        "traverse",
+        "bhgcode",
+        "bhgreceipt",
+        "ru1",
+        "audit"
+      ],
+      "statement": "검토한 국소 경로에서 인용·간선의 역할과 성자의 기준 소유자·성령의 관측 역할을 명시해 실행하고 원 관측으로 복귀한다.",
+      "limitations": [
+        "실행된 세 문항과 회복 프로그램, 유한 관계 합성의 범위다."
+      ],
+      "nextAction": "새 소비자가 반복 참여자·상이한 예외를 받을 때 역할별 누락을 확인한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "role_composition",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "roles",
+        "syntax",
+        "ru1"
+      ],
+      "statement": "실모델 역할 교체 16건에서 교체된 입력 기준 16/16이고, 의미 제거 대조도 원 라벨 15/16이다. 구문 위치 개입은 새 12파일에서 효과가 있었다.",
+      "limitations": [
+        "구문 직접 규칙도 12/12다. 별도 두 측정에서 얻은 수치를 하나의 관계 학습 효과로 합칠 수 없다."
+      ],
+      "nextAction": "역할·예외 정보가 동일한 평면 대조와 새 과제에서 인과 기여를 분리한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "context_activation",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "mapcheck",
+        "minimal"
+      ],
+      "statement": "한 번의 읽기 결과가 같은 상태도 학습 후 행동이 갈릴 수 있는 반례가 있다.",
+      "limitations": [
+        "반례는 현재 특정 문맥 집합의 최소성이나 충분성을 판정하지 않는다."
+      ],
+      "nextAction": "선택된 실제 read-set이 유지하는 Step과 Learn 관측을 명시한다.",
+      "assumptions": [
+        "두 비트 상태와 해당 학습 동역학을 사용한 반례다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "mapcheck",
+          "sourceId": "minimal",
+          "theorem": "HSWM.BehavioralMinimality.same_step_read_not_behaviorally_sufficient_after_learn"
+        }
+      ]
+    },
+    {
+      "axis": "context_activation",
+      "lane": "runtime",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "loop",
+        "traverse",
+        "trial",
+        "choice",
+        "audit"
+      ],
+      "statement": "r2를 연 새 프로세스가 세 질문에서 정책을 읽었고, 원 커널의 탐색 보너스로 첫 프롬프트의 연산자가 바뀌었다.",
+      "limitations": [
+        "바뀐 첫 지시의 후속 실제 모델 응답 3쌍은 아직 확보되지 않았다."
+      ],
+      "nextAction": "고정한 r2·원문·예산에서 첫 지시별 실제 첫 이동과 근거 완결을 측정한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "context_activation",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "tool",
+        "toolstudy",
+        "literature",
+        "trial"
+      ],
+      "statement": "도구 선택의 학습판은 6/6, 관측만 저장한 판은 2/6이다. 문헌은 1/8로 같고 질문별 근거 탐색도 두 판 모두 1/3이다.",
+      "limitations": [
+        "도구 과제의 효과가 일반 문헌·다단계 질의로 전이됐다는 증거가 없다."
+      ],
+      "nextAction": "처음 쓰는 과제군에서 정책 동결·학습·복원과 고정 규칙을 동일 질의에 비교한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "distributed_navigation",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "localcheck",
+        "local"
+      ],
+      "statement": "관계가 읽는 역할·예외에서 일치하는 두 저장소는 같은 read plan을 낸다.",
+      "limitations": [
+        "물리 파일 I/O, 저널 복구, 복제·동시성의 비용은 이 정리 밖이다."
+      ],
+      "nextAction": "전체 재시작과 정상 국소 읽기의 접근량을 각각 실제 인터페이스에 연결한다.",
+      "assumptions": [
+        "StoresAgreeOn이 해당 관계에 대해 성립한다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "localcheck",
+          "sourceId": "local",
+          "theorem": "HSWM.SemanticReadLocality.readPlan_locality"
+        }
+      ]
+    },
+    {
+      "axis": "distributed_navigation",
+      "lane": "runtime",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "canonical",
+        "traverse",
+        "io"
+      ],
+      "statement": "동일 assembly 세 건에서 반환한 파일 바이트가 65.5–74.4% 줄었다. 세션은 시작·종료 복구를 포함했다.",
+      "limitations": [
+        "물리 디스크 접근과 전체 규모의 점근 읽기·쓰기 상한은 검증되지 않았다."
+      ],
+      "nextAction": "저널 규모를 늘려 복구·세션·실행 각각의 read-set과 쓰기를 계측한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "distributed_navigation",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "io",
+        "trial"
+      ],
+      "statement": "실제 문맥 조립 비용의 국소 대조가 있고 질문별 실모델 탐색은 모두 진입점에서 끝났다.",
+      "limitations": [
+        "바이트 절감과 문항 효능을 동일 자연 과제·동일 예산에서 함께 추정하지 않았다."
+      ],
+      "nextAction": "도달 가능성과 실제 추가 읽기의 정답 기여를 시간·토큰·반환량과 함께 측정한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "local_adjustability",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "proof",
+        "chain"
+      ],
+      "statement": "허용된 사슬에서 최종 revision은 초기 revision과 선택된 갱신 수의 합이다.",
+      "limitations": [
+        "물리적 충돌·폐기·복구의 모든 실행을 정제한 정리가 아니다."
+      ],
+      "nextAction": "충돌과 되돌리기가 있는 실제 저장소 경로의 후속 읽기를 모형화한다.",
+      "assumptions": [
+        "chainAcceptedFrom initial wires가 참인 사슬을 가정한다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "proof",
+          "sourceId": "chain",
+          "theorem": "HSWM.SemanticOperationalBridge.accepted_chain_revision_count"
+        }
+      ]
+    },
+    {
+      "axis": "local_adjustability",
+      "lane": "runtime",
+      "state": "SUPPORTED_AS_REVIEWED",
+      "evidenceIds": [
+        "canonical",
+        "loop",
+        "durable",
+        "trial",
+        "choice"
+      ],
+      "statement": "보상 0의 두 후속판을 owner가 반영하고 별도 프로세스가 r2를 세 번 읽었다. 원 커널로 두 후속판 내용을 다시 만들었다.",
+      "limitations": [
+        "이 판정은 관측된 단일 계보에 한정한다. 구조 전체의 충돌 해소나 유지까지 보장하지 않는다."
+      ],
+      "nextAction": "별도 계보를 수정한 뒤 같은 실행에서 변경한 계보와 보존해야 할 계보를 함께 연다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "local_adjustability",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "tool",
+        "toolstudy",
+        "literature",
+        "syntax"
+      ],
+      "statement": "도구 평가 6개에서 제거·복원에 따라 성과가 재현됐다. 문헌 8개에서는 차이가 없고 위치 규칙의 기존 진단군에서는 회귀가 있었다.",
+      "limitations": [
+        "작은 고정 평가군에서 개선·무개선·손실이 공존한다."
+      ],
+      "nextAction": "새 과제의 개선과 기존 능력의 회귀에 대해 미리 정한 허용폭을 함께 시험한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "semantic_disposition",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "proof",
+        "chain"
+      ],
+      "statement": "accepted round에서 선택된 상태로 다음 행동의 읽기가 허용된다.",
+      "limitations": [
+        "형식적으로 허용된 읽기가 독립 관측에 근거해 올바른 성향을 학습했음을 뜻하지 않는다."
+      ],
+      "nextAction": "외부 결과와 실제 reward 부여 기준이 어떤 경우에 일치하는지 연결한다.",
+      "assumptions": [
+        "postRunAccepted wire = true와 모형의 읽기 권한을 전제한다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "proof",
+          "sourceId": "chain",
+          "theorem": "HSWM.SemanticOperationalBridge.accepted_next_read"
+        }
+      ]
+    },
+    {
+      "axis": "semantic_disposition",
+      "lane": "runtime",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "train",
+        "terminal",
+        "criteria",
+        "loop",
+        "trial",
+        "bhgreceipt"
+      ],
+      "statement": "실측 W 반영과 후속 읽기는 확인됐다. TRAIN의 ANSWER는 색·모든 출처 ID·방문 원문의 부분문자열을 검사한다. 성자 기준은 인용에 실제 필수 전제가 들어 있는지까지 요구한다.",
+      "limitations": [
+        "세 출처를 모두 적어도 요구 구절이 빠진 답에 같은 보상이 부여될 수 있다. 관측된 두 훈련은 모두 보류였다."
+      ],
+      "nextAction": "새 학습 조건에서 실제 제시된 전제까지 같은 성자 기준으로 평가하고 수치 reward·후속판을 대조한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "semantic_disposition",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "tool",
+        "trial",
+        "literature",
+        "choice",
+        "syntax"
+      ],
+      "statement": "도구 사례의 판본 효과와 구문 표현 효과는 있었지만 경로 선택의 학습판과 문헌에서 독립 효능이 일관되게 증가하지 않았다.",
+      "limitations": [
+        "탐색 보너스로 바뀐 세 지시는 실제 답변의 개선으로 채점할 수 없다."
+      ],
+      "nextAction": "동일 관측 대조와 부모 W를 포함해 새 세계에서 행동 전 예측·실제 결과·다음 행동을 짝짓는다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "evaluability",
+      "lane": "formal",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "statcheck",
+        "stat"
+      ],
+      "statement": "유한 라운드 중단 시 실패확률은 라운드별 오류 예산의 합으로 제약된다.",
+      "limitations": [
+        "작은 반복 문항의 모집이나 실제 평가자의 독립성을 이 정리가 부여하지 않는다."
+      ],
+      "nextAction": "실제 자료에 라운드별 오류·표본 독립성 가정을 적용할 수 있는지 별도 점검한다.",
+      "assumptions": [
+        "확률측도와 각 라운드의 μ.real(failure r) ≤ α r가 전제다."
+      ],
+      "leanLinks": [
+        {
+          "reportId": "statcheck",
+          "sourceId": "stat",
+          "theorem": "HSWMStatisticalLearning.AdaptiveRounds.stopped_failure_le_alpha_spending"
+        }
+      ]
+    },
+    {
+      "axis": "evaluability",
+      "lane": "runtime",
+      "state": "SUPPORTED_AS_REVIEWED",
+      "evidenceIds": [
+        "terminal",
+        "bhgcode",
+        "bhgreceipt",
+        "trial",
+        "choice",
+        "audit"
+      ],
+      "statement": "검토한 경로는 실모델·보관 응답·스크립트 출처를 분리하고 원 요청·W·실패·판정을 재대조할 수 있다.",
+      "limitations": [
+        "로컬 원자료를 소유한 실행자의 감사다. 외부 평가자 인증과 보편적 관측으로 확대할 수 없다."
+      ],
+      "nextAction": "독립 평가자가 공개 가능한 계보와 비공개 원자료의 대응을 재검사한다.",
+      "assumptions": [],
+      "leanLinks": []
+    },
+    {
+      "axis": "evaluability",
+      "lane": "empirical",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "opaque",
+        "environment",
+        "continuous",
+        "trial"
+      ],
+      "statement": "불투명 행동 과제에서는 단일 owner의 G0-local 식별이 관측됐고, ALFWorld B0는 0/8·0/4로 바닥이었다. 질문별 W 대조의 실패도 보존됐다.",
+      "limitations": [
+        "G0 외부 기준·G1 및 다른 환경에서 충분한 headroom을 확보했다는 근거가 없다."
+      ],
+      "nextAction": "독립 평가·적절한 바닥 및 천장 통제 아래 미노출 사례·모든 실패·예산을 함께 측정한다.",
+      "assumptions": [],
+      "leanLinks": []
+    }
+  ],
+  "topics": [
+    {
+      "id": "target_identity_and_authority",
+      "axes": [
+        "source_fidelity",
+        "semantic_disposition"
+      ],
+      "evidenceIds": [
+        "canon",
+        "bhggraph",
+        "bhgreceipt"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "정본의 대상·권위와 성자 기준/성령 관측의 소유를 구별했다."
+    },
+    {
+      "id": "fractal_composition_and_philosophy",
+      "axes": [
+        "multiscale_map",
+        "role_composition"
+      ],
+      "evidenceIds": [
+        "coverage",
+        "crproof",
+        "composition"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "FCL의 합성 의무와 제한된 직렬·controller 실험을 함께 검토했다."
+    },
+    {
+      "id": "conceptual_c1_c3_and_conditional_capabilities",
+      "axes": [
+        "context_activation",
+        "semantic_disposition"
+      ],
+      "evidenceIds": [
+        "conditional",
+        "futures"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "조건부 능력 명세와 아직 측정되지 않은 미래 분기 종점을 구분했다."
+    },
+    {
+      "id": "causal_composition_experiment_spine",
+      "axes": [
+        "semantic_disposition",
+        "evaluability"
+      ],
+      "evidenceIds": [
+        "spine",
+        "opaque",
+        "environment"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "G0/G1과 실제 환경 바닥 대조의 범위를 확인했다."
+    },
+    {
+      "id": "closure_plan_and_adversarial_audit",
+      "axes": [
+        "evaluability",
+        "source_fidelity"
+      ],
+      "evidenceIds": [
+        "closure",
+        "weak"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "D-4·독립 custody와 과제별 미완료 단계를 구별했다."
+    },
+    {
+      "id": "opaque_identifiability_and_negative_results",
+      "axes": [
+        "semantic_disposition",
+        "evaluability"
+      ],
+      "evidenceIds": [
+        "opaque",
+        "trial",
+        "literature"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "불투명 과제에서의 국소 식별과 타 과제 무개선을 각각 보존했다."
+    },
+    {
+      "id": "constructive_realizability_and_proof",
+      "axes": [
+        "multiscale_map",
+        "local_adjustability"
+      ],
+      "evidenceIds": [
+        "crproof",
+        "proof",
+        "coverage"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "유한 정리의 가정과 CR-7의 통합 공백을 결속했다."
+    },
+    {
+      "id": "relation_learning_ru1_and_llm_calibration",
+      "axes": [
+        "role_composition",
+        "semantic_disposition"
+      ],
+      "evidenceIds": [
+        "ru1",
+        "roles",
+        "continuous"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "합성 제거·복원과 의미 제거 대조, 결정적 예측의 실패를 검토했다."
+    },
+    {
+      "id": "native_effect_runtime_and_ice",
+      "axes": [
+        "local_adjustability",
+        "distributed_navigation"
+      ],
+      "evidenceIds": [
+        "canonical",
+        "loop",
+        "traverse",
+        "durable"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "실제 평가한 native 수정과 재개방에 연결했다. ICE의 나머지 경로는 이번 측정 범위 밖이다."
+    },
+    {
+      "id": "graph_engineering_and_standard_interoperability",
+      "axes": [
+        "source_fidelity",
+        "evaluability"
+      ],
+      "evidenceIds": [
+        "bhggraph",
+        "bhgreceipt",
+        "audit"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "판본별 원문 복귀와 공개 RDF 영수증 검산에 연결했다."
+    },
+    {
+      "id": "research_coordination_and_usl_interfaces",
+      "axes": [
+        "distributed_navigation",
+        "role_composition"
+      ],
+      "evidenceIds": [
+        "coord",
+        "ru1"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "USL 역할·경로 교환과 작성된 연구 소비자 범위를 구별했다."
+    },
+    {
+      "id": "learning_literature_and_frontier_baselines",
+      "axes": [
+        "evaluability",
+        "semantic_disposition"
+      ],
+      "evidenceIds": [
+        "baseline",
+        "syntax"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "등록된 비교 후보와 실제 적용한 고정 규칙 대조를 구별했다. 외부 연구의 성적은 이 대상의 성능에 더하지 않았다."
+    },
+    {
+      "id": "historical_evidence_red_paths_and_projects",
+      "axes": [
+        "evaluability"
+      ],
+      "evidenceIds": [
+        "research",
+        "ru1",
+        "environment"
+      ],
+      "disposition": "MAPPED_AS_REVIEWED",
+      "rationale": "이전 P1 RED, 환경 바닥효과와 원 실험의 제한을 유지했다."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "CR-0",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "proof",
+        "canonical",
+        "durable"
+      ],
+      "statement": "허용된 관계의 후속판·참여 역할 보존과 격리된 durable 사슬 두 건을 확인했다.",
+      "limitations": [
+        "전체 저장소의 Step/Learn·Permit·예외 모든 경로에 대한 trace 정제가 열려 있다."
+      ],
+      "nextAction": "독립 관측이 있는 한 실제 경로에서 저장소 명령과 형식 전이를 일대일 대응시킨다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"EXISTING_CONDITIONAL_CAPABILITY_AND_HYPERGRAPH_PLAN_DESIGNS\",\"formal_status\":\"PARTIAL_EXISTING_FORMAL_MODEL\",\"efficacy_status\":\"NOT_AN_EFFICACY_CLAIM\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-1",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "crproof",
+        "tool",
+        "literature",
+        "trial"
+      ],
+      "statement": "도구 선택은 관측만 저장한 대조보다 개선됐다. 문헌과 질문별 탐색은 W를 다시 읽어도 개선이 없었다.",
+      "limitations": [
+        "모형의 균일 오차·양의 격차와 실제 외부 표본이 연결되지 않았다."
+      ],
+      "nextAction": "새 과제군에 대해 사전에 최소 효과를 고정하고 관측만 저장한 대조와 재현한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROPOSED_COMPUTATION_AND_EVALUATION_LIMITS\",\"formal_status\":\"CONDITIONAL_INTEGER_SELECTION_LAYER_CHECKED\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-2",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "crproof",
+        "opaque",
+        "choice"
+      ],
+      "statement": "유한 잠재 결과의 조건부 대수와 국소 판본 개입을 분리해 확인했다.",
+      "limitations": [
+        "불투명 실험의 단일 owner 또는 세 반복 질문은 독립 배정·간섭 배제를 보장하지 않는다."
+      ],
+      "nextAction": "새 평가 단위의 배정·노출·출처를 독립 관리하고 반사실과 실행 결과를 구별한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROPOSED_DISCRIMINATING_OBSERVATION_AND_SCOPE_GUARDS\",\"formal_status\":\"FINITE_POTENTIAL_OUTCOME_IDENTITY_CHECKED\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-3",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "path"
+      ],
+      "statement": "한정된 두 신호에서 다섯 지점의 32개 조합을 바꿔 분기 기여를 비교할 수 있다.",
+      "limitations": [
+        "전체 보상을 하위 문맥과 상위 coalition에 중복 없이 귀속하는 조건은 검증되지 않았다."
+      ],
+      "nextAction": "같은 총 보상을 배분한 균등·셔플·국소 기여 대조와 누계 보존을 검사한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROPOSED_LOCAL_AND_INTERACTION_CREDIT\",\"formal_status\":\"OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-4",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "topology",
+        "syntax",
+        "continuous"
+      ],
+      "statement": "명시적으로 선택 관계를 은퇴·복원하는 구현과 고정 후보들의 조건부 학습이 있다.",
+      "limitations": [
+        "관측만으로 유용한 새 n항 위상을 구성하고 고정 router·sham보다 낫다는 증거는 없다."
+      ],
+      "nextAction": "같은 허용 후보·신호에서 구조 생성과 고정 후보 재가중을 분리한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROPOSED_INTERACTION_LEARNING_AND_WORKSHOP_HANDOFF\",\"formal_status\":\"OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-5",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "futures",
+        "trial",
+        "choice"
+      ],
+      "statement": "모델 자신의 진입 정책과 이전 행동·후속판의 계보를 재시작 뒤 읽을 수 있다.",
+      "limitations": [
+        "외부 세계 상태의 변화와 자기 성향을 함께 미리 예측한 뒤 갱신한 실환경 witness가 없다."
+      ],
+      "nextAction": "행동 전에 두 미래를 고정하고 실제 한 결과로 수정한 같은 상태를 재개방한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROPOSED_CELL_CAPABILITY_REOPEN_AND_RECURSIVE_PARTICIPATION\",\"formal_status\":\"OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-6",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "crproof",
+        "composition",
+        "ru1"
+      ],
+      "statement": "제한된 직렬 복구와 간섭 반례, 두 controller의 분리된 규칙 유지, 유한 관계 조합이 있다.",
+      "limitations": [
+        "인지하는 하위 HSWM 둘이 권리·경계·exit를 유지하며 상위에도 학습 효과를 일으킨 검증은 없다."
+      ],
+      "nextAction": "같은 입력·예산의 wrapper·flat 대조와 실제 child별 판본을 결속한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROPOSED_RECURSIVE_PARTICIPATION_AND_HANDOFF_CONDITIONS\",\"formal_status\":\"STALE_PARALLEL_COUNTEREXAMPLE_AND_RESTRICTED_REPAIRS_CHECKED\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "CR-7",
+      "state": "UNKNOWN",
+      "evidenceIds": [
+        "coverage",
+        "canon",
+        "trial",
+        "bhgreceipt"
+      ],
+      "statement": "각 실행의 범위와 실제 판본을 확인했지만 CR-0…6 동시 충족은 판단할 수 없다.",
+      "limitations": [
+        "구문 성자 판정과 근거 탐색의 W 갱신은 서로 다른 실험이다."
+      ],
+      "nextAction": "한 시스템과 한 워크로드로 앞 의무를 연결하고 외부 결과를 대조한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"PROSPECTIVE_CONSTRUCTIVE_REALIZABILITY_PROGRAM\",\"formal_status\":\"OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-1",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "tool",
+        "literature",
+        "trial"
+      ],
+      "statement": "국소 보상→owner 수정→다음 읽기, 도구 과제의 판본별 효과까지 있다.",
+      "limitations": [
+        "문헌과 근거 탐색에서는 같은 인과 경로의 효능 향상이 관측되지 않았다."
+      ],
+      "nextAction": "부모·관측만 추가·실제 수정의 세 조건을 독립 사례에서 비교한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_LOCAL_LEARNING_DESIGNS\",\"formal_status\":\"CR-1_CONDITIONAL_INTEGER_LAYER_CHECKED_CR-2_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-2",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "mapcheck",
+        "map",
+        "crproof",
+        "ru1"
+      ],
+      "statement": "명시한 섬유 조건에서 실행 보존과 제한된 합성의 반례·수리가 있다.",
+      "limitations": [
+        "학습하는 실제 두 규모의 합성에서 권한·성과·오차의 보존은 미측정이다."
+      ],
+      "nextAction": "하위 상태와 상위 문맥의 read-set과 허용 결과를 같은 실행에서 대조한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_RECURSIVE_PARTICIPATION\",\"formal_status\":\"CR-6_OPEN_WITH_STALE_PARALLEL_COUNTEREXAMPLE\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-3",
+      "state": "UNKNOWN",
+      "evidenceIds": [
+        "coverage",
+        "path",
+        "topology"
+      ],
+      "statement": "기존 지점·후보의 조합 기여를 읽을 수 있으나 과제에서 새로운 coalition이 출현하는지는 판정할 수 없다.",
+      "limitations": [
+        "고정 후보 간 위임과 coalition 발생은 다른 종점이다."
+      ],
+      "nextAction": "새 역할 집합의 생성·소멸을 기록하고 고정 roster와 비교한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_INTERACTION_LEARNING\",\"formal_status\":\"CR-4_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-4",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "path",
+        "crproof"
+      ],
+      "statement": "다섯 지점의 판본을 교차해 동일 신호의 후속 경로 차이를 분리한 국소 대조가 있다.",
+      "limitations": [
+        "측정된 경로 종점과 실제 세계의 효용 credit을 동일시할 수 없다."
+      ],
+      "nextAction": "같은 말단 결과로 상하위 귀속과 double counting 통제를 실측한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_LOCAL_AND_INTERACTION_CREDIT\",\"formal_status\":\"CR-2_FINITE_IDENTITY_CHECKED_CR-3_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-5",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "topology",
+        "continuous"
+      ],
+      "statement": "조건부 관계 은퇴·복원이 구현돼 있다.",
+      "limitations": [
+        "지속적인 환경 변화에서 자율적 구조 수정과 기존 능력 회복의 우위는 미검증이다."
+      ],
+      "nextAction": "손상 전·후와 동일 예산의 sham 구조 개입을 대조한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_INTERACTION_REVISION\",\"formal_status\":\"CR-4_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-6",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "futures",
+        "trial",
+        "choice"
+      ],
+      "statement": "같은 질문에 자기 연산자 두 개의 점수 차이와 실제 선택을 연결할 수 있다.",
+      "limitations": [
+        "계획한 행동별 세계 결과 및 자기 능력의 장기 오차를 함께 갱신한 궤적은 없다."
+      ],
+      "nextAction": "세계 전이와 자기 예측을 별도 필드로 미리 봉인하고 관측 후 같은 계보를 수정한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_CELL_PORT_AND_BOUNDARY_CONDITIONS\",\"formal_status\":\"CR-5_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-7",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "proof",
+        "durable",
+        "trial"
+      ],
+      "statement": "선행 내용 지문과 후속판을 연결했고 별도 프로세스가 최신 r2를 사용했다.",
+      "limitations": [
+        "모델 교체·장기 지연·구성원 migration 후 지정 능력까지 유지했는지는 열려 있다."
+      ],
+      "nextAction": "식별자뿐 아니라 사건 전후 행동·오차·원천 연결의 유지 여부를 측정한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_REOPEN_EXIT_AND_LINEAGE_CONDITIONS\",\"formal_status\":\"CR-5_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    },
+    {
+      "id": "FCL-8",
+      "state": "PARTIAL",
+      "evidenceIds": [
+        "coverage",
+        "composition",
+        "ru1",
+        "crproof"
+      ],
+      "statement": "유한 controller 합성과 typed 관계 경로의 작동 사례가 있다.",
+      "limitations": [
+        "독립 하위 HSWM이 하나의 상위 HSWM으로 다시 학습·분리·재사용되는 전체 구성은 검증되지 않았다."
+      ],
+      "nextAction": "독립적으로 실행하는 두 하위를 상위 cell에 연결해 flat과 동일 자원으로 비교한다.",
+      "assumptions": [],
+      "originalStatus": "{\"design_status\":\"TARGET_CONTRACT_WITH_PROPOSED_RECURSIVE_PARTICIPATION\",\"formal_status\":\"CR-6_OPEN\",\"efficacy_status\":\"UNJUDGED\"}",
+      "originalStatusAsOf": "2026-09-13"
+    }
+  ],
+  "integration": {
+    "state": "PARTIAL",
+    "statement": "같은 질문별 실험에서 성자 소유 평가 기준, 두 번의 관측 보상과 owner 후속판, 새 프로세스의 r2 입력, 보류 결과를 연결할 수 있다. 두 보상은 보류에 대한 단계별 외부 채점에서 왔다. 구문 회복의 다른 성자 프로그램은 별도로 원 경로를 확인했다.",
+    "evidenceIds": [
+      "train",
+      "terminal",
+      "criteria",
+      "trial",
+      "choice",
+      "audit",
+      "bhgreceipt",
+      "canon"
+    ],
+    "assumptions": [
+      "단일 운영자 보관 자료와 고정된 합성 질문 세 개의 평가를 비교한다. 보관 응답 재생과 새 원 응답의 출처를 구별한다."
+    ],
+    "limitations": [
+      "근거까지 맞춘 답은 동결·학습 모두 1/3이다. 실제 근거 완결 처치의 새 응답, 도메인 전이, 구성된 하위 HSWM의 동일 실행과 외부 독립 검증은 남아 있다.",
+      "구문 판정·제거/복원·통계 정리는 서로 다른 자료다. 따라서 CR-0…7/FCL-1…8의 한 시스템 동시 충족으로 사용할 수 없다."
+    ],
+    "nextAction": "질문별 TRAIN에서 단계 보상과 성자 종점이 달라지는 응답을 식별하고, 기준 하나만 바꿔 실제 반영·재개·후속 예측을 검증한다. 별도 등록한 첫 연산자 짝 AUDIT는 동결한 r2에서 실제 문서 이동·근거 답·보류를 평가한다."
+  }
+}

@@ -123,3 +123,9 @@ v2는 1회 응답이 Markdown fence를 포함해 엄격한 JSON 계약에서 중
 `hswm-activation`의 `execute-matched`는 두 후보가 있는 같은 네이티브 계획과 `EXPLORE` 결정을 사용한다. 첫 슬롯은 현재 W의 선택을 실행한다. 둘째 슬롯은 `repeat`이면 첫 후보, `complement`이면 다른 후보를 실행한다. 두 슬롯 모두 관측한 요청·응답 바이트를 보관한다. 둘째 슬롯의 선택에는 첫 추적의 지문을 기록한다. 두 번이 모두 성공해야 한 쌍을 반환한다.
 
 `learn-matched`는 순서가 있는 두 추적과 하나의 이진 관측을 받는다. 호출 형식은 설치된 `hswm-activation --help`에서 확인할 수 있다. 관측에는 계획·이벤트 지문, 판정 근거를 생성한 평가기, 출력 `"0"` 또는 `"1"`을 넣는다. 실행기는 각 실제 예측과 관측의 일치도를 보상으로 계산하고, 두 수치 갱신을 같은 부모의 후속 정책 하나로 제안한다. 네이티브 소유자 반영 후에는 해당 부모와 추적을 재사용할 수 없다. 첫 실행 뒤 두 번째 실행이 실패하면 첫 추적의 보관 바이트는 남을 수 있으며, 이때 정책 갱신은 0회다. 관측 내용의 독립성은 해당 평가기가 증명할 범위다. [같은 예산으로 비교하는 실험](../../_research/w_recovery_causality_v1/matched-feedback-protocol.md)
+
+## 현재 정책에 선언한 사건 필드로 W 입력 만들기
+
+`hswm-activation`의 `select`, `assemble`, `execute`, `execute-matched`에서 decision의 `features`로 문자열 `"EVENT_FIELDS"`를 지정할 수 있다. 실행기는 현재 반영된 정책의 `encoderRevision`과 `featureNames` 순서를 읽는다. 첫 좌표 `bias`는 1이고, 나머지는 실제 사건의 같은 이름인 최상위 필드에서 읽는다. 참·거짓은 1·0, 수치는 [−1,1] 범위를 사용한다. 예를 들어 정책 필드가 `["bias","goalCode"]`이고 사건이 `{"goalCode":-1}`이면 W 입력은 `[1,-1]`이다. 필드 누락·범위 이탈·중복 JSON 키가 있으면 실행 전에 거부한다.
+
+저장한 선택에는 인코딩 방법, 실제 값과 사건 지문이 함께 남는다. 단일·짝 피드백 모두 승인된 정책과 원 사건에서 같은 벡터를 다시 만들어야 반영할 수 있다. 호출자가 직접 인코딩한 기존 결정은 종전 형태로 계속 읽을 수 있다. 이 경로는 사건에 담은 수치의 출처를 스스로 보증하지 않으므로, 판단 실험에서는 해당 좌표와 독립 평가기를 별도로 추적한다. 수치 필드 인코더는 [이전 HSWM 연구판](https://github.com/gj3447/HSWM/blob/688712703fce15a7030d4caffb7d663617d4d2ac/src/hswm/effect-runtime/src/semantic-context-activation-domain.ts)에서 가져왔다.

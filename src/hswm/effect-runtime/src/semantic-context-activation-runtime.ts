@@ -7,7 +7,7 @@ import { describeCanonicalAtomV2Envelope, makeCanonicalAtomV2ContentBoundInput }
 import { CanonicalAtomV2ContentSchema, CanonicalAtomV2KeySchema, canonicalAtomV2KeyId, HSWM_CANONICAL_ATOM_V2_CONTRACT_VERSION, HSWM_CANONICAL_TRANSITION_V2_CONTRACT_VERSION, type CanonicalAtomV2, type CanonicalAtomV2Key, type CanonicalAtomV2Content } from "./canonical-atom-v2-schema.js"
 import { contextError, contextHash, contextJson, type ContextPlan } from "./semantic-context-domain.js"
 import { assembleSelectedSemanticContext, checkSemanticContextPlan, executeSelectedSemanticContext } from "./semantic-context-runtime.js"
-import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, ActivationFeaturesSchema, ActivationModeSchema, activationScopeHash, chooseActivation, decodeActivationPolicy, initializeActivation, updateActivation, type ActivationPolicy } from "./semantic-context-activation-domain.js"
+import { ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA, ActivationFeaturesSchema, ActivationModeSchema, activationScopeHash, chooseActivation, encodePairedActivationFeatures, decodeActivationPolicy, initializeActivation, updateActivation, type ActivationPolicy } from "./semantic-context-activation-domain.js"
 import { renderVerifiedContextPrompt, ContextPresentationSchema, type ContextPresentation } from "./semantic-context-presentation-domain.js"
 import { FiniteExecutionGuardSchema, prepareFiniteExecutionGuard, checkFiniteExecution } from "./semantic-context-finite-execution-domain.js"
 
@@ -18,6 +18,9 @@ const decode = <A, I>(schema: Schema.Schema<A, I>, raw: unknown) => Schema.decod
 const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
 const lineage = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
 export const ActivationDecisionSchema = Schema.Struct({ policyKey: CanonicalAtomV2KeySchema, features: ActivationFeaturesSchema, mode: ActivationModeSchema })
+export const ActivationInputSchema = Schema.Union(ActivationDecisionSchema, Schema.Struct({
+  policyKey: CanonicalAtomV2KeySchema, features: Schema.Literal("EVENT_FIELDS"), mode: ActivationModeSchema
+}))
 export const ActivationTargetSchema = Schema.Struct({ key: CanonicalAtomV2KeySchema, owner: Schema.NonEmptyString, authorizationRef: Schema.NonEmptyString, scope: Schema.NonEmptyString,
   decidedAt: Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)) })
 const roots = (plan: ContextPlan) => plan.bindings.map(b => ({ referenceType: "hswm:context-policy:scope", role: "candidate-root", target: b.key }))
@@ -40,11 +43,13 @@ export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policy
   return { atom, policy }
 })
 export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
-  const decision = yield* decode(ActivationDecisionSchema, raw)
+  const decision = yield* decode(ActivationInputSchema, raw)
   const { atom, policy } = yield* readActivationPolicy(runtime, plan, decision.policyKey)
-  const selection = yield* chooseActivation(plan, policy, decision.features, decision.mode)
+  const features = decision.features === "EVENT_FIELDS" ? yield* encodePairedActivationFeatures(policy.config, plan.spec.event) : decision.features
+  const selection = yield* chooseActivation(plan, policy, features, decision.mode)
   yield* checkSemanticContextPlan(runtime, plan)
-  return { ...selection, policyKey: atom.key, policyContent: atom.content }
+  return { ...selection, policyKey: atom.key, policyContent: atom.content,
+    ...(decision.features === "EVENT_FIELDS" ? {featureSource: "EVENT_FIELDS" as const} : {}) }
 })
 export const assembleContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => selectContextActivation(runtime, plan, raw).pipe(
   Effect.flatMap(selection => assembleSelectedSemanticContext(runtime, plan, selection)))
@@ -133,7 +138,10 @@ const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent
     decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown }), requestRaw)
   const assembly = yield* Schema.decodeUnknownEither(Schema.Struct({ selection: Schema.Unknown }))(request.assembly)
   const decision = yield* Schema.decodeUnknownEither(ActivationDecisionSchema)(assembly.selection)
-  const natural = yield* selectContextActivation(runtime, plan, decision)
+  const { featureSource } = yield* Schema.decodeUnknownEither(Schema.Struct({
+    featureSource: Schema.optional(Schema.Literal("EVENT_FIELDS"))
+  }))(assembly.selection)
+  const natural = yield* selectContextActivation(runtime, plan, featureSource ? { ...decision, features: featureSource } : decision)
   const selection = slot ? yield* matchedSelection(natural, slot) : natural
   const prepared = yield* assembleSelectedSemanticContext(runtime, plan, selection)
   const guarded = v3 ? yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema }))(requestRaw) : null

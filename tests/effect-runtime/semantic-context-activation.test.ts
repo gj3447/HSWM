@@ -11,7 +11,7 @@ import { type BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect
 import { type PosixFileSystem } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
 import { contextHash, type ContextPlan } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
-import { chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
+import { encodePairedActivationFeatures, chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import { executeMatchedActivations, prepareMatchedActivationLearning, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/semantic-context-activation-process.js"
 import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixture.js"
@@ -163,4 +163,40 @@ it("binds both binary responses and the one measurement before proposing a singl
   yield* runtime.submit(proposal.candidate)
   expect((yield* runtime.snapshot).canonical.revision).toBe(start+1)
   expect(Either.isLeft(yield* Effect.either(prepareMatchedActivationLearning(runtime,plan,feedback,target(1))))).toBe(true)
+})))
+
+it("reads policy-named event fields in order and refuses missing, inherited, unbounded or duplicated inputs", () => {
+  const cfg={encoderRevision:"event-v1",featureNames:["bias","goalCode","inside"]}
+  const event='{"inside":true,"unrelated":"x","goalCode":-1}'
+  expect(Either.getOrThrow(encodePairedActivationFeatures(cfg,event))).toEqual({
+    encoderRevision:"event-v1",eventSha256:contextHash(event),values:[1,-1,1]})
+  for (const invalid of ['{"goalCode":1}', '{"goalCode":"1","inside":true}', '{"goalCode":2,"inside":true}',
+    '{"goalCode":-1,"goalCode":1,"inside":true}', '[]']) {
+    expect(Either.isLeft(encodePairedActivationFeatures(cfg,invalid))).toBe(true)
+  }
+  expect(Either.isLeft(encodePairedActivationFeatures({...cfg,featureNames:["bias","constructor"]},"{}"))).toBe(true)
+})
+
+it("reopens the graph encoder for named-feature CLI selection and actual feedback", () => fixture((runtime,root) => Effect.gen(function* () {
+  yield* initialize(runtime)
+  const namedSpec={...spec,event:'{"signal":-1}'}
+  const plan=yield* prepareSemanticContext(runtime,namedSpec)
+  const input={policyKey:target(0).key,features:"EVENT_FIELDS",mode:"EXPLORE"}
+  const args={contract:"hswm-context-activation-cli/v1",durableRoot:root,journalLineageId:"activation-test-journal",
+    schema:policySchema,spec:namedSpec,expectedPlanSha256:plan.planSha256}
+  const cli=yield* contextActivationProcess({...args,action:"select",decision:input})
+  expect(cli).toMatchObject({featureSource:"EVENT_FIELDS",features:{values:[1,-1],eventSha256:contextHash(namedSpec.event)}})
+  const executed=yield* executeContextActivation(runtime,plan,input,cell,scripted)
+  if (!executed.trace) return yield* Effect.fail("missing executed selection")
+  const proposal=yield* prepareActivationLearning(runtime,plan,{traceContent:executed.trace.traceContent,
+    source:"fixture",observed:"observed",reward:1},target(1))
+  yield* runtime.submit(proposal.candidate)
+  expect(proposal.policy.arms.find(a=>a.candidateId===executed.selection.candidateId)?.b).toEqual([1,-1])
+  const badPlan=yield* prepareSemanticContext(runtime,{...spec,event:'{"other":1}'})
+  let calls=0
+  const bad=yield* Effect.either(executeContextActivation(runtime,badPlan,{...input,policyKey:target(1).key},cell,{
+    postJson:()=>{calls++;return scripted.postJson()}
+  }))
+  expect(Either.isLeft(bad)).toBe(true)
+  expect(calls).toBe(0)
 })))

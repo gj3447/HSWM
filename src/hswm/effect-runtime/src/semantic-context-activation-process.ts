@@ -15,7 +15,7 @@ import { ContextPresentationSchema } from "./semantic-context-presentation-domai
 import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
 import { CanonicalAtomV2KeySchema } from "./canonical-atom-v2-schema.js"
 import { TopologyChangeSchema, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
-import { executeMatchedActivations, prepareMatchedActivationLearning, MatchedFeedbackSchema, MatchedModeSchema, ActivationDecisionSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
+import { executeMatchedActivations, prepareMatchedActivationLearning, MatchedFeedbackSchema, MatchedModeSchema, ActivationInputSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
 const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
   journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown, spec: ContextSpecSchema }
@@ -23,14 +23,14 @@ const pinned = { ...base, expectedPlanSha256: Schema.String.pipe(Schema.pattern(
 const Request = Schema.Union(
   Schema.Struct({ ...base, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
-  Schema.Struct({ ...pinned, action: Schema.Literal("execute-matched"), mode: MatchedModeSchema, decision: ActivationDecisionSchema, cell: Schema.Unknown }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("execute-matched"), mode: MatchedModeSchema, decision: ActivationInputSchema, cell: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn-matched"), feedback: MatchedFeedbackSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn"), feedback: ActivationFeedbackSchema, target: Schema.Unknown }),
-  Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationDecisionSchema }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationInputSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-propose"), basis: Schema.Unknown, maximumCandidates: Schema.Number }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-change"), change: TopologyChangeSchema }),
   Schema.Struct({ ...base, action: Schema.Literal("topology-read"), topologyKey: CanonicalAtomV2KeySchema }),
-  Schema.Struct({ ...pinned, action: Schema.Literal("execute"), decision: ActivationDecisionSchema, cell: Schema.Unknown, presentation: Schema.optional(ContextPresentationSchema), verification: Schema.optional(FiniteExecutionGuardSchema) })
+  Schema.Struct({ ...pinned, action: Schema.Literal("execute"), decision: ActivationInputSchema, cell: Schema.Unknown, presentation: Schema.optional(ContextPresentationSchema), verification: Schema.optional(FiniteExecutionGuardSchema) })
 )
 export const contextActivationProcess = (raw: unknown) => Effect.gen(function* () {
   const request = yield* Schema.decodeUnknownEither(Request)(raw, { onExcessProperty: "error" }).pipe(Either.mapLeft(() => refuse("Invalid activation request; see --help")))
@@ -66,6 +66,7 @@ Contract hswm-context-activation-cli/v1. Common fields: action, durableRoot (exi
 prepare -> plan. Other actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
+Alternatively use features:"EVENT_FIELDS" to encode the event using the admitted policy featureNames (bias then named boolean or numeric fields in [-1,1]); learning rechecks that encoding.
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
 Optional presentation: canonical_json (default) | execution_tail | finite_table_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning. finite_table_tail compiles the complete allowed rows of explicit finite programs, independently of the event; unknown or oversized programs are refused.
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.

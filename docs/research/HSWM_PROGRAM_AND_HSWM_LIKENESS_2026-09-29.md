@@ -103,3 +103,5 @@ HSWM `93ba778`을 `HSWM_LIKENESS`의 기존 프로그램 프로파일로 평가�
 python3 -B _research/program_assurance_20261210/reproduce.py \
   --likeness ../HSWM_LIKENESS --out .hswm-local/program-review-20261210
 ```
+
+이 판정 이후 `b55ba86`에서 성자의 필수 구절 기준을 명시적으로 선택한 훈련 경로를 구현했다. 같은 불완전한 답을 기존 보상기로 채점하면 1, 새 보상기로 채점하면 0이었고, 정본 writer와 다음 프로세스의 점수까지 그 차이가 이어졌다. 두 조건 모두 다음 연산자는 같았다. 위의 24칸 평가는 `93ba778`에 대한 기록이다. [수정과 공통 추적 대조](HSWM_LIVE_W_2026-12-09.md#학습-보상에-실제-필수-인용을-반영한-대조--2026-12-10)

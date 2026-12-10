@@ -127,3 +127,5 @@ python3 -B _research/multihop_activation_v1/check-feedback-admission.py evidence
 ```
 
 첫 명령에는 새 경로를 지정한다. 새 실행은 고유 추적 ID를 만든다. 두 번째 명령은 같은 저널의 판본·보상·출력을 재검산한다. 세 번째 명령은 공개 영수증에서 SPARQL로 세 조건을 읽고 응답 지문, 다음 읽기의 W, 보상 뒤바꿈을 SHACL로 거부하는지 검사한다.
+
+W 연구 홈의 `python3 w-effect/read.py feedback-results --hswm "$HSWM"`에서도 같은 영수증을 고정된 Git 판본에서 읽어 세 조건의 점수와 후속 선택을 조회할 수 있다. [W 연구 홈](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/c988a25cabe5f9619c89e3eadcc27e42fcc87ead) · [연구 기록](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/c988a25cabe5f9619c89e3eadcc27e42fcc87ead/.research/records/hswm-w-feedback-assurance-20261210/WHAT_IS.source)

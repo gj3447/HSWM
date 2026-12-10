@@ -19,7 +19,8 @@ BRANCHES = ("bias", "contextual")
 
 
 def extract(directory, *, group="cjs-export", protocol=PROTOCOL):
-    need(group in ("cjs-export","cjs-import"),"Unsupported sealed group")
+    need(group in ("cjs-export","cjs-import","esm-return"),"Unsupported sealed group")
+    assigned_goal = "ESM" if group == "esm-return" else "CJS"
     results, bindings = [], {}
     for report_name, pin, count in [("native-coalition-contextual-holdout",CONTEXT,6),
                                     ("native-scaled-fixed-controls",FIXED,4)]:
@@ -62,10 +63,11 @@ def extract(directory, *, group="cjs-export", protocol=PROTOCOL):
                 selected.append((case,first["exit"],forecasts))
         need(len(selected)==count, "Predeclared evaluation population changed")
         for case,exit_code,forecasts in selected:
-            need(case["goal"]=="CJS" and exit_code in (0,1) and all(p["prediction"] in ("0","1")
+            need(case["goal"]==assigned_goal and exit_code in (0,1) and all(p["prediction"] in ("0","1")
                  and re.fullmatch("[0-9a-f]{64}",p["trace"]) for p in forecasts.values()),"Incomplete outcome")
             results.append(dict(sha=case["sourceSha256"],size=case["bytes"],blob=case["gitBlobSha1"],path=case["path"],
-                                recording=pin,recordedExit=exit_code,forecasts=forecasts))
+                                recording=pin,recordedExit=exit_code,forecasts=forecasts,
+                                **({"assignedGoal":"module"} if group=="esm-return" else {})))
     need(len(set(r["sha"] for r in results))==10, "Overlapping source cohorts")
     return dict(protocol=protocol,test262=TEST262,bindings=bindings,rows=results)
 

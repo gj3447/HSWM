@@ -247,3 +247,5 @@ python3 -B _research/w_recovery_causality_v1/lower_goal.py --cache "$WORK/source
 python3 -B _research/w_recovery_causality_v1/check_syntax_scope.py --cache "$WORK/source-cache" --fetch
 python3 -B _research/w_recovery_causality_v1/syntax_scope.py --cache "$WORK/source-cache" --archive "$LOWER_ARCHIVE" --output "$WORK/new-scope" > "$WORK/new-scope.jsonld"
 ```
+
+W 연구 저장소의 `python3 w-effect/read.py scope-results --hswm "$HSWM"`는 위 JSON-LD를 고정 HSWM Git 판본에서 읽어, 파일별 두 목표의 실제 하위 응답과 직접 규칙의 점수를 짝지어 재계산한다. 독립 조회 12행이 HSWM 원자료와 일치했다. [W 연구 홈과 원자료 조회기](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/tree/8720f4e88b48a8ae75153b1767bda406886fb90b) · [연구 원문](https://github.com/gj3447/WHAT_IS_hswm-semantic-weight/blob/8720f4e88b48a8ae75153b1767bda406886fb90b/.research/records/hswm-w-lower-scope-20261210/WHAT_IS.source)

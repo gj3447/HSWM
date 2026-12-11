@@ -1,0 +1,11 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX w: <urn:hswm:activation-history:>
+SELECT ?actual ?supplied ?unknown ?archiveW ?archiveChoice ?archiveCorrect ?modernW ?step ?feedback ?arm ?reward
+WHERE {
+  a:context a:evidence ?trial .
+  ?trial a:actualContext ?actual ; a:suppliedContext ?supplied ; a:unknownIdOutcome ?unknown ;
+         a:archiveLegacyMean ?archiveW ; a:archiveChoice ?archiveChoice ; a:archiveHeldCorrect ?archiveCorrect ;
+         a:modernLegacyMean ?modernW ; a:update ?feedback .
+  ?feedback a:ordinal ?step ; w:candidate ?arm ; w:reward ?reward .
+}
+ORDER BY ?supplied ?step

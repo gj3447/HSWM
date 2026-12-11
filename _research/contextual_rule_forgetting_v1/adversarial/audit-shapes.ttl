@@ -1,0 +1,89 @@
+@prefix a: <urn:hswm:contextual-forgetting-audit:> .
+@prefix w: <urn:hswm:activation-history:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+a:SourceShape a sh:NodeShape ; sh:targetNode a:receipt-20261211, <urn:hswm:contextual-forgetting-audit:reviewer:receipt> ;
+    sh:class a:AdversarialReceipt ;
+    sh:property [ sh:path dct:source ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+      [ sh:path a:fileHash ; sh:pattern "^urn:sha256:[a-f0-9]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ],
+      [ sh:path a:testedRevision ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ],
+      [ sh:path a:preregisteredAt ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+a:SourceReceipt a sh:PropertyShape ; sh:path prov:wasDerivedFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:class a:AdversarialReceipt .
+a:FindingShape a sh:NodeShape ; sh:targetClass a:Finding ; sh:property a:SourceReceipt,
+    [ sh:path a:evidence ; sh:minCount 1 ; sh:nodeKind sh:IRI ],
+    [ sh:path a:claim ; sh:minCount 1 ; sh:maxCount 1 ; sh:languageIn ("ko") ],
+    [ sh:path a:decision ; sh:hasValue "BLOCK" ; sh:maxCount 1 ] .
+a:ComparisonShape a sh:NodeShape ; sh:targetClass a:Comparison ; sh:property a:SourceReceipt,
+    [ sh:path a:jsonPointer ; sh:pattern "^/observations/" ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path a:pair ; sh:class a:Pair ; sh:minCount 1 ],
+    [ sh:path a:mode ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("complement" "repeat") ] ;
+    sh:or ( [ sh:property [sh:path a:mode ; sh:hasValue "complement"],
+                  [sh:path a:pair ; sh:node a:Complement] ]
+            [ sh:property [sh:path a:mode ; sh:hasValue "repeat"],
+                  [sh:path a:pair ; sh:node a:Repeat] ] ) .
+a:Complement a sh:NodeShape ;
+    sh:property [sh:path a:slot ; sh:qualifiedValueShape [sh:property [sh:path a:role ; sh:hasValue a:Included]] ;
+                 sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1],
+      [sh:path w:pairDelta ; sh:in (-1 0 1) ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path a:oracleDelta ; sh:in (-1 0 1) ; sh:minCount 1 ; sh:maxCount 1] .
+a:Repeat a sh:NodeShape ;
+    sh:property [ sh:path w:pairDelta ; sh:maxCount 0 ], [sh:path a:oracleDelta ; sh:maxCount 0],
+      [ sh:path (a:slot a:role) ; sh:maxCount 1 ] .
+a:PairShape a sh:NodeShape ; sh:targetClass a:Pair ;
+    sh:property [ sh:path a:slot ; sh:minCount 2 ; sh:maxCount 2 ; sh:class a:Exposure ],
+      [ sh:path (a:slot a:ordinal) ; sh:minCount 2 ],
+      [ sh:path (a:slot a:trace) ; sh:minCount 2 ],
+      [ sh:path a:year ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ],
+      [ sh:path a:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("0" "1") ],
+      [ sh:path a:oracleLabel ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("0" "1") ],
+      [ sh:path a:disagrees ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] .
+a:ExposureShape a sh:NodeShape ; sh:targetClass a:Exposure ;
+    sh:property [ sh:path a:trace ; sh:minCount 1 ; sh:maxCount 1 ; sh:class w:Execution ],
+      [ sh:path a:ordinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:in (1 2) ],
+      [ sh:path a:role ; sh:minCount 1 ; sh:maxCount 1 ; sh:in (a:Included a:Excluded) ],
+      [ sh:path a:score ; sh:minCount 1 ; sh:maxCount 1 ; sh:in (0 1) ],
+      [ sh:path a:oracleScore ; sh:minCount 1 ; sh:maxCount 1 ; sh:in (0 1) ] ;
+    sh:or ( [ sh:property [sh:path a:role ; sh:hasValue a:Included], [sh:path (a:trace w:candidate) ; sh:in ("include" "legacy")] ]
+            [ sh:property [sh:path a:role ; sh:hasValue a:Excluded], [sh:path (a:trace w:candidate) ; sh:in ("exclude" "current")] ] ) .
+a:ExecutionShape a sh:NodeShape ; sh:targetClass w:Execution ; sh:nodeKind sh:IRI ; sh:pattern "^urn:sha256:[a-f0-9]{64}$" ;
+    sh:property [ sh:path w:candidate ; sh:minCount 1 ; sh:maxCount 1 ],
+      [ sh:path [sh:inversePath a:trace] ; sh:maxCount 1 ] .
+a:ReviewShape a sh:NodeShape ; sh:targetObjectsOf a:observedReview ; sh:class w:RuleReview ;
+    sh:property [sh:path w:authority ; sh:hasValue "READ_ONLY_REVIEW" ; sh:maxCount 1],
+      [sh:path w:protocol ; sh:class w:RuleReviewProtocol ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path w:decision ; sh:in ("HOLD" "STRENGTHEN_CANDIDATE" "WEAKEN_CANDIDATE" "REACTIVATE_CANDIDATE") ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path w:reason ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path a:usedPair ; sh:class a:Pair ; sh:node a:Complement ; sh:minCount 1],
+      [sh:path w:missingCase ; sh:class w:ReviewCase],
+      [sh:path w:lower ; sh:lessThanOrEquals w:delta ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path w:upper ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path w:delta ; sh:lessThanOrEquals w:upper ; sh:minCount 1 ; sh:maxCount 1] .
+a:ReviewObservationShape a sh:NodeShape ; sh:targetClass <urn:hswm:contextual-forgetting-audit:reviewer:ReviewObservation> ;
+    sh:property a:SourceReceipt, [sh:path a:observedReview ; sh:class w:RuleReview ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path a:repeatControl ; sh:class a:Comparison ; sh:minCount 1 ; sh:maxCount 1 ;
+       sh:node [sh:property [sh:path a:mode ; sh:hasValue "repeat"]]] .
+a:ProtocolCaseShape a sh:NodeShape ; sh:targetClass a:AuditProtocolCase ; sh:class w:ReviewCase ;
+    sh:property [sh:path a:year ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path w:protected ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path w:group ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1] .
+a:RecoveryShape a sh:NodeShape ; sh:targetClass a:RecoveryRun ; sh:property a:SourceReceipt,
+    [sh:path a:round ; sh:class a:Round ; sh:minCount 8 ; sh:maxCount 8],
+    [sh:path a:holdout ; sh:class w:Execution ; sh:minCount 8 ; sh:maxCount 8] ;
+    sh:xone ( [sh:property [sh:path a:returnStatus ; sh:hasValue "CENSORED"], [sh:path a:firstReturn ; sh:maxCount 0]]
+              [sh:property [sh:path a:returnStatus ; sh:hasValue "OBSERVED"], [sh:path a:firstReturn ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1]] ) .
+a:ContextShape a sh:NodeShape ; sh:targetClass a:ContextTrial ; sh:property a:SourceReceipt,
+    [sh:path a:update ; sh:class w:Feedback ; sh:minCount 2 ; sh:maxCount 2],
+    [sh:path a:actualContext ; sh:hasValue "modern" ; sh:maxCount 1],
+    [sh:path a:suppliedContext ; sh:in ("modern" "archive") ; sh:minCount 1 ; sh:maxCount 1] .
+a:ProposalShape a sh:NodeShape ; sh:targetClass a:Proposal ;
+    sh:property [sh:path a:addresses ; sh:class a:Finding ; sh:minCount 1],
+      [sh:path a:status ; sh:hasValue "PROPOSED" ; sh:maxCount 1],
+      [sh:path w:decision ; sh:maxCount 0], [sh:path dct:source ; sh:nodeKind sh:IRI ; sh:minCount 1],
+      [sh:path a:evaluatedIn ; sh:class a:ReviewRetest ; sh:minCount 1] .
+a:RetestShape a sh:NodeShape ; sh:targetClass a:ReviewRetest ;
+    sh:property [sh:path a:comparedReview ; sh:class w:RuleReview ; sh:minCount 1 ; sh:maxCount 1 ; sh:disjoint a:laterReview],
+      [sh:path a:laterReview ; sh:class w:RuleReview ; sh:minCount 1 ; sh:maxCount 1],
+      [sh:path a:fileHash ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1] .

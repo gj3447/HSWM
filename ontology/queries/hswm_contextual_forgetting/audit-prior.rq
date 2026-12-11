@@ -1,0 +1,12 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX dct: <http://purl.org/dc/terms/>
+
+# 선행 평가의 원래 판정 단위와 원문. 달력 실험의 결과와 합산하지 않는다.
+SELECT ?assessment ?status ?integration ?files ?control ?net ?source
+WHERE {
+  a:receipt-20261211 a:referencesPrior ?assessment .
+  ?assessment a a:PriorAssessment ; a:status ?status ; dct:source ?source .
+  OPTIONAL { ?assessment a:integrationState ?integration ; a:evidenceFiles ?files }
+  OPTIONAL { ?assessment a:contrast ?c . ?c a:control ?control ; a:net ?net }
+}
+ORDER BY ?status ?control

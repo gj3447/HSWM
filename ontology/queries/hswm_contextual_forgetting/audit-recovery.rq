@@ -1,0 +1,14 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX w: <urn:hswm:activation-history:>
+SELECT ?schedule ?calls ?legacyCalls ?endRevision ?status ?firstReturn ?holdoutCorrect ?holdoutN
+WHERE {
+  ?run a:schedule ?schedule ; a:endRevision ?endRevision ; a:returnStatus ?status .
+  OPTIONAL { ?run a:firstReturn ?firstReturn }
+  { SELECT ?run (COUNT(?call) AS ?calls) (SUM(IF(?arm="legacy",1,0)) AS ?legacyCalls) WHERE {
+      ?run a:round/a:action ?call . ?call w:candidate ?arm .
+    } GROUP BY ?run }
+  { SELECT ?run (SUM(?score) AS ?holdoutCorrect) (COUNT(?test) AS ?holdoutN) WHERE {
+      ?run a:holdout ?test . ?test w:reward ?score .
+    } GROUP BY ?run }
+}
+ORDER BY ?schedule

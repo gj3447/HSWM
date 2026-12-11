@@ -1,0 +1,13 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX w: <urn:hswm:activation-history:>
+PREFIX dct: <http://purl.org/dc/terms/>
+SELECT ?proposal ?suggestion ?environment ?v1 ?oldDecision ?oldDelta ?v2 ?newDecision ?newDelta
+       ?reason ?groups ?orderDisagreements ?repeatDisagreements ?source
+WHERE {
+  ?proposal a:evaluatedIn ?retest ; dct:description ?suggestion .
+  ?retest a:comparedReview ?old ; a:laterReview ?new ; a:environment ?environment ; dct:source ?source .
+  ?old w:protocol/w:method ?v1 ; w:decision ?oldDecision ; w:delta ?oldDelta .
+  ?new w:protocol/w:method ?v2 ; w:decision ?newDecision ; w:delta ?newDelta ; w:reason ?reason ;
+       w:groups ?groups ; w:orderDisagreements ?orderDisagreements ; w:repeatDisagreements ?repeatDisagreements .
+}
+ORDER BY ?proposal

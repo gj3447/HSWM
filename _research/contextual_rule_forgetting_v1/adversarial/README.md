@@ -1,5 +1,43 @@
 # 문맥별 망각에 대한 적대적 검증
 
+## 감사 결과를 그래프로 읽기
+
+같은 W가 반대 방향의 기여를 감출 수 있는지, 판정기가 호출 순서에 속았는지, 이후 방법이 그 반례를 보류했는지를 한 그래프에서 조회한다. 규칙 효과가 0인 **첫 호출만 정답** 조건에서 v1은 Δ=+1로 강화 후보를 냈다. 같은 조건에 대한 별도 v2 실행도 기본 비교는 Δ=+1이었고, 역순·반복에서 각각 16/16개 사례가 흔들려 `ORDER_DEPENDENT / HOLD`로 판정했다. v1의 권고와 v2의 재검증은 각자의 실행 ID와 방법 판본을 유지한다. [감사 그래프 다운로드 · N-Triples/gzip](audit-evidence.nt.gz) · [v2 네이티브 영수증](../order-placebo.nt.gz)
+
+| 질문 | 그래프가 돌려주는 값 |
+| --- | --- |
+| W≈0.4에서 실제 순효과가 왜 달라지는가? | 포함·제외 성공 수와 Δ를 실제 실행 슬롯에서 다시 집계한다. 외부 정답을 뒤집은 조건은 당시 채점 Δ와 독립 달력 정답의 Δ를 모두 보여준다. [짝 비교](../../../ontology/queries/hswm_contextual_forgetting/audit-comparisons.rq) |
+| v1은 어떤 권고를 냈고 어떤 위험을 걸렀는가? | 조건별 권고·사유·구간·그룹 수·누락 수·같은 후보 반복의 불일치를 조회한다. 7개 판정이 재사용한 쌍은 하나의 증거 노드를 공유한다. [판정과 대조](../../../ontology/queries/hswm_contextual_forgetting/audit-reviews.rq) |
+| 그 판정에서 실제로 무엇을 먼저 실행했는가? | 연도, 그룹, 보호 지정, 슬롯 1·2, 포함/제외 역할, 실제 응답, 같은 위치의 반복 실행 해시를 짝짓는다. 누락 조건에서 제외된 사례는 `w:missingCase`로 남는다. [실행 추적](../../../ontology/queries/hswm_contextual_forgetting/audit-traces.rq) |
+| 유효하지만 틀린 문맥 ID는 어디에 영향을 줬나? | 실제·전달 문맥, 미등록 거부, 피드백 식별자와 보상, 손상된 구문맥 W·선택·정답을 추적한다. [문맥 오기](../../../ontology/queries/hswm_contextual_forgetting/audit-context.rq) |
+| 같은 16회 호출에서 옛 규칙이 복귀했나? | 실제 옛 경로 노출, 최종 판본, 첫 복귀 또는 예산 내 미복귀, 보류 정답을 분모와 함께 조회한다. [복귀 예산](../../../ontology/queries/hswm_contextual_forgetting/audit-recovery.rq) |
+| 이후 판본이 첫 호출 편향에서 어떤 판정을 냈나? | 원래 보강 제안 → 재검증 → v1·v2의 실제 판정 → 원전으로 이동한다. 공개 v2 영수증이 담고 있는 첫 호출 편향 조건에 한정한다. [판본 간 재검증](../../../ontology/queries/hswm_contextual_forgetting/audit-retest.rq) |
+| 별도로 재생한 전체 평가와 전이 평가는 어디까지인가? | 주 프로그램의 `PARTIAL / GAPS_REMAIN`, 원자료 49건, HotpotQA의 두 기준선별 순증 +3·+6 및 `HOLD`를 반환한다. [선행 평가 범위](../../../ontology/queries/hswm_contextual_forgetting/audit-prior.rq) |
+
+### 모델과 출처
+
+두 JSON-LD 감사 영수증의 기존 finding·review·protocol·trace 식별자를 재사용한다. 프로토콜의 사례 IRI는 네이티브가 고정된 사건 문자열에 적용한 해시로 재구성한다. 감사용 비교와 슬롯은 각각 시험 환경·노출 방식과 쌍 안의 순서로 식별한다. `prov:wasDerivedFrom`과 영수증의 Git 판본·파일 해시, 비교의 JSON Pointer를 따라 원시 응답까지 돌아갈 수 있다. [그래프 생성 코드](evidence_graph.py) · [SHACL 프로필](audit-shapes.ttl)
+
+- 한 비교에는 여러 쌍, 한 쌍에는 순서가 다른 두 슬롯, 각 슬롯에는 한 노출 역할과 한 trace가 있다. `complement`는 두 역할을 비교하고 `repeat`는 동일 후보의 반복 불일치를 측정한다. 점수는 해당 슬롯의 당시 라벨과 독립 오라클에 대해 따로 보관한다.
+- `a:usedPair`는 해당 판정에서 사용한 쌍이다. 동일 영수증에 그룹이나 보호 지정을 바꾸면 판정·프로토콜 ID가 바뀐다. 반복 불일치는 환경별 전체 대조 수이고, 누락 변형의 유효 포함·제외 쌍 수는 별도다.
+- `BLOCK`은 특정 주장의 자동 채택에 대한 감사 결론이다. `w:decision`은 읽기 전용 판정기의 실제 권고다. 후속 제안은 감사 시점의 제안으로 보존하고, 후속 판본의 국소 검증은 `a:evaluatedIn`으로 연결한다.
+- 복귀의 분모는 호출과 보류 과제를 구별한다. 예산 안에 복귀하지 않은 경우 `CENSORED`만 기록하고 첫 복귀 단계는 비워 둔다. 이 자료로 실서비스 실패 빈도나 장기 효능을 추정할 수 없다.
+
+### 조회와 검증
+
+저장소 루트에서 아래 명령을 실행한다. 검증기는 두 봉인 영수증을 원 검산기로 읽고 RDF 투영을 다시 구성해 저장된 그래프 전체와 대조한다. 서로 다른 실행으로부터 수치를 옮긴 오류는 필드의 타입이 맞아도 원시 trace 대조에서 드러난다. 확인 환경은 RDFLib 7.6.0, pySHACL 0.40.2, PyOxigraph 0.5.13이었다.
+
+```sh
+d=_research/contextual_rule_forgetting_v1/adversarial
+q=ontology/queries/hswm_contextual_forgetting
+python3 -B "$d/check_evidence_graph.py"
+work=$(mktemp -d)
+gzip -dc "$d/audit-evidence.nt.gz" > "$work/audit.ttl"
+river-graph rdf-query --input "$work/audit.ttl" --query "$q/audit-retest.rq" --engine oxigraph
+```
+
+N-Triples는 위 조회기의 Turtle 입력으로도 읽힌다. 새 교환본은 `python3 -B "$d/evidence_graph.py" "$work/rebuilt.nt.gz"`로 생성한다. 압축본의 SHA-256은 `538322806f4bd7ab2ff132f54d04368d5f2bfc66ff33625a08ef4532d6c43b6d`이다. 원시 실행 파일 전체·실행 전송 본문은 기존 영수증과 콘텐츠 주소에 맡기고, 이 투영에는 판정과 대조에 쓰이는 값·역할·참조를 수록했다.
+
 ## 실행 전 고정 · 2026-12-11
 
 대상은 HSWM `90ba3f110155994dc71cce6ba449999aa4e40c77`의 CONTEXT_ID, 선택 결과만 학습하는 TRAIN, 두 후보를 비교하는 matched 실행이다. 결정은 기존 W만 보고 어떤 규칙이 과제에 해로운지 판정해도 되는지, 약화한 규칙이 다시 필요해질 때 스스로 복귀하는지에 한정한다. 구성한 입력으로 작동 원리를 반증하는 T1 자기 검토다. 그 실패가 현장에서 얼마나 흔한지는 추정하지 않는다.

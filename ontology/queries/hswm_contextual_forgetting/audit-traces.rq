@@ -1,0 +1,14 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX w: <urn:hswm:activation-history:>
+# 연도·실행 슬롯으로 포함/제외와 동일 후보 반복의 실제 trace를 나란히 찾는다.
+SELECT ?review ?year ?group ?protected ?slot ?role ?trace ?prediction ?repeatTrace ?repeatPrediction
+WHERE {
+  ?observation a:observedReview ?review ; a:repeatControl/a:pair ?repeat .
+  ?review a:usedPair ?pair ; w:protocol/w:case ?case .
+  ?case a:year ?year ; w:group ?group ; w:protected ?protected .
+  ?pair a:year ?year ; a:slot ?s . ?s a:ordinal ?slot ; a:role ?role ; a:trace ?trace .
+  ?trace w:prediction ?prediction .
+  ?repeat a:year ?year ; a:slot ?rs . ?rs a:ordinal ?slot ; a:trace ?repeatTrace .
+  ?repeatTrace w:prediction ?repeatPrediction .
+}
+ORDER BY ?review ?year ?slot

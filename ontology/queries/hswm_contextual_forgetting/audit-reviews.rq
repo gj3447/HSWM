@@ -1,0 +1,16 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX w: <urn:hswm:activation-history:>
+# repeat는 같은 환경의 전체 반복 대조다. 누락/그룹/보호 변형은 새 시행을 추가하지 않는다.
+SELECT ?environment ?intervention ?sameAtFixedSlot ?variant ?review ?decision ?reason ?delta ?lower ?upper ?groups ?complete ?missing
+       ?disagreements ?repeatPairs ?writes ?protocol
+WHERE {
+  ?receipt a:finding ?observation ; a:canonicalWrites ?writes .
+  ?observation a:observedReview ?review ; a:environment ?environment ; a:variant ?variant ; a:repeatControl ?control .
+  ?control a:design ?design . ?design a:intervention ?intervention ; a:sameAtFixedSlot ?sameAtFixedSlot .
+  ?review w:protocol ?protocol ; w:decision ?decision ; w:reason ?reason ; w:delta ?delta ;
+          w:lower ?lower ; w:upper ?upper ; w:groups ?groups ; w:completePairs ?complete ; w:missingPairs ?missing .
+  { SELECT ?control (SUM(IF(?diff,1,0)) AS ?disagreements) (COUNT(?repeat) AS ?repeatPairs) WHERE {
+      ?control a:mode "repeat" ; a:pair ?repeat . ?repeat a:disagrees ?diff .
+    } GROUP BY ?control }
+}
+ORDER BY ?environment ?variant

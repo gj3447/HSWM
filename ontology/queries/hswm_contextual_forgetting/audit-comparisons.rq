@@ -1,0 +1,15 @@
+PREFIX a: <urn:hswm:contextual-forgetting-audit:>
+PREFIX w: <urn:hswm:activation-history:>
+# Δ는 비율 차이. 기록된 채점과 독립 오라클의 Δ를 따로 집계한다.
+SELECT ?finding ?comparison ?mean (COUNT(?pair) AS ?pairs)
+       (SUM(?onScore) AS ?includedPass) (SUM(?offScore) AS ?excludedPass)
+       (AVG(?delta) AS ?recordedDelta) (AVG(?oracle) AS ?oracleDelta)
+WHERE {
+  ?finding a:evidence ?comparison .
+  ?comparison a:mode "complement" ; a:pair ?pair .
+  OPTIONAL { ?comparison w:mean ?mean }
+  ?pair w:pairDelta ?delta ; a:oracleDelta ?oracle ; a:slot ?on, ?off .
+  ?on a:role a:Included ; a:score ?onScore . ?off a:role a:Excluded ; a:score ?offScore .
+}
+GROUP BY ?finding ?comparison ?mean
+ORDER BY ?finding ?comparison

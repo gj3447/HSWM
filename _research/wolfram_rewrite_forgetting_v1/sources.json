@@ -1,0 +1,86 @@
+{
+  "revision": "3249e17801931fdd24e3a9f6269443b86d5479ac",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "gitBlob": "f59f5d3da344398298e5f5c786e6f401ac1c90bb",
+      "includes": []
+    },
+    "libSetReplace/AtomsIndex.cpp": {
+      "gitBlob": "d6704b72f959259918d4048a64a0db6890066d42",
+      "includes": [
+        "libSetReplace/AtomsIndex.hpp"
+      ]
+    },
+    "libSetReplace/AtomsIndex.hpp": {
+      "gitBlob": "7387ff2d975f4600317117c4399571a7dfb8f46e",
+      "includes": [
+        "libSetReplace/IDTypes.hpp"
+      ]
+    },
+    "libSetReplace/HypergraphMatcher.cpp": {
+      "gitBlob": "968c0801b14b46329a4bb77008e0bb2c8e870cc9",
+      "includes": [
+        "libSetReplace/HypergraphMatcher.hpp",
+        "libSetReplace/Parallelism.hpp"
+      ]
+    },
+    "libSetReplace/HypergraphMatcher.hpp": {
+      "gitBlob": "052e6a54550a68fb043d12c6448fba58dae6da46",
+      "includes": [
+        "libSetReplace/AtomsIndex.hpp",
+        "libSetReplace/IDTypes.hpp",
+        "libSetReplace/Rule.hpp",
+        "libSetReplace/TokenEventGraph.hpp"
+      ]
+    },
+    "libSetReplace/HypergraphSubstitutionSystem.cpp": {
+      "gitBlob": "609021928147de7e5b82662c530a1736df1531fd",
+      "includes": [
+        "libSetReplace/HypergraphSubstitutionSystem.hpp"
+      ]
+    },
+    "libSetReplace/HypergraphSubstitutionSystem.hpp": {
+      "gitBlob": "2ac88ef630ef2195ff694fe941c04410b402bd57",
+      "includes": [
+        "libSetReplace/AtomsIndex.hpp",
+        "libSetReplace/HypergraphMatcher.hpp",
+        "libSetReplace/Rule.hpp",
+        "libSetReplace/TokenEventGraph.hpp"
+      ]
+    },
+    "libSetReplace/IDTypes.hpp": {
+      "gitBlob": "e8355106376b510908c2d0c7784553f50f5e99ff",
+      "includes": []
+    },
+    "libSetReplace/Parallelism.cpp": {
+      "gitBlob": "e5ef86645d1caef3fd5c2e5c3f1569098cfe88cb",
+      "includes": [
+        "libSetReplace/Parallelism.hpp"
+      ]
+    },
+    "libSetReplace/Parallelism.hpp": {
+      "gitBlob": "ad38e3fa02c4d2f906551e54a9fad69f7a34766c",
+      "includes": []
+    },
+    "libSetReplace/Rule.hpp": {
+      "gitBlob": "531c481e6a7e7654a8aebc4e08e5684872960170",
+      "includes": [
+        "libSetReplace/AtomsIndex.hpp"
+      ]
+    },
+    "libSetReplace/TokenEventGraph.cpp": {
+      "gitBlob": "29caa5847f5b9cb189e77f18040e5c30d41a5769",
+      "includes": [
+        "libSetReplace/TokenEventGraph.hpp"
+      ]
+    },
+    "libSetReplace/TokenEventGraph.hpp": {
+      "gitBlob": "97ca05ede0bcb74a64243e73f8f46d47d741c16c",
+      "includes": [
+        "libSetReplace/AtomsIndex.hpp",
+        "libSetReplace/IDTypes.hpp"
+      ]
+    }
+  }
+}

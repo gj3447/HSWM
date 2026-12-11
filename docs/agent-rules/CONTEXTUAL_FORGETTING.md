@@ -19,3 +19,5 @@ W를 갱신하지 않은 실행도 원래 실행 영수증의 `traceContent`와 
 이 규칙은 `task:hswm-rule-context`와 `task:w-learning`에서 선택한다. Claude·Codex의 지침 라우팅은 선언된 의무를 유지한다. 선택 가능한 규칙의 문맥별 W는 HSWM 활성화 런타임에서 갱신한다.
 
 해당 판본의 사용을 저장소에서 찾으려면 `history-uses`, 지정한 문맥의 점수·원문·피드백을 JSON-LD로 읽으려면 `history-graph`를 사용한다. [조회 계약](../operations/HSWM_LOCAL_ACTIVATION_2026-10-18.md#규칙-최적화와-망각) · [동결군과 부모 통계 복원으로 확인한 인과 대조](../../_research/contextual_rule_forgetting_v1/README.md)
+
+관측된 실패를 어느 연결에 귀속할지 검토할 때는 [같은 규칙의 포함·제외 비교와 재활성화 설계](../research/HSWM_CONTEXTUAL_RULE_FORGETTING_DESIGN.md)를 참고한다.

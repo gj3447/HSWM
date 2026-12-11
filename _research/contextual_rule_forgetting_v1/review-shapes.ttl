@@ -1,0 +1,88 @@
+@prefix w: <urn:hswm:activation-history:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+w:RuleComparison a rdfs:Class ; rdfs:label "선택 규칙 한 개의 포함·제외 실행 쌍"@ko .
+w:RuleReview a rdfs:Class ; rdfs:subClassOf prov:Entity ; rdfs:label "문맥별 규칙 재평가 결과"@ko .
+w:RuleReviewProtocol a rdfs:Class ; rdfs:label "판정 기준과 계획 사례 목록"@ko .
+<urn:hswm:rule-review:method:v1> a w:ReviewMethod ;
+  rdfs:seeAlso <https://arxiv.org/abs/2606.15390v1> ;
+  dct:description "관측 단위는 짝 실행이며, 판정 단위는 같은 부모·규칙·문맥에서 계획한 과제군이다."@ko ;
+  prov:wasInfluencedBy <https://arxiv.org/abs/2611.03930v1>, <https://arxiv.org/abs/2612.09352v1>, <https://arxiv.org/abs/2612.01258v1> .
+<https://arxiv.org/abs/2611.03930v1> dct:title "What Is This Memory Useful For? Measuring Task-Conditioned Utility in Long-Term Agent Memory" ; dct:references <https://github.com/ChihHsuan-Yang/AAMAS2027-ConditionalMemory/blob/386ac65a8b5fc46414abdd2755375f2a52d4d3b8/scripts/raw_session_matched_analysis.py> .
+<https://arxiv.org/abs/2612.09352v1> dct:title "B-Skill: Training an LLM to Generate Agent Skills Through Bayesian Updating" .
+<https://arxiv.org/abs/2612.01258v1> dct:title "MOV-Evol: Evolving Procedural Memory for Agents Through Maturation, Orchestration, and Valuation" .
+
+w:ProtocolShape a sh:NodeShape ; sh:targetClass w:RuleReviewProtocol ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:rule ; sh:class w:RuleRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:case ; sh:class w:ReviewCase ; sh:minCount 1 ; sh:maxCount 128 ],
+    [ sh:path w:includeFrames ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:excludeFrames ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:contextId ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:evaluator ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:backend ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:minimumEffect ; sh:minInclusive 0 ; sh:maxInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:method ; sh:hasValue <urn:hswm:rule-review:method:v1> ; sh:maxCount 1 ],
+    [ sh:path w:includeCandidate ; sh:disjoint w:excludeCandidate ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:excludeCandidate ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:ReviewCaseShape a sh:NodeShape ; sh:targetClass w:ReviewCase ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:eventHash ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:event ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:protected ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:group ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:BinaryExecutionShape a sh:NodeShape ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:prediction ; sh:in ("0" "1") ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:executionId ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:promptBytes ; sh:datatype xsd:integer ; sh:minExclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:candidate ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:event ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:ObservationShape a sh:NodeShape ; sh:targetClass w:BinaryObservation ;
+  sh:property [ sh:path w:observed ; sh:in ("0" "1") ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:source ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:ComparisonShape a sh:NodeShape ; sh:targetClass w:RuleComparison ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:included ; sh:class w:Execution ; sh:node w:BinaryExecutionShape ; sh:disjoint w:excluded ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:excluded ; sh:class w:Execution ; sh:node w:BinaryExecutionShape ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:wireConfig ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:includedSlot ; sh:in (1 2) ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:case ; sh:class w:ReviewCase ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:rule ; sh:class w:RuleRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:observation ; sh:class w:BinaryObservation ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:includedReward ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:excludedReward ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:pairDelta ; sh:in (-1 0 1) ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:result ; sh:in ("INCLUDE_ONLY" "EXCLUDE_ONLY" "BOTH_PASS" "BOTH_FAIL") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:sparql [ sh:message "실행 역할·판본·사건·관측 또는 비교값 불일치"@ko ;
+    sh:select """
+      PREFIX w: <urn:hswm:activation-history:>
+      SELECT $this WHERE {
+        $this w:case ?case ; w:rule ?rule ; w:policy ?policy ; w:included ?on ; w:excluded ?off ;
+              w:includedReward ?a ; w:excludedReward ?b ; w:pairDelta ?d ; w:result ?result ; w:observation ?obs .
+        FILTER NOT EXISTS {
+          ?protocol a w:RuleReviewProtocol ; w:case ?case ; w:rule ?rule ; w:policy ?policy ;
+                    w:includeCandidate ?include ; w:excludeCandidate ?exclude ; w:evaluator ?evaluator .
+          ?case w:event ?event . ?obs w:observed ?gold ; w:source ?evaluator .
+          ?on w:policy ?policy ; w:event ?event ; w:candidate ?include ; w:prediction ?p .
+          ?off w:policy ?policy ; w:event ?event ; w:candidate ?exclude ; w:prediction ?q .
+          FILTER (?a = IF(?gold = ?p,1,0) && ?b = IF(?gold = ?q,1,0) && ?a - ?b = ?d &&
+                  ?result = IF(?a = ?b, IF(?a = 1,"BOTH_PASS","BOTH_FAIL"), IF(?a = 1,"INCLUDE_ONLY","EXCLUDE_ONLY")))
+        }
+      } """ ] .
+
+w:ReviewShape a sh:NodeShape ; sh:targetClass w:RuleReview ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:protocol ; sh:class w:RuleReviewProtocol ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:authority ; sh:hasValue "READ_ONLY_REVIEW" ; sh:maxCount 1 ],
+    [ sh:path prov:wasDerivedFrom ; sh:class w:RuleComparison ],
+    [ sh:path w:missingCase ; sh:class w:ReviewCase ],
+    [ sh:path w:decision ; sh:in ("WEAKEN_CANDIDATE" "HOLD" "STRENGTHEN_CANDIDATE" "REACTIVATE_CANDIDATE") ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:reason ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:completePairs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:missingPairs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] .

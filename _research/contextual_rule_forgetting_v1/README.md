@@ -45,3 +45,53 @@ river-graph rdf-query --input _research/contextual_rule_forgetting_v1/evidence.t
 ```
 
 기준 실행 RDF의 SHA-256은 `69f6b534269b3e22efcbbd9ddbb33c5aa7ce2d2145ce725b9c8f2c2f0201b770`이다. 실제 실행마다 생성하는 UUID가 다르므로 재실행에서는 식별자 전체 해시 대신 판본 연결, 원문 바이트, 선택·관측·개입 결과를 검사한다. 두 SPARQL 엔진의 사용 이력 22행과 가중치 64행이 일치했다. 최초 저장소 복제에서 저널 hard link가 유실된 시도는 복구 검사에서 거부됐고, 링크를 보존하는 복제로 다시 실행했다.
+
+## 규칙 하나의 포함·제외 판정 그래프
+
+`hswm-activation`의 `rule-review-graph`는 같은 부모 정책에서 두 후보가 공유하는 프레임 순서를 검사한다. 한 후보에만 지정한 선택 규칙이 추가되어야 한다. 기존 `execute-matched`의 `complement` 영수증을 다시 열어 입력, 선택, 모형 설정, 실제 요청·응답, 독립 채점자가 제공한 이진 정답을 대조한다. 관측값의 권위는 영수증에 명시한 평가자에게 있다. 방법의 연구 출처는 `ReviewMethod`에 연결한다. [설계 근거](../../docs/research/HSWM_CONTEXTUAL_RULE_FORGETTING_DESIGN.md)
+
+**입력.** `prepare`로 받은 `expectedPlanSha256`, 동일한 `spec`, 기존 저장소·스키마·저널 필드와 다음 `review`를 전달한다. 예시의 꺾쇠 항목에는 해당 저장소의 실제 값이 들어간다.
+
+```json
+{
+  "protocol": {
+    "policyKey": {"schemaVersion":"rule-history/v1","lineageId":"rule-history","atomUid":"policy:rules","revisionId":1},
+    "priorPolicyKey": null, "ruleUid":"rule:legacy", "contextId":"modern",
+    "backendSha256":"<실행 trace의 backendConfigurationSha256>", "evaluator":"fixture:independent-binary-answer/v1",
+    "minimumEffect":0.05,
+    "cases":[{"event":"{\"contextId\":\"modern\",\"case\":1}","group":"task-family-1","protected":true}]
+  },
+  "receipts":[]
+}
+```
+
+한 번의 검토에 사례 1~128개를 지정할 수 있다. 먼저 사례 목록, 그룹, 보호할 예외, 최소 효과와 평가자를 고정하고 빈 `receipts`로 얻은 프로토콜 IRI를 보관한다. 이후 각 사례의 `{mode,first,second,observation}` 영수증을 같은 목록에 결속한다. 두 실행의 모형 설정·wire 설정이 달라지거나, 같은 사례를 중복 입력하거나, 두 개 이상의 규칙을 바꾸면 거부한다. 미완료 사례는 목록에 남기고 영수증을 생략한다. 프로토콜 IRI는 입력 내용에 결속되며 사전 등록 시점의 독립 인증은 호출자가 관리한다.
+
+**판정.** 사례별 포함 성공(0/1)에서 제외 성공(0/1)을 뺀다. 전체 쌍의 평균은 `pairMean`이다. 판정에 쓰는 `delta`는 같은 과제군의 반복을 먼저 평균하고 군마다 같은 비중을 준 값이다. 독립 과제군을 사전 선정했다고 가정한 고정 표본 양측 95% Hoeffding 구간은 군 평균 ± `sqrt(2 ln(40) / 군 수)`를 [-1,1]에서 자른 값이다. 상한이 −δ보다 낮으면 약화 후보, 하한이 +δ보다 높으면 강화 후보다. 다른 경우와 누락이 한 건이라도 있는 경우는 보류한다. 약화 시에는 제외 쪽, 강화 시에는 포함 쪽에서 보호 사례가 한 번이라도 실패하면 보류한다. 군의 독립성·평가자 신뢰도·배포 안전성은 별도 검토 대상이다. 반복해서 결과를 살펴본 시점에 이 구간을 순차 검정으로 해석할 수 없다.
+
+재평가에는 같은 계보의 과거 `priorPolicyKey`를 지정할 수 있다. 같은 문맥·규칙 범위에서 당시 포함 후보의 평균이 현재보다 높았다는 것을 판본에서 확인하고, 새 쌍에서 양의 효과 기준을 넘으면 `REACTIVATE_CANDIDATE`를 반환한다. 그래프 조회는 읽기 전용이다. 후속 실험의 W 갱신은 실제 쌍의 0/1 보상을 기존 소유자 경로에 전달해 판본을 추가한다.
+
+**그래프 읽기.** `RuleReview → protocol → RuleReviewProtocol`로 규칙과 부모 정책의 정확한 판본을 찾는다. `prov:wasDerivedFrom`은 판정에 사용한 `RuleComparison`으로, `included`와 `excluded`는 실제 두 실행으로 이어진다. `observation`은 같은 입력을 채점한 근거다. 대응하는 `ReviewCase`는 과제군·원래 입력·보호 여부를 갖는다. `missingCase`는 영수증이 없는 계획 사례다. 노드 식별자는 판본·내용에 결속되며 한 실행을 여러 판정에서 인용할 수 있다. 공유 규칙과 대상 규칙을 전달한 순서는 RDF 목록 `includeFrames`와 `excludeFrames`에, 두 실행의 순서는 `includedSlot`에, 실제로 보낸 프롬프트의 UTF-8 바이트 수는 각 실행의 `promptBytes`에 남는다. 토큰 비용은 미측정이다. 현재 이진 예측 시험에서 길이·위치 효과나 외부 상태를 바꾸는 행동의 순서 효과를 분리하려면 추가 대조가 필요하다. [SHACL과 출처](review-shapes.ttl) · [판정 조회](review-decisions.rq) · [사례별 두 실행과 누락 조회](review-pairs.rq)
+
+```sh
+npm --prefix src/hswm/effect-runtime run build
+node _research/contextual_rule_forgetting_v1/review-study.mjs run /absolute/path/to/new-review
+python3 _research/contextual_rule_forgetting_v1/check_review_graph.py /absolute/path/to/new-review/*.jsonld --output /absolute/path/to/new-review/reviews.nt
+```
+
+`review-study.mjs`는 네트워크를 사용하지 않는 결정적 필드 판독기로 규칙 포함·제외를 실제 실행한다. 16개 합성 그룹은 검증용으로 구성했다. 자연 과제의 독립 표본이나 모델 성능 실측으로 해석하지 않는다. `check_review_graph.py`는 SHACL, SPARQL 두 질의, RDF 결과에서 독립 재계산한 효과·판정, 뒤바꾼 실행 역할의 거부를 검사한다. `--output`은 원문과 이력을 담은 N-Triples를 새 파일로 내보낸다.
+
+체크아웃에서 기준 실행을 바로 읽을 수 있도록 동일 실행에서 나온 판정 5건을 [압축 N-Triples](review-example.nt.gz)로 보존한다. 새 실행은 새 영수증 ID를 만든다. 아래 명령은 보존된 ID와 원문을 사용해 결과를 다시 계산한다.
+
+```sh
+python3 _research/contextual_rule_forgetting_v1/check_review_graph.py _research/contextual_rule_forgetting_v1/review-example.nt.gz
+```
+
+| 검증 조건 | 결과 |
+|---|---|
+| 바뀐 환경, 16개 합성 과제군 | 포함만 성공 1건, 제외만 성공 13건, 둘 다 성공·실패 각 1건. Δ = −0.75로 약화 후보 |
+| 규칙이 다시 유효해진 환경, 같은 문맥·약화 이력 | 포함만 성공 13건, 제외만 성공 1건, 둘 다 성공·실패 각 1건. Δ = +0.75로 재활성화 후보 |
+| 한 실행 쌍이 누락되거나 16회가 한 과제군에 속하는 경우 | 각각 자료 누락, 구간 폭을 근거로 보류 |
+| 제외 시 보호 사례 실패 | 평균 Δ = −0.75여도 보류 |
+
+실제 쌍 보상을 반영한 뒤 새 프로세스가 연 정책은 r3에서 제외, r5에서 포함을 선택했다. 다른 문맥의 점수는 초기 저장값과 일치했다. 세 보류 대조는 기존 영수증을 다른 조건에서 재검토한 결과이며 독립 실행 표본을 늘리지 않는다.

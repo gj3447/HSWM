@@ -14,7 +14,8 @@ type Runtime = CanonicalAtomV2DurableRuntime["Type"]
 const invalid = (detail: string) => contextError("ACTIVATION_HISTORY_INVALID", detail)
 const ref = (id: string) => ({ "@id": id })
 const blob = (sha: string) => ref("urn:sha256:" + sha)
-const atomId = (a: CanonicalAtomV2) => "urn:hswm:activation-atom:" + contextHash([a.key, a.content.sha256])
+const atomId = (a: Pick<CanonicalAtomV2, "key" | "content">) => "urn:hswm:activation-atom:" + contextHash([a.key, a.content.sha256])
+export { atomId as activationAtomId }
 const sameKey = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
 
 function json(rt: Runtime, descriptor: CanonicalAtomV2Content, limit: number) {
@@ -154,7 +155,7 @@ export const readRuleActivationRevision = (rt: Runtime, root: string, plan: Cont
       return [{ ...ref("urn:hswm:activation-weight:" + contextHash([atomId(atom), probeId, candidate.id])),
         "@type": "ContextualWeight", policy: ref(atomId(atom)), probe: ref(probeId), candidate: candidate.id,
         member: plan.bindings.filter(b => candidate.relationUids.includes(b.key.atomUid)).map(b =>
-          ref("urn:hswm:activation-atom:" + contextHash([b.key, b.content.sha256]))),
+          ref(atomId(b))),
         mean: score.mean, selectionScore: score.score, selected: candidate.id === selection.candidateId }]
     }) : []
     const evidence = []

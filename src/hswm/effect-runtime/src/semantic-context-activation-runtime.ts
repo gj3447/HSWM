@@ -151,11 +151,13 @@ const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent
   const prepared = yield* assembleSelectedSemanticContext(runtime, plan, selection)
   const guarded = v3 ? yield* Schema.decodeUnknownEither(Schema.Struct({ verification: FiniteExecutionGuardSchema }))(requestRaw) : null
   let wireConfig: string | null = null
+  let promptBytes: number | null = null
   if (slot && (!v2 || v3)) return yield* Effect.fail(invalid("Matched training requires unguarded v2 wire evidence"))
   if (v2) {
     const presented = yield* Schema.decodeUnknownEither(Schema.Struct({ presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number }))(requestRaw)
     if (!prepared.assembly || presented.prompt !== (yield* renderVerifiedContextPrompt(prepared.assembly, presented.presentation, guarded?.verification)) ||
       presented.promptBytes !== new TextEncoder().encode(presented.prompt).byteLength || presented.promptBytes > plan.spec.maximumContextBytes) return yield* Effect.fail(invalid("Stored presentation does not reproduce the complete bounded prompt"))
+    promptBytes = presented.promptBytes
     if (slot && presented.presentation !== "execution_tail") return yield* Effect.fail(invalid("Matched presentations differ"))
     const wire = yield* Schema.decodeUnknownEither(Schema.Struct({ transport: Schema.Struct({ request: CanonicalAtomV2ContentSchema, response: CanonicalAtomV2ContentSchema }) }))(traceRaw)
     const sent = yield* readActivationJson(runtime, wire.transport.request, "application/vnd.hswm.context-wire-request-v1+json", 1048576)
@@ -182,7 +184,7 @@ const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent
     const stored = yield* Schema.decodeUnknownEither(Schema.Struct({ verification: Schema.Unknown }))(traceRaw)
     if (contextHash(stored.verification) !== contextHash(verification)) return yield* Effect.fail(invalid("Stored finite verdict does not reproduce the source/event/prediction"))
   }
-  return { trace, decision, selection: prepared.selection, verification, traceRaw, wireConfig }
+  return { trace, decision, selection: prepared.selection, verification, traceRaw, wireConfig, promptBytes }
 })
 
 /** A current executed decision is required; stale/duplicate feedback cannot update a successor. */
@@ -207,8 +209,8 @@ const Measurement = Schema.Struct({ contract: Schema.Literal("hswm-matched-binar
   planSha256: Schema.String, eventSha256: Schema.String, output: Schema.Literal("0", "1"),
   evaluator: Schema.NonEmptyString.pipe(Schema.maxLength(2048)) })
 
-/** Score both actual responses against one event-bound observation, and propose one successor. */
-export const prepareMatchedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
+/** Verify both wire traces against one frozen parent and the same observed binary answer. */
+export const readMatchedActivationEvidence = (runtime: Runtime, plan: ContextPlan, raw: unknown) => Effect.gen(function* () {
   const batch = yield* decode(MatchedFeedbackSchema, raw)
   if (batch.first.sha256 === batch.second.sha256) return yield* Effect.fail(invalid("Matched trace was reused"))
   const observation = yield* decode(Measurement, yield* readActivationJson(runtime, batch.observation, "application/vnd.hswm.matched-binary-observation-v1+json", 8192))
@@ -228,15 +230,22 @@ export const prepareMatchedActivationLearning = (runtime: Runtime, plan: Context
     return { executionId: item.trace.executionId, candidateId: item.selection.candidateId, prediction,
       reward: Number(prediction === observation.output) }
   }))
+  return { batch, observation, observations, parentKey: first.decision.policyKey, parentContent: first.selection.policyContent,
+    promptBytes: [first.promptBytes, second.promptBytes] as const, features: first.decision.features, backend: left.backendConfigurationSha256, wireConfig: first.wireConfig }
+})
+
+/** Propose one successor from the same verified evidence exposed to graph readers. */
+export const prepareMatchedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
+  const { batch, parentKey, parentContent, features, observations } = yield* readMatchedActivationEvidence(runtime, plan, raw)
   const outcomeContent = yield* runtime.stageContent("application/vnd.hswm.matched-activation-feedback-v1+json",
     encode({ contract: "hswm-matched-activation-feedback/v1", ...batch, planSha256: plan.planSha256,
-      policyKey: first.decision.policyKey, parentContent: first.selection.policyContent, observations,
+      policyKey: parentKey, parentContent, observations,
       status: "CALLER_BOUND_BINARY_OBSERVATION" }))
-  const { policy } = yield* readActivationPolicy(runtime, plan, first.decision.policyKey)
+  const { policy } = yield* readActivationPolicy(runtime, plan, parentKey)
   let learned = policy
   for (const item of observations)
-    learned = yield* updateActivation(learned, item.candidateId, first.decision.features, item.reward, outcomeContent.sha256)
-  const proposal = yield* prepareWrite(runtime, plan, learned, target, first.decision.policyKey)
+    learned = yield* updateActivation(learned, item.candidateId, features, item.reward, outcomeContent.sha256)
+  const proposal = yield* prepareWrite(runtime, plan, learned, target, parentKey)
   return { ...proposal, outcomeContent, observations }
 })
 

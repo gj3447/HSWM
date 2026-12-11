@@ -1,0 +1,10 @@
+PREFIX w: <urn:hswm:activation-history:>
+SELECT ?review ?decision ?reason ?ruleUid ?source ?context ?revision ?groups ?complete ?missing ?pairMean ?delta ?lower ?upper
+WHERE {
+  ?review a w:RuleReview ; w:protocol ?protocol ; w:decision ?decision ; w:reason ?reason ;
+          w:groups ?groups ; w:completePairs ?complete ; w:missingPairs ?missing .
+  ?protocol w:rule ?rule ; w:policy/w:revision ?revision ; w:contextId ?context .
+  ?rule w:uid ?ruleUid ; w:content ?source .
+  OPTIONAL { ?review w:pairMean ?pairMean ; w:delta ?delta ; w:lower ?lower ; w:upper ?upper }
+}
+ORDER BY ?revision ?decision ?reason

@@ -156,6 +156,13 @@
       "content_role": "owner-instruction"
     },
     {
+      "id": "owner:contextual-forgetting",
+      "type": "Source",
+      "path": "docs/agent-rules/CONTEXTUAL_FORGETTING.md",
+      "section": "문맥별-규칙-망각/@intro",
+      "content_role": "owner-instruction"
+    },
+    {
       "id": "owner:optimization-r6",
       "type": "Source",
       "path": "docs/agent-rules/OPTIMIZATION.md",
@@ -261,6 +268,16 @@
       "from": "task:hswm-rule-context",
       "type": "REQUIRES",
       "to": "owner:optimization-r5"
+    },
+    {
+      "from": "task:hswm-rule-context",
+      "type": "REQUIRES",
+      "to": "owner:contextual-forgetting"
+    },
+    {
+      "from": "task:w-learning",
+      "type": "REQUIRES",
+      "to": "owner:contextual-forgetting"
     },
     {
       "from": "task:hswm-rule-context",

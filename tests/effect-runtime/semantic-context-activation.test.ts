@@ -1,20 +1,27 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect, Either } from "effect"
+import { DataFactory, Parser, Store } from "n3"
+import { compileCanonicalAtomV2DurableRdfProjection } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-rdf-projection.js"
+import { loadKgVendorEngines } from "../../src/hswm/effect-runtime/src/native-kg-vendor.js"
 import { expect, it } from "vitest"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-durable-runtime.js"
 import { canonicalAtomV2SchemaContentBytes, decodeCanonicalAtomV2SchemaContent } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-content-bound.js"
-import { type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
+import { canonicalAtomV2KeyId, type HSWMCanonicalSchemaV2 } from "../../src/hswm/effect-runtime/src/canonical-atom-v2-schema.js"
 import { NodePosixServicesLive } from "../../src/hswm/effect-runtime/src/effect-posix-services.js"
 import { type BoundedSubprocess } from "../../src/hswm/effect-runtime/src/effect-bounded-subprocess.js"
 import { type PosixFileSystem } from "../../src/hswm/effect-runtime/src/effect-posix-filesystem.js"
 import { contextHash, type ContextPlan } from "../../src/hswm/effect-runtime/src/semantic-context-domain.js"
 import { prepareSemanticContext } from "../../src/hswm/effect-runtime/src/semantic-context-runtime.js"
-import { encodePairedActivationFeatures, chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
+import { RULE_CONTEXT_ENCODER, encodePairedActivationFeatures, chooseActivation, initializeActivation, decodeActivationPolicy, updateActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-domain.js"
 import { executeMatchedActivations, prepareMatchedActivationLearning, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "../../src/hswm/effect-runtime/src/semantic-context-activation-runtime.js"
 import { contextActivationProcess } from "../../src/hswm/effect-runtime/src/semantic-context-activation-process.js"
 import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixture.js"
+
+import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
+import { readActivationHistory } from "../../src/hswm/effect-runtime/src/semantic-context-activation-history.js"
 
 const policySchema: HSWMCanonicalSchemaV2 = { ...schema, kinds: [...schema.kinds, {
   kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,
@@ -161,6 +168,9 @@ it("binds both binary responses and the one measurement before proposing a singl
     action:"learn-matched",feedback,target:target(1)})
   expect(fromCli).toEqual(proposal)
   yield* runtime.submit(proposal.candidate)
+  const page = yield* readActivationHistory(runtime, root, proposal.policyKey)
+  expect(page.executions.map(run => run.executionId)).toEqual(proposal.observations.map(item => item.executionId))
+  expect(page.measurement).toMatchObject({ output: "1", evaluator: "fixture" })
   expect((yield* runtime.snapshot).canonical.revision).toBe(start+1)
   expect(Either.isLeft(yield* Effect.either(prepareMatchedActivationLearning(runtime,plan,feedback,target(1))))).toBe(true)
 })))
@@ -200,3 +210,106 @@ it("reopens the graph encoder for named-feature CLI selection and actual feedbac
   expect(Either.isLeft(bad)).toBe(true)
   expect(calls).toBe(0)
 })))
+
+it("weakens an optional rule in one context, preserves its history and uses the admitted successor after restart", () => fixture((runtime, root) => Effect.gen(function* () {
+  const optional = { ...spec, candidates: spec.candidates.map(c => ({ ...c, relationUids: c.relationUids.slice(0, 1) })) }
+  const event = (signal: number) => JSON.stringify({ contextId: signal === 1 ? "schedule" : "access" })
+  const original = yield* prepareSemanticContext(runtime, optional)
+  const initial = yield* prepareActivationInitialization(runtime, original, { encoderRevision: RULE_CONTEXT_ENCODER, featureNames: ["schedule", "access"], alpha: 3 }, target(0))
+  yield* runtime.submit(initial.candidate)
+  const sources = (yield* runtime.snapshot).canonical.atoms.filter(a => a.kind !== "semantic_context_policy")
+  const auditPlan = yield* prepareSemanticContext(runtime, { ...optional, event: event(-1) })
+  const audit = yield* executeActivationLoop(runtime, auditPlan, { mode: "AUDIT", decision: {
+    policyKey: target(0).key, features: "CONTEXT_ID", mode: "EXPLOIT" }, cell, target: target(1) },
+    { http: scripted, admit: () => Effect.fail("AUDIT unexpectedly tried to admit"), evaluate: () => Effect.succeed({
+      reward: null, observed: "audit only", source: "fixture:review", continue: true }) })
+  expect(audit.status).toBe("AUDITED")
+  const cases = [
+    { signal: -1, mode: "EXPLOIT", candidate: "door", reward: 1 },
+    { signal: 1, mode: "EXPLOIT", candidate: "door", reward: 1 },
+    { signal: 1, mode: "EXPLORE", candidate: "calendar", reward: 0.8 },
+    { signal: 1, mode: "EXPLOIT", candidate: "door", reward: 0 }
+  ] as const
+  for (const [revision, item] of cases.entries()) {
+    const plan = yield* prepareSemanticContext(runtime, { ...optional, event: event(item.signal) })
+    const result = yield* executeActivationLoop(runtime, plan, {
+      mode: "TRAIN", decision: { policyKey: target(revision).key, features: "CONTEXT_ID", mode: item.mode }, cell,
+      target: target(revision + 1)
+    }, { http: scripted, admit: p => runtime.submit(p.candidate),
+      evaluate: () => Effect.succeed({ reward: item.reward, observed: "scripted outcome " + revision, source: "fixture:rule-review", continue: true }) })
+    expect(result.status).toBe("UPDATED")
+    expect(result.execution.selection.candidateId).toBe(item.candidate)
+  }
+  const common = { contract: "hswm-context-activation-cli/v1", durableRoot: root, journalLineageId: "activation-test-journal", schema: policySchema }
+  const reopen = (request: unknown): unknown => JSON.parse(execFileSync(
+    join(import.meta.dirname, "../../src/hswm/effect-runtime/bin/hswm-activation"), [],
+    { input: JSON.stringify(request), encoding: "utf8", timeout: 20000, maxBuffer: 2 * 1024 * 1024 }))
+  const receipt = { ...common, action: "read-execution", policyKey: target(0).key, traceContent: audit.execution.trace?.traceContent }
+  expect(reopen(receipt)).toMatchObject({ policyKey: target(0).key, execution: { candidateId: "door", event: event(-1), prediction: "observed" } })
+  expect(Either.isLeft(yield* Effect.either(contextActivationProcess({ ...receipt, policyKey: target(1).key })))).toBe(true)
+  const last = yield* readActivationHistory(runtime, root, target(4).key)
+  expect(reopen({ ...common, action: "history", policyKey: target(4).key })).toEqual(last)
+  expect(last.predecessor).toEqual(target(3).key)
+  expect(last.feedback).toMatchObject({ observed: "scripted outcome 3", source: "fixture:rule-review", reward: 0 })
+  const run = last.executions[0]
+  expect(run?.before.find(s => s.candidateId === "door")?.mean).toBeCloseTo(1 / 2)
+  expect(run?.after.find(s => s.candidateId === "door")?.mean).toBeCloseTo(1 / 3)
+  expect(run?.frames).toEqual(expect.arrayContaining([expect.objectContaining({
+    relation: expect.objectContaining({ key: key("relation:door"), semantic: expect.objectContaining({ semanticText: "Allow only with valid key; deny broken key." }) }),
+    roles: expect.arrayContaining([expect.objectContaining({ role: "exception", key: key("door:exception") })])
+  })]))
+  for (const signal of [1, -1]) {
+    const plan = yield* prepareSemanticContext(runtime, { ...optional, event: event(signal) })
+    const assembly = reopen({ ...common, spec: plan.spec, action: "assemble", expectedPlanSha256: plan.planSha256,
+      decision: { policyKey: target(4).key, features: "CONTEXT_ID", mode: "EXPLOIT" } })
+    expect(assembly).toMatchObject({ selection: { candidateId: signal === 1 ? "calendar" : "door", policyKey: target(4).key,
+      scores: expect.arrayContaining([expect.objectContaining({ candidateId: "door", mean: expect.closeTo(signal === 1 ? 1 / 3 : 1 / 2) })]) },
+      assembly: { payload: { frames: [ { relation: { key: key("relation:mandatory") } }, { relation: { key: key(signal === 1 ? "relation:calendar" : "relation:door") } } ] } } })
+  }
+  const unused = yield* readActivationHistory(runtime, root, target(0).key, key("relation:calendar"))
+  expect(unused.rule).toMatchObject({ key: key("relation:calendar"), body: { semanticText: "calendar relation" } })
+  expect(unused.executions).toHaveLength(0)
+  expect(Either.isLeft(yield* Effect.either(readActivationHistory(runtime, root, target(4).key, key("relation:companion"))))).toBe(true)
+  for (const revision of [3, 2, 1, 0]) {
+    const archived = yield* readActivationHistory(runtime, root, target(revision).key)
+    expect(archived.predecessor).toEqual(revision === 0 ? null : target(revision - 1).key)
+    expect(archived.executions.length).toBe(revision === 0 ? 0 : 1)
+  }
+  const unknown = yield* prepareSemanticContext(runtime, { ...optional, event: '{"contextId":"unknown"}' })
+  expect(Either.isLeft(yield* Effect.either(selectContextActivation(runtime, unknown, { features: "CONTEXT_ID", mode: "EXPLOIT", policyKey: target(4).key })))).toBe(true)
+  const known = yield* prepareSemanticContext(runtime, { ...optional, event: event(1) })
+  expect(Either.isLeft(yield* Effect.either(selectContextActivation(runtime, known, { mode: "EXPLOIT", policyKey: target(4).key,
+    features: { encoderRevision: RULE_CONTEXT_ENCODER, eventSha256: contextHash(known.spec.event), values: [0, 1] } })))).toBe(true)
+  const fresh = yield* prepareSemanticContext(runtime, optional)
+  expect(Either.isLeft(yield* Effect.either(selectContextActivation(runtime, fresh, decision(fresh, 3, 1))))).toBe(true)
+  for (const missing of [target(5).key, key("relation:door"), { ...target(4).key, lineageId: "other" }]) {
+    expect(Either.isLeft(yield* Effect.either(readActivationHistory(runtime, root, missing)))).toBe(true)
+  }
+  expect((yield* runtime.snapshot).canonical.atoms.filter(a => a.kind !== "semantic_context_policy")).toEqual(sources)
+  const rdf = yield* compileCanonicalAtomV2DurableRdfProjection(runtime)
+  const store = new Store(new Parser({ format: "N-Quads" }).parse(new TextDecoder().decode(rdf.projection.nquads)))
+  const { QueryEngine } = yield* loadKgVendorEngines
+  const query = readFileSync(join(import.meta.dirname, "../../ontology/queries/hswm_contextual_forgetting/history.rq"), "utf8")
+  const result = yield* Effect.promise(() => new QueryEngine().query(query, { sources: [store], fetch: () => Promise.reject("Local dataset only") }))
+  if (result.resultType !== "bindings") return yield* Effect.fail("Expected SPARQL SELECT bindings")
+  const rows = yield* Effect.promise(() => result.execute().then(stream => stream.toArray()))
+  const column = (name: string) => DataFactory.variable(name)
+  const door = sources.find(a => a.key.atomUid === "relation:door")
+  const versions = rows.filter(row => row.get(column("ruleKey"))?.value === canonicalAtomV2KeyId(key("relation:door")))
+  expect(versions).toHaveLength(5)
+  for (const revision of [0, 1, 2, 3, 4]) {
+    const policyKey = canonicalAtomV2KeyId(target(revision).key)
+    const row = versions.find(binding => binding.get(column("policyKey"))?.value === policyKey)
+    expect(row, policyKey).toBeDefined()
+    expect(row?.get(column("parentKey"))?.value).toBe(revision === 0 ? undefined : canonicalAtomV2KeyId(target(revision - 1).key))
+    expect(row?.get(column("sourceHash"))?.value).toBe(door?.content.sha256)
+    if (revision === 4) expect(row?.get(column("evidenceHash"))?.value).toBe(last.policy.feedbackSha256)
+  }
+  if (last.policy.feedbackSha256 === null) return yield* Effect.fail("Missing test feedback digest")
+  const blob = join(root, "objects", last.policy.feedbackSha256)
+  chmodSync(blob, 0o600)
+  writeFileSync(blob, "{}")
+  chmodSync(blob, 0o400)
+  const damaged = yield* Effect.either(readActivationHistory(runtime, root, target(4).key))
+  expect(damaged).toMatchObject({ _tag: "Left", left: { reason: "CONTENT_CORRUPT" } })
+})), 60000)

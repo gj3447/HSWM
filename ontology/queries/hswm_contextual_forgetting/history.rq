@@ -1,0 +1,23 @@
+# One row per policy revision and in-scope rule in each native durable RDF export.
+PREFIX h: <https://hswm.invalid/canonical-atom-v2/rdf/v1/vocab/>
+SELECT ?state ?policyKey ?parentKey ?ruleKey ?sourceHash ?evidenceHash WHERE {
+  GRAPH ?state {
+    ?policy h:canonicalKey ?policyKey ; h:hasTypedReference ?scope ; h:contentMediaType ?media .
+    ?scope h:targetAtom ?rule .
+    ?rule h:canonicalKey ?ruleKey .
+  }
+  VALUES ?media { "application/vnd.hswm.context-activation-policy-v1+json"
+                  "application/vnd.hswm.context-activation-policy-v2+json" }
+  BIND(IRI(REPLACE(STR(?state), "/graph/state$", "/graph/schema")) AS ?schema)
+  BIND(IRI(REPLACE(STR(?state), "/graph/state$", "/graph/evidence")) AS ?evidence)
+  GRAPH ?schema {
+    ?policy h:kind "semantic_context_policy" .
+    ?rule h:kind "semantic_relation" .
+    ?scope h:referenceType "hswm:context-policy:scope" ; h:role "candidate-root" .
+  }
+  GRAPH ?evidence { ?rule h:contentSha256 ?sourceHash . ?policy h:evidenceSha256 ?evidenceHash }
+  OPTIONAL {
+    GRAPH ?state { ?policy h:hasTypedReference ?link . ?link h:targetAtom ?parent . ?parent h:canonicalKey ?parentKey }
+    GRAPH ?schema { ?link h:referenceType "hswm:reference:supersedes" ; h:role "hswm:role:predecessor" }
+  }
+}

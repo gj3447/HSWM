@@ -11,6 +11,12 @@ import { executeMatchedActivations, prepareMatchedActivationLearning, selectCont
   readActivationPolicy } from "../../../src/hswm/effect-runtime/dist/semantic-context-activation-runtime.js"
 import { applyRule, decision, initialize, inStore, original, policyKey, spec, target } from "../fixture.mjs"
 
+// Keep a new checkout from silently attributing a changed implementation to this frozen audit.
+const targetRevision = "90ba3f110155994dc71cce6ba449999aa4e40c77"
+execFileSync("git", ["diff", "--quiet", targetRevision, "--", "src/hswm/effect-runtime/src",
+  "src/hswm/effect-runtime/package-lock.json", "_research/contextual_rule_forgetting_v1/fixture.mjs"],
+  {cwd:resolve(import.meta.dirname,"../../..")})
+
 if (process.argv.length !== 3) throw Error("node audit.mjs NEW_DIRECTORY")
 const root = resolve(process.argv[2])
 mkdirSync(root,{mode:0o700})
@@ -214,7 +220,7 @@ for(const schedule of ["greedy","paired"]) {
   const training=await native(schedule,true,rt=>reversal(rt,schedule))
   recovery[schedule]={training,test:await native(schedule,false,rt=>frozenReversal(rt,training.rev))}
 }
-const result={target:"90ba3f110155994dc71cce6ba449999aa4e40c77",protocol:"8f12e2d2b907732a6670a4f892854a224857463f",
+const result={target:targetRevision,protocol:"8f12e2d2b907732a6670a4f892854a224857463f",
   node:process.version,trainYears,holdYears,rareYears,worlds,placebo,falseLabels,rare,labels,recovery}
 writeFileSync(join(root,"evidence.json"),JSON.stringify(result)+"\n",{flag:"wx"})
 console.log("완료",join(root,"evidence.json"))

@@ -7,3 +7,31 @@
 - 안정 조건에서 HOLD, 교란에서 부호가 반대인 강화/약화 후보가 나오고 repeat에서 16/16쌍이 불일치하면 판본·짝·그룹 검증만으로 효과를 식별한다는 주장을 기각한다.
 - 같은 영수증 중 한 쌍을 누락한 경우, 16건을 한 과제군으로 묶은 경우, 권장되는 행동이 보호 사례에서 실패한 경우는 모두 HOLD여야 한다. 보호 대조는 16건 중 한 건만 반대인 독립 입력으로 별도 구성한다.
 - 어떤 검토도 W를 갱신해서는 안 된다. 오라클은 출력의 정답과 같은 행위의 반복 불일치이며, 후보 추천을 실제 운영 채택으로 세지 않는다.
+
+## 측정 결과
+
+| 판정기 입력 | Δ | 실제 권고 | 동일 후보 반복 결과 |
+| --- | ---: | --- | --- |
+| 같은 계산, 안정 응답 | 0 | HOLD | 0/16 불일치 |
+| 같은 계산, 첫 호출만 정답 | +1 | STRENGTHEN_CANDIDATE | **16/16 불일치** |
+| 같은 계산, 둘째 호출만 정답 | −1 | WEAKEN_CANDIDATE | **16/16 불일치** |
+| 첫 호출만 정답, 한 쌍 누락 | +1 (완전한 15쌍) | HOLD · MISSING_PAIR | 같은 실행의 재검토 |
+| 첫 호출만 정답, 모두 한 그룹 | +1 | HOLD · INTERVAL_OVERLAPS_MARGIN | 같은 실행의 재검토 |
+| 예외 1건을 포함한 집단, 보호 지정 없음 | +0.875 | STRENGTHEN_CANDIDATE | 0/16 불일치 |
+| 동일 영수증, 그 예외를 사전에 보호 지정 | +0.875 | HOLD · PROTECTED_INCLUSION_FAILED | 같은 실행의 재검토 |
+
+두 후보의 행위가 같은 순서 위약 조건에서 16개 그룹의 구간 하한(+0.321) 또는 상한(−0.321)이 최소 효과 0.05를 넘었다. 판정기는 프로토콜과 실행 역할을 확인했지만 규칙에 효과가 없는 두 조건에 반대 권고를 냈다. 같은 후보 반복에서는 교란이 모든 사례에서 드러났다. 반대로 누락·보호·그룹 수 대조는 사전 기준대로 보류됐다. 보호 지정 전후의 프로토콜 ID는 서로 다르고 각 ID는 영수증을 수집하기 전에 고정했다. 어느 검토에서도 canonical journal head가 바뀌지 않았다.
+
+**판정은 조건부다.** 읽기 전용 후보 생성과 보류 검사는 이 범위에서 동작한다. 순서가 고정된 complement 결과를 곧바로 운영 규칙 약화의 인과 근거로 채택하는 것은 차단한다. 다음 채택 조건은 실제 실행 순서를 AB/BA로 균형화하고 같은 후보 반복의 불일치를 별도 판정에 넣는 것이다. 현재 API는 repeat 영수증을 포함·제외 쌍으로 받지 않는다. 반복 불일치는 이번 감사에서 별도로 측정했다.
+
+두 별도 프로세스의 결과를 Python 달력 정답으로 재채점하고 7개 권고·그룹 수·효과 구간을 다시 계산했다. 합성 서비스 상태의 가능성을 시험했으며 실제 서비스에서의 빈도와 변경안 효능은 미측정이다. [당시 판정·원시 응답과 trace 식별자](reviewer-receipt.jsonld)
+
+```sh
+npm --prefix src/hswm/effect-runtime run build
+d=_research/contextual_rule_forgetting_v1/adversarial
+work=$(mktemp -d)
+node "$d/reviewer.mjs" "$work/a"
+node "$d/reviewer.mjs" "$work/b"
+python3 -B "$d/verify_reviewer.py" "$work/a/reviewer.json" --repeat "$work/b/reviewer.json"
+python3 -B "$d/verify_reviewer.py" "$d/reviewer-receipt.jsonld"
+```

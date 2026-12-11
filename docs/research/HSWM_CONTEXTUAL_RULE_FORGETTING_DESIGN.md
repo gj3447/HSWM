@@ -51,3 +51,7 @@
 
 - Chih-Hsuan Yang 등은 동일한 주변 문맥에서 기억을 넣고 뺀 사실 회상 실험을 수행했다. 답 근거가 든 조합의 평균 이득은 대응 대조 조합보다 0.33 높았지만 코딩 과제로 효과가 이어지지 않았다. 같은 문맥에 내용을 삽입하는 위치도 개별 판정에 영향을 줬다. HSWM은 사례의 양쪽 결과와 포함 순서를 남겨 과제군별로 비교한다. 공개 분석 코드도 같은 세션에서 재실행한 자료를 비교한다. [논문 §3–6](https://arxiv.org/html/2611.03930v1) · [고정 커밋의 분석 코드](https://github.com/ChihHsuan-Yang/AAMAS2027-ConditionalMemory/blob/386ac65a8b5fc46414abdd2755375f2a52d4d3b8/scripts/raw_session_matched_analysis.py)
 - Yixuan Wang 등의 ASSAY는 스킬을 무작위로 가리는 방법으로 기여를 측정했다. 한 스킬이 과제 유형에 따라 도움이 되거나 방해가 되어 전체 평균에서 효과가 상쇄될 수 있었다. HSWM은 현재 정책·규칙 판본과 문맥 ID를 고정해 후보를 판정한다. ASSAY의 여러 스킬 동시 노출에 대한 추정과 이번 한 규칙 포함·제외 비교는 개입 단위가 다르다. [논문과 실험 범위](https://arxiv.org/abs/2606.15390v1)
+
+## 적대적 검증에서 확인한 적용 경계
+
+같은 선택 W에서 규칙의 실제 순기여는 −50·0·+50%p로 갈렸다. 이후 판정기에서도 규칙의 효과가 없는 두 경로에 호출 순서만으로 반대 방향의 후보 권고가 생겼다. 쌍 누락·그룹 부족·보호 사례 실패는 보류됐다. [선택 점수와 복귀 대조](../../_research/contextual_rule_forgetting_v1/adversarial/README.md) · [판정기 위약 대조와 원시 근거](../../_research/contextual_rule_forgetting_v1/adversarial/reviewer.md)

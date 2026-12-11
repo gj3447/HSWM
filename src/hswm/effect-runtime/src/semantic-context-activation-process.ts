@@ -10,18 +10,22 @@ import { decodeGeneralJsonBytes } from "./general-json-domain.js"
 import { PosixFileSystem } from "./effect-posix-filesystem.js"
 import { ContextSpecSchema, contextJson } from "./semantic-context-domain.js"
 import { prepareSemanticContext } from "./semantic-context-runtime.js"
+import { readActivationHistory, readHistoricalExecution } from "./semantic-context-activation-history.js"
 import { ActivationConfigSchema } from "./semantic-context-activation-domain.js"
 import { ContextPresentationSchema } from "./semantic-context-presentation-domain.js"
 import { FiniteExecutionGuardSchema } from "./semantic-context-finite-execution-domain.js"
-import { CanonicalAtomV2KeySchema } from "./canonical-atom-v2-schema.js"
+import { CanonicalAtomV2KeySchema, CanonicalAtomV2ContentSchema } from "./canonical-atom-v2-schema.js"
 import { TopologyChangeSchema, proposeContextRetirements, prepareContextTopologyChange, readContextTopology } from "./semantic-context-topology-runtime.js"
 import { executeMatchedActivations, prepareMatchedActivationLearning, MatchedFeedbackSchema, MatchedModeSchema, ActivationInputSchema, ActivationFeedbackSchema, prepareActivationInitialization, prepareActivationLearning, selectContextActivation, assembleContextActivation, executeContextActivation } from "./semantic-context-activation-runtime.js"
 
 const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durableRoot: Schema.String.pipe(Schema.pattern(/^\//)),
-  journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown, spec: ContextSpecSchema }
-const pinned = { ...base, expectedPlanSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)) }
+  journalLineageId: Schema.NonEmptyString, schema: Schema.Unknown }
+const scoped = { ...base, spec: ContextSpecSchema }
+const pinned = { ...scoped, expectedPlanSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)) }
 const Request = Schema.Union(
-  Schema.Struct({ ...base, action: Schema.Literal("prepare") }),
+  Schema.Struct({ ...base, action: Schema.Literal("read-execution"), policyKey: CanonicalAtomV2KeySchema, traceContent: CanonicalAtomV2ContentSchema }),
+  Schema.Struct({ ...base, action: Schema.Literal("history"), policyKey: CanonicalAtomV2KeySchema, ruleKey: Schema.optional(CanonicalAtomV2KeySchema) }),
+  Schema.Struct({ ...scoped, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("execute-matched"), mode: MatchedModeSchema, decision: ActivationInputSchema, cell: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("learn-matched"), feedback: MatchedFeedbackSchema, target: Schema.Unknown }),
@@ -29,7 +33,7 @@ const Request = Schema.Union(
   Schema.Struct({ ...pinned, action: Schema.Literal("select", "assemble"), decision: ActivationInputSchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-propose"), basis: Schema.Unknown, maximumCandidates: Schema.Number }),
   Schema.Struct({ ...pinned, action: Schema.Literal("topology-change"), change: TopologyChangeSchema }),
-  Schema.Struct({ ...base, action: Schema.Literal("topology-read"), topologyKey: CanonicalAtomV2KeySchema }),
+  Schema.Struct({ ...scoped, action: Schema.Literal("topology-read"), topologyKey: CanonicalAtomV2KeySchema }),
   Schema.Struct({ ...pinned, action: Schema.Literal("execute"), decision: ActivationInputSchema, cell: Schema.Unknown, presentation: Schema.optional(ContextPresentationSchema), verification: Schema.optional(FiniteExecutionGuardSchema) })
 )
 export const contextActivationProcess = (raw: unknown) => Effect.gen(function* () {
@@ -39,6 +43,8 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
   const schemaBytes = yield* canonicalJsonBytes(yield* decodeCanonicalJsonBytes(new TextEncoder().encode(contextJson(request.schema))))
   return yield* Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
+    if (request.action === "read-execution") return yield* readHistoricalExecution(runtime, request.policyKey, request.traceContent)
+    if (request.action === "history") return yield* readActivationHistory(runtime, request.durableRoot, request.policyKey, request.ruleKey)
     if (request.action === "topology-read") return yield* readContextTopology(runtime, request.topologyKey, request.spec.event)
     const plan = yield* prepareSemanticContext(runtime, request.spec)
     if (request.action === "prepare") return plan
@@ -62,10 +68,13 @@ export const contextActivationStdinProcess = (source: string) => Effect.gen(func
   return `${contextJson(result)}\n`
 })
 const help = `hswm-activation --help | < request.json
-Contract hswm-context-activation-cli/v1. Common fields: action, durableRoot (existing absolute directory), journalLineageId, full native schema, spec.
-prepare -> plan. Other actions require its exact expectedPlanSha256.
+Contract hswm-context-activation-cli/v1. Common fields: action, durableRoot (existing absolute directory), journalLineageId, full native schema. All actions except history and read-execution take spec.
+history + policyKey -> exact admitted revision, predecessor, source keys, and recorded feedback, executed frames and contextual scores. Optional ruleKey reads the pinned source even if never activated. Follow predecessor to page backward.
+read-execution + policyKey + traceContent (from the original execution receipt) -> stored event, rule frames, prediction and contextual scores, including uses with no policy update.
+prepare -> plan. Execution and proposal actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
+For independent rule contexts, initialize with encoderRevision:"hswm-rule-context-id/v1", featureNames equal to the supported context IDs, and alpha. Use features:"CONTEXT_ID" and a JSON event containing contextId. Only that context's coordinate receives the outcome. Unknown IDs are refused.
 Alternatively use features:"EVENT_FIELDS" to encode the event using the admitted policy featureNames (bias then named boolean or numeric fields in [-1,1]); learning rechecks that encoding.
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
 Optional presentation: canonical_json (default) | execution_tail | finite_table_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning. finite_table_tail compiles the complete allowed rows of explicit finite programs, independently of the event; unknown or oversized programs are refused.

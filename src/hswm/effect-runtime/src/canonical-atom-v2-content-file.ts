@@ -1,5 +1,5 @@
 import { canonicalAtomV2ExactBytes as sameBytes } from "./canonical-atom-v2-durable-guards.js"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 
 import { Effect, Either, Layer, Option, Schema } from "effect"
@@ -168,6 +168,20 @@ const readRegular = (
     )
     return result.bytes
   })
+
+/** Historical provenance stores a digest without media type or length. Read one bounded JSON evidence object. */
+export const readCanonicalAtomV2FileEvidence = (rootPath: string, digest: string) =>
+  Effect.gen(function* () {
+    if (!isAbsolute(rootPath) || !DIGEST.test(digest)) return yield* Effect.fail(error("GET", "DESCRIPTOR_INVALID", "Expected an absolute store root and SHA-256"))
+    const fs = yield* PosixFileSystem
+    const root = yield* inspectDirectory(fs, rootPath, "GET")
+    const objects = yield* inspectDirectory(fs, join(root.path, OBJECTS), "GET")
+    // A guarded outcome can contain both a trace-sized verdict and escaped observation text.
+    const bytes = yield* readRegular(fs, objects, digest, 131072, "GET")
+    yield* assertDirectory(fs, root, "GET")
+    if (createHash("sha256").update(bytes).digest("hex") !== digest) return yield* Effect.fail(error("GET", "CONTENT_CORRUPT", "Evidence bytes differ from admitted digest"))
+    return bytes
+  }).pipe(ioFailed("GET", "could not read historical evidence"))
 
 const syncDirectory = (
   fs: PosixFileSystemShape,

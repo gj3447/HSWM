@@ -19,26 +19,31 @@ const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2Ke
 const lineage = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
 export const ActivationDecisionSchema = Schema.Struct({ policyKey: CanonicalAtomV2KeySchema, features: ActivationFeaturesSchema, mode: ActivationModeSchema })
 export const ActivationInputSchema = Schema.Union(ActivationDecisionSchema, Schema.Struct({
-  policyKey: CanonicalAtomV2KeySchema, features: Schema.Literal("EVENT_FIELDS"), mode: ActivationModeSchema
+  policyKey: CanonicalAtomV2KeySchema, features: Schema.Literal("EVENT_FIELDS", "CONTEXT_ID"), mode: ActivationModeSchema
 }))
 export const ActivationTargetSchema = Schema.Struct({ key: CanonicalAtomV2KeySchema, owner: Schema.NonEmptyString, authorizationRef: Schema.NonEmptyString, scope: Schema.NonEmptyString,
   decidedAt: Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)) })
 const roots = (plan: ContextPlan) => plan.bindings.map(b => ({ referenceType: "hswm:context-policy:scope", role: "candidate-root", target: b.key }))
-const readJson = (runtime: Runtime, content: CanonicalAtomV2Content, mediaType: string, maximumBytes: number) => Effect.gen(function* () {
+export const readActivationJson = (runtime: Runtime, content: CanonicalAtomV2Content, mediaType: string, maximumBytes: number) => Effect.gen(function* () {
   if (content.mediaType !== mediaType || content.byteLength > maximumBytes) return yield* Effect.fail(invalid("Wrong evidence media type or byte budget"))
   const bytes = yield* runtime.readContent(content)
   return yield* parseJson(new TextDecoder().decode(bytes)).pipe(Either.mapLeft(() => invalid("Stored content is not strict JSON")))
+})
+export const readStoredActivationPolicy = (runtime: Runtime, atom: CanonicalAtomV2) => Effect.gen(function* () {
+  if (atom.kind !== "semantic_context_policy" || atom.lifecycle !== "ADMITTED") return yield* Effect.fail(invalid("Expected admitted policy atom"))
+  if (![ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA].includes(atom.content.mediaType)) return yield* Effect.fail(invalid("Unsupported activation policy media"))
+  const policy = yield* decodeActivationPolicy(yield* readActivationJson(runtime, atom.content, atom.content.mediaType, 262144))
+  if (atom.content.mediaType !== (policy.contract === "hswm-context-activation-policy/v2" ? NEURAL_ACTIVATION_MEDIA : ACTIVATION_MEDIA))
+    return yield* Effect.fail(invalid("Activation contract and media version differ"))
+  return policy
 })
 export const readActivationPolicy = (runtime: Runtime, plan: ContextPlan, policyKey: CanonicalAtomV2Key) => Effect.gen(function* () {
   yield* checkSemanticContextPlan(runtime, plan)
   const snapshot = yield* runtime.snapshot
   const versions = snapshot.canonical.atoms.filter(a => lineage(a.key, policyKey))
   const atom = versions.find(a => same(a.key, policyKey))
-  if (!atom || atom.kind !== "semantic_context_policy" || atom.lifecycle !== "ADMITTED" || versions.some(a => a.key.revisionId > policyKey.revisionId)) return yield* Effect.fail(invalid("Expected exact current admitted activation policy revision"))
-  if (![ACTIVATION_MEDIA, NEURAL_ACTIVATION_MEDIA].includes(atom.content.mediaType)) return yield* Effect.fail(invalid("Unsupported activation policy media"))
-  const policy = yield* decodeActivationPolicy(yield* readJson(runtime, atom.content, atom.content.mediaType, 262144))
-  if (atom.content.mediaType !== (policy.contract === "hswm-context-activation-policy/v2" ? NEURAL_ACTIVATION_MEDIA : ACTIVATION_MEDIA))
-    return yield* Effect.fail(invalid("Activation contract and media version differ"))
+  if (!atom || versions.some(a => a.key.revisionId > policyKey.revisionId)) return yield* Effect.fail(invalid("Expected exact current admitted activation policy revision"))
+  const policy = yield* readStoredActivationPolicy(runtime, atom)
   if (policy.scopeSha256 !== activationScopeHash(plan) || contextHash(atom.references.filter(r => r.referenceType !== "hswm:reference:supersedes")) !== contextHash(roots(plan))) return yield* Effect.fail(invalid("Rule/source revision, role or activation scope changed"))
   return { atom, policy }
 })
@@ -49,7 +54,7 @@ export const selectContextActivation = (runtime: Runtime, plan: ContextPlan, raw
   const selection = yield* chooseActivation(plan, policy, features, decision.mode)
   yield* checkSemanticContextPlan(runtime, plan)
   return { ...selection, policyKey: atom.key, policyContent: atom.content,
-    ...(decision.features === "EVENT_FIELDS" ? {featureSource: "EVENT_FIELDS" as const} : {}) }
+    ...(typeof decision.features === "string" ? { featureSource: decision.features } : {}) }
 })
 export const assembleContextActivation = (runtime: Runtime, plan: ContextPlan, raw: unknown) => selectContextActivation(runtime, plan, raw).pipe(
   Effect.flatMap(selection => assembleSelectedSemanticContext(runtime, plan, selection)))
@@ -125,13 +130,13 @@ export const executeMatchedActivations = (runtime: Runtime, plan: ContextPlan, d
 })
 
 const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent: CanonicalAtomV2Content, slot?: Slot) => Effect.gen(function* () {
-  const traceRaw = yield* readJson(runtime, traceContent, "application/vnd.hswm.semantic-context-trace-v1+json", 65536)
+  const traceRaw = yield* readActivationJson(runtime, traceContent, "application/vnd.hswm.semantic-context-trace-v1+json", 65536)
   const trace = yield* Schema.decodeUnknownEither(Schema.Struct({ contract: Schema.Literal("hswm-semantic-context-trace/v1"), executionId: Schema.NonEmptyString,
     planSha256: Schema.String, selectionSha256: Schema.String, assemblySha256: Schema.String, requestContent: CanonicalAtomV2ContentSchema,
     responseContent: CanonicalAtomV2ContentSchema, prediction: Schema.String, uncertainty: Schema.String, observedStatus: Schema.Literal("PREDICTION_ONLY"), canonicalWrite: Schema.Literal(false) }))(traceRaw)
   const v3 = trace.requestContent.mediaType === "application/vnd.hswm.semantic-context-request-v3+json"
   const v2 = v3 || trace.requestContent.mediaType === "application/vnd.hswm.semantic-context-request-v2+json"
-  const requestRaw = yield* readJson(runtime, trace.requestContent, v3 ? "application/vnd.hswm.semantic-context-request-v3+json" : v2 ? "application/vnd.hswm.semantic-context-request-v2+json" : "application/vnd.hswm.semantic-context-request-v1+json", 1048576)
+  const requestRaw = yield* readActivationJson(runtime, trace.requestContent, v3 ? "application/vnd.hswm.semantic-context-request-v3+json" : v2 ? "application/vnd.hswm.semantic-context-request-v2+json" : "application/vnd.hswm.semantic-context-request-v1+json", 1048576)
   const request = yield* v3 ? decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown,
     presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number, verification: FiniteExecutionGuardSchema }), requestRaw) : v2 ? decode(Schema.Struct({ executionId: Schema.NonEmptyString, assembly: Schema.Unknown,
     presentation: ContextPresentationSchema, prompt: Schema.String, promptBytes: Schema.Number }), requestRaw) :
@@ -139,7 +144,7 @@ const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent
   const assembly = yield* Schema.decodeUnknownEither(Schema.Struct({ selection: Schema.Unknown }))(request.assembly)
   const decision = yield* Schema.decodeUnknownEither(ActivationDecisionSchema)(assembly.selection)
   const { featureSource } = yield* Schema.decodeUnknownEither(Schema.Struct({
-    featureSource: Schema.optional(Schema.Literal("EVENT_FIELDS"))
+    featureSource: Schema.optional(Schema.Literal("EVENT_FIELDS", "CONTEXT_ID"))
   }))(assembly.selection)
   const natural = yield* selectContextActivation(runtime, plan, featureSource ? { ...decision, features: featureSource } : decision)
   const selection = slot ? yield* matchedSelection(natural, slot) : natural
@@ -153,8 +158,8 @@ const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent
       presented.promptBytes !== new TextEncoder().encode(presented.prompt).byteLength || presented.promptBytes > plan.spec.maximumContextBytes) return yield* Effect.fail(invalid("Stored presentation does not reproduce the complete bounded prompt"))
     if (slot && presented.presentation !== "execution_tail") return yield* Effect.fail(invalid("Matched presentations differ"))
     const wire = yield* Schema.decodeUnknownEither(Schema.Struct({ transport: Schema.Struct({ request: CanonicalAtomV2ContentSchema, response: CanonicalAtomV2ContentSchema }) }))(traceRaw)
-    const sent = yield* readJson(runtime, wire.transport.request, "application/vnd.hswm.context-wire-request-v1+json", 1048576)
-    const received = yield* readJson(runtime, wire.transport.response, "application/vnd.hswm.context-wire-response-v1+json", 65536)
+    const sent = yield* readActivationJson(runtime, wire.transport.request, "application/vnd.hswm.context-wire-request-v1+json", 1048576)
+    const received = yield* readActivationJson(runtime, wire.transport.response, "application/vnd.hswm.context-wire-response-v1+json", 65536)
     const requestBody = yield* Schema.decodeUnknownEither(Schema.Struct({ messages: Schema.Array(Schema.Struct({ role: Schema.Literal("user"), content: Schema.String })).pipe(Schema.itemsCount(1)) }))(sent)
     if (slot) {
       const fields = yield* Schema.decodeUnknownEither(Schema.Record({ key: Schema.String, value: Schema.Unknown }))(sent)
@@ -169,7 +174,7 @@ const verifyActivationTrace = (runtime: Runtime, plan: ContextPlan, traceContent
   if (!prepared.assembly || request.executionId !== trace.executionId || trace.planSha256 !== plan.planSha256 ||
     contextHash(assembly.selection) !== contextHash(prepared.selection) || trace.selectionSha256 !== contextHash(prepared.selection) ||
     contextHash(request.assembly) !== contextHash(prepared.assembly) || trace.assemblySha256 !== prepared.assembly.assemblySha256) return yield* Effect.fail(invalid("Feedback trace/request does not reproduce the current executed activation"))
-  const responseRaw = yield* readJson(runtime, trace.responseContent, "application/vnd.hswm.semantic-context-response-v1+json", 65536)
+  const responseRaw = yield* readActivationJson(runtime, trace.responseContent, "application/vnd.hswm.semantic-context-response-v1+json", 65536)
   const response = yield* decode(Schema.Struct({ prediction: Schema.String, uncertainty: Schema.String }), responseRaw)
   if (response.prediction !== trace.prediction || response.uncertainty !== trace.uncertainty) return yield* Effect.fail(invalid("Trace prediction differs from stored response"))
   const verification = guarded ? checkFiniteExecution(yield* prepareFiniteExecutionGuard(prepared.assembly.payload, guarded.verification), response.prediction) : null
@@ -206,7 +211,7 @@ const Measurement = Schema.Struct({ contract: Schema.Literal("hswm-matched-binar
 export const prepareMatchedActivationLearning = (runtime: Runtime, plan: ContextPlan, raw: unknown, target: unknown) => Effect.gen(function* () {
   const batch = yield* decode(MatchedFeedbackSchema, raw)
   if (batch.first.sha256 === batch.second.sha256) return yield* Effect.fail(invalid("Matched trace was reused"))
-  const observation = yield* decode(Measurement, yield* readJson(runtime, batch.observation, "application/vnd.hswm.matched-binary-observation-v1+json", 8192))
+  const observation = yield* decode(Measurement, yield* readActivationJson(runtime, batch.observation, "application/vnd.hswm.matched-binary-observation-v1+json", 8192))
   if (observation.planSha256 !== plan.planSha256 || observation.eventSha256 !== contextHash(plan.spec.event))
     return yield* Effect.fail(invalid("Observation belongs to a different plan or event"))
   const first = yield* verifyActivationTrace(runtime, plan, batch.first, { mode: batch.mode, firstTrace: null })

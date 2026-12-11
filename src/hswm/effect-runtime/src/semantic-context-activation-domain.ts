@@ -61,6 +61,20 @@ export const encodePairedActivationFeatures = (config: Pick<ActivationPolicy["co
     return { encoderRevision: config.encoderRevision, eventSha256: contextHash(event), values }
   })
 
+/** An opt-in disjoint context coordinate for rule recall. Unknown contexts have no default weight. */
+export const RULE_CONTEXT_ENCODER = "hswm-rule-context-id/v1"
+export const encodeRuleContext = (policy: ActivationPolicy, event: string) => Either.gen(function* () {
+  if (policy.contract !== "hswm-context-activation-policy/v1" || policy.config.encoderRevision !== RULE_CONTEXT_ENCODER) {
+    return yield* Either.left(invalid("CONTEXT_ID requires a disjoint LinUCB rule-context policy"))
+  }
+  const raw = yield* decodeGeneralJsonBytes(new TextEncoder().encode(event)).pipe(Either.mapLeft(() => invalid("Expected a JSON event with contextId")))
+  const { contextId } = yield* Schema.decodeUnknownEither(Schema.Struct({ contextId: Schema.NonEmptyString }))(raw).pipe(
+    Either.mapLeft(() => invalid("Missing rule contextId")))
+  const names = policy.config.featureNames
+  if (!names.includes(contextId)) return yield* Either.left(invalid("Unknown rule contextId"))
+  return { encoderRevision: RULE_CONTEXT_ENCODER, eventSha256: contextHash(event), values: names.map(name => Number(name === contextId)) }
+})
+
 /** Event changes are allowed; source revisions, candidate incidence and preservation policy are pinned. */
 export const activationScopeHash = (plan: ContextPlan) => contextHash({
   candidates: plan.spec.candidates, mandatoryRelationUids: plan.spec.mandatoryRelationUids,
@@ -107,10 +121,20 @@ export const decodeActivationPolicy = (raw: unknown) => Either.gen(function* () 
   const policy = yield* decode(Schema.Union(ActivationPolicySchema, NeuralActivationPolicySchema), raw)
   const n = policy.config.featureNames.length
   if (new Set(policy.arms.map(a => a.candidateId)).size !== policy.arms.length) return yield* Either.left(invalid("Duplicate arm"))
+  const isolated = policy.config.encoderRevision === RULE_CONTEXT_ENCODER
+  if (isolated && policy.contract !== "hswm-context-activation-policy/v1") return yield* Either.left(invalid("Rule contexts require independent LinUCB coordinates"))
   for (const arm of policy.arms) {
     if (arm.b.length !== n) return yield* Either.left(invalid("Feature dimension changed"))
     if (arm.b.some(v => Math.abs(v) > arm.observations) || arm.a.some((row, i) => row.some((v, j) =>
       i === j ? v < 1 || v > arm.observations + 1 : Math.abs(v) > arm.observations))) return yield* Either.left(invalid("Statistics exceed bounded observation support"))
+    if (isolated) {
+      const counts = arm.a.map((row, i) => at(row, i) - 1)
+      if (arm.a.some((row, i) => row.some((v, j) => i !== j && v !== 0)) ||
+        counts.some((count, i) => !Number.isInteger(count) || at(arm.b, i) < 0 || at(arm.b, i) > count) ||
+        counts.reduce((total, count) => total + count, 0) !== arm.observations) {
+        return yield* Either.left(invalid("Rule-context statistics must represent independent one-hot observations"))
+      }
+    }
     yield* solve(arm.a, arm.b)
   }
   if (policy.contract === "hswm-context-activation-policy/v2") yield* validateNeuralGate(policy.network, n, policy.arms.length, policy.config.neural)
@@ -130,12 +154,11 @@ export const initializeActivation = (plan: ContextPlan, rawConfig: unknown) => E
     { ...base, contract: "hswm-context-activation-policy/v1", algorithm: "DISJOINT_LINUCB_RIDGE_1" })
 })
 
-export const chooseActivation = (plan: ContextPlan, rawPolicy: unknown, rawFeatures: unknown, rawMode: unknown) => Either.gen(function* () {
-  const policy = yield* decodeActivationPolicy(rawPolicy)
-  const features = yield* decode(ActivationFeaturesSchema, rawFeatures)
-  const mode = yield* decode(ActivationModeSchema, rawMode)
-  if (policy.scopeSha256 !== activationScopeHash(plan) || contextHash(policy.arms.map(a => a.candidateId)) !== contextHash(plan.spec.candidates.map(c => c.id))) return yield* Either.left(invalid("Source scope or arm order changed"))
-  if (features.encoderRevision !== policy.config.encoderRevision || features.eventSha256 !== contextHash(plan.spec.event) || features.values.length !== policy.config.featureNames.length || features.values.every(x => x === 0)) return yield* Either.left(invalid("Features must identify this event and encoder, with a nonzero bounded vector"))
+/** Score one context against an already decoded policy revision (including a historical one). */
+export const scoreActivation = (policy: ActivationPolicy, features: ActivationFeatures, mode: ActivationMode) => Either.gen(function* () {
+  if (features.encoderRevision !== policy.config.encoderRevision || features.values.length !== policy.config.featureNames.length || features.values.every(x => x === 0)) {
+    return yield* Either.left(invalid("Features must match the policy encoder and have a nonzero bounded vector"))
+  }
   const scores = []
   const neural = policy.contract === "hswm-context-activation-policy/v2" ? neuralGateForward(policy.network, features.values) : null
   for (const [index, arm] of policy.arms.entries()) {
@@ -147,13 +170,25 @@ export const chooseActivation = (plan: ContextPlan, rawPolicy: unknown, rawFeatu
     if (![mean, uncertaintyRadius, score].every(Number.isFinite)) return yield* Either.left(invalid("Non-finite activation score"))
     scores.push({ candidateId: arm.candidateId, mean, uncertaintyRadius, score })
   }
+  return scores
+})
+
+export const chooseActivation = (plan: ContextPlan, rawPolicy: unknown, rawFeatures: unknown, rawMode: unknown) => Either.gen(function* () {
+  const policy = yield* decodeActivationPolicy(rawPolicy)
+  const expected = rawFeatures === "CONTEXT_ID" || policy.config.encoderRevision === RULE_CONTEXT_ENCODER ? yield* encodeRuleContext(policy, plan.spec.event) : null
+  const features = rawFeatures === "CONTEXT_ID" && expected ? expected : yield* decode(ActivationFeaturesSchema, rawFeatures)
+  const mode = yield* decode(ActivationModeSchema, rawMode)
+  if (policy.scopeSha256 !== activationScopeHash(plan) || contextHash(policy.arms.map(a => a.candidateId)) !== contextHash(plan.spec.candidates.map(c => c.id))) return yield* Either.left(invalid("Source scope or arm order changed"))
+  if (features.eventSha256 !== contextHash(plan.spec.event)) return yield* Either.left(invalid("Features must identify this event and encoder, with a nonzero bounded vector"))
+  if (expected && rawFeatures !== "CONTEXT_ID" && contextHash(expected.values) !== contextHash(features.values)) return yield* Either.left(invalid("Features do not match the rule contextId"))
+  const scores = yield* scoreActivation(policy, features, mode)
   // Stable declared candidate order breaks exact ties; scores are not calibrated probabilities.
   const selected = scores.reduce<typeof scores[number] | undefined>((best, x) => !best || x.score > best.score ? x : best, undefined)
   if (!selected) return yield* Either.left(invalid("No activation candidates"))
   return { contract: "hswm-context-activation-selection/v1" as const, planSha256: plan.planSha256, status: "SELECTED" as const,
     candidateId: selected.candidateId, policySha256: contextHash(policy), features, mode, scores,
     selectionProbability: 1 as const, confidence: null,
-    source: neural === null ? "CONTEXTUAL_BANDIT_NOT_NEURAL_MOE" as const : "NEURAL_TOP1_OPERATOR_GATE_NOT_LLM_WEIGHT_TRAINING" as const }
+    source: policy.contract === "hswm-context-activation-policy/v1" ? "CONTEXTUAL_BANDIT_NOT_NEURAL_MOE" as const : "NEURAL_TOP1_OPERATOR_GATE_NOT_LLM_WEIGHT_TRAINING" as const }
 })
 
 /** Update only the executed bundle. Never invent rewards for unselected alternatives. */
@@ -162,6 +197,8 @@ export const updateActivation = (rawPolicy: unknown, candidateId: string, featur
   const x = yield* decode(ActivationFeaturesSchema, features)
   const r = yield* decode(finite.pipe(Schema.between(0, 1)), reward)
   if (x.encoderRevision !== policy.config.encoderRevision || x.values.length !== policy.config.featureNames.length || x.values.every(v => v === 0) || !policy.arms.some(a => a.candidateId === candidateId)) return yield* Either.left(invalid("Feedback action/features differ from the policy"))
+  if (policy.config.encoderRevision === RULE_CONTEXT_ENCODER &&
+    (x.values.some(v => v !== 0 && v !== 1) || x.values.filter(v => v === 1).length !== 1)) return yield* Either.left(invalid("Expected one active rule context"))
   const network = policy.contract === "hswm-context-activation-policy/v2" ? yield* trainNeuralGate(policy.network, x.values,
     policy.arms.findIndex(a => a.candidateId === candidateId), r, policy.config.neural) : null
   return yield* decodeActivationPolicy({ ...policy, ...(network === null ? {} : { network }), feedbackSha256, arms: policy.arms.map(arm => arm.candidateId !== candidateId ? arm : {

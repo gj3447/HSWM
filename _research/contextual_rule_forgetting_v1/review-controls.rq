@@ -1,0 +1,9 @@
+PREFIX w: <urn:hswm:activation-history:>
+SELECT ?review ?case ?mode ?first ?firstArm ?firstOutput ?second ?secondArm ?secondOutput ?observation
+WHERE {
+  ?review w:stabilityControl ?control .
+  ?control w:case ?case ; w:mode ?mode ; w:firstExecution ?first ; w:secondExecution ?second ; w:observation ?observation .
+  ?first w:candidate ?firstArm ; w:prediction ?firstOutput .
+  ?second w:candidate ?secondArm ; w:prediction ?secondOutput .
+}
+ORDER BY ?review ?case ?mode

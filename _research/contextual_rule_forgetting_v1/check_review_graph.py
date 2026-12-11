@@ -27,6 +27,60 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def stability_reason(graph, review, protocol, expected, evidence):
+    controls = set(graph.objects(review, W.stabilityControl))
+    if str(one(graph, protocol, W.method)) == "urn:hswm:rule-review:method:v1":
+        require(not controls and graph.value(review, W.missingControls) is None, "Stability evidence on a v1 review")
+        return None
+    cases = defaultdict(dict)
+    traces, ids = set(), set()
+    include = one(graph, protocol, W.includeCandidate)
+    exclude = one(graph, protocol, W.excludeCandidate)
+    require(len({one(graph, p, W.wireConfig) for p in evidence | controls}) <= 1, "Mixed control wire configuration")
+    for pair in evidence | controls:
+        case, mode = one(graph, pair, W.case), str(one(graph, pair, W.mode))
+        require(case in expected and mode not in cases[case], "Unknown case or duplicate control")
+        require((mode == "complement") == (pair in evidence), "Mixed primary and control evidence")
+        observation = one(graph, pair, W.observation)
+        require(one(graph, observation, W.source) == one(graph, protocol, W.evaluator) and
+                one(graph, pair, W.policy) == one(graph, protocol, W.policy) and
+                one(graph, pair, W.rule) == one(graph, protocol, W.rule), "Control outside protocol")
+        a, b = (one(graph, pair, pred) for pred in (W.firstExecution, W.secondExecution))
+        if mode == "complement":
+            slots = [one(graph, pair, W.included), one(graph, pair, W.excluded)]
+            if int(one(graph, pair, W.includedSlot)) == 2:
+                slots.reverse()
+            require([a, b] == slots, "Primary execution order differs from inclusion slot")
+        for t in (a, b):
+            uid = one(graph, t, W.executionId)
+            require(t not in traces and uid not in ids, "Reused stability trace or execution ID")
+            require(one(graph, t, W.event) == one(graph, case, W.event) and
+                    one(graph, t, W.policy) == one(graph, protocol, W.policy), "Mixed stability input")
+            traces.add(t)
+            ids.add(uid)
+        left, right = (one(graph, t, W.candidate) for t in (a, b))
+        require({left, right} <= {include, exclude}, "Unknown candidate")
+        require((left == right) == (mode in ("repeat", "repeat-other")), "Wrong control exposure")
+        natural = right if mode == "complement-reversed" else left
+        if mode == "repeat-other":
+            natural = exclude if left == include else include
+        cases[case][mode] = (one(graph, a, W.prediction), one(graph, b, W.prediction), natural, observation)
+    missing = order = repeat = baseline = 0
+    for case in expected:
+        samples = cases[case]
+        require(len({v[2:] for v in samples.values()}) <= 1, "Order, natural candidate or gold mismatch")
+        ab, ba, aa, bb = (samples.get(m) for m in ("complement", "complement-reversed", "repeat", "repeat-other"))
+        missing += sum(v is None for v in (ba, aa, bb))
+        order += int(bool(ab and ba and ab[:2] != (ba[1], ba[0])))
+        repeat += int(any(v and v[0] != v[1] for v in (aa, bb)))
+        baseline += int(bool(ab and any(v and v[0] == v[1] and v[0] != ab[i] for i, v in enumerate((aa, bb)))))
+    checks = [(W.missingControls, missing, "MISSING_STABILITY_CONTROL"), (W.orderDisagreements, order, "ORDER_DEPENDENT"),
+              (W.repeatDisagreements, repeat, "REPEAT_UNSTABLE"), (W.baselineDisagreements, baseline, "REPEAT_BASELINE_CHANGED")]
+    for predicate, value, _ in checks:
+        require(int(one(graph, review, predicate)) == value, "Wrong stability count: " + str(predicate))
+    return next((reason for _, value, reason in checks if value), None)
+
+
 def verify(graph):
     shapes = Graph().parse(HERE / "review-shapes.ttl")
     conforms, _, report = validate(graph, shacl_graph=shapes)
@@ -110,6 +164,9 @@ def verify(graph):
                     decision = "REACTIVATE_CANDIDATE" if prior else "STRENGTHEN_CANDIDATE"
         else:
             require(row.pairMean is None and row.delta is None and row.lower is None and row.upper is None, "Empty review must have no effect estimate")
+        instability = stability_reason(graph, row.review, protocol, expected, evidence)
+        if instability:
+            decision, reason = "HOLD", instability
         if missing:
             decision, reason = "HOLD", "MISSING_PAIR"
         require((str(row.decision), str(row.reason)) == (decision, reason), "Decision differs from its evidence")

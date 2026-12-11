@@ -55,3 +55,5 @@
 ## 적대적 검증에서 확인한 적용 경계
 
 같은 선택 W에서 규칙의 실제 순기여는 −50·0·+50%p로 갈렸다. 이후 판정기에서도 규칙의 효과가 없는 두 경로에 호출 순서만으로 반대 방향의 후보 권고가 생겼다. 쌍 누락·그룹 부족·보호 사례 실패는 보류됐다. [선택 점수와 복귀 대조](../../_research/contextual_rule_forgetting_v1/adversarial/README.md) · [판정기 위약 대조와 원시 근거](../../_research/contextual_rule_forgetting_v1/adversarial/reviewer.md)
+
+위 순서 반례는 v1 판정기에 대한 기록이다. 현재 v2는 각 사례의 포함·제외 양방향과 양쪽 후보의 반복을 검증한 뒤에만 후보를 낸다. 순서나 반복에 의존하는 결과와 대조 누락은 읽기 전용 보류 판정에 기록한다. [v2 판정 조건과 재현 방법](../../_research/contextual_rule_forgetting_v1/README.md#규칙-하나의-포함제외-판정-그래프)

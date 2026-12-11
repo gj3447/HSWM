@@ -102,7 +102,7 @@ history + policyKey -> exact admitted revision, predecessor, source keys, and re
 read-execution + policyKey + traceContent (from the original execution receipt) -> stored event, rule frames, prediction and contextual scores, including uses with no policy update.
 history-uses + policyKey [, after: digest] -> execution and assessment receipts. Page a stable store until nextAfter is null.
 history-graph + expectedPlanSha256 + decision + relationUid [, usageContent] -> JSON-LD for the exact revision, probe and (optionally) an unchanged use.
-rule-review-graph + expectedPlanSha256 + review -> read-only JSON-LD comparing a single optional rule across complement receipts from one policy revision. See _research/contextual_rule_forgetting_v1/README.md.
+rule-review-graph + expectedPlanSha256 + review -> read-only JSON-LD comparing a single optional rule with both crossover orders and both same-candidate repeats from one policy revision. See _research/contextual_rule_forgetting_v1/README.md.
 prepare -> plan. Execution and proposal actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
@@ -111,7 +111,7 @@ Alternatively use features:"EVENT_FIELDS" to encode the event using the admitted
 execute + decision + cell {base_url,model,max_tokens} -> one explicit model call and stored trace.
 Optional presentation: canonical_json (default) | execution_tail | finite_table_tail. Complete frames and the full presentation count against maximumContextBytes; exact presented prompt and observed wire are checked during learning. finite_table_tail compiles the complete allowed rows of explicit finite programs, independently of the event; unknown or oversized programs are refused.
 learn + feedback {traceContent,reward,observed,source} + target -> outcome-bound successor proposal.
-execute-matched + decision (EXPLORE), mode (repeat|complement), cell -> two explicit prediction calls before any learning, with observed wire evidence. Exactly two candidates required.
+execute-matched + decision (EXPLORE), mode (complement|complement-reversed|repeat|repeat-other), cell -> two explicit prediction calls before any learning, with observed wire evidence. Exactly two candidates required.
 learn-matched + feedback {mode,first,second,observation} + target -> one atomic policy proposal. first/second are distinct matched native trace descriptors in execution order. observation refers to application/vnd.hswm.matched-binary-observation-v1+json with contract hswm-matched-binary-observation/v1, planSha256, eventSha256, output ("0"|"1"), evaluator. Both actions receive the reward for matching that single caller-bound observation.
 Optional execute verification: {contract:"hswm-finite-execution-guard/v1",rules:[{relationKey,inputs:[{variable,eventField}],outputVariable:string|null}]}.
 Bind every selected/mandatory frame in order and every finite variable exactly once. Inputs read top-level event fields as scalar text; outputVariable reads prediction. Unknown/missing bindings refuse before HTTP.

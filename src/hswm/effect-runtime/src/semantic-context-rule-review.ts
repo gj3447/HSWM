@@ -21,18 +21,38 @@ export const RuleReviewSchema = Schema.Struct({
     minimumEffect: Schema.Number.pipe(Schema.finite(), Schema.between(0, 1)),
     cases: Schema.Array(plannedCase).pipe(Schema.minItems(1), Schema.maxItems(128))
   }),
-  receipts: Schema.Array(MatchedFeedbackSchema).pipe(Schema.maxItems(128))
+  receipts: Schema.Array(MatchedFeedbackSchema).pipe(Schema.maxItems(512))
 })
 type Review = typeof RuleReviewSchema.Type
 const invalid = (detail: string) => contextError("RULE_REVIEW_INVALID", detail)
 const ref = (id: string) => ({ "@id": id })
 const blob = (hash: string) => ref("urn:sha256:" + hash)
-const methodId = "urn:hswm:rule-review:method:v1"
+const methodId = "urn:hswm:rule-review:method:v2"
 const types = ["INCLUDE_ONLY", "EXCLUDE_ONLY", "BOTH_PASS", "BOTH_FAIL"] as const
 type Trial = { readonly group: string; readonly protected: boolean; readonly on: number; readonly off: number }
 const outcome = (on: number, off: number) => on === off ? (on === 1 ? "BOTH_PASS" : "BOTH_FAIL") : (on === 1 ? "INCLUDE_ONLY" : "EXCLUDE_ONLY")
 
-function assess(trials: ReadonlyArray<Trial>, expected: number, margin: number, wasWeakened: boolean) {
+const controls = ["complement-reversed", "repeat", "repeat-other"] as const
+type Mode = typeof MatchedFeedbackSchema.Type["mode"]
+type Witness = { readonly id: string; readonly observation: string; readonly first: number; readonly second: number }
+type CaseWitnesses = Map<Mode, Witness>
+
+function checkStability(roster: ReadonlyArray<ReadonlyMap<Mode, Witness>>) {
+  let missingControls = 0, orderDisagreements = 0, repeatDisagreements = 0, baselineDisagreements = 0
+  for (const samples of roster) {
+    missingControls += controls.filter(mode => !samples.has(mode)).length
+    const forward = samples.get("complement"), reverse = samples.get("complement-reversed")
+    const natural = samples.get("repeat"), other = samples.get("repeat-other")
+    if (forward && reverse && (forward.first !== reverse.second || forward.second !== reverse.first)) orderDisagreements++
+    if ((natural && natural.first !== natural.second) || (other && other.first !== other.second)) repeatDisagreements++
+    // Stable repeats can still be measuring a different block from both treatment orders.
+    if (forward && ((natural && natural.first === natural.second && natural.first !== forward.first) ||
+      (other && other.first === other.second && other.first !== forward.second))) baselineDisagreements++
+  }
+  return { missingControls, orderDisagreements, repeatDisagreements, baselineDisagreements }
+}
+
+function assess(trials: ReadonlyArray<Trial>, expected: number, margin: number, wasWeakened: boolean, stability: ReturnType<typeof checkStability>) {
   const groups = [...new Set(trials.map(t => t.group))]
   const means = groups.map(group => {
     const rows = trials.filter(t => t.group === group)
@@ -45,6 +65,10 @@ function assess(trials: ReadonlyArray<Trial>, expected: number, margin: number, 
   const upper = delta === null ? null : Math.min(1, delta + radius)
   let decision = "HOLD", reason = "INTERVAL_OVERLAPS_MARGIN"
   if (trials.length !== expected) reason = "MISSING_PAIR"
+  else if (stability.missingControls) reason = "MISSING_STABILITY_CONTROL"
+  else if (stability.orderDisagreements) reason = "ORDER_DEPENDENT"
+  else if (stability.repeatDisagreements) reason = "REPEAT_UNSTABLE"
+  else if (stability.baselineDisagreements) reason = "REPEAT_BASELINE_CHANGED"
   else if (upper !== null && upper < -margin) {
     if (trials.some(t => t.protected && !t.off)) reason = "PROTECTED_EXCLUSION_FAILED"
     else { decision = "WEAKEN_CANDIDATE"; reason = "NEGATIVE_PAIRED_EFFECT" }
@@ -53,7 +77,7 @@ function assess(trials: ReadonlyArray<Trial>, expected: number, margin: number, 
     else { decision = wasWeakened ? "REACTIVATE_CANDIDATE" : "STRENGTHEN_CANDIDATE"; reason = "POSITIVE_PAIRED_EFFECT" }
   }
   const pairMean = trials.length ? trials.reduce((total, t) => total + t.on - t.off, 0) / trials.length : null
-  return { decision, reason, pairMean, completePairs: trials.length, missingPairs: expected - trials.length, groups: groups.length,
+  return { decision, reason, ...stability, pairMean, completePairs: trials.length, missingPairs: expected - trials.length, groups: groups.length,
     delta, lower, upper, ...Object.fromEntries(types.map(t => [t, trials.filter(r => outcome(r.on, r.off) === t).length])) }
 }
 
@@ -128,14 +152,15 @@ export const readRuleReviewGraph = (rt: Runtime, root: string, plan: ContextPlan
     nodes.push({ ...ref(id), "@type": "ReviewCase", event: entry.event, eventHash: blob(x.eventSha256),
       group: entry.group, protected: entry.protected })
   }
-  const observed = new Map<string, string>(), executions = new Set<string>(), trials: Trial[] = []
+  const observed = new Map<string, CaseWitnesses>(), executions = new Set<string>(), trials: Trial[] = []
   let wireConfig: string | null = null
   for (const receipt of receipts) {
-    if (receipt.mode !== "complement") return yield* Effect.fail(invalid("A repeated exposure is not an inclusion/exclusion pair"))
     const header = yield* Schema.decodeUnknownEither(Schema.Struct({ eventSha256: digest }))(
       yield* readActivationJson(rt, receipt.observation, "application/vnd.hswm.matched-binary-observation-v1+json", 8192))
     const entry = cases.get(header.eventSha256)
-    if (!entry || observed.has(header.eventSha256)) return yield* Effect.fail(invalid("Unexpected or repeated outcome for a planned event"))
+    const samples = observed.get(header.eventSha256) ?? new Map<Mode, Witness>()
+    if (!entry || samples.has(receipt.mode)) return yield* Effect.fail(invalid("Unexpected event or duplicate mode in rule review"))
+    if ([...samples.values()].some(s => s.observation !== receipt.observation.sha256)) return yield* Effect.fail(invalid("All four pairs must use the same observed answer descriptor"))
     const casePlan = yield* prepareSemanticContext(rt, { ...plan.spec, event: entry.event })
     const evidence = yield* readMatchedActivationEvidence(rt, casePlan, receipt)
     if (canonicalAtomV2KeyId(evidence.parentKey) !== canonicalAtomV2KeyId(policyKey) || evidence.parentContent.sha256 !== atom.content.sha256 ||
@@ -145,29 +170,39 @@ export const readRuleReviewGraph = (rt: Runtime, root: string, plan: ContextPlan
     }
     wireConfig = evidence.wireConfig
     const slots = evidence.observations.map((s, i) => ({ ...s, trace: i === 0 ? receipt.first : receipt.second, promptBytes: i === 0 ? evidence.promptBytes[0] : evidence.promptBytes[1], slot: i + 1 }))
-    const included = slots.find(s => s.candidateId === on.id), excluded = slots.find(s => s.candidateId === off.id)
-    if (!included || !excluded || slots.some(s => executions.has(s.executionId))) return yield* Effect.fail(invalid("Pair requires two distinct, unreused execution slots"))
-    const pairId = "urn:hswm:rule-review:pair:" + contextHash([entry.id, receipt.first.sha256, receipt.second.sha256, receipt.observation.sha256])
-    observed.set(header.eventSha256, pairId)
+    const [first, second] = slots
+    if (!first || !second || slots.some(s => executions.has(s.executionId))) return yield* Effect.fail(invalid("Review requires distinct, unreused execution slots"))
+    const pairId = "urn:hswm:rule-review:pair:" + contextHash([entry.id, receipt.mode, receipt.first.sha256, receipt.second.sha256, receipt.observation.sha256])
+    samples.set(receipt.mode, { id: pairId, observation: receipt.observation.sha256, first: first.reward, second: second.reward })
+    observed.set(header.eventSha256, samples)
     for (const slot of slots) {
       executions.add(slot.executionId)
       nodes.push({ ...blob(slot.trace.sha256), "@type": "Execution", executionId: slot.executionId, candidate: slot.candidateId,
         policy: parent, event: entry.event, prediction: slot.prediction, promptBytes: slot.promptBytes })
     }
-    nodes.push({ ...blob(receipt.observation.sha256), "@type": "BinaryObservation", observed: evidence.observation.output, source: protocol.evaluator },
-      { ...ref(pairId), "@type": "RuleComparison", case: ref(entry.id), policy: parent, rule: member,
-        included: blob(included.trace.sha256), excluded: blob(excluded.trace.sha256), includedSlot: included.slot,
-        observation: blob(receipt.observation.sha256), wireConfig: blob(wireConfig),
-        includedReward: included.reward, excludedReward: excluded.reward, result: outcome(included.reward, excluded.reward), pairDelta: included.reward - excluded.reward })
-    trials.push({ ...entry, on: included.reward, off: excluded.reward })
+    nodes.push({ ...blob(receipt.observation.sha256), "@type": "BinaryObservation", observed: evidence.observation.output, source: protocol.evaluator })
+    const pair = { ...ref(pairId), case: ref(entry.id), policy: parent, rule: member, mode: receipt.mode,
+      firstExecution: blob(first.trace.sha256), secondExecution: blob(second.trace.sha256),
+      observation: blob(receipt.observation.sha256), wireConfig: blob(wireConfig) }
+    if (receipt.mode === "complement") {
+      const [included, excluded] = first.candidateId === on.id ? [first, second] : [second, first]
+      nodes.push({ ...pair, "@type": "RuleComparison", included: blob(included.trace.sha256), excluded: blob(excluded.trace.sha256),
+        includedSlot: included.slot, includedReward: included.reward, excludedReward: excluded.reward,
+        result: outcome(included.reward, excluded.reward), pairDelta: included.reward - excluded.reward })
+      trials.push({ ...entry, on: included.reward, off: excluded.reward })
+    } else {
+      nodes.push({ ...pair, "@type": "RuleStabilityControl" })
+    }
   }
   const rows = [...cases.entries()]
-  const pairs = rows.flatMap(([hash]) => { const id = observed.get(hash); return id ? [ref(id)] : [] })
-  const missing = rows.filter(([hash]) => !observed.has(hash)).map(([,entry]) => ref(entry.id))
-  const reviewId = "urn:hswm:rule-review:result:" + contextHash([protocolId, pairs])
+  const roster = rows.map(([hash]) => observed.get(hash) ?? new Map<Mode, Witness>())
+  const pairs = roster.flatMap(samples => { const x = samples.get("complement"); return x ? [ref(x.id)] : [] })
+  const diagnostics = roster.flatMap(samples => controls.flatMap(mode => { const x = samples.get(mode); return x ? [ref(x.id)] : [] }))
+  const missing = rows.filter(([hash]) => !observed.get(hash)?.has("complement")).map(([,entry]) => ref(entry.id))
+  const reviewId = "urn:hswm:rule-review:result:" + contextHash([protocolId, pairs, diagnostics])
   // Fix group summation order across permutations of the same receipts.
   trials.sort((a, b) => a.group.localeCompare(b.group))
-  const stats = assess(trials, cases.size, protocol.minimumEffect, prior !== null)
+  const stats = assess(trials, cases.size, protocol.minimumEffect, prior !== null, checkStability(roster))
   const includeFrames = frameList("include", yield* frameRefs(orderedRoots(on.relationUids)))
   const excludeFrames = frameList("exclude", yield* frameRefs(orderedRoots(off.relationUids)))
   return { "@context": history["@context"], "@graph": [...history["@graph"], ...nodes,
@@ -179,5 +214,5 @@ export const readRuleReviewGraph = (rt: Runtime, root: string, plan: ContextPlan
       includeFrames, excludeFrames,
       mandatoryFrame: yield* frameRefs(plan.spec.mandatoryRelationUids), case: rows.map(([,e]) => ref(e.id)), currentMean, ...prior?.link },
     { ...ref(reviewId), "@type": "RuleReview", protocol: ref(protocolId), "prov:wasDerivedFrom": pairs,
-      missingCase: missing, authority: "READ_ONLY_REVIEW", ...stats }] }
+      stabilityControl: diagnostics, missingCase: missing, authority: "READ_ONLY_REVIEW", ...stats }] }
 })

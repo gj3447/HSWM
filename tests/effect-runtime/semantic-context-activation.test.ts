@@ -173,6 +173,15 @@ it("binds both binary responses and the one measurement before proposing a singl
   if (!first || !second || !otherRun.second.trace) return yield* Effect.fail("Missing required trace")
   expect(calls).toBe(4)
   expect(run.first.selection.candidateId).not.toBe(run.second.selection.candidateId)
+  const natural = run.first.selection.candidateId, other = run.second.selection.candidateId
+  for (const [mode, expected] of [
+    ["complement-reversed", [other, natural]], ["repeat", [natural, natural]], ["repeat-other", [other, other]]
+  ] as const) {
+    const control = yield* executeMatchedActivations(runtime, plan, d, mode, cell, http)
+    expect([control.first.selection.candidateId, control.second.selection.candidateId]).toEqual(expected)
+    expect(control.first.selection.naturalCandidateId).toBe(natural)
+    expect(control.second.selection.firstTrace).toBe(control.first.trace?.traceContent.sha256)
+  }
   const measurement = (eventSha256: string) => runtime.stageContent("application/vnd.hswm.matched-binary-observation-v1+json",
     new TextEncoder().encode(JSON.stringify({contract:"hswm-matched-binary-observation/v1",planSha256:plan.planSha256,
       eventSha256,output:"1",evaluator:"fixture"})))
@@ -182,7 +191,7 @@ it("binds both binary responses and the one measurement before proposing a singl
     ...secondTrace,backendConfigurationSha256:contextHash({...cell,model:"OTHER_CONFIG"})
   })))
   const start = (yield* runtime.snapshot).canonical.revision
-  for (const bad of [{...feedback,second:differentBackend}, {...feedback,second:first}, {...feedback,mode:"repeat"}, {...feedback,second:otherRun.second.trace.traceContent},
+  for (const bad of [{...feedback,second:differentBackend}, {...feedback,second:first}, {...feedback,mode:"repeat"}, {...feedback,mode:"complement-reversed"}, {...feedback,second:otherRun.second.trace.traceContent},
       {...feedback,observation:yield* measurement("0".repeat(64))}, {...feedback,second:undefined}]) {
     expect(Either.isLeft(yield* Effect.either(prepareMatchedActivationLearning(runtime,plan,bad,target(1))))).toBe(true)
   }
@@ -203,7 +212,7 @@ it("binds both binary responses and the one measurement before proposing a singl
   expect(page.measurement).toMatchObject({ output: "1", evaluator: "fixture" })
   expect((yield* runtime.snapshot).canonical.revision).toBe(start+1)
   expect(Either.isLeft(yield* Effect.either(prepareMatchedActivationLearning(runtime,plan,feedback,target(1))))).toBe(true)
-})))
+})), 30000)
 
 it("reads policy-named event fields in order and refuses missing, inherited, unbounded or duplicated inputs", () => {
   const cfg={encoderRevision:"event-v1",featureNames:["bias","goalCode","inside"]}

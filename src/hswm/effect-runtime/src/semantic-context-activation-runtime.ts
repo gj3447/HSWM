@@ -102,7 +102,7 @@ export const prepareActivationRebinding = (runtime: Runtime, before: ContextPlan
 export const ActivationFeedbackSchema = Schema.Struct({ traceContent: CanonicalAtomV2ContentSchema,
   reward: Schema.Number.pipe(Schema.finite(), Schema.between(0, 1)), observed: Schema.NonEmptyString.pipe(Schema.maxLength(8192)),
   source: Schema.NonEmptyString.pipe(Schema.maxLength(2048)) })
-export const MatchedModeSchema = Schema.Literal("repeat", "complement")
+export const MatchedModeSchema = Schema.Literal("repeat", "complement", "complement-reversed", "repeat-other")
 type MatchedMode = typeof MatchedModeSchema.Type
 type Slot = { readonly mode: MatchedMode; readonly firstTrace: string | null }
 const matchedSelection = (natural: Effect.Effect.Success<ReturnType<typeof selectContextActivation>>, slot: Slot) => Either.gen(function* () {
@@ -110,8 +110,11 @@ const matchedSelection = (natural: Effect.Effect.Success<ReturnType<typeof selec
     return yield* Either.left(invalid("Matched training needs exactly two candidates and an EXPLORE decision"))
   const other = natural.scores.find(score => score.candidateId !== natural.candidateId)
   if (!other) return yield* Either.left(invalid("Missing distinct second candidate"))
+  const firstSlot = slot.firstTrace === null
+  const useOther = slot.mode === "repeat-other" || (slot.mode === "complement" && !firstSlot) ||
+    (slot.mode === "complement-reversed" && firstSlot)
   return { ...natural, source: "MATCHED_TRAINING_INTERVENTION" as const, naturalCandidateId: natural.candidateId,
-    candidateId: slot.firstTrace !== null && slot.mode === "complement" ? other.candidateId : natural.candidateId,
+    candidateId: useOther ? other.candidateId : natural.candidateId,
     slot: slot.firstTrace === null ? 1 : 2, matchedMode: slot.mode, firstTrace: slot.firstTrace }
 })
 

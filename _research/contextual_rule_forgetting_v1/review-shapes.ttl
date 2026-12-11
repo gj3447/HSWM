@@ -26,7 +26,7 @@ w:ProtocolShape a sh:NodeShape ; sh:targetClass w:RuleReviewProtocol ; sh:nodeKi
     [ sh:path w:evaluator ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
     [ sh:path w:backend ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
     [ sh:path w:minimumEffect ; sh:minInclusive 0 ; sh:maxInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ],
-    [ sh:path w:method ; sh:hasValue <urn:hswm:rule-review:method:v1> ; sh:maxCount 1 ],
+    [ sh:path w:method ; sh:in (<urn:hswm:rule-review:method:v1> <urn:hswm:rule-review:method:v2>) ; sh:minCount 1 ; sh:maxCount 1 ],
     [ sh:path w:includeCandidate ; sh:disjoint w:excludeCandidate ; sh:minCount 1 ; sh:maxCount 1 ],
     [ sh:path w:excludeCandidate ; sh:minCount 1 ; sh:maxCount 1 ] .
 
@@ -86,3 +86,36 @@ w:ReviewShape a sh:NodeShape ; sh:targetClass w:RuleReview ; sh:nodeKind sh:IRI 
     [ sh:path w:reason ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
     [ sh:path w:completePairs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ],
     [ sh:path w:missingPairs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+
+<urn:hswm:rule-review:method:v2> a w:ReviewMethod ;
+  prov:wasRevisionOf <urn:hswm:rule-review:method:v1> ;
+  dct:description "동일 부모·정답에서 두 순서의 포함·제외와 두 후보 각각의 반복을 대조한다."@ko .
+w:StabilityControlShape a sh:NodeShape ; sh:targetClass w:RuleStabilityControl ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:mode ; sh:in ("complement-reversed" "repeat" "repeat-other") ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:case ; sh:class w:ReviewCase ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:firstExecution ; sh:class w:Execution ; sh:node w:BinaryExecutionShape ; sh:disjoint w:secondExecution ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:secondExecution ; sh:class w:Execution ; sh:node w:BinaryExecutionShape ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:rule ; sh:class w:RuleRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:observation ; sh:class w:BinaryObservation ; sh:minCount 1 ; sh:maxCount 1 ],
+    [ sh:path w:wireConfig ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:ReviewShape sh:property [ sh:path w:stabilityControl ; sh:class w:RuleStabilityControl ],
+    [ sh:path w:missingControls ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxCount 1 ],
+    [ sh:path w:orderDisagreements ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxCount 1 ],
+    [ sh:path w:repeatDisagreements ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxCount 1 ],
+    [ sh:path w:baselineDisagreements ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxCount 1 ] .
+
+w:ReviewShape sh:sparql [
+  sh:message "v2 판정은 완전하고 일치하는 순서·반복 대조에서만 후보를 낸다."@ko ;
+  sh:select """
+    PREFIX w: <urn:hswm:activation-history:>
+    SELECT $this WHERE {
+      $this w:protocol/w:method <urn:hswm:rule-review:method:v2> ; w:decision ?decision .
+      FILTER NOT EXISTS {
+        $this w:missingControls ?missing ; w:orderDisagreements ?order ;
+              w:repeatDisagreements ?repeat ; w:baselineDisagreements ?baseline .
+        FILTER (?missing >= 0 && ?order >= 0 && ?repeat >= 0 && ?baseline >= 0 &&
+                (?decision = "HOLD" || (?missing + ?order + ?repeat + ?baseline = 0)))
+      }
+    } """ ] .

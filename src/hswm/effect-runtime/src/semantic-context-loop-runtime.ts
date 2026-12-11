@@ -32,8 +32,14 @@ export const executeActivationLoop = <E, R>(runtime: Runtime, plan: ContextPlan,
     request.presentation ?? "execution_tail", request.verification)
   const assessment = yield* Schema.decodeUnknown(ActivationAssessmentSchema)(yield* ports.evaluate(execution), { onExcessProperty: "error" })
   if (request.mode === "AUDIT" || assessment.reward === null || execution.trace === null) {
-    return { status: request.mode === "AUDIT" ? "AUDITED" as const : "NO_UPDATE" as const,
-      execution, assessment, proposal: null, readback: null }
+    const status = request.mode === "AUDIT" ? "AUDITED" as const : "NO_UPDATE" as const
+    const outcomeContent = yield* runtime.stageContent("application/vnd.hswm.activation-use-v1+json", new TextEncoder().encode(JSON.stringify({
+      contract: "hswm-activation-use/v1", status, assessment, event: plan.spec.event,
+      policyKey: execution.selection.policyKey, policyContent: execution.selection.policyContent,
+      candidateId: execution.selection.candidateId, executionId: execution.trace?.executionId ?? null,
+      traceContent: execution.trace?.traceContent ?? null
+    })))
+    return { status, execution, assessment, outcomeContent, proposal: null, readback: null }
   }
   const proposal = yield* prepareActivationLearning(runtime, plan, {
     traceContent: execution.trace.traceContent, reward: assessment.reward,
@@ -46,5 +52,5 @@ export const executeActivationLoop = <E, R>(runtime: Runtime, plan: ContextPlan,
   if (contextHash(readback.policy) !== contextHash(proposal.policy)) {
     return yield* Effect.fail(contextError("ACTIVATION_READBACK_MISMATCH", "Owner readback differs from the exact outcome-bound successor"))
   }
-  return { status: "UPDATED" as const, execution, assessment, proposal, readback }
+  return { status: "UPDATED" as const, execution, assessment, outcomeContent: proposal.outcomeContent, proposal, readback }
 })

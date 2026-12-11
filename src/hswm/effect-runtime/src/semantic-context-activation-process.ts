@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /** One-request activation CLI. Proposals never grant canonical write authority. */
+import { createHash } from "node:crypto"
+import { join } from "node:path"
 import { Effect, Either, Schema } from "effect"
 import { canonicalJson } from "./adaptive-domain.js"
 import { NativeAdaptiveHttpClient } from "./adaptive-executor.js"
-import { canonicalJsonBytes, decodeCanonicalJsonBytes } from "./canonical-atom-v2-json.js"
+import { canonicalJsonBytes, canonicalJsonSha256, decodeCanonicalJsonBytes } from "./canonical-atom-v2-json.js"
 import { CanonicalAtomV2DurableRuntime, makeCanonicalAtomV2DurableRuntimeFileLayer } from "./canonical-atom-v2-durable-runtime.js"
 import { runArgvProcessMain, readNodeStdin, refuse } from "./effect-process-main.js"
 import { decodeGeneralJsonBytes } from "./general-json-domain.js"
 import { PosixFileSystem } from "./effect-posix-filesystem.js"
 import { ContextSpecSchema, contextJson } from "./semantic-context-domain.js"
 import { prepareSemanticContext } from "./semantic-context-runtime.js"
+import { canonicalAtomV2StateJournalSlotName } from "./canonical-atom-v2-state-journal-file.js"
+import { listRuleActivationUses, readRuleActivationRevision } from "./semantic-context-history-runtime.js"
 import { readActivationHistory, readHistoricalExecution } from "./semantic-context-activation-history.js"
 import { ActivationConfigSchema } from "./semantic-context-activation-domain.js"
 import { ContextPresentationSchema } from "./semantic-context-presentation-domain.js"
@@ -25,6 +29,10 @@ const pinned = { ...scoped, expectedPlanSha256: Schema.String.pipe(Schema.patter
 const Request = Schema.Union(
   Schema.Struct({ ...base, action: Schema.Literal("read-execution"), policyKey: CanonicalAtomV2KeySchema, traceContent: CanonicalAtomV2ContentSchema }),
   Schema.Struct({ ...base, action: Schema.Literal("history"), policyKey: CanonicalAtomV2KeySchema, ruleKey: Schema.optional(CanonicalAtomV2KeySchema) }),
+  Schema.Struct({ ...base, action: Schema.Literal("history-uses"), policyKey: CanonicalAtomV2KeySchema,
+    after: Schema.optional(Schema.String.pipe(Schema.pattern(/^[0-9a-f]{64}$/))) }),
+  Schema.Struct({ ...pinned, action: Schema.Literal("history-graph"), decision: ActivationInputSchema, relationUid: Schema.NonEmptyString,
+    usageContent: Schema.optional(CanonicalAtomV2ContentSchema) }),
   Schema.Struct({ ...scoped, action: Schema.Literal("prepare") }),
   Schema.Struct({ ...pinned, action: Schema.Literal("initialize"), config: ActivationConfigSchema, target: Schema.Unknown }),
   Schema.Struct({ ...pinned, action: Schema.Literal("execute-matched"), mode: MatchedModeSchema, decision: ActivationInputSchema, cell: Schema.Unknown }),
@@ -41,8 +49,24 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
   const fs = yield* PosixFileSystem
   if ((yield* fs.identity(request.durableRoot, "activation-existing-store")).kind !== "DIRECTORY") return yield* Effect.fail(refuse("durableRoot must exist"))
   const schemaBytes = yield* canonicalJsonBytes(yield* decodeCanonicalJsonBytes(new TextEncoder().encode(contextJson(request.schema))))
+  if (["history", "read-execution", "history-graph", "history-uses"].includes(request.action)) {
+    // Read commands must not bootstrap a missing journal or schema binding.
+    const hash = createHash("sha256").update(schemaBytes).digest("hex")
+    const version = yield* Schema.decodeUnknownEither(Schema.Struct({schemaVersion:Schema.String}))(request.schema)
+    const binding = yield* canonicalJsonSha256(version)
+    for (const folder of ["objects", "schema-bindings", "journal-objects", "journal-slots"]) {
+      if ((yield* fs.identity(join(request.durableRoot, folder), "history-existing-store")).kind !== "DIRECTORY")
+        return yield* Effect.fail(refuse("History requires an existing native store"))
+    }
+    for (const [folder, name] of [["objects", hash], ["schema-bindings", binding],
+      ["journal-slots", canonicalAtomV2StateJournalSlotName(request.journalLineageId, hash, 0)]] as const) {
+      if ((yield* fs.identity(join(request.durableRoot, folder, name), "history-existing-store")).kind !== "FILE")
+        return yield* Effect.fail(refuse("History requires the exact existing schema and lineage"))
+    }
+  }
   return yield* Effect.gen(function* () {
     const runtime = yield* CanonicalAtomV2DurableRuntime
+    if (request.action === "history-uses") return yield* listRuleActivationUses(runtime,request.durableRoot,request.policyKey,request.after)
     if (request.action === "read-execution") return yield* readHistoricalExecution(runtime, request.policyKey, request.traceContent)
     if (request.action === "history") return yield* readActivationHistory(runtime, request.durableRoot, request.policyKey, request.ruleKey)
     if (request.action === "topology-read") return yield* readContextTopology(runtime, request.topologyKey, request.spec.event)
@@ -50,6 +74,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
     if (request.action === "prepare") return plan
     if (request.expectedPlanSha256 !== plan.planSha256) return yield* Effect.fail(refuse("Stale activation plan"))
     switch (request.action) {
+      case "history-graph": return yield* readRuleActivationRevision(runtime, request.durableRoot, plan, request.decision, request.relationUid, request.usageContent)
       case "initialize": return yield* prepareActivationInitialization(runtime, plan, request.config, request.target)
       case "execute-matched": return yield* executeMatchedActivations(runtime, plan, request.decision, request.mode, request.cell, NativeAdaptiveHttpClient)
       case "learn-matched": return yield* prepareMatchedActivationLearning(runtime, plan, request.feedback, request.target)
@@ -68,9 +93,11 @@ export const contextActivationStdinProcess = (source: string) => Effect.gen(func
   return `${contextJson(result)}\n`
 })
 const help = `hswm-activation --help | < request.json
-Contract hswm-context-activation-cli/v1. Common fields: action, durableRoot (existing absolute directory), journalLineageId, full native schema. All actions except history and read-execution take spec.
+Contract hswm-context-activation-cli/v1. Common fields: action, durableRoot (existing absolute directory), journalLineageId, full native schema. All actions except history, history-uses and read-execution take spec.
 history + policyKey -> exact admitted revision, predecessor, source keys, and recorded feedback, executed frames and contextual scores. Optional ruleKey reads the pinned source even if never activated. Follow predecessor to page backward.
 read-execution + policyKey + traceContent (from the original execution receipt) -> stored event, rule frames, prediction and contextual scores, including uses with no policy update.
+history-uses + policyKey [, after: digest] -> execution and assessment receipts. Page a stable store until nextAfter is null.
+history-graph + expectedPlanSha256 + decision + relationUid [, usageContent] -> JSON-LD for the exact revision, probe and (optionally) an unchanged use.
 prepare -> plan. Execution and proposal actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.

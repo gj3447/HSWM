@@ -18,9 +18,9 @@ const decode = <A, I>(schema: Schema.Schema<A, I>, raw: unknown) => Schema.decod
 const same = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => canonicalAtomV2KeyId(a) === canonicalAtomV2KeyId(b)
 const lineage = (a: CanonicalAtomV2Key, b: CanonicalAtomV2Key) => a.schemaVersion === b.schemaVersion && a.lineageId === b.lineageId && a.atomUid === b.atomUid
 export const ActivationDecisionSchema = Schema.Struct({ policyKey: CanonicalAtomV2KeySchema, features: ActivationFeaturesSchema, mode: ActivationModeSchema })
-export const ActivationInputSchema = Schema.Union(ActivationDecisionSchema, Schema.Struct({
-  policyKey: CanonicalAtomV2KeySchema, features: Schema.Literal("EVENT_FIELDS", "CONTEXT_ID"), mode: ActivationModeSchema
-}))
+export const ActivationInputSchema = Schema.Struct({
+  policyKey: CanonicalAtomV2KeySchema, features: Schema.Union(ActivationFeaturesSchema, Schema.Literal("EVENT_FIELDS", "CONTEXT_ID")), mode: ActivationModeSchema
+})
 export const ActivationTargetSchema = Schema.Struct({ key: CanonicalAtomV2KeySchema, owner: Schema.NonEmptyString, authorizationRef: Schema.NonEmptyString, scope: Schema.NonEmptyString,
   decidedAt: Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)) })
 const roots = (plan: ContextPlan) => plan.bindings.map(b => ({ referenceType: "hswm:context-policy:scope", role: "candidate-root", target: b.key }))

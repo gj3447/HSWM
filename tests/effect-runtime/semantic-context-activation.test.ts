@@ -22,6 +22,36 @@ import { schema, spec, key, seedContext, unwrap } from "./semantic-context-fixtu
 
 import { executeActivationLoop } from "../../src/hswm/effect-runtime/src/semantic-context-loop-runtime.js"
 import { readActivationHistory } from "../../src/hswm/effect-runtime/src/semantic-context-activation-history.js"
+import { listRuleActivationUses, readRuleActivationRevision } from "../../src/hswm/effect-runtime/src/semantic-context-history-runtime.js"
+
+it("discovers a zero-reward audit and an unknown outcome from the store without changing W", () => fixture((runtime,root) => Effect.gen(function* () {
+  const plan = yield* initialize(runtime)
+  const before = (yield* runtime.snapshot).journalHead
+  const ids: string[] = []
+  for (const mode of ["AUDIT","TRAIN"] as const) {
+    const item = yield* executeActivationLoop(runtime,plan,{mode,decision:decision(plan,0,1),target:target(1),cell},{
+      http:scripted,evaluate:()=>Effect.succeed({reward:mode==="AUDIT"?0:null,observed:"fixture observation",source:"fixture:observer",continue:true}),
+      admit:()=>Effect.die("unchanged use must not submit")
+    })
+    ids.push(item.outcomeContent.sha256)
+    const graph = yield* readRuleActivationRevision(runtime,root,plan,decision(plan,0,1),"relation:door",item.outcomeContent)
+    expect(graph["@graph"]).toContainEqual(expect.objectContaining({"@type":"AssessedUse",status:mode==="AUDIT"?"AUDITED":"NO_UPDATE",
+      reward:mode==="AUDIT"?0:null,observed:"fixture observation"}))
+  }
+  const found: string[] = []
+  let executions=0, cursor: string | undefined
+  do {
+    const page = yield* listRuleActivationUses(runtime,root,target(0).key,cursor)
+    for (const r of page.records) {
+      if ("usageContent" in r && r.usageContent) found.push(r.usageContent.sha256)
+      if (r.status==="PREDICTION_ONLY") executions++
+    }
+    cursor=page.nextAfter ?? undefined
+  } while(cursor)
+  expect(found.sort()).toEqual(ids.sort())
+  expect(executions).toBe(2)
+  expect((yield* runtime.snapshot).journalHead).toEqual(before)
+})), 30000)
 
 const policySchema: HSWMCanonicalSchemaV2 = { ...schema, kinds: [...schema.kinds, {
   kind: "semantic_context_policy", form: "RELATION", revisionPolicy: "LINEAR", allowedOwners: ["owner:context-test"], minimumArity: 1,

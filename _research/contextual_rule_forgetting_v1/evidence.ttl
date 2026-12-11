@@ -1,0 +1,1190 @@
+@prefix w: <urn:hswm:activation-history:> .
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+<urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> a w:RuleRevision ;
+    w:content <urn:sha256:1c8ccf47617c8e5a41da8bca612782a9018f12a68dc58b570416b1251156c262> ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:role <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:0>, <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:1>, <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:2>, <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:3> ;
+    w:text "{\"semanticText\":\"Read the legacy field. Return MISSING if it is absent.\",\"disposition\":\"predict\",\"uncertainty\":\"fixture\",\"exceptionRefs\":[\"legacy:exception\"],\"trace\":null,\"outcome\":null}" ;
+    w:uid "rule:legacy" .
+
+<urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:0> a w:RoleBinding ;
+    w:content <urn:sha256:e707cdf2b7c98f2ff4792dec6ad76842ed0eb5eb513dea131cd1fb8ea58bc8ee> ;
+    w:name "subject" ;
+    w:ordinal "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:944a6b815e7a17605f73a00541ba136bf34c93e23c88ce4afc78201304fb9b9b> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "\"Return the requested record value.\"" .
+
+<urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:1> a w:RoleBinding ;
+    w:content <urn:sha256:a4920bd78240e4574a1542166780305a4898cb864240d6c388505b818daa855a> ;
+    w:name "context" ;
+    w:ordinal "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:f168979d1db7e2a3e1bba008a31e8c29b13d37228e0e47d3425ed0cac356a2e4> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "[\"modern\",\"archive\"]" .
+
+<urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:2> a w:RoleBinding ;
+    w:content <urn:sha256:b69da8544ff0cef35620307b70d9ec186c16a7884ac616cd240b9e13a95c193a> ;
+    w:name "evidence" ;
+    w:ordinal "2"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:615b7a98c5bed58067d3f288c22a2f1a10215a2d9b0c3131bb02545bd1920d15> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "{\"readField\":\"legacy\"}" .
+
+<urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895:role:3> a w:RoleBinding ;
+    w:content <urn:sha256:6a5486b410d0300710f948df97d1ad5d2d2eb72bdd8271989044741855b83f5a> ;
+    w:name "exception" ;
+    w:ordinal "3"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:b0ad6d1cc81c04f3eb6c81a4ca8e185aa7ba407570dee9f97853857da9803b1c> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "\"Missing field yields MISSING.\"" .
+
+<urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:content <urn:sha256:cc3865f9dd309218e57bbbda70879dc3f7ce37bf1e4e014441dbbfa13e19b20a> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:a3f53f0e8ef81072791b6e81e12c4d54ad5a521248149223208ed8c7c7c500b5> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "2"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:89560cf4f5d0dd32ae80c9ae0d48bc8020f8a3a0969e623f61d60b7e655080b3" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:content <urn:sha256:e511f9fd0fafefc1db47f409690d93b8027953fffa126df246c9a53cbaa9cee1> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:302f1fcb528d526c57346bc2c7e2903cd624b6a06eb938625d36765fca10966d> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "4"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:4110cc0a4fcd2dd3b82c33a0fcc4731a7232db3417b506d6e7455ea4d0c2b537" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:content <urn:sha256:f28fc6b4665ddb6f0f4b80f69726b1b7fb8cb042a2b8d7b9f15fd1b008ff10ab> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:b49d0c3ee814bc7214710f870db3107297f8e5fd2d73f2993c66a56e125cfea8> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "7"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:0bed477167f9d6099b8094ddd3f37bb79946067f8a473b96c910ac4dd907e80a" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:content <urn:sha256:d9da536e6d9a3aa8852f69d632bc856439c196cee273eaee3e71654340bfb1ef> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:49dd6966e3d6c0bffdc940fa96ff8daed73225220622cc7249470554b2ecbe6f> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "8"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:b67fcb97a2d3d503e09c327f41c74c1260196b32384dae6e8f6ecf299d4fedc2" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:content <urn:sha256:4dc50918a9ff35854d63bf978ecf17cf332b1f0f5d87cf97e23b3bcc1dd581e3> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:c92f0f6fe6707eec079cf7b25c35f8481f0cb9e3f7457611917201043ab1a77a> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "6"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:57df8285429d5a0de6723fd263474873173865f948f28de799a25a76d18f5e2e" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:content <urn:sha256:68724422fb1456db7b2740e040c366ba8aefd32ca9fbbbf94da93a1f0bccc334> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:a5f9f48fa2369142b5b86447b5052cc3a5d94adb493f970dfeb2e71250ee9927> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "3"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:63c50945bfa88e6eb8908dc64fba2531fddb985b16802fb4177b103a66557845" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> a w:RuleRevision ;
+    w:content <urn:sha256:fbb7188e161b54099839a0d15c653e878d7f8f415eb5d13df5b388b5a447a046> ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:role <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:0>, <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:1>, <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:2>, <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:3> ;
+    w:text "{\"semanticText\":\"Read the current field. Return MISSING if it is absent.\",\"disposition\":\"predict\",\"uncertainty\":\"fixture\",\"exceptionRefs\":[\"current:exception\"],\"trace\":null,\"outcome\":null}" ;
+    w:uid "rule:current" .
+
+<urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:0> a w:RoleBinding ;
+    w:content <urn:sha256:e707cdf2b7c98f2ff4792dec6ad76842ed0eb5eb513dea131cd1fb8ea58bc8ee> ;
+    w:name "subject" ;
+    w:ordinal "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:1144924ba912ded47a08d9507a6d6f1d52a40f42f4ff734d102fd44fbf0d173d> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "\"Return the requested record value.\"" .
+
+<urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:1> a w:RoleBinding ;
+    w:content <urn:sha256:a4920bd78240e4574a1542166780305a4898cb864240d6c388505b818daa855a> ;
+    w:name "context" ;
+    w:ordinal "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:7162ac0dc2a76179c5330879ff0704b39fa89b49bb0493dd7d1ddc931ba27a94> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "[\"modern\",\"archive\"]" .
+
+<urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:2> a w:RoleBinding ;
+    w:content <urn:sha256:819da171cad6b35441b411e3c6505e0194e9906cfb9430546aedf2eb72bf4d47> ;
+    w:name "evidence" ;
+    w:ordinal "2"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:b7c87da480634e5d1a666b57a6bb572b1b3f1bc48f3127bb7688570d5a3560c5> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "{\"readField\":\"current\"}" .
+
+<urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f:role:3> a w:RoleBinding ;
+    w:content <urn:sha256:6a5486b410d0300710f948df97d1ad5d2d2eb72bdd8271989044741855b83f5a> ;
+    w:name "exception" ;
+    w:ordinal "3"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:participant <urn:hswm:activation-atom:22a2afc82bbe9f0c538aa60f93c5b6e7c6e97048656d2f8de630b6be342a34a6> ;
+    w:referenceType "hswm:semantic:role" ;
+    w:text "\"Missing field yields MISSING.\"" .
+
+<urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:content <urn:sha256:799423e7afb48ab8373845011bbb4774e400d0b0b6d412646d5b8655c82841df> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:6f9cf49621fbb8b7631d57eb979f5a3a69ce6bc9c3edf0e850a850fc9bf5d3c7> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "5"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:ec34af263fc92748b1306556afc37e0f892072873b28d119ebc2379e8b80b8aa" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> a w:PolicyRevision ;
+    prov:wasRevisionOf <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:content <urn:sha256:504aac939ead03c0e93a5a80529b83cda4a5000b472a36b7b4b4dcdddd238800> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:feedback <urn:sha256:714e57b1092c855ebfc6ca1f7fde191aa9070140218ba3e7879d3bcc467dc146> ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:611c7f0334797518b75bdf1bb4ff5b8f689f44e7abd57d1607d458288e602609" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> a w:PolicyRevision ;
+    w:content <urn:sha256:8e66e12c1311d0a74bcc9cca46a4e4de620eca8f067a1e2eea7729fd390ba2e4> ;
+    w:decidedAt "2026-12-11T00:00:00.000Z" ;
+    w:lineage "rule-history" ;
+    w:owner "owner:rule-history-fixture" ;
+    w:revision "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:schemaVersion "rule-history/v1" ;
+    w:transitionId "context-activation:3d430e11acbc7104d7ea309c24bc59363bbb2c83b051ee4437b0475339437566" ;
+    w:uid "policy:rules" .
+
+<urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> a w:Probe ;
+    w:encoder "hswm-rule-context-id/v1" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:feature <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f:feature:0>, <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f:feature:1> ;
+    w:mode "EXPLOIT" .
+
+<urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f:feature:0> a w:Feature ;
+    w:name "modern" ;
+    w:ordinal "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:value "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f:feature:1> a w:Feature ;
+    w:name "archive" ;
+    w:ordinal "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:value "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> a w:Probe ;
+    w:encoder "hswm-rule-context-id/v1" ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"held-out\",\"record\":{\"legacy\":\"kept\"}}" ;
+    w:feature <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126:feature:0>, <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126:feature:1> ;
+    w:mode "EXPLOIT" .
+
+<urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126:feature:0> a w:Feature ;
+    w:name "modern" ;
+    w:ordinal "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:value "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126:feature:1> a w:Feature ;
+    w:name "archive" ;
+    w:ordinal "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:value "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-view:01370920a4d6aa437d1f844e13f8c5a4d41bbf4b12ee1201795efba3a079629a> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:0531714723090779376a16746c3dcdca58bedfb69842754a9de958e4a532864d> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:0955a4584a75eb1b1beba0638bf6593d2a6c18be02ad5e1bcb17d6156b4616ff> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:1814ae198bb9dcda3ef89c1c86a512a87a4402e129fa11707a3f1146a31ceb13> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:19f66be355c11e9f02e49f5e70ac360e46d9a054001335be54f6e3f3fb9769c6> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:1d664cd12108b5f245b5229a58913bde8be3bbce03a47cb883bf932fac5900fc> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:2e16a401913b72a525f8c133f6d66da021297466ef1560c9e5ec6684dbd4dfe9> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:2f1d54c57c057fb86f4edfd29ced9c64b827735c183a5183364498993bd1650a> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:2fb303e0f18871b4abf3a706f65057dc98007c9d2d819e366272b41c11a152be> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:313da823108e3fd297a1acba95f0ef99671258c238a170270612e5eaed944f36> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:3442aa4d5f1738fd788691a285d1cd70661882c9aa77cf7968f80134603e652f> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:35486d4bd0cfc2b428e91f327d22235b603c9ff44e906d3202a34aacb9cf6d25> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:35fe230959b9fa13492441eebb87c8db841f070d2c8d95ba8c32d7d9a3abf96f> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:3e22f5e80fb58e45445e0a24fcc720a95e9a508d642d300edc84bfe9e66eea13> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:3e52b359db1932be59d548dc3d7bd50a1053ab3eae6c0fd658cf2eb8cbb0468c> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:3ec1e8c64732593523c97aa7521b9be86a4db81444b89895cc8085de0bb087f3> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:40dc9bd69adeeec605593101dcd8e5c81217c381fb023aec23c0c65761b739b6> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:47615b63059e69be08822214ebf5a796bb3ad5c546012356c9febb5d0fa4870a> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:498d3d4d9ffd9a298ab0d4b0ca98653fe652d2df19bdf883cc4af5f3ba62f1b0> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:53c23b64dee6b858d65bd8d5c93e2e488d943ba2fd0d08e879fd66b6232ca153> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:55d356a11eb98faa1cf14ac269a3b031e8b8415b74205812841b6576fcb62817> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:571471db42c4e75f4e105ca4108c45967b002e7a1ea9baa2150c73ba36f88282> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:632a1e39b1e9a6869445aca47d30730d7c654ec51f6b1efbf797fb2767a45a2a> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:6db4d4fb8512c86e3da2c0c8a78342b3e72d04ed495443240b388e227ea5d016> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:6e6379f166052d8ab5bddc2b68a038391748f21c5c66ddb28b46050c6ac9255d> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:74c255c91d66ccbb6d6358edd9191f9a4f7c540c4ca3f97a9107038c2c3f962d> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:76a4ecf2b6d55cac8d3f44e8d0bdabf9a57d66f50b1b92ee4b9f5ae0bb9e4ded> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:7778c12882c7b19ae41433eb0cc3e5ef2a003f1799d608489a1a823ddb4dad21> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:781f3dbdc4a9cdbbb12994affe9d1ac57e1dbdf2fa1a9f688b8e1a8f497bbc23> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:7c4d68a16f90eda5e23b9c563a3ec5190f7053df0a57d6d8d9db979887c6739b> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:7e735df8ae6730436c9aa9c5e82b21bee15c2fe29cee57d73db6a743db36fde0> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:7fa335e9f238669002122d748daa7d19a2be5a7a74a79d0642a985f63e2663a5> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:800a1e0c515d04219c48eb377ceb0bb78538d50dc0ebd5693aaad3552a8146b7> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:864735ca1e5dbf12d6fabdada3ad3862634a978add691f14387cb0c7e2c5a35e> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:8878c734e115f273c7b4198ff66b675d5de09f3bab962a9b1523a8d14696ff30> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:8b59a1d0357da1d6036a07db185d709cb50bbea85c4635abfd28de6fc22ad2f8> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:9281ce86d07666575f1aabb51e7e03f050247d4faca2aae74dfe180fe3657bec> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:968e36b10fb88bacb11bedb436089269d85e4f9e47da8fc6862db391facda061> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:988615c242e3996490391c38076b7a444af8d0773eae92a47d4847995fd500d2> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:9b9408502d9a8a7f72b8afc47684518f1f07e644214a05e24c45f66b3b989c9b> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:a01714f13653e51c0a0311d89769da605b78fd355549f1ecb64e7d675edd5a60> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:a1ab588780da290a56630124d243cd7c9a4f9457885b7407726bda738d8c4929> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:a481aed8b585062ec0119b35b6d2940c536bbd940af1c8e92f56700e2044a0e1> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:a8b10c95fc53855fd271a1b9c819a0478fc5347e4cac3adbf4bde602acae3512> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:ac774847fdc7b75ca2246731688cc50ac52fd885ab279fdebd75b1d9b39c1f51> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:b143706a52d1e78b7102d998d709d8d7be85a72a20e722c17e3701b1ac09d235> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:b7e1b04d2ba096fc2a01fc856b1cebac2488abfcaaa16b596ce6a86a79d7a44c> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:beb9ba1fa289523709821d8b25806a45ebdd3caab51686454a4c6a6cedf3992f> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:c28d3541f2f7a39639f963b960aae0e44b337ff8f86d0d66d9172cc4038e2c8f> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:c687abab78f04ad07923afc3b7ab66d6fd9b3ae62cdc4b26234b0d065065776e> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:cd065103f8177a46dc75b3fe15e089c7b9be0d2cae97322c5295e5cab59b93a4> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:d0ac7866276ad6a22e239d3059ccde8d85f0cf68dbcc21937bb450c76fd2c8b7> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:d610259cffaaf849fc2114a8550c2246064da82ede3a99b70fb8a494e6efbcf1> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:d8d804842c515280925947f2519485397edcfe7a63d550403276a9b4c1762db7> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:de706aea5eacffc970265422271c9d9fc99323d73208e41ef244f9c52c83a2a0> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:e045e05ebc1d0dfd3c4fe74137d4b1744ae6439a940adbea71b48062c7894b1f> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:e857edfab1bcb94f896d2b8cc45a3cd45f097e4b23dc399dda3866c3b2e68686> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:e98e4880d11c1751a8ac9ff10e85534ebba901e35105245d353bd74083dc45a6> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:ebd7dcd147bd2def0519e3504ab4fccf4386c06a5d5f5aff963564ec466239a6> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:efd528c236a1989fb9ea61e2c099f90765dcc14d8b845527ee7b329a65b44595> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:f398be8060b6bf8e359f9d90afec035f2db1c9651b08ad4c5143b24cabeca822> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:f4eeda7aa2676c5fe60550dd486678666db0ea4b605ae810d1ca561e8f1036c2> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:f533e23d805b30fa5bb3491c6118828ebacfb886317d44c5cfea2bffee002231> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-view:f965d30f4924644191f2ca2708d2216383afcf40bec9eda68a901de3094090e5> a w:HistoryView ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:rule <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:scopeStatus "SAME_SCOPE" .
+
+<urn:hswm:activation-weight:014a593553db4533759e64010ba27e101f63d081f2bca01355a3223dd233ba32> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:0718e149e54e84ae45cafbfb75dd93cafdf7f5af2e487d3ef7ffa96044a90c66> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:097ce57eea8a6275479072ba3d7e5a33395e28b258aeef283cd40e4b8fc14d03> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:0bd414fcd797cb79231d7a42ecba48d153065244bd4d6fac9fabe3f01079b462> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:0e9097d06011aaecbeebf0a0af7dcf660864565efd8ddae4327895db92e6a767> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:12100051bf4ea92def3ce5898b2e8e5d9274c8768464af0dd7ec07dc8892fd82> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:12bef988cc96651f1304245e35b97a00470ad9e2eb404afda89187625edf0961> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.5"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.5"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:1c434d216374cc1e11b1fbc3360597e096e0871e3c6328bc292ec2d4a4e13e23> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:251c29d66e3e5980b46e8aa0cca56b2bbbf21dda1f20e95e51c87d859e9932d3> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:26d827b90d9f5b411e552236a24967cc2d23be2e615a48fb4344e169609156f2> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:28f58eb34917e86552bc1eecf0a0c0a23074e84ca7d718fddf1f1f9b0a6cdb12> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:336e360b1f76d98f8949dba96af56a0e61acd5f5a6edaac321d0c9bb6da7ecaf> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:33f9335e51553a1e873837344b4d0e4506abb9c6f43c9a4e0b13f9f402549b2a> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:34567a66d827f4c34e9ee33927e8566858b23c744d93d48c2de0d911a18086d9> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:51a094651d6d357a3bf4a979f0e2d864334f9d1da79c641355daa0b2db2164dd> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:549e058afd662c30029d3174d686df607fb17488e5919aef1f08d8bc8bac5e5e> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:553e8bd8ef37c9481102c118fc89b42427bf48e3ec2bd95e6ff63b27227853ac> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:561bfdc34b550e57481f5d78f85002472a258ca58fee9f0cddef981424523199> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:5bcefa5a0dd87b93e15d48041874c09d4a76520404a367871a79c11c60101561> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:64601b5ce7b2f50da09f74da9215ede4e2c31f3cb69c7fc632122f11f04f6391> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:66a47d9f56d5a79bc9b625b1fd1937583b4268fb93c4bdc330d95c457716534b> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:68ade07cc0e04f051a6f69a9c0d3984593e14a0b649448b7b8c89b33d826d707> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:7dd46e5dd2d522d365018da164bb5c17ad19bcfa25c0b76eec775184713d4987> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:7f154590313d2f44878edcc8aba643eba4ad325b145d1bf8156ce34ba2b9c94e> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:8b76c8528049bf41f64fcae20f1d7a8e92d07424f2230d4ef6f68ac1ce96cd17> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.6666666666666667"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:9bbb62e56a2c5fd100b3f3a69d4373280eed980717834b605f33d24128bc4c14> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:9e19eb615a23599023437b7cde2414ef65ec3ad4af42d15887307bf419d4ff94> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:a8a8ba7f6ff2902bc9135881aa8a4d10c986e8e83314fb74d48e1d8bc1398b5e> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:b5d48da6307dfe58ae6d003f2f9bd3bd2d01d42ee67933f2d266ecad15e9ff9a> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.39999999999999997"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.39999999999999997"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:b5fbab7a3701832c09304a33d9d325554b7e9f15c7947a65801e0a06d11334d8> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:c2e561a72eac24d79866073cd211480ba2a3eb905e15ee20c244e1ce369a3c25> a w:ContextualWeight ;
+    w:candidate "legacy" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:0e639b33bddb4ef90db5542cc5690120d02485dbfe23d7488a73a18deda3a895> ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:d858ca09c62ea0b6b04d05cb8a28027f45a5cce0936a5c35476484ac73e1d66f> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:da49d05211fb9d50952cb6429511dc20936f315d7fa27e56186c73c150131117> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:ec2debbb1040ffe5908e6c1776a0e0c619153ee19dba2e7ce41d4c02d0711a74> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:efefa7e40d19297689d865c0865d350403f8434b565a31eea524d91c7a0ff126> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:hswm:activation-weight:f963e6e8c4a345efb843d7df145d4df8b5db0e6a46e48eb1fa51e955f3239a7a> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:activation-weight:fb46fd954bf43826c2326f2d344fab603d856238cb9ad42a2b3a22083bffce0a> a w:ContextualWeight ;
+    w:candidate "current" ;
+    w:mean "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    w:member <urn:hswm:activation-atom:eca34f591da84b0c4598aba6dcd1f5c7a8e4e99d73c180047dfcd106ad6efe1f> ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:probe <urn:hswm:activation-probe:23266cf0723e79c521907deb6e2f63fc203137637b9053a420f7b0dae1154d1f> ;
+    w:selected "false"^^<http://www.w3.org/2001/XMLSchema#boolean> ;
+    w:selectionScore "0.49999999999999994"^^<http://www.w3.org/2001/XMLSchema#double> .
+
+<urn:hswm:rule-forgetting-study:arm-intervention> a w:InterventionTest ;
+    w:after <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:afterChoice "current" ;
+    w:before <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:beforeChoice "legacy" ;
+    w:candidate "legacy" ;
+    w:context "modern" ;
+    w:restoredChoice "legacy" ;
+    w:scope "READ_ONLY_POLICY_COPIES" ;
+    w:transplantedChoice "current" .
+
+<urn:hswm:rule-forgetting-study:contextual-weakening> a w:ResearchQuestion ;
+    prov:wasDerivedFrom <https://github.com/gj3447/HSWM/blob/8b079c5cce6385e43430b890f82586f406da2c95/_research/contextual_rule_forgetting_v1/README.md> ;
+    w:text "Can outcome-bound weakening change rule selection in one context while the rule and every policy revision remain readable?" .
+
+<urn:hswm:rule-forgetting-study:frozen> a w:StudyBranch ;
+    w:tests <urn:hswm:rule-forgetting-study:contextual-weakening> ;
+    w:tip <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:use <urn:sha256:302f1fcb528d526c57346bc2c7e2903cd624b6a06eb938625d36765fca10966d>, <urn:sha256:6f9cf49621fbb8b7631d57eb979f5a3a69ce6bc9c3edf0e850a850fc9bf5d3c7>, <urn:sha256:714e57b1092c855ebfc6ca1f7fde191aa9070140218ba3e7879d3bcc467dc146>, <urn:sha256:8e90ab86912a9ae691860d49daafeaf7114731c46dab76a5121c09109e27a493>, <urn:sha256:9b4e7404c66bbd0a523f2d99b2a0e69d4f00c08c6961b09d77e20867c67a5ca7>, <urn:sha256:a3f53f0e8ef81072791b6e81e12c4d54ad5a521248149223208ed8c7c7c500b5>, <urn:sha256:a5f9f48fa2369142b5b86447b5052cc3a5d94adb493f970dfeb2e71250ee9927>, <urn:sha256:c0f728bdf012d01afe79a3e29927c5fd4570e5f78037447cf7ca83535d5768f7>, <urn:sha256:c79ab5cb5814e5280a647a40cae241cb2c05a8899ca31f81e429cf61bcc43fb3>, <urn:sha256:c92f0f6fe6707eec079cf7b25c35f8481f0cb9e3f7457611917201043ab1a77a>, <urn:sha256:cf16fee97b79a608766cb4bebd816d2f728705198e645866bb8ddfa8ef7a84a5> .
+
+<urn:hswm:rule-forgetting-study:learned> a w:StudyBranch ;
+    w:tests <urn:hswm:rule-forgetting-study:contextual-weakening> ;
+    w:tip <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:use <urn:sha256:302f1fcb528d526c57346bc2c7e2903cd624b6a06eb938625d36765fca10966d>, <urn:sha256:49dd6966e3d6c0bffdc940fa96ff8daed73225220622cc7249470554b2ecbe6f>, <urn:sha256:68c0e90f786c424a6ab2a773e6f62770a8d56d9720f7bd3b4414b52efcff20f2>, <urn:sha256:6f9cf49621fbb8b7631d57eb979f5a3a69ce6bc9c3edf0e850a850fc9bf5d3c7>, <urn:sha256:714e57b1092c855ebfc6ca1f7fde191aa9070140218ba3e7879d3bcc467dc146>, <urn:sha256:a3f53f0e8ef81072791b6e81e12c4d54ad5a521248149223208ed8c7c7c500b5>, <urn:sha256:a5f9f48fa2369142b5b86447b5052cc3a5d94adb493f970dfeb2e71250ee9927>, <urn:sha256:b49d0c3ee814bc7214710f870db3107297f8e5fd2d73f2993c66a56e125cfea8>, <urn:sha256:c92f0f6fe6707eec079cf7b25c35f8481f0cb9e3f7457611917201043ab1a77a>, <urn:sha256:e82784ac7ba60b3a0687067a5834dac60ed0bc79f34cb37e90e4b766f281c422>, <urn:sha256:f3a52614597cf82acd6cc4e33e0c45965e0b10eb88a5ee7c047559ae38ac63c1> .
+
+<urn:sha256:0e969c6275654feae4e9be968126015b465b3f8a0387c255ae3d01805d5f366d> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"held-out\",\"record\":{\"legacy\":\"kept\"}}" ;
+    w:executionId "a116231f-bb0e-49f8-8bcb-f16004014ef9" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:275aea8578a0ef78693c6a5ebebaad483d7e13dafecaad768982ba9d3d5a3522> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"correction-0\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "0e96bab3-34e6-46f6-836c-5f723eeeb0f6" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:prediction "MISSING" ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:2c37b8274f2dc427b4778a0d32ae272378a6266ca612abe8d728c2fefb5cf661> a w:Execution ;
+    w:candidate "current" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "2e32abd8-489e-45e4-93d1-99d5f05e2757" ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:302f1fcb528d526c57346bc2c7e2903cd624b6a06eb938625d36765fca10966d> a w:Feedback ;
+    w:execution <urn:sha256:b01494b31c5d35f1c37c45b664e09645b0ceda8333e285513bdec9a8ce985f49> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:3347f30e157b93ac9fb1b8624fd7c55bc85d75853b861668dd5a4cc34f1e0684> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"correction-0\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "530240c3-a1c4-4a09-b113-2b252f98445d" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:prediction "MISSING" ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:41d23ec009a6c0c0e969b48b5ea5647451b503f988367c658d228bfbfa715498> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "1759c964-8073-42da-838f-e811fc7c174a" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:prediction "MISSING" .
+
+<urn:sha256:49dd6966e3d6c0bffdc940fa96ff8daed73225220622cc7249470554b2ecbe6f> a w:Feedback ;
+    w:execution <urn:sha256:6febff9cd7a242b5a42fea01b0430a92d07795ef0e63b1e33fdd1bf996ed3706> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:68c0e90f786c424a6ab2a773e6f62770a8d56d9720f7bd3b4414b52efcff20f2> a w:AssessedUse ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"held-out\",\"record\":{\"legacy\":\"kept\"}}" ;
+    w:execution <urn:sha256:6a177b75aff351368f7ba5d41ff37fe13330527a89b0d34c30ece31b1829de78> ;
+    w:observed "kept" ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "AUDITED" .
+
+<urn:sha256:6a177b75aff351368f7ba5d41ff37fe13330527a89b0d34c30ece31b1829de78> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"held-out\",\"record\":{\"legacy\":\"kept\"}}" ;
+    w:executionId "1894abc6-7b76-41ff-b46e-3e941f23a7c2" ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:6efe43a8a6fc3224407f6a1d35ed4543986bed1a6168e4afd528968a2ee253a1> a w:Execution ;
+    w:candidate "current" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "e6808a29-cddc-49e6-914f-c606335dca86" ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:prediction "kept" .
+
+<urn:sha256:6f9cf49621fbb8b7631d57eb979f5a3a69ce6bc9c3edf0e850a850fc9bf5d3c7> a w:Feedback ;
+    w:execution <urn:sha256:ed3aea265492e73aec3fbe418cf35d5efba77a050615adeaa77b968b8a5c218a> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:6febff9cd7a242b5a42fea01b0430a92d07795ef0e63b1e33fdd1bf996ed3706> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"correction-1\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "797e089c-90fd-45af-bd3a-ba4c7bd7432f" ;
+    w:policy <urn:hswm:activation-atom:3140a075561eb7447177b0b2d36ee6490e3580c73e8fb36f9a6b7bef3ffb1667> ;
+    w:prediction "MISSING" ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:714e57b1092c855ebfc6ca1f7fde191aa9070140218ba3e7879d3bcc467dc146> a w:Feedback ;
+    w:execution <urn:sha256:c71637b2d096267777f0b18f84af3a109772536b8f0c9c74c955984a273f4eb2> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:8e90ab86912a9ae691860d49daafeaf7114731c46dab76a5121c09109e27a493> a w:AssessedUse ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:execution <urn:sha256:a4b31fb459cf939aaff5c94dd32e9a313f943a09d516820b82ecaa2347201189> ;
+    w:observed "kept" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "AUDITED" .
+
+<urn:sha256:8eaeb53e4b47d6a7b2287573ed1abe71a1ddc9425256baaca5433e0e956bb6bd> a w:Execution ;
+    w:candidate "current" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"warm-1\",\"record\":{\"legacy\":\"kept\",\"current\":\"kept\"}}" ;
+    w:executionId "6e8dbe4d-e345-45e7-a0fb-68968b98517f" ;
+    w:policy <urn:hswm:activation-atom:f5d53b0aaf673fc4c7ccfbb787d5adc559b9a7c60f8cfcc8994aae61c846bedc> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:9b4e7404c66bbd0a523f2d99b2a0e69d4f00c08c6961b09d77e20867c67a5ca7> a w:AssessedUse ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"correction-0\",\"record\":{\"current\":\"kept\"}}" ;
+    w:execution <urn:sha256:275aea8578a0ef78693c6a5ebebaad483d7e13dafecaad768982ba9d3d5a3522> ;
+    w:observed "kept" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "AUDITED" .
+
+<urn:sha256:a3f53f0e8ef81072791b6e81e12c4d54ad5a521248149223208ed8c7c7c500b5> a w:Feedback ;
+    w:execution <urn:sha256:8eaeb53e4b47d6a7b2287573ed1abe71a1ddc9425256baaca5433e0e956bb6bd> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:a4b31fb459cf939aaff5c94dd32e9a313f943a09d516820b82ecaa2347201189> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "1c7a716b-1d0a-4a2c-aee5-5c5ae3e2102b" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:prediction "MISSING" ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:a5f9f48fa2369142b5b86447b5052cc3a5d94adb493f970dfeb2e71250ee9927> a w:Feedback ;
+    w:execution <urn:sha256:eaec6cab4ffd2ad961939fb3ea6b1afc6300d61dd666478abf4213a766ccec7c> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:b01494b31c5d35f1c37c45b664e09645b0ceda8333e285513bdec9a8ce985f49> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"warm-0\",\"record\":{\"legacy\":\"kept\",\"current\":\"kept\"}}" ;
+    w:executionId "dcc0636e-b6f2-48e1-b5e8-aefaeaead053" ;
+    w:policy <urn:hswm:activation-atom:e10e79a468b44cc39a1be4cebfa15b4dec86674df9e943708cfc48760f68f558> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:b49d0c3ee814bc7214710f870db3107297f8e5fd2d73f2993c66a56e125cfea8> a w:Feedback ;
+    w:execution <urn:sha256:3347f30e157b93ac9fb1b8624fd7c55bc85d75853b861668dd5a4cc34f1e0684> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:c0f728bdf012d01afe79a3e29927c5fd4570e5f78037447cf7ca83535d5768f7> a w:AssessedUse ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"held-out\",\"record\":{\"legacy\":\"kept\"}}" ;
+    w:execution <urn:sha256:0e969c6275654feae4e9be968126015b465b3f8a0387c255ae3d01805d5f366d> ;
+    w:observed "kept" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "AUDITED" .
+
+<urn:sha256:c71637b2d096267777f0b18f84af3a109772536b8f0c9c74c955984a273f4eb2> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"warm-0\",\"record\":{\"legacy\":\"kept\",\"current\":\"kept\"}}" ;
+    w:executionId "24a24f59-d3dd-490b-961d-788c270f30f9" ;
+    w:policy <urn:hswm:activation-atom:ff330715704bba56f0a6c206000df19338547bfefdcb97dc9b21fa33c95195f5> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:c79ab5cb5814e5280a647a40cae241cb2c05a8899ca31f81e429cf61bcc43fb3> a w:AssessedUse ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:execution <urn:sha256:41d23ec009a6c0c0e969b48b5ea5647451b503f988367c658d228bfbfa715498> ;
+    w:observed "unknown" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "NO_UPDATE" .
+
+<urn:sha256:c92f0f6fe6707eec079cf7b25c35f8481f0cb9e3f7457611917201043ab1a77a> a w:Feedback ;
+    w:execution <urn:sha256:df2d5c6ebf647442c5dcd9dd2bef0fa795957cc4b465e09ed2cca7289f1d7d29> ;
+    w:observed "kept" ;
+    w:source "fixture:independent-exact-value" .
+
+<urn:sha256:cf16fee97b79a608766cb4bebd816d2f728705198e645866bb8ddfa8ef7a84a5> a w:AssessedUse ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"correction-1\",\"record\":{\"current\":\"kept\"}}" ;
+    w:execution <urn:sha256:e5e74482c43fb992e4153445b6b406e7d0658c78afea810d122765627727d0a7> ;
+    w:observed "kept" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "AUDITED" .
+
+<urn:sha256:df2d5c6ebf647442c5dcd9dd2bef0fa795957cc4b465e09ed2cca7289f1d7d29> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"warm-2\",\"record\":{\"legacy\":\"kept\",\"current\":\"kept\"}}" ;
+    w:executionId "852eef7a-664f-4128-b140-db1cae53f2f7" ;
+    w:policy <urn:hswm:activation-atom:f10e51ac657cb60b17950f1bf8b90ce1cbd4c245e747bcdc5a75c588ba43a702> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:e5e74482c43fb992e4153445b6b406e7d0658c78afea810d122765627727d0a7> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"correction-1\",\"record\":{\"current\":\"kept\"}}" ;
+    w:executionId "8f874e49-fa63-4a44-a997-ed33fc32f92e" ;
+    w:policy <urn:hswm:activation-atom:9747c3d7b3020ed8d922c4e8b4a44491872979ddf8d715a79112a1f614fa7c3e> ;
+    w:prediction "MISSING" ;
+    w:reward "0"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:e82784ac7ba60b3a0687067a5834dac60ed0bc79f34cb37e90e4b766f281c422> a w:AssessedUse ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:execution <urn:sha256:2c37b8274f2dc427b4778a0d32ae272378a6266ca612abe8d728c2fefb5cf661> ;
+    w:observed "kept" ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "AUDITED" .
+
+<urn:sha256:eaec6cab4ffd2ad961939fb3ea6b1afc6300d61dd666478abf4213a766ccec7c> a w:Execution ;
+    w:candidate "legacy" ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"warm-2\",\"record\":{\"legacy\":\"kept\",\"current\":\"kept\"}}" ;
+    w:executionId "efc12e86-b2a7-4fac-8d18-8036ade08195" ;
+    w:policy <urn:hswm:activation-atom:14169caff42e546bfd0d8ca6dd59188f9b646a30b1c2ab60cac4960cfde22e1a> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:ed3aea265492e73aec3fbe418cf35d5efba77a050615adeaa77b968b8a5c218a> a w:Execution ;
+    w:candidate "current" ;
+    w:event "{\"contextId\":\"archive\",\"case\":\"warm-1\",\"record\":{\"legacy\":\"kept\",\"current\":\"kept\"}}" ;
+    w:executionId "af2e3f40-5faa-4d6d-a9d4-25af2c33616f" ;
+    w:policy <urn:hswm:activation-atom:147fb4c1c9db3586183847143318fc60d2b8f1da1a49aa8f50d33a3eaee263c6> ;
+    w:prediction "kept" ;
+    w:reward "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+<urn:sha256:f3a52614597cf82acd6cc4e33e0c45965e0b10eb88a5ee7c047559ae38ac63c1> a w:AssessedUse ;
+    w:event "{\"contextId\":\"modern\",\"case\":\"held-out\",\"record\":{\"current\":\"kept\"}}" ;
+    w:execution <urn:sha256:6efe43a8a6fc3224407f6a1d35ed4543986bed1a6168e4afd528968a2ee253a1> ;
+    w:observed "unknown" ;
+    w:policy <urn:hswm:activation-atom:923258abf237a02624f1ba5a3b2c70e38ae69c5bc8be766f84ca6b3ac0e95eba> ;
+    w:source "fixture:independent-exact-value" ;
+    w:status "NO_UPDATE" .

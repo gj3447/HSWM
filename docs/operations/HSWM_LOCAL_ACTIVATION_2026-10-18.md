@@ -1,5 +1,16 @@
 # HSWM 문맥별 국지 활성화와 온라인 학습
 
+## 규칙 최적화와 망각
+
+일상적인 학습에서 규칙 원문과 역할·예외는 해당 그래프 판본에 보존한다. 어떤 문맥에서 규칙이 잘못된 선택을 만들었다면 실행 결과와 피드백을 결속해 그 문맥의 활성화 W를 갱신한다. 규칙을 덜 호출한 횟수만으로 W가 약해졌다고 판정하지 않는다. 같은 입력에서 해당 후보의 값, 경쟁 후보의 값, 동결 정책의 선택, 과거 판본의 원문을 함께 확인한다. 필수 관계는 기존 조립 규칙을 따른다. [문맥별 약화의 인과 대조](../../_research/contextual_rule_forgetting_v1/README.md)
+
+기존 TRAIN 루프가 정책의 후속 판본을 승인받으면 이전 판본·원문·선택 trace·관측 출처가 남는다. 이제 완료된 AUDIT과 평가값 미상의 NO_UPDATE에서도 루프가 `outcomeContent`를 반환한다. 이 영수증은 원래 실행과 평가를 보존하며 정책 판본은 그대로다. 영수증에 들어간 관측은 해당 평가자가 선언한 범위를 갖는다.
+
+기존 로컬 `hswm-activation` 요청의 `durableRoot`, `journalLineageId`, `schema`, `spec`으로 아래 두 읽기를 사용한다. 기본 판본 조회와 CONTEXT_ID 구성은 [문맥별 규칙 망각 원칙](../agent-rules/CONTEXTUAL_FORGETTING.md)에 있다.
+
+- `history-uses`에 정확한 `policyKey`를 주면 파일 저장소의 불변 객체에서 그 판본의 실행·평가 영수증을 찾는다. `PREDICTION_ONLY`는 실행 trace, `UPDATED`는 승인된 후속 판본의 피드백, `AUDITED`·`NO_UPDATE`는 정책을 유지한 평가다. 같은 호출의 trace와 평가를 해시 또는 실행 ID로 잇는다. 과거에 평가를 저장하지 않은 호출에는 원래 trace가 남긴 정보까지만 있다. `history-uses` 요청에서는 `spec`을 생략한다. 결과의 `nextAfter`를 다음 요청의 `after`에 넣어 null까지 읽는다. 전체 열거는 고정된 저장소에서 수행한다. 매 페이지에 디렉터리를 열거하며 최대 32개 객체를 조사한다. 이 명령은 추론 경로 밖의 사후 조회용이다.
+- `history-graph`는 `prepare`가 반환한 `expectedPlanSha256`, `decision`(과거 판본 키·탐침 특성·선택 모드), `relationUid`를 받는다. JSON-LD에서 `PolicyRevision → Feedback → Execution`을 따라 당시 입력·선택·예측·보상·관측 출처를 읽고, `prov:wasRevisionOf`로 직전 판본을 찾는다. 같은 probe를 두 판본에 적용하면 `ContextualWeight.mean`을 직접 비교할 수 있다. `member`는 후보 묶음의 규칙 목록이고 `mean`은 이 구현에서의 후보 단위 활성화 값이다. 지정한 규칙은 당시 원문과 역할을 포함한다. 규칙/역할의 범위가 바뀐 판본은 `DIFFERENT_SCOPE`로 표시하고 그 범위에 대한 점수를 추정하지 않는다. 발견한 `usageContent`를 추가하면 갱신이 없었던 평가도 조회한다. 실행·학습에는 계속 최신 승인 판본이 필요하다.
+
 사용자 방향은 [국지 활성화 정전 원문](../canon/USER_PRIMARY_HSWM_LOCAL_ACTIVATION_INTELLIGENCE_2026-10-18.md)이다.
 국지 활성화를 지능의 구성 원리로 다룬다는 사용자 요구와, 그 보편적 과학적 증명 여부는 구분한다.
 이번 구현은 **문맥 → 규칙 묶음 활성화 → 실제 실행 → 관측 보상 → 그래프 정책 revision → 다음 문맥의 선택**을 연결한다.

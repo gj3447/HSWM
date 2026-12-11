@@ -1,0 +1,13 @@
+PREFIX w: <urn:hswm:activation-history:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?branch ?fromRevision ?toRevision ?status ?context ?rule ?prediction ?observed ?reward ?trace ?receipt
+WHERE {
+  ?branch w:use ?receipt .
+  ?receipt w:execution ?trace ; w:observed ?observed .
+  ?trace w:policy ?parent ; w:event ?context ; w:candidate ?rule ; w:prediction ?prediction .
+  ?parent w:revision ?fromRevision .
+  OPTIONAL { ?trace w:reward ?reward }
+  { ?child w:feedback ?receipt ; prov:wasRevisionOf ?parent ; w:revision ?toRevision . BIND("UPDATED" AS ?status) }
+  UNION { ?receipt a w:AssessedUse ; w:status ?status }
+}
+ORDER BY ?branch ?fromRevision ?context

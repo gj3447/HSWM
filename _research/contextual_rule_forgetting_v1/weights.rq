@@ -1,0 +1,14 @@
+PREFIX w: <urn:hswm:activation-history:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?branch ?revision ?context ?rule ?mean ?selected ?sourceHash ?feedback ?observed ?reward
+WHERE {
+  ?branch a w:StudyBranch ; w:tip/prov:wasRevisionOf* ?policy .
+  ?policy w:revision ?revision .
+  ?weight a w:ContextualWeight ; w:policy ?policy ; w:probe ?probe ; w:member ?ruleVersion ;
+          w:mean ?mean ; w:selected ?selected .
+  ?ruleVersion w:uid ?rule ; w:content ?sourceHash .
+  ?probe w:feature ?active .
+  ?active w:name ?context ; w:value 1 .
+  OPTIONAL { ?policy w:feedback ?feedback . ?feedback w:observed ?observed ; w:execution/w:reward ?reward }
+}
+ORDER BY ?branch ?revision ?context ?rule

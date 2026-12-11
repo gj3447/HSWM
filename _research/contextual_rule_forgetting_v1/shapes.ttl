@@ -1,0 +1,37 @@
+@prefix w: <urn:hswm:activation-history:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+w:PolicyShape a sh:NodeShape ; sh:targetClass w:PolicyRevision ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:revision ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:content ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path prov:wasRevisionOf ; sh:class w:PolicyRevision ; sh:maxCount 1 ],
+              [ sh:path w:feedback ; sh:class w:Feedback ; sh:maxCount 1 ] ;
+  sh:or ( [ sh:property [sh:path w:revision ; sh:hasValue 0], [sh:path prov:wasRevisionOf ; sh:maxCount 0] ]
+          [ sh:property [sh:path w:revision ; sh:minInclusive 1], [sh:path prov:wasRevisionOf ; sh:minCount 1] ] ) .
+w:WeightShape a sh:NodeShape ; sh:targetClass w:ContextualWeight ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path w:member ; sh:nodeKind sh:IRI ; sh:minCount 1 ],
+              [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:probe ; sh:class w:Probe ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:mean ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:datatype xsd:double ] [ sh:datatype xsd:integer ] [ sh:datatype xsd:decimal ] ) ],
+              [ sh:path w:selected ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:RuleShape a sh:NodeShape ; sh:targetClass w:RuleRevision ;
+  sh:property [ sh:path w:uid ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:text ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:content ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:ExecutionShape a sh:NodeShape ; sh:targetClass w:Execution ;
+  sh:property [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:event ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:prediction ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:FeedbackShape a sh:NodeShape ; sh:targetClass w:Feedback ;
+  sh:property [ sh:path w:execution ; sh:class w:Execution ; sh:minCount 1 ],
+              [ sh:path w:source ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:observed ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:UseShape a sh:NodeShape ; sh:targetSubjectsOf w:status ; sh:class w:AssessedUse ;
+  sh:property [ sh:path w:status ; sh:in ( "AUDITED" "NO_UPDATE" ) ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:policy ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ] .
+w:InterventionShape a sh:NodeShape ; sh:targetClass w:InterventionTest ;
+  sh:property [ sh:path w:before ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:after ; sh:class w:PolicyRevision ; sh:minCount 1 ; sh:maxCount 1 ],
+              [ sh:path w:scope ; sh:hasValue "READ_ONLY_POLICY_COPIES" ] .

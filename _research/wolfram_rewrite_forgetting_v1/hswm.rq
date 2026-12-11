@@ -1,0 +1,12 @@
+PREFIX w: <urn:hswm:activation-history:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?branch ?revision ?context ?rule ?mean ?selected ?sourceHash
+WHERE {
+  ?branch a w:StudyBranch ; w:tip/prov:wasRevisionOf* ?policy .
+  ?policy w:revision ?revision .
+  ?weight a w:ContextualWeight ; w:policy ?policy ; w:probe/w:feature ?feature ;
+          w:member ?member ; w:mean ?mean ; w:selected ?selected .
+  ?feature w:name ?context ; w:value 1 .
+  ?member w:uid ?rule ; w:content ?sourceHash .
+}
+ORDER BY ?branch ?revision ?context ?rule

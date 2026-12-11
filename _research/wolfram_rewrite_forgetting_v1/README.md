@@ -1,5 +1,64 @@
 # 하이퍼그래프 재작성과 HSWM의 문맥별 망각
 
+## 결과
+
+**현재 상태에서 보이지 않는 과거를 어디서 다시 찾을 수 있는가?** 이 질문에 대해 두 시스템은 유사한 구조를 보였다. SetReplace에서는 현재 관계, 사건 이력, 관측 범위가 서로 다른 답을 냈다. HSWM에서는 규칙 원문, 현재 선택, 문맥별 W 판본이 구별됐다. 이번 비교는 Wolfram Physics Project의 도구 페이지가 직접 연결하는 Maksim Piskunov와 기여자들의 `maxitg/SetReplace`를 사용한다. MIT 소스 판본 `3249e17801931fdd24e3a9f6269443b86d5479ac`의 C++ 코어 5개 번역 단위를 g++ 14.2.0으로 빌드해 실행했다. Wolfram Language 프런트엔드 없이 `HypergraphSubstitutionSystem`을 직접 호출했다. [공식 도구 안내](https://www.wolframphysics.org/tools/) · [엔진 소스와 라이선스](https://github.com/maxitg/SetReplace/tree/3249e17801931fdd24e3a9f6269443b86d5479ac) · [RDF 그래프 다운로드](comparison.nt.gz)
+
+| 실제 실행 | 관측 | 해석 |
+| --- | --- | --- |
+| 표식을 지운 경우와 운반한 경우 | 소실군의 7과 8은 네 사건 뒤 모두 `(104,1)`이 됐다. 운반군은 각각 `(104,7)`, `(104,8)`이었다. 네 실행 모두 주변 토큰 `(200,200)`이 유지됐다. | 같은 갱신 횟수에서도 어떤 차이가 남는지는 규칙이 결정한다. 원문 이력이 있는 소실군에서는 마지막 토큰에서 0–3홉일 때 미복원, 4홉일 때 원래 표식 복원이었다. |
+| 이름을 무시해도 다른 두 상태 | 초기 `(7,7)`의 서로 다른 원자는 1개, `(7,8)`은 2개였다. `(x,y) → (x,x,x)`를 한 번 적용하자 둘 다 `(7,7,7)`이 됐다. | 이름에 의존하지 않는 구조적 차이까지 현재 상태에서는 사라졌다. 과거 토큰의 두 자리를 읽으면 원래의 동일·상이 여부가 구분된다. |
+| 네 상태에서 가역적인 규칙 | `(x,y) → (x XOR y,y)` 한 단계 뒤 첫 자리 0에서도 1에서도 원래 x 두 값이 모두 가능했다. 두 자리로 x를 복원하면 **4/4**, 다시 한 번 재작성하면 초기 토큰과 같은 내용이 **4/4**였다. | 이 경우는 현재 상태 전체에 구별 정보가 남는다. 이력 조회 없이도 관측 범위를 넓히면 복원할 수 있다. 두 번째 재작성으로 생긴 토큰은 새 발생 ID를 갖는다. |
+| 독립 사건 둘과 결합 사건 | 규칙 순번은 **0→1→2**, **1→0→2**. 결합 사건은 두 사건의 출력을 모두 사용한다. 첫 두 사건 사이에는 직접 의존 간선이 없고 최종 토큰은 둘 다 `(1,1,1)`이다. | 이 예에서 순번 3인 결합 사건의 세대는 2다. 기록된 선후와 생산·소비 의존은 각각 조회할 수 있다. 두 순서의 일치는 이 규칙계의 두 실행에 대한 관측이다. |
+
+```mermaid
+flowchart LR
+  I["초기 토큰 두 개"] --> A["규칙 0이 첫 토큰을 재작성"]
+  I --> B["규칙 1이 둘째 토큰을 재작성"]
+  A --> J["규칙 2가 두 출력을 결합"]
+  B --> J
+```
+
+**HSWM에서의 판별점.** 고정한 HSWM 실행 그래프에서 신문맥 legacy의 W는 r6의 2/3에서 r8의 2/5로, 경쟁 후보는 두 판본 모두 1/2로 읽혔다. 구문맥 legacy는 2/3과 같은 원문 해시를 유지했다. 부모 통계의 복원과 자식 통계의 이식은 선택을 서로 반대 방향으로 바꿨다. 별도로 r8에서 선행 판본만 읽도록 제한한 탐색기는 0·1홉에서는 r6의 값을 얻지 못했고, 2홉에서 실제 r6에 도달해 2/3을 읽었다. 이는 탐색 경로를 제한한 실험이다. 정확한 판본 키가 주어지면 직접 조회도 가능하다. [기존 HSWM 실행과 인과 대조](../contextual_rule_forgetting_v1/README.md) · [W와 원문 해시 질의](hswm.rq)
+
+**울프람 해석과의 경계.** 울프람은 모형에서의 시간 경과를 하이퍼그래프의 갱신으로 설명하며, 계산 자원이 유한한 관측자가 가역적인 미시 과정의 초기 구조를 인식하지 못할 수 있다고 논한다. 여기서 지워지는 규칙은 고정한 상태 공간에서 실제로 다대일이고, 가역 비트 규칙의 역함수는 한 번의 XOR로 계산된다. 이번 결과가 지지하는 것은 국소 변화·계보·관측 제약의 대응이다. 물리적 시간의 정체성, 계산적 비환원성, HSWM의 일반 학습 가역성은 미검증으로 기록했다. [Time and Spacetime §8.5](https://wolframphysics.org/technical-introduction/potential-relation-to-physics/time-and-spacetime/index.html) · [On the Nature of Time, 관측자의 역할](https://writings.stephenwolfram.com/2024/10/on-the-nature-of-time/) · [사건 의존성 §6.1](https://www.wolframphysics.org/technical-introduction/the-updating-process-in-our-models/updating-events-and-causal-dependence/)
+
+## 그래프에서 확인하기
+
+| 질문 | 질의 |
+| --- | --- |
+| 어떤 공개 소스가 규칙, 매치 탐색, 사건, 역색인을 구현하는가? | [파일·Git blob·직접 include 관계](components.rq) |
+| 시작과 끝에서 어떤 관계들이 살아 있는가? | [초기·최종 상태 멀티셋](states.rq) · [토큰의 각 자리와 생성·소비 사건](tokens.rq) |
+| 어떤 사건이 어떤 토큰을 만든 사건에 직접 의존하는가? | [사건 순번·세대·직접 부모](events.rq) |
+| 제한된 읽기로 얼마나 복원되는가? | [현재 상태와 과거 홉 비교](observers.rq) · [가역계의 한 자리·두 자리 비교](reversible.rq) |
+| 실제 HSWM의 어느 관측과 비교하는가? | [정책 판본별 W](hswm.rq) · [대응 주장·판정·한계·양쪽 증거](comparison.rq) |
+
+토큰은 한 실행 안에서의 **발생**이고, 원자는 같은 실행에서 여러 토큰에 공유될 수 있는 정점이다. 두 실행의 숫자 ID를 합치지 않는다. `s:argument`와 `s:position`이 순서·중복·자기고리를 보존한다. 규칙의 좌·우변은 순서 있는 패턴 목록이며 음수 변수는 그 규칙 안에서 묶인다. `prov:used`와 `prov:wasGeneratedBy`를 이으면 직접 사건 의존이 나온다. 초기화 사건은 0번으로 보존하고 실제 재작성 횟수는 별도로 기록한다. 각 비교는 검증 기준, 한계, 양쪽 근거를 가진 별도 노드다. HSWM은 보존된 네이티브 URI를 사용하고 기존 월드모델 연구 UID와도 연결한다.
+
+[기본 엔진 출력](native.json)과 [가역 대조 출력](reversible.json)은 네이티브 API가 반환한 모든 과거·현재 토큰과 사건이다. `tokens()`의 전체 목록에서 소비된 토큰을 제외해야 마지막 활성 상태가 된다. 관측 예산의 단위는 역방향 사건 홉이며, 이력 저장·인덱스 구성 비용이나 CPU 시간은 포함하지 않는다. HSWM 원자료는 [W 이력](https://github.com/gj3447/HSWM/blob/5b1ea59475ecdc1280afda3c3389c5191eb65f4d/_research/contextual_rule_forgetting_v1/evidence.ttl)과 [순서 위약 실험](https://github.com/gj3447/HSWM/blob/153edadf64f1ec6dc03dcd8870c1c189be0bc56e/_research/contextual_rule_forgetting_v1/order-placebo.nt.gz)의 해당 판본·점수·판정에 필요한 부분을 읽었다. 전송 본문이나 다른 실행의 전체 로그는 원자료에서 조회한다.
+
+## 재현
+
+HSWM 저장소 루트에서 실행한다. 코어에는 Git·Python 3·g++(C++17, pthread)가 필요하다. RDF 검증에는 RDFLib 7.6.0과 pySHACL 0.40.2를 사용했다. 저장된 그래프만 검산할 때는 첫 명령으로 충분하다.
+
+```sh
+d=_research/wolfram_rewrite_forgetting_v1
+python3 -B "$d/check.py"
+
+work=$(mktemp -d)
+pin=3249e17801931fdd24e3a9f6269443b86d5479ac
+git init -q "$work/SetReplace"
+git -C "$work/SetReplace" fetch --depth=1 https://github.com/maxitg/SetReplace.git "$pin"
+python3 -B "$d/run.py" "$work/SetReplace" > "$work/native.json"
+python3 -B "$d/run.py" "$work/SetReplace" --reversible > "$work/reversible.json"
+python3 -B "$d/check.py" --upstream "$work/SetReplace" --native "$work/native.json" --reversible "$work/reversible.json"
+python3 -B "$d/evidence_graph.py" "$work/rebuilt.nt.gz" --upstream "$work/SetReplace" --native "$work/native.json" --reversible "$work/reversible.json"
+gzip -dc "$work/rebuilt.nt.gz" > "$work/study.ttl"
+river-graph rdf-query --input "$work/study.ttl" --query "$d/comparison.rq" --engine oxigraph
+```
+
+독립 재빌드의 네이티브 출력이 각 원본과 바이트 단위로 일치했다. 원시 규칙 매칭과 토큰 생명주기를 Python으로 검산하고, 원자료와 그래프의 역투영·SHACL·SPARQL을 대조했다. 잘못된 인과 간선, 소비 토큰의 활성 표시, 실행 간 원자 혼합, 가짜 복원 표식, 미검증 물리 주장 승격, 결합 규칙의 입력 자리 교환을 각각 거부했다. 압축 그래프는 **3,972 트리플**, SHA-256 `8f6a9673a147e4becee524f20e390fd8d4f9226786e56d9e1de1a6dc6535483a`이다.
+
 ## 실행 전에 고정한 비교
 
 2026-12-11. 질문은 **어떤 과거 관계가 지금의 선택이나 관측에 나타나지 않더라도 어떤 증거로 다시 찾을 수 있는가**이다. 울프람 물리 프로젝트가 안내하는 SetReplace의 C++ 코어와 HSWM의 기존 네이티브 실행 증거를 비교한다. 각 실행의 상태, 토큰, 사건과 각 비교 주장의 근거를 RDF에서 따로 식별한다. [Wolfram Physics Project 도구](https://www.wolframphysics.org/tools/) · [SetReplace 고정 판본](https://github.com/maxitg/SetReplace/tree/3249e17801931fdd24e3a9f6269443b86d5479ac) · [HSWM 기존 연구](../../docs/research/HSWM_WORLD_MODEL_CONTINUITY_AND_WOLFRAM_2026-10-26.md)

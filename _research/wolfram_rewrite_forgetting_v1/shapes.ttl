@@ -1,0 +1,369 @@
+@prefix s: <urn:hswm:setreplace-study:> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+s:Prefixes
+  sh:declare [ sh:prefix "s" ; sh:namespace "urn:hswm:setreplace-study:"^^xsd:anyURI ] ;
+  sh:declare [ sh:prefix "prov" ; sh:namespace "http://www.w3.org/ns/prov#"^^xsd:anyURI ] .
+
+s:RunShape a sh:NodeShape ;
+  sh:targetClass s:Run ;
+  sh:property [
+    sh:path s:caseName ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:usesRule ;
+    sh:class s:Rule ;
+    sh:minCount 1
+  ], [
+    sh:path prov:used ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] .
+
+s:RuleShape a sh:NodeShape ;
+  sh:targetClass s:Rule ;
+  sh:property [
+    sh:path s:ruleIndex ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:lhs ;
+    sh:minCount 1
+  ], [
+    sh:path s:rhs ;
+    sh:minCount 1
+  ] .
+
+s:EventShape a sh:NodeShape ;
+  sh:targetClass s:Event ;
+  sh:property [
+    sh:path s:run ;
+    sh:class s:Run ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:eventIndex ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:generation ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:appliedRule ;
+    sh:class s:Rule ;
+    sh:maxCount 1
+  ], [
+    sh:path prov:used ;
+    sh:class s:Token
+  ], [
+    sh:path prov:wasInformedBy ;
+    sh:class s:Event
+  ] ;
+  sh:or (
+    [
+      sh:property [ sh:path s:eventIndex ; sh:hasValue 0 ] ;
+      sh:property [ sh:path s:appliedRule ; sh:maxCount 0 ]
+    ]
+    [
+      sh:property [ sh:path s:eventIndex ; sh:minInclusive 1 ] ;
+      sh:property [ sh:path s:appliedRule ; sh:minCount 1 ; sh:maxCount 1 ]
+    ]
+  ) ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "Event inputs and direct dependencies must be in the same run and precede the event." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this s:run ?run ; s:eventIndex ?index .
+        { $this prov:used ?token .
+          ?token s:run ?otherRun ; prov:wasGeneratedBy ?creator .
+          ?creator s:eventIndex ?creatorIndex .
+          FILTER (?otherRun != ?run || ?creatorIndex >= ?index)
+        }
+        UNION
+        { $this prov:wasInformedBy ?parent .
+          ?parent s:run ?otherRun ; s:eventIndex ?parentIndex .
+          FILTER (?otherRun != ?run || ?parentIndex >= ?index)
+        }
+      }
+    """
+  ] .
+
+s:DirectCausalDependencyShape a sh:NodeShape ;
+  sh:targetClass s:Event ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "Every consumed token creator must be a direct dependency, and every direct dependency must create a consumed token." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this s:eventIndex ?index .
+        FILTER (?index > 0)
+        {
+          $this prov:used ?token .
+          ?token prov:wasGeneratedBy ?creator .
+          FILTER NOT EXISTS { $this prov:wasInformedBy ?creator }
+        }
+        UNION
+        {
+          $this prov:wasInformedBy ?parent .
+          FILTER NOT EXISTS {
+            $this prov:used ?token .
+            ?token prov:wasGeneratedBy ?parent
+          }
+        }
+      }
+    """
+  ] .
+
+s:TokenShape a sh:NodeShape ;
+  sh:targetClass s:Token ;
+  sh:property [
+    sh:path s:run ;
+    sh:class s:Run ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:tokenIndex ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path prov:wasGeneratedBy ;
+    sh:class s:Event ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path prov:wasInvalidatedBy ;
+    sh:class s:Event ;
+    sh:maxCount 1
+  ], [
+    sh:path s:argument ;
+    sh:class s:Argument ;
+    sh:minCount 1
+  ], [
+    sh:path s:activeAtEnd ;
+    sh:datatype xsd:boolean ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "Token creator and invalidator must belong to the same run; a token cannot be invalidated before its creator." ;
+    sh:select """
+      SELECT $this WHERE {
+        {
+          $this s:run ?run ; prov:wasGeneratedBy ?creator .
+          ?creator s:run ?creatorRun ; s:eventIndex ?created .
+          FILTER (?creatorRun != ?run)
+        }
+        UNION
+        {
+          $this s:run ?run ; prov:wasInvalidatedBy ?destroyer ; prov:wasGeneratedBy ?creator .
+          ?destroyer s:run ?destroyerRun ; s:eventIndex ?destroyed .
+          ?creator s:eventIndex ?created .
+          FILTER (?destroyerRun != ?run || ?destroyed <= ?created)
+        }
+      }
+    """
+  ] .
+
+s:TokenLifecycleShape a sh:NodeShape ;
+  sh:targetClass s:Token ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "A token is active exactly when it has no invalidating consuming event." ;
+    sh:select """
+      SELECT $this WHERE {
+        {
+          $this s:activeAtEnd true .
+          FILTER EXISTS { $this prov:wasInvalidatedBy ?event }
+        }
+        UNION
+        {
+          $this s:activeAtEnd false .
+          FILTER NOT EXISTS { $this prov:wasInvalidatedBy ?event }
+        }
+        UNION
+        {
+          $this prov:wasInvalidatedBy ?event .
+          FILTER NOT EXISTS { ?event prov:used $this }
+        }
+        UNION
+        {
+          ?event prov:used $this .
+          FILTER NOT EXISTS { $this prov:wasInvalidatedBy ?event }
+        }
+      }
+    """
+  ] .
+
+s:ArgumentShape a sh:NodeShape ;
+  sh:targetClass s:Argument ;
+  sh:property [
+    sh:path s:position ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:atom ;
+    sh:datatype xsd:integer ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] .
+
+s:ObserverResultShape a sh:NodeShape ;
+  sh:targetClass s:ObserverResult ;
+  sh:property [
+    sh:path s:run ;
+    sh:class s:Run ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:strategy ;
+    sh:in ( "current" "history" ) ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:budget ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:found ;
+    sh:datatype xsd:boolean ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:marker ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1
+  ] ;
+  sh:or (
+    [
+      sh:property [ sh:path s:found ; sh:hasValue true ] ;
+      sh:property [ sh:path s:marker ; sh:minCount 1 ; sh:maxCount 1 ]
+    ]
+    [
+      sh:property [ sh:path s:found ; sh:hasValue false ] ;
+      sh:property [ sh:path s:marker ; sh:maxCount 0 ]
+    ]
+  ) .
+
+s:ComparisonShape a sh:NodeShape ;
+  sh:targetClass s:Comparison ;
+  sh:property [
+    sh:path rdfs:label ;
+    sh:languageIn ( "ko" ) ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:status ;
+    sh:in ( "OBSERVED_ANALOGY" "MECHANISM_DIFFERS" "NOT_TESTED" ) ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:leftEvidence ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:rightEvidence ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:criterion ;
+    sh:languageIn ( "ko" ) ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ], [
+    sh:path s:limitation ;
+    sh:languageIn ( "ko" ) ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] .
+
+s:UniqueEventIndexShape a sh:NodeShape ;
+  sh:targetClass s:Event ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "eventIndex must be unique within one run." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this s:run ?run ; s:eventIndex ?index .
+        ?other a s:Event ; s:run ?run ; s:eventIndex ?index .
+        FILTER (STR(?other) < STR($this))
+      }
+    """
+  ] .
+
+s:UniqueTokenIndexShape a sh:NodeShape ;
+  sh:targetClass s:Token ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "tokenIndex must be unique within one run." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this s:run ?run ; s:tokenIndex ?index .
+        ?other a s:Token ; s:run ?run ; s:tokenIndex ?index .
+        FILTER (STR(?other) < STR($this))
+      }
+    """
+  ] .
+
+s:UniqueArgumentPositionShape a sh:NodeShape ;
+  sh:targetClass s:Argument ;
+  sh:sparql [
+    sh:prefixes s:Prefixes ;
+    sh:message "argument position must be unique within one token." ;
+    sh:select """
+      SELECT $this WHERE {
+        ?token s:argument $this .
+        $this s:position ?position .
+        ?token s:argument ?other .
+        ?other s:position ?position .
+        FILTER (STR(?other) < STR($this))
+      }
+    """
+  ] .
+
+s:TokenAtomIdentity a sh:NodeShape ; sh:targetClass s:Token ;
+    sh:property [ sh:path s:argument ; sh:node [ sh:property [sh:path s:denotes ; sh:class s:Atom ; sh:minCount 1 ; sh:maxCount 1] ] ] ;
+    sh:sparql [ sh:prefixes s:Prefixes ; sh:message "Token and referenced atom must have the same run and native atom number." ;
+      sh:select """SELECT $this WHERE {
+        $this s:run ?run ; s:argument ?slot . ?slot s:atom ?number ; s:denotes ?atom .
+        ?atom s:run ?other ; s:atomIndex ?index . FILTER (?other != ?run || ?number != ?index)
+      }""" ] .
+s:AtomShape a sh:NodeShape ; sh:targetClass s:Atom ;
+    sh:property [sh:path s:run ; sh:minCount 1 ; sh:maxCount 1 ; sh:class s:Run],
+                [sh:path s:atomIndex ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1] .
+s:SlotShape a sh:NodeShape ; sh:targetClass s:EventSlot ;
+    sh:property [sh:path s:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0],
+                [sh:path s:token ; sh:class s:Token ; sh:minCount 1 ; sh:maxCount 1] .
+s:PartialShape a sh:NodeShape ; sh:targetClass s:PartialView ;
+    sh:property [sh:path s:readToken ; sh:class s:Token ; sh:minCount 1 ; sh:maxCount 1],
+                [sh:path s:firstBit ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1],
+                [sh:path s:secondBit ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1],
+                [sh:path s:decodedFromBoth ; sh:in (0 1) ; sh:minCount 1 ; sh:maxCount 1],
+                [sh:path s:restoredAfterTwo ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1] .
+s:BudgetShape a sh:NodeShape ; sh:targetClass s:PolicyObserver ;
+    sh:property [sh:path s:budget ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1],
+                [sh:path s:found ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1] ;
+    sh:xone ( [sh:property [sh:path s:found ; sh:hasValue true], [sh:path s:recalledMean ; sh:minCount 1 ; sh:maxCount 1]]
+              [sh:property [sh:path s:found ; sh:hasValue false], [sh:path s:recalledMean ; sh:maxCount 0]] ) .

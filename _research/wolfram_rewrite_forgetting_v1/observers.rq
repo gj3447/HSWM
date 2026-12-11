@@ -1,0 +1,13 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+
+SELECT ?run ?name ?strategy ?budget ?found ?marker
+WHERE {
+  ?result a s:ObserverResult ;
+          s:run ?run ;
+          s:strategy ?strategy ;
+          s:budget ?budget ;
+          s:found ?found .
+  ?run s:caseName ?name .
+  OPTIONAL { ?result s:marker ?marker }
+}
+ORDER BY ?name ?strategy ?budget

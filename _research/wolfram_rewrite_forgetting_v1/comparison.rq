@@ -1,0 +1,14 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?comparison ?mapping ?status ?criterion ?limitation ?leftEvidence ?rightEvidence
+WHERE {
+  ?comparison a s:Comparison ;
+              rdfs:label ?mapping ;
+              s:status ?status ;
+              s:criterion ?criterion ;
+              s:limitation ?limitation ;
+              s:leftEvidence ?leftEvidence ;
+              s:rightEvidence ?rightEvidence .
+}
+ORDER BY ?comparison

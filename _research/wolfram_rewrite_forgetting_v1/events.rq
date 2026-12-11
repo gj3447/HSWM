@@ -1,0 +1,20 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?run ?name ?event ?eventIndex ?generation ?rule ?ruleIndex ?parent ?parentIndex
+WHERE {
+  ?event a s:Event ;
+         s:run ?run ;
+         s:eventIndex ?eventIndex ;
+         s:generation ?generation .
+  ?run s:caseName ?name .
+  OPTIONAL {
+    ?event s:appliedRule ?rule .
+    ?rule s:ruleIndex ?ruleIndex .
+  }
+  OPTIONAL {
+    ?event prov:wasInformedBy ?parent .
+    ?parent s:eventIndex ?parentIndex .
+  }
+}
+ORDER BY ?run ?eventIndex ?parentIndex

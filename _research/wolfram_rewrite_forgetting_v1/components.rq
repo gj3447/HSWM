@@ -1,0 +1,10 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX dct: <http://purl.org/dc/terms/>
+SELECT ?source ?path ?blob ?revision ?role ?includedFile
+WHERE {
+  ?source a s:SourceFile ; s:path ?path ; s:gitBlob ?blob ; dct:isPartOf/s:revision ?revision .
+  OPTIONAL { ?source rdfs:label ?role }
+  OPTIONAL { ?source s:includesFile/s:path ?includedFile }
+}
+ORDER BY ?path ?includedFile

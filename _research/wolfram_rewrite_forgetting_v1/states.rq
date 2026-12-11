@@ -1,0 +1,7 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+SELECT ?name ?ordering ?rewrites ?initialMultiset ?finalMultiset
+WHERE {
+  ?run a s:Run ; s:caseName ?name ; s:ordering ?ordering ; s:replacements ?rewrites ;
+       s:initialMultiset ?initialMultiset ; s:finalMultiset ?finalMultiset .
+}
+ORDER BY ?name

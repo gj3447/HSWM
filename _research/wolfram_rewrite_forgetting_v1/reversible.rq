@@ -1,0 +1,9 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+SELECT ?name ?original ?observedFirst ?observedSecond ?decodedFromBoth ?restoredAfterTwo ?possibleWithFirstOnly
+WHERE {
+  ?reading a s:PartialView ; s:run/s:caseName ?name ; s:originalBit ?original ;
+           s:firstBit ?observedFirst ; s:secondBit ?observedSecond ;
+           s:decodedFromBoth ?decodedFromBoth ; s:restoredAfterTwo ?restoredAfterTwo .
+  ?equivalenceClass s:containsReading ?reading ; s:possibleOriginalBit ?possibleWithFirstOnly .
+}
+ORDER BY ?name ?possibleWithFirstOnly

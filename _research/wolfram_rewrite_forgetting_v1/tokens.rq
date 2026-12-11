@@ -1,0 +1,10 @@
+PREFIX s: <urn:hswm:setreplace-study:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?name ?tokenIndex ?position ?atom ?creatorIndex ?consumerIndex ?active
+WHERE {
+  ?t a s:Token ; s:run/s:caseName ?name ; s:tokenIndex ?tokenIndex ; s:argument ?slot ;
+     prov:wasGeneratedBy/s:eventIndex ?creatorIndex ; s:activeAtEnd ?active .
+  ?slot s:position ?position ; s:denotes/s:atomIndex ?atom .
+  OPTIONAL { ?t prov:wasInvalidatedBy/s:eventIndex ?consumerIndex }
+}
+ORDER BY ?name ?tokenIndex ?position

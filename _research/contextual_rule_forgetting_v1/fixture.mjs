@@ -48,7 +48,7 @@ export const inStore = (root, writable, use) => Effect.runPromise(Effect.gen(fun
 }).pipe(Effect.provide(makeCanonicalAtomV2DurableRuntimeFileLayer(root,lineage,schemaBytes,writable ? [
   {authorizationRef,schemaVersion,schemaContentSha256:schemaHash,scopes:[scope]}] : [])),Effect.provide(NodePosixFileSystemLive)))
 
-export function initialize(rt) { return Effect.gen(function* () {
+export function initialize(rt, initialSpec = spec(probe("modern"))) { return Effect.gen(function* () {
   const writes = []
   function add(uid,kind,value,mediaType,references=[]) { return Effect.gen(function* () {
     const content = yield* rt.stageContent(mediaType,bytes(value))
@@ -67,7 +67,7 @@ export function initialize(rt) { return Effect.gen(function* () {
   yield* rt.submit(makeCanonicalAtomV2ContentBoundInput(schemaHash,{_tag:"CommitCanonicalAtomsV2",contractVersion:"hswm-canonical-transition/v2",
     transitionId:"seed-rule-history",expectedStateRevision:0,schemaVersion,actorClaim:owner,authorizationRef,scope,
     decidedAt:target(0).decidedAt,traceRef:null,readSet:[],writes,provenanceSha256:contextHash(names.map(original))},envelopes))
-  const plan=yield* prepareSemanticContext(rt,spec(probe("modern")))
+  const plan=yield* prepareSemanticContext(rt,initialSpec)
   const init=yield* prepareActivationInitialization(rt,plan,config,target(0))
   yield* rt.submit(init.candidate)
 })}

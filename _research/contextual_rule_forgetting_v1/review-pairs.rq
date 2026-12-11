@@ -1,0 +1,11 @@
+PREFIX w: <urn:hswm:activation-history:>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?review ?case ?group ?protected ?event ?result ?onTrace ?offTrace ?observation ?delta ?onBytes ?offBytes WHERE {
+  ?review a w:RuleReview ; w:protocol/w:case ?case .
+  ?case w:group ?group ; w:protected ?protected ; w:event ?event .
+  { ?review prov:wasDerivedFrom ?pair .
+    ?pair w:case ?case ; w:included ?onTrace ; w:excluded ?offTrace ; w:observation ?observation ; w:result ?result ; w:pairDelta ?delta . ?onTrace w:promptBytes ?onBytes . ?offTrace w:promptBytes ?offBytes }
+  UNION
+  { ?review w:missingCase ?case . BIND("MISSING" AS ?result) }
+}
+ORDER BY ?review ?group ?case

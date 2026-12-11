@@ -14,6 +14,8 @@ import { ContextSpecSchema, contextJson } from "./semantic-context-domain.js"
 import { prepareSemanticContext } from "./semantic-context-runtime.js"
 import { canonicalAtomV2StateJournalSlotName } from "./canonical-atom-v2-state-journal-file.js"
 import { listRuleActivationUses, readRuleActivationRevision } from "./semantic-context-history-runtime.js"
+import { RuleReviewSchema, readRuleReviewGraph } from "./semantic-context-rule-review.js"
+import { withLocalActivationSession } from "./semantic-context-read-session.js"
 import { readActivationHistory, readHistoricalExecution } from "./semantic-context-activation-history.js"
 import { ActivationConfigSchema } from "./semantic-context-activation-domain.js"
 import { ContextPresentationSchema } from "./semantic-context-presentation-domain.js"
@@ -27,6 +29,7 @@ const base = { contract: Schema.Literal("hswm-context-activation-cli/v1"), durab
 const scoped = { ...base, spec: ContextSpecSchema }
 const pinned = { ...scoped, expectedPlanSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)) }
 const Request = Schema.Union(
+  Schema.Struct({ ...pinned, action: Schema.Literal("rule-review-graph"), review: RuleReviewSchema }),
   Schema.Struct({ ...base, action: Schema.Literal("read-execution"), policyKey: CanonicalAtomV2KeySchema, traceContent: CanonicalAtomV2ContentSchema }),
   Schema.Struct({ ...base, action: Schema.Literal("history"), policyKey: CanonicalAtomV2KeySchema, ruleKey: Schema.optional(CanonicalAtomV2KeySchema) }),
   Schema.Struct({ ...base, action: Schema.Literal("history-uses"), policyKey: CanonicalAtomV2KeySchema,
@@ -49,7 +52,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
   const fs = yield* PosixFileSystem
   if ((yield* fs.identity(request.durableRoot, "activation-existing-store")).kind !== "DIRECTORY") return yield* Effect.fail(refuse("durableRoot must exist"))
   const schemaBytes = yield* canonicalJsonBytes(yield* decodeCanonicalJsonBytes(new TextEncoder().encode(contextJson(request.schema))))
-  if (["history", "read-execution", "history-graph", "history-uses"].includes(request.action)) {
+  if (["history", "read-execution", "history-graph", "history-uses", "rule-review-graph"].includes(request.action)) {
     // Read commands must not bootstrap a missing journal or schema binding.
     const hash = createHash("sha256").update(schemaBytes).digest("hex")
     const version = yield* Schema.decodeUnknownEither(Schema.Struct({schemaVersion:Schema.String}))(request.schema)
@@ -74,6 +77,7 @@ export const contextActivationProcess = (raw: unknown) => Effect.gen(function* (
     if (request.action === "prepare") return plan
     if (request.expectedPlanSha256 !== plan.planSha256) return yield* Effect.fail(refuse("Stale activation plan"))
     switch (request.action) {
+      case "rule-review-graph": return (yield* withLocalActivationSession(request.durableRoot, runtime, rt => readRuleReviewGraph(rt, request.durableRoot, plan, request.review))).result
       case "history-graph": return yield* readRuleActivationRevision(runtime, request.durableRoot, plan, request.decision, request.relationUid, request.usageContent)
       case "initialize": return yield* prepareActivationInitialization(runtime, plan, request.config, request.target)
       case "execute-matched": return yield* executeMatchedActivations(runtime, plan, request.decision, request.mode, request.cell, NativeAdaptiveHttpClient)
@@ -98,6 +102,7 @@ history + policyKey -> exact admitted revision, predecessor, source keys, and re
 read-execution + policyKey + traceContent (from the original execution receipt) -> stored event, rule frames, prediction and contextual scores, including uses with no policy update.
 history-uses + policyKey [, after: digest] -> execution and assessment receipts. Page a stable store until nextAfter is null.
 history-graph + expectedPlanSha256 + decision + relationUid [, usageContent] -> JSON-LD for the exact revision, probe and (optionally) an unchanged use.
+rule-review-graph + expectedPlanSha256 + review -> read-only JSON-LD comparing a single optional rule across complement receipts from one policy revision. See _research/contextual_rule_forgetting_v1/README.md.
 prepare -> plan. Execution and proposal actions require its exact expectedPlanSha256.
 initialize + config {encoderRevision,featureNames,alpha} + target -> initial policy proposal.
 select / assemble + decision {policyKey,features:{encoderRevision,eventSha256,values},mode:EXPLORE|EXPLOIT} -> contextual selection / complete selected and mandatory frames.
